@@ -1,0 +1,35 @@
+BINDIR       = ../bin
+LIBDIR       = ../lib
+INCDIR       = ../include
+
+# compile settings
+CXX          = @CXX@
+INCLUDE      = -I. -I$(INCDIR)
+CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) @CXX11_DEFS@
+LDFLAGS      = @LDFLAGS@
+EPAX_LINK    = -L$(LIBDIR) -lepax
+
+## TODO: detect these with autoconf
+RM           = rm -rf
+CP           = cp
+
+BINTGT       = pcsample pcfull
+
+.PHONY: all local-install clean
+
+all: $(BINTGT)
+
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) $(INCLUDE) -c -o $@ $<
+
+pcsample: pcsample.o
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(EPAX_LINK)
+
+pcfull: pcfull.o
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(EPAX_LINK)
+
+local-install: $(BINTGT) $(LIBTGT)
+	$(CP) $(BINTGT) $(BINDIR)
+
+clean:
+	$(RM) *.o $(BINTGT)
