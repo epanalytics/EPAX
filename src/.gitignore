@@ -7,3 +7,10 @@ EPAXDefs.hpp
 
 # And files created by make
 CapstoneClassification.cpp
+
+# Ignore .o files
+*.o
+
+# Ignore generated epax and .so files
+epax
+*.so
