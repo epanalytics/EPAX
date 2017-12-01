@@ -1,0 +1,5 @@
+# Ignore binaries
+*
+
+# But don't ignore this file
+!.gitignore

@@ -1,0 +1,6 @@
+# Ignore files created by autoconf
+Config.h
+
+# And files created by configuration
+Makefile
+EPAXDefs.hpp

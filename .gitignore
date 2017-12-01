@@ -1,0 +1,6 @@
+# Ignore autoconf files
+config.log
+config.status
+
+# Ignore files created by configuration
+Makefile
