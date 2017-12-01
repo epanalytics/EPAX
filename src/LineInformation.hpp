@@ -60,7 +60,7 @@ namespace EPAX {
 
     public:
         LineInformation(BaseBinary* b);
-        virtual ~LineInformation() {}
+        virtual ~LineInformation();
 
         bool hasInformation();
         uint32_t getLineNumber(uint64_t addr);

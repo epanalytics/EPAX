@@ -1,0 +1,238 @@
+/**
+ * @file InstrumentationPoint.cpp
+ *
+ * @section LICENSE
+ * This file is part of the EPAX toolkit.
+ * 
+ * Copyright (c) 2013, EP Analytics, Inc.
+ * All rights reserved.
+ * 
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "EPAXCommonInternal.hpp"
+
+#include "InstrumentationPoint.hpp"
+#include "InstrumentationCommand.hpp"
+#include "OutputFile.hpp"
+
+namespace EPAX {
+    const char* InsnPositionNames[InsnPosition_total] = {
+        "Before",
+        "After",
+        "INVALID"
+    };
+
+    InstrumentationPoint::InstrumentationPoint(BaseBinary* b, 
+      Instruction* insn, InsnPosition pos)
+        : FileBase(b, 0, 0),
+          MemoryBase(insn->getMemoryAddress(), 0),
+          IndexBase(0),
+          EPAXExport(EPAXExportClass_INSTPT),
+          instrumentedInsn(insn),
+          trampolineTo(INVALID_PTR),
+          trampolineBack(INVALID_PTR),
+          instrumentationInsns(INVALID_PTR),
+          assemblyStrings(INVALID_PTR),
+          instCommands(INVALID_PTR),
+          insnPosition(pos),
+          trampolineCreated(false),
+          instrumentationAddr(0)
+    {
+        assemblyStrings = new std::vector<std::vector<std::string>>();
+        instrumentationInsns = new std::vector<Instruction*>();
+        instCommands = new std::vector<InstrumentationCommand*>();
+    }
+
+    InstrumentationPoint::~InstrumentationPoint() {
+        if (IS_VALID_PTR(instrumentationInsns)) {
+            while (instrumentationInsns->size()) {
+                delete instrumentationInsns->back();
+                instrumentationInsns->pop_back();
+            }
+            delete instrumentationInsns;
+        }
+        if (IS_VALID_PTR(assemblyStrings)) {
+            while (assemblyStrings->size()) {
+                //delete assemblyStrings->back();
+                assemblyStrings->pop_back();
+            }
+            delete assemblyStrings;
+        }
+        if (IS_VALID_PTR(instCommands)) {
+            while (instCommands->size()) {
+               // delete instCommands->back();
+                instCommands->pop_back();
+            }
+            delete instCommands;
+        }
+    }
+
+    void InstrumentationPoint::addAssembly(std::vector<std::string> str) {
+        assemblyStrings->push_back(str);
+    }
+        
+    void InstrumentationPoint::addCommandsToBack(
+      std::vector<InstrumentationCommand*>* commands) {
+        for (std::vector<InstrumentationCommand*>::const_iterator it = 
+          commands->begin(); it != commands->end(); it++) {
+              InstrumentationCommand* newCommand = (*it);
+              // NEED TO RESET COMMAND's INST POINT!
+              newCommand->setInstrumentationPoint(this);
+              instCommands->push_back(newCommand);
+        }
+    }
+        
+    std::vector<std::string> InstrumentationPoint::getAssemblyAt(uint32_t idx) {
+        EPAXAssert(idx < assemblyStrings->size(), "Index out of bounds.");
+        return assemblyStrings->at(idx);
+    }
+
+
+    void InstrumentationPoint::addInstrumentationInsn(Instruction* insn) {
+        instrumentationInsns->push_back(insn);
+    }
+
+    // This function creates a LoadAddressIntoRegCommand and then adds it
+    // to the InstrumentationPoint's commands.
+    void InstrumentationPoint::addLoadAddrCommand(EPAXRegister reg, 
+      InstrumentationVariable* var) {
+        LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
+          reg, var);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a SimpleInstrumentationCommand and then adds it
+    // to the InstrumentationPoint's commands.
+    void InstrumentationPoint::addSimpleCommand(std::string simpleAssembly) {
+        SimpleInstrumentationCommand* c = new SimpleInstrumentationCommand(this,
+          simpleAssembly);
+        instCommands->push_back(c);
+    }
+
+    // Returns next address
+    uint64_t InstrumentationPoint::createInsnsFromCommands(uint64_t startAddr) {
+        for (std::vector<InstrumentationCommand*>::const_iterator it = 
+          instCommands->begin(); it != instCommands->end(); it++) {
+            InstrumentationCommand* c = (*it);
+            startAddr = c->submitInstructions(startAddr);
+        }
+        return startAddr;
+    }
+
+    void InstrumentationPoint::emit() {
+        // similar to function emit
+        std::vector<uint8_t> bytesInInstPt;
+        for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
+            Instruction* insn = instrumentationInsns->at(i);
+            insn->getBytes(bytesInInstPt);
+        }
+
+        if (bytesInInstPt.size() > 0) {
+            uint64_t currentOffset = getFileOffset();
+            uint64_t byteSize = sizeof(uint8_t);
+            for (std::vector<uint8_t>::const_iterator it =
+              bytesInInstPt.begin(); it != bytesInInstPt.end(); it++) {
+                rawbyte_t byte = (rawbyte_t)(*it);
+                getOutputFile()->putBytes(currentOffset, byteSize, &byte);
+                currentOffset += byteSize;
+            }
+        }
+
+    }
+
+    Instruction* InstrumentationPoint::getInstrumentedInsn() {
+        EPAXAssert(IS_VALID_PTR(instrumentedInsn), "Could not find insn to "
+          "trampoline back to.");
+        return instrumentedInsn;
+    }
+        
+    Instruction* InstrumentationPoint::getTrampolineBackInsn() {
+        return trampolineBack;
+    }
+
+    void InstrumentationPoint::setStartAddr(uint64_t addr) {
+        instrumentationAddr = addr;
+    }
+        
+    void InstrumentationPoint::setTrampolineBackInsn(Instruction* insn) {
+        trampolineBack = insn;
+    }
+
+    InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
+      std::string varName, uint64_t elementSize, uint64_t numElements)
+        : FileBase(b, 0, 0),
+          IndexBase(0),
+          NameBase(varName),
+          EPAXExport(EPAXExportClass_VAR),
+          elementSize(elementSize),
+          numElements(numElements),
+          startAddr(0)
+    {
+        // By default, all bits are to be initialized to zero
+        for (uint32_t i = 0; i < (getVariableSize()/sizeof(uint8_t)); i++) {
+            initialBytes.push_back(0);
+        }
+    }
+
+    InstrumentationVariable::~InstrumentationVariable() {
+    }
+
+    void InstrumentationVariable::emit() {
+        // Regular variables will just emit 0s
+      /*  if (isName("EPAX_printStr")) {
+            initialBytes.push_back('h');
+            initialBytes.push_back('e');
+            initialBytes.push_back(' ');
+            initialBytes.push_back('%');
+            initialBytes.push_back('d');
+            initialBytes.push_back('\n');
+            initialBytes.push_back('\0');
+
+        } */
+
+        if (getVariableSize() > 0) {
+            EPAXAssert(initialBytes.size() > 0, "Variable uninitialized but "
+              "it should have been initialized to zero");
+            uint64_t currentOffset = getFileOffset();
+            uint64_t byteSize = sizeof(uint8_t);
+            for (std::vector<uint8_t>::const_iterator it =
+              initialBytes.begin(); it != initialBytes.end(); it++) {
+                rawbyte_t byte = (rawbyte_t)(*it);
+                getOutputFile()->putBytes(currentOffset, byteSize, &byte);
+                currentOffset += byteSize;
+            }
+        }
+
+    }
+
+    void InstrumentationVariable::setInitialBytes(
+      std::vector<uint8_t> newBytes) {
+        // Recall that bytes were already initialized to 0 at creation.
+        // Clear that and reset
+        initialBytes.clear();
+        for (std::vector<uint8_t>::const_iterator it = newBytes.begin(); it != 
+          newBytes.end(); it++) {
+            char c = (*it);
+            initialBytes.push_back(c);
+        }
+
+    }
+
+    void InstrumentationVariable::setStartAddr(uint64_t addr) {
+        startAddr = addr;
+    }
+
+}; // namespace EPAX

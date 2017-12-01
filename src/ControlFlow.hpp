@@ -55,20 +55,34 @@ namespace EPAX {
         void dot_print(std::ostream& stream = std::cout);
 
         uint32_t countBasicBlocks();
+        void addBasicBlock(BasicBlock* newBlock);
         BasicBlock* findBasicBlock(uint64_t addr);
         BasicBlock* getBasicBlock(uint32_t idx);
+        std::vector<BasicBlock*> getExitBlocks();
 
         uint32_t countInstructions();
+        void addInstruction(Instruction* newInsn);
         Instruction* findInstruction(uint64_t addr);
         Instruction* getInstruction(uint32_t idx);
+        std::vector<Instruction*> getNextInstructions(Instruction* insn);
 
         uint32_t countLoops();
+        void addLoop(Loop* newLoop);
         Loop* findLoop(uint64_t addr);
         Loop* getLoop(uint32_t idx);
         Loop* getParentOf(Loop* loop);
 
     }; // class ControlFlow
 
+    class InstrumentedControlFlow : public ControlFlow {
+    protected:
+        ControlFlow* original;
+        void initialize();
+    public:
+        InstrumentedControlFlow(Function* f, std::vector<BasicBlock*> bbs,
+          ControlFlow* orig);
+        virtual ~InstrumentedControlFlow();
+    };
 } // namespace EPAX
 
 #endif // __EPAX_ControlFlow_hpp__

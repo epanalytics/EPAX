@@ -28,19 +28,22 @@
 #include "ElfBinary.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "InstrumentationPoint.hpp"
 #include "LineInformation.hpp"
 #include "MachOBinary.hpp"
 
 namespace EPAX {
 
     Binary::Binary(std::string n)
-        : EPAXExport(EPAXExportClass_BIN), binary(INVALID_PTR), lineinfo(INVALID_PTR)
+        : EPAXExport(EPAXExportClass_BIN), binary(INVALID_PTR), 
+          lineinfo(INVALID_PTR)
     {
         construct(n, BinaryFormat_undefined);
     }
 
     Binary::Binary(std::string n, BinaryFormat f)
-        : EPAXExport(EPAXExportClass_BIN), binary(INVALID_PTR), lineinfo(INVALID_PTR)
+        : EPAXExport(EPAXExportClass_BIN), binary(INVALID_PTR), 
+          lineinfo(INVALID_PTR)
     {
         construct(n, f);
     }
@@ -54,6 +57,14 @@ namespace EPAX {
         }
     }
 
+    void Binary::createInstrumentedBinary(std::string fname) {
+        EPAXAssert(IS_VALID_PTR(binary), "Can only create an instrumented "
+          "binary from a valid binary.");
+        EPAXAssert(format != BinaryFormat_undefined, "Binary format is not "
+          "set. The format should be set in order to instrument the binary.");
+        binary->setOutputFile(fname);
+    }
+
     void Binary::printStaticFile(std::string& fname){
         printStaticFile(fname.c_str());
     }
@@ -61,6 +72,27 @@ namespace EPAX {
     void Binary::printStaticFile(const char* fname){
     }
 
+    void Binary::printFunctions(std::ostream& stream){
+        binary->printFunctions(stream);
+    }
+    
+    void Binary::printSections(std::ostream& stream){
+        binary->printSections(stream);
+    }
+
+    void Binary::printBinaryToFile(){
+        binary->emit();
+    }
+
+    void Binary::printProgramEntry(std::ostream& stream){
+        EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
+        binary->printProgramEntry();
+    }
+
+    void Binary::printProgramExit(std::ostream& stream){
+        EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
+        binary->printProgramExit();
+    }
 
 #ifdef HAVE_ARMV7_NATIVE
 
@@ -94,10 +126,11 @@ namespace EPAX {
         siginfo_t s;
         struct user_regs bregs;
 
-	// wait, then be sure the signal caught is a SIGTRAP from child's execve
+	      // wait, then be sure the signal caught is a SIGTRAP from child's execve
         wait(NULL);
         PTRACE_AND_CHECK(PTRACE_GETSIGINFO, pid, NULL, &s);
-        EPAXAssert(s.si_signo == SIGTRAP, "unexpected signal caught (expect SIGTRAP resulting from execve)");
+        EPAXAssert(s.si_signo == SIGTRAP, "unexpected signal caught (expect "
+          "SIGTRAP resulting from execve)");
 
 	// grab the PC of the child process
         PTRACE_AND_CHECK(PTRACE_GETREGS, pid, NULL, &bregs);
@@ -145,14 +178,15 @@ namespace EPAX {
         format = f;
         EPAXOut << "File " << n << " is a " << getFormatName() << " file" << ENDL;
 
-        EPAXAssert(format != BinaryFormat_undefined, "Cannot determine format of " << n << ". Try specifying it manually.");
+        EPAXAssert(format != BinaryFormat_undefined, "Cannot determine format "
+          "of " << n << ". Try specifying it manually.");
 
         switch (format){
         case BinaryFormat_Elf32:
-            binary = new Elf::ElfBinary32(n);
+            binary = new Elf::InstrumentedElfBinary32(n);
             break;
         case BinaryFormat_Elf64:
-            binary = new Elf::ElfBinary64(n);
+            binary = new Elf::InstrumentedElfBinary64(n);
             break;
         case BinaryFormat_MachO32:
             binary = new MachO::MachOBinary32(n);
@@ -161,7 +195,8 @@ namespace EPAX {
             binary = new MachO::MachOBinary64(n);
             break;
         default:
-            EPAXDie("Unimplemented binary format " << getFormatName() << " given.");
+            EPAXDie("Unimplemented binary format " << getFormatName() 
+              << " given.");
         }
 
         EPAXOut << "Program entry point at vaddr " << HEX(binary->getStartAddr()) << ENDL;
@@ -180,7 +215,7 @@ namespace EPAX {
 
         // check for Elf32
         bin = new Elf::ElfBinary32(n);
-        if (bin->verify()){
+        if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_Elf32);
             f = BinaryFormat_Elf32;
         }
@@ -188,7 +223,7 @@ namespace EPAX {
 
         // check for Elf64
         bin = new Elf::ElfBinary64(n);
-        if (bin->verify()){
+        if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_Elf64);
             f = BinaryFormat_Elf64;
         }
@@ -196,7 +231,7 @@ namespace EPAX {
 
         // check for MachO32
         bin = new MachO::MachOBinary32(n);
-        if (bin->verify()){
+        if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO32);
             f = BinaryFormat_MachO32;
         }
@@ -204,7 +239,7 @@ namespace EPAX {
 
         // check for MachO64
         bin = new MachO::MachOBinary64(n);
-        if (bin->verify()){
+        if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO64);
             f = BinaryFormat_MachO64;
         }
@@ -233,6 +268,14 @@ namespace EPAX {
         return binary->getNextFunction(f);
     }
 
+    InstrumentationVariable* Binary::getVariable(std::string varName) {
+        EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
+        if (binary->isGlobalVariable(varName)) {
+            return binary->getGlobalVariable(varName);
+        }
+        return NULL;
+    }
+
     bool Binary::isLastFunction(Function* f){
         EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
         return binary->isLastFunction(f);
@@ -251,6 +294,22 @@ namespace EPAX {
     bool Binary::isExecutable(){
         EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
         return binary->isExecutable();
+    }
+
+    bool Binary::isELF(){
+        EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
+        if (getFormat() == BinaryFormat_Elf32) {
+            return true;
+        }
+        if (getFormat() == BinaryFormat_Elf64) {
+            return true;
+        }
+        return false;
+    }
+
+    bool Binary::sanityCheck(){
+        EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
+        return binary->verify();
     }
 
     uint32_t Binary::getFileSize(){
@@ -278,4 +337,22 @@ namespace EPAX {
         }
         return NAME_UNKNOWN;
     }
+
+    // Instrumentation Functions
+    InstrumentationVariable* Binary::createInstrumentationVariable(
+      std::string varName, uint64_t eSize, uint64_t numElements) {
+        return binary->addInstrumentationVariable(varName, eSize, numElements);
+    }
+
+    void Binary::finalizeInstrumentation() {
+        EPAXOut << "Finalizing Instrumentation" << ENDL;
+        // First, make room in the binary for the instrumented code
+        binary->makeRoomForInstrumentation();
+
+        // Next, set up instrumentation variables and points
+        // Variables must come first!
+        binary->setUpInstrumentationVariables();
+        binary->setUpInstrumentationPoints();
+    }
+
 } // namespace EPAX

@@ -44,9 +44,10 @@ namespace EPAX {
 
             virtual BinaryFormat getFormat() = 0;
             uint64_t getStartAddr();
-            void emit(std::string n);
+            void emit();
 
             bool verify();
+            bool verifyFormat();
             bool isARM();
             void describe();
 
@@ -63,6 +64,24 @@ namespace EPAX {
 
             void printSections(std::ostream& stream = std::cout);
             void printFunctions(std::ostream& stream = std::cout);
+            void printProgramEntry(std::ostream& stream = std::cout);
+            void printProgramExit(std::ostream& stream = std::cout);
+
+            // Virtual instrumentation functions
+            // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationPoint(InstrumentationPoint* instPt) 
+              { ShouldNotArrive; }
+            InstrumentationVariable* addInstrumentationVariable(
+              std::string varName, uint64_t eSize, uint64_t num) 
+              { ShouldNotArrive; }
+            void extendTextSegment() { ShouldNotArrive; }
+            InstrumentationVariable* getGlobalVariable(std::string varName) 
+              { ShouldNotArrive; }
+            uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
+            void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationVariables() { ShouldNotArrive; }
 
         }; // class MachOBinary
 
@@ -93,7 +112,7 @@ namespace EPAX {
             virtual ~MachHeader();
 
             virtual uint64_t getStartAddr() = 0;
-            virtual bool verify() = 0;
+            virtual bool verifyFormat() = 0;
             virtual bool isARM() = 0;
             virtual void describe() = 0;
             virtual uint32_t getFileType() = 0;
@@ -106,7 +125,7 @@ namespace EPAX {
             virtual ~MachHeader32() {}
 
             uint64_t getStartAddr();
-            bool verify();
+            bool verifyFormat();
             bool isARM();
             void describe();
             uint32_t getFileType();
@@ -118,7 +137,7 @@ namespace EPAX {
             virtual ~MachHeader64() {}
 
             uint64_t getStartAddr();
-            bool verify();
+            bool verifyFormat();
             bool isARM();
             void describe();
             uint32_t getFileType();

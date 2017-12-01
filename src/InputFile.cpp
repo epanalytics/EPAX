@@ -57,7 +57,8 @@ namespace EPAX {
             handle.seekg(offset);
         }
         handle.read(buffer, size);
-        EPAXAssert(!handle.fail(), "Cannot read byte range [" << std::dec << offset << "," << (offset + size) << ") in " << getName() << ".");
+        EPAXAssert(!handle.fail(), "Cannot read byte range [" << std::dec 
+          << offset << "," << (offset + size) << ") in " << getName() << ".");
         return size;
     }
 

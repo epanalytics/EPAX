@@ -4,3 +4,6 @@ Config.h
 # And files created by configuration
 Makefile
 EPAXDefs.hpp
+
+# And files created by make
+CapstoneClassification.cpp

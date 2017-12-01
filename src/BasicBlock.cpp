@@ -27,6 +27,8 @@
 #include "BasicBlock.hpp"
 #include "Instruction.hpp"
 #include "Function.hpp"
+#include "InstrumentationPoint.hpp"
+#include "Symbol.hpp"
 
 namespace EPAX {
  
@@ -137,13 +139,20 @@ namespace EPAX {
         return instructions.size();
     }
 
-    void BasicBlock::addInstruction(Instruction* i){
+    void BasicBlock::addInstruction(Instruction* i, bool incMem) {
+        EPAXAssert(IS_VALID_PTR(i), "Adding instruction that is not a valid "
+          "pointer.");
         instructions.push_back(i);
-        setMemorySize(getMemorySize() + i->getMemorySize());
+        if (incMem) {
+            setMemorySize(getMemorySize() + i->getMemorySize());
+        }
     }
 
     Instruction* BasicBlock::getInstruction(uint32_t idx){
         if (idx < instructions.size()){
+            EPAXAssert(IS_VALID_PTR(instructions[idx]), "BasicBlock::getInstr"
+              "uction(idx) passed valid index but still returning an invalid "
+              "instruction");
             return instructions[idx];
         }
         return INVALID_PTR;
@@ -164,4 +173,45 @@ namespace EPAX {
         return false;
     }
 
+    InstrumentedBasicBlock::InstrumentedBasicBlock(Function* f, uint64_t a,
+      uint32_t i, BasicBlock* orig)
+        : BasicBlock(f, a, i),
+          original(orig)
+    {
+        // Copy over necessary info from original block
+        // Set MemoryBase (address set in construction)
+        setMemorySize(original->getMemorySize());
+        // Next IndexBase
+        setIndex(original->getIndex());
+
+        // Create Instructions
+        for (uint32_t origInsnIndex = 0; origInsnIndex < 
+          original->countInstructions(); origInsnIndex++) {
+            Instruction* origInsn = original->getInstruction(origInsnIndex);
+            EPAXAssert(IS_VALID_PTR(origInsn), "Could not find insn at index "
+              << origInsnIndex);
+            Instruction* newInsn = origInsn->createInstrumentedInstruction(f);
+            EPAXAssert(IS_VALID_PTR(newInsn), "Creating Instrumented "
+              "instruction at index " << origInsnIndex << " failed.");
+            // Set the Insn BB:
+            newInsn->setBasicBlock(this);
+            // Already set the memory size at the beginning of the function
+            // No need to do it here
+            addInstruction(newInsn, false);
+        }
+        // Set if unreachable
+        if (!(original->isReachable())) {
+            setUnreachable();
+        }
+        // Must set sources and targets after all blocks 
+        // are created. Loop too?
+    }
+
+    InstrumentedBasicBlock::~InstrumentedBasicBlock(){
+        // We assume that original pointers will be deleted when the original
+        // binary is deleted...maybe this is a poor assumption.
+        //if (IS_VALID_PTR(original)) {
+        //    delete original;
+        //}
+    }
 } // namespace EPAX

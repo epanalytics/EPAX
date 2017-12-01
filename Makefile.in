@@ -4,6 +4,7 @@ all: lib bin interface examples local-install
 
 lib: interface
 	$(MAKE) -C src/ lib
+	cp src/libepax.so lib
 
 bin: lib
 	$(MAKE) -C src/ bin
@@ -25,3 +26,5 @@ depend: interface
 
 clean:
 	$(MAKE) -C src/ clean
+	$(MAKE) -C examples/ clean
+	rm lib/libepax.so

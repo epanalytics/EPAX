@@ -43,6 +43,7 @@ namespace EPAX {
 
     class BaseBinary;
     class Function;
+    class InstrumentationVariable;
     class LineInformation;
 
     /**
@@ -61,10 +62,10 @@ namespace EPAX {
         /**
          * Emits an Binary instance to disk.
          *
-         * @param n  The name of the file to write.
+         * @param none
          * @return none
          */
-        void emit(std::string n);
+        void emit();
 
     public:
 
@@ -87,6 +88,14 @@ namespace EPAX {
          * Destroys an Binary instance. Should not be called directly.
          */
         virtual ~Binary();
+
+        /*
+         * Creates the instrumented binary from the original binary
+         *
+         * @param filename The name to give the new binary
+         *
+         */
+        void createInstrumentedBinary(std::string fname);
 
         void runBasic(int argc, char* argv[]);
 
@@ -138,6 +147,8 @@ namespace EPAX {
          */
         Function* getNextFunction(Function* f);
 
+        InstrumentationVariable* getVariable(std::string varName);
+
         /**
          * Tells whether this is the last function in the binary
          *
@@ -150,15 +161,42 @@ namespace EPAX {
         Function* findFunctionAt(uint64_t addr);
 
         bool isExecutable();
+        bool isELF();
+        bool sanityCheck();
 
         void printStaticFile(std::string& fname);
         void printStaticFile(const char* fname);
+        void printFunctions(std::ostream& stream);
+        void printSections(std::ostream& stream);
+        void printBinaryToFile();
+        void printProgramEntry(std::ostream& stream);
+        void printProgramExit(std::ostream& stream);
 
         uint32_t getFileSize();
 
         bool hasDebugLineInfo();
         uint32_t getDebugLineNumber(uint64_t addr);
         std::string getDebugLineFile(uint64_t addr);
+
+        /*
+         *
+         * Instrumentation Functions
+         *
+         */
+  
+        InstrumentationVariable* createInstrumentationVariable(
+          std::string varName, uint64_t eSize, uint64_t numElements);
+
+        /**
+         * Once all instrumentation commands have been given,
+         * actually instrument the binary
+         *
+         * @param none
+         *
+         * @return none (could maybe return if successful)
+         */
+        void finalizeInstrumentation();
+
     }; // class Binary
 
 } // namespace EPAX

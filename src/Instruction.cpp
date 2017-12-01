@@ -25,6 +25,8 @@
 #include "EPAXCommonInternal.hpp"
 #include "Instruction.hpp"
 
+#include <keystone/keystone.h>
+
 namespace EPAX {
     const char* PredConditionNames[PredCondition_total] = {
         "EQ",
@@ -45,16 +47,63 @@ namespace EPAX {
         "INVALID"
     };
 
+    // Take the given insn(s) and turn them into a series of bytes. Returns
+    // the number of bytes. Needs a starting address
+    // NOTE: Please see docs/keystoneAssemblerNotes for a guide on creating
+    //       assembly strings
+    // NOTE: Unconditional jumps need to be an offset, not an address in 
+    //       the instruction string
+    uint32_t Instruction::assembleFromString(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr){
+
+        // Using keystone
+        ks_engine *ks;
+        ks_err err;
+        size_t count;
+        unsigned char* encoding;
+        size_t size;
+        ks_arch arch = KS_ARCH_ARM64;
+        int mode = KS_MODE_LITTLE_ENDIAN;
+
+        err = ks_open(arch, mode, &ks);
+        EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
+        EPAXAssert(!ks_asm(ks, insnString.c_str(), startAddr, &encoding, &size, &count),
+          "Failed to assemble " << insnString);
+        for (uint32_t i = 0; i < size; i++) {
+            bytes.push_back(encoding[i]);
+        }
+        ks_free(encoding);
+        ks_close(ks);
+        
+        return bytes.size();
+    }
+
+    // Some instructions must be created with an offset instead of the end 
+    // address. Will implement this when we need it
+    //uint32_t Instruction::assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr){
+    //    ShouldNotArrive;
+    //}
+
     const char* const Instruction::getConditionName(){
         return PredConditionNames[getCondition()];
+    }
+
+    bool Instruction::isALUOp(){
+        return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
+          || isMinMaxOp() || isMultiplyOp() || isOtherALUOp() || 
+          isPermutationOp() || isReductionOp() || isSqrtOp()); 
     }
 
     bool Instruction::isBranch(){
         return (isConditionalBranch() || isUnconditionalBranch()); 
     }
 
+    bool Instruction::isHelperOp(){
+        return (isAddrGenHelperOp() || isBitLogicHelperOp() ||
+          isConversionHelperOp() || isMoveHelperOp() || isOtherHelperOp()); 
+    }
+
     bool Instruction::isMemop(){
-        return (isLoad() || isStore());
+        return (isLoad() || isStore() || isPrefetch());
     }
 
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){

@@ -54,7 +54,8 @@ namespace EPAX {
     }
 
     BasicBlock* Loop::head(){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         if (!members->has(headidx)){
             EPAXOut << "bad head" << ENDL;
@@ -65,7 +66,8 @@ namespace EPAX {
     }
 
     BasicBlock* Loop::tail(){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         if (!members->has(tailidx)){
             EPAXOut << "bad tail" << ENDL;
@@ -84,7 +86,8 @@ namespace EPAX {
     }
 
     uint32_t Loop::countInstructions(){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         uint32_t icnt = 0;
         for (uint32_t i = 0; i < members->size(); i++){
@@ -106,7 +109,8 @@ namespace EPAX {
     }
 
     uint32_t Loop::getSize(){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         uint32_t lpsize = 0;
         for (uint32_t i = 0; i < members->size(); i++){
@@ -118,7 +122,8 @@ namespace EPAX {
     }
 
     BasicBlock* Loop::findBasicBlock(uint64_t addr){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         BasicBlock* bb = cfg->findBasicBlock(addr);
         if (!IS_VALID_PTR(bb)){
@@ -137,7 +142,8 @@ namespace EPAX {
     }
 
     BasicBlock* Loop::getBasicBlock(uint32_t idx){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         if (!members->has(idx)){
             return INVALID_PTR;
@@ -147,7 +153,8 @@ namespace EPAX {
     }
     
     BasicBlock* Loop::getNextBasicBlock(uint32_t idx){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         if (!members->has(idx)){
             return INVALID_PTR;
@@ -163,7 +170,8 @@ namespace EPAX {
     }
 
     bool Loop::isLastBasicBlock(uint32_t idx){
-        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid CFG");
+        EPAXAssert(IS_VALID_PTR(cfg), "Loop should be connected to a valid "
+          "CFG");
 
         if (!members->has(idx)){
             return false;
@@ -179,11 +187,21 @@ namespace EPAX {
         return true;
     }
 
+    dyn_bitset* Loop::createCopyOfMembers() {
+        dyn_bitset* newMembers = new dyn_bitset(members->size());
+        // Assignment operator is over-written to make a hard copy
+        *newMembers = *members;
+        return newMembers;
+    }
+
     bool Loop::isChildOf(Loop* lp){
         if (this->getControlFlow()->getFunction()->getIndex() != lp->getControlFlow()->getFunction()->getIndex()){
             return false;
         }
-        EPAXAssert(lp->getControlFlow()->countBasicBlocks() == this->getControlFlow()->countBasicBlocks(), "block counts for these loops should be identical: " << lp->countBasicBlocks() << TAB << this->countBasicBlocks());
+        EPAXAssert(lp->getControlFlow()->countBasicBlocks() == 
+          this->getControlFlow()->countBasicBlocks(), "block counts for these "
+          "loops should be identical: " << lp->countBasicBlocks() << TAB 
+          << this->countBasicBlocks());
 
         for (uint32_t i = 0; i < members->size(); i++){
             if (members->has(i) && !lp->hasBasicBlock(i)){
@@ -200,6 +218,22 @@ namespace EPAX {
 
     uint32_t Loop::getDepth(){
         return depth;
+    }
+
+
+    InstrumentedLoop::InstrumentedLoop(ControlFlow* c, uint32_t h, uint32_t t, 
+      uint32_t d, dyn_bitset* m, uint32_t i, Loop* orig)
+        : Loop(c, h, t, d, m, i),
+          original(orig)
+    {
+    }
+
+    InstrumentedLoop::~InstrumentedLoop(){
+        // We assume that original pointers will be deleted when the original
+        // binary is deleted...maybe this is a poor assumption.
+        //if (IS_VALID_PTR(original)){
+        //    delete original;
+        //}
     }
 
 } // namespace EPAX

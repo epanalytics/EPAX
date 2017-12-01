@@ -76,7 +76,8 @@ namespace EPAX {
     }
 
     void Instruction::freedisasm(std::vector<void*>& handlers){
-        EPAXAssert(handlers.size() == 0, "Incorrect number of handlers for this disassembler");
+        EPAXAssert(handlers.size() == 0, "Incorrect number of handlers for "
+          "this disassembler");
     }
 
 #define DARM_REGLIST_HASREG(__list, __reg) ((__list >> __reg) != 0)
@@ -193,13 +194,21 @@ namespace EPAX {
             EPAXErr << "Unexpected mode given to Instruction constructor";
         }
 
-        EPAXAssert(2 == info->size || 4 == info->size, "Unexpected instruction size: " << DEC(info->size));
+        EPAXAssert(2 == info->size || 4 == info->size, "Unexpected instruction "
+          "size: " << DEC(info->size));
         setMemorySize(info->size);
     }
 
     DarmInstruction::~DarmInstruction(){
         if (info) free(info);
+        if (original) {
+            delete original;
+        }
         Instruction::~Instruction();
+    }
+
+    void DarmInstruction::replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) {
+        ShouldNotArrive;
     }
 
     std::string DarmInstruction::stringRep(){
@@ -227,7 +236,8 @@ namespace EPAX {
 
         std::vector<uint64_t> targets;
         getControlTargets(targets);
-        EPAXAssert(targets.size() > 0, "Every instruction should have at least one control flow target");
+        EPAXAssert(targets.size() > 0, "Every instruction should have at least "
+          "one control flow target");
 
         uint64_t ft = hasFallthrough()? fallthroughTarget() : INVALID_ADDRESS;
 
@@ -268,6 +278,9 @@ namespace EPAX {
         */
     }
 
+    bool DarmInstruction::generatesPCRelativeOffset() {
+        ShouldNotArrive;
+    }
     bool DarmInstruction::isConditionalBranch(){
         if (touchesPC() && (!DARM_PREDICATE_UNCOND(info->cond) || I_CBZ == info->instr || I_CBNZ == info->instr)){
             return true;
@@ -328,7 +341,8 @@ namespace EPAX {
             baddr += 8;
         }
         else {
-            EPAXAssert(false, "Unexpected info->mode found: " << DEC(info->mode));
+            EPAXAssert(false, "Unexpected info->mode found: " 
+              << DEC(info->mode));
         }
         return (0xffffffff & (baddr + info->imm));
     }
@@ -347,7 +361,8 @@ namespace EPAX {
     }
 
     uint64_t DarmInstruction::fallthroughTarget(){
-        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o fallthrough");
+        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
+          "fallthrough");
         return getMemoryAddress() + getMemorySize();
     }
 
@@ -358,11 +373,12 @@ namespace EPAX {
         if (isBranch()){
             tgts.push_back(getBranchTarget());
         }
-        EPAXAssert(tgts.size() > 0, "This instruction appears to have no control targets");
+        EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
+          "control targets");
         return tgts.size();
     }
 
-    bool DarmInstruction::isFpop(){
+    bool DarmInstruction::isFpOp(){
         switch(info->dtype) {
             case D_F64:
             case D_F32:
@@ -419,7 +435,11 @@ namespace EPAX {
                 return false;
         }
     }
-
+  
+    bool DarmInstruction::isNop() {
+        ShouldNotArrive;
+    }
+    
     uint32_t DarmInstruction::getSourceRegisterSizeInBits(){
         darm_reg_t rn = info->Rn;
 
@@ -467,6 +487,22 @@ namespace EPAX {
             // no default to encourage compiler warnings on missing values
         }
         ShouldNotArrive;
+    }
+
+    bool DarmInstruction::isADRPInsn() {
+        ShouldNotArrive;
+    }
+
+    uint32_t DarmInstruction::getBytes(std::vector<uint8_t>& bytes) {
+      ShouldNotArrive;
+    }
+
+    uint64_t DarmInstruction::getNumBytes() {
+      ShouldNotArrive;
+    }
+
+    Instruction* DarmInstruction::createInstrumentedInstruction(Function* newFunction) {
+      ShouldNotArrive;
     }
 
 } // namespace EPAX

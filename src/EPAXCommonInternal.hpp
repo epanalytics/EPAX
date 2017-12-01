@@ -47,12 +47,14 @@
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <iostream>
 #include <iomanip>
 #include <fstream>
 #include <string>
+#include <sstream>
 #include <vector>
 #include <map>
 #include <bitset>
@@ -113,15 +115,18 @@ static int _arrayBacktraceIterator;
 
 typedef enum {
     EPAXExportClass_undefined = 0,
-    EPAXExportClass_BIN,
-    EPAXExportClass_SECT,
-    EPAXExportClass_FUNC,
-    EPAXExportClass_CFG,
-    EPAXExportClass_LOOP,
     EPAXExportClass_BBL,
-    EPAXExportClass_INSN,
-    EPAXExportClass_SYM,
+    EPAXExportClass_BIN,
+    EPAXExportClass_CFG,
     EPAXExportClass_FLOW,
+    EPAXExportClass_FUNC,
+    EPAXExportClass_INSN,
+    EPAXExportClass_INSTPT,
+    EPAXExportClass_LOOP,
+    EPAXExportClass_REL,
+    EPAXExportClass_SECT,
+    EPAXExportClass_SYM,
+    EPAXExportClass_VAR,
     EPAXExportClass_total
 } EPAXExportClass;
 
@@ -146,5 +151,49 @@ typedef char rawbyte_t;
 
 #define INVALID_ADDRESS (0x0)
 #define ADDRESS_IS_THUMB(__a) ((__a & 0x1) == 1)
+
+typedef enum {
+    InsnPosition_before = 0,  // Execute insn before instrumentation
+    InsnPosition_after,   // Execute insn after instrumentation
+    InsnPosition_INVLD, // Invalid position
+    InsnPosition_total    // # possible positions
+} InsnPosition; // Where to position instrumented insn
+
+typedef enum {
+    EPAXRegister_x0 = 0,
+    EPAXRegister_x1,
+    EPAXRegister_x2,
+    EPAXRegister_x3,
+    EPAXRegister_x4,
+    EPAXRegister_x5,
+    EPAXRegister_x6,
+    EPAXRegister_x7,
+    EPAXRegister_x8,
+    EPAXRegister_x9,
+    EPAXRegister_x10,
+    EPAXRegister_x11,
+    EPAXRegister_x12,
+    EPAXRegister_x13,
+    EPAXRegister_x14,
+    EPAXRegister_x15,
+    EPAXRegister_x16,
+    EPAXRegister_x17,
+    EPAXRegister_x18,
+    EPAXRegister_x19,
+    EPAXRegister_x20,
+    EPAXRegister_x21,
+    EPAXRegister_x22,
+    EPAXRegister_x23,
+    EPAXRegister_x24,
+    EPAXRegister_x25,
+    EPAXRegister_x26,
+    EPAXRegister_x27,
+    EPAXRegister_x28,
+    EPAXRegister_x29,
+    EPAXRegister_x30,
+    EPAXRegister_sp,
+    EPAXRegister_INVALID,
+    EPAXRegister_total
+} EPAXRegister;
 
 #endif // __EPAX_EPAXCommonInternal_hpp__

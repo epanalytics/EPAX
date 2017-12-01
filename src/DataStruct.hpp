@@ -84,7 +84,8 @@ namespace EPAX {
         }
 
         const dyn_bitset& operator&=(const dyn_bitset& a){
-            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of different size");
+            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of "
+              "different size");
             for (uint32_t i = 0; i < __internal_size; i++){
                 _elements[i] &= a._elements[i];
             }
@@ -92,7 +93,8 @@ namespace EPAX {
         }
 
         const dyn_bitset& operator|=(const dyn_bitset& a){
-            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of different size");
+            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of "
+              "different size");
             for (uint32_t i = 0; i < __internal_size; i++){
                 _elements[i] |= a._elements[i];
             }
@@ -100,7 +102,8 @@ namespace EPAX {
         }
 
         const dyn_bitset& operator=(const dyn_bitset& a){
-            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of different size");
+            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of "
+              "different size");
             for (uint32_t i = 0; i < __internal_size; i++){
                 _elements[i] = a._elements[i];
             }
@@ -108,7 +111,8 @@ namespace EPAX {
         }
 
         bool operator==(const dyn_bitset& a){
-            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of different size");
+            EPAXAssert(_size == a._size, "Cannot compare dyn_bitsets of "
+              "different size");
             for (uint32_t i = 0; i < __internal_size; i++){
                 if (_elements[i] != a._elements[i]){
                     return false;

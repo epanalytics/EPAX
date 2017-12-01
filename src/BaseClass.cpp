@@ -26,6 +26,7 @@
 
 #include "BaseClass.hpp"
 #include "InputFile.hpp"
+#include "OutputFile.hpp"
 #include "Function.hpp"
 #include "Symbol.hpp"
 #include "Section.hpp"
@@ -43,9 +44,26 @@ namespace EPAX {
         return NAME_UNKNOWN;
     }
 
+    bool SymbolBase::isName(std::string n) {
+        if (n.compare(getName()) == 0) {
+            return true;
+        }
+        return false;
+    }
+
     InputFile* FileBase::getInputFile(){
         return binary->getInputFile();
     }
+
+    OutputFile* FileBase::getOutputFile(){
+        OutputFile* test = binary->getOutputFile();
+        return binary->getOutputFile();
+    }
+#if HAVE_CAPSTONE
+    csh FileBase::getCapstoneHandle() { 
+        return binary->getCapstoneHandle();
+    }
+#endif
 
     bool FileBase::is32Bit(){
         return binary->is32Bit();
@@ -55,11 +73,23 @@ namespace EPAX {
         return (a >= addr && a < addr + size);
     }
 
+    bool NameBase::isName(std::string n) {
+        if (n.compare(name) == 0) {
+            return true;
+        }
+        return false;
+    }
+
     BaseBinary::BaseBinary(std::string n)
         : NameBase(n),
           inputfile(INVALID_PTR),
+          outputfile(INVALID_PTR),
+#if HAVE_CAPSTONE
+          capstoneHandle(0),
+#endif
           foundfunctions(false), functions(INVALID_PTR),
-          foundsymbols(false), symtabs(INVALID_PTR), strtabs(INVALID_PTR)
+          foundsymbols(false), reltabs(INVALID_PTR), 
+          symtabs(INVALID_PTR), strtabs(INVALID_PTR)
     {
         inputfile = new InputFile(getName());
     }
@@ -69,12 +99,24 @@ namespace EPAX {
             delete inputfile;
         }
 
+        if (IS_VALID_PTR(outputfile)){
+            delete outputfile;
+        }
+
         if (IS_VALID_PTR(functions)){
             while (functions->size()){
                 delete functions->back();
                 functions->pop_back();
             }
             delete functions;
+        }
+
+        if (IS_VALID_PTR(reltabs)){
+            while (reltabs->size()){
+                delete reltabs->back();
+                reltabs->pop_back();
+            }
+            delete reltabs;
         }
 
         if (IS_VALID_PTR(symtabs)){
@@ -93,10 +135,30 @@ namespace EPAX {
             delete strtabs;
         }
 
+        closeCapstoneHandle();
     }
 
+#if HAVE_CAPSTONE
+    void BaseBinary::openCapstoneHandle() {
+        EPAXAssert(this->is64Bit(), "Have not implemented Capstone for 32-bit");
+        cs_mode csmode = CS_MODE_ARM;
+        cs_arch csarch = CS_ARCH_ARM64;
+        if (cs_open(csarch, csmode, &capstoneHandle) != CS_ERR_OK) {
+            EPAXDie("Cannot open capstone handle");
+        }
+        cs_option(capstoneHandle, CS_OPT_DETAIL, CS_OPT_ON);
+    }
+
+    void BaseBinary::closeCapstoneHandle() {
+        if (capstoneHandle != 0) {
+            cs_close(&capstoneHandle);
+        }
+    }
+#endif
+
     const char* BaseBinary::getFormatName(BinaryFormat f){
-        EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, "Invalid BinaryFormat (" << DEC(f) << ").");
+        EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, 
+          "Invalid BinaryFormat (" << DEC(f) << ").");
         return BinaryFormatName[f];
     }
 
@@ -128,9 +190,13 @@ namespace EPAX {
     }
 
     Function* BaseBinary::getNextFunction(Function* f){
-        EPAXAssert(foundfunctions, "Call getFirstFunction() before calling this");
-        EPAXAssert(f->getBinary()->getID() == getID(), "The Function passed in is not from this binary");
-
+        EPAXAssert(foundfunctions, "Call getFirstFunction() before calling "
+          "this");
+        EPAXAssert(f->getBinary()->getID() == getID(), "The Function passed in"
+          " is not from this binary");
+        if (isLastFunction(f)) {
+            return INVALID_PTR;
+        }
         return functions->at(f->getIndex() + 1);
     }
 
@@ -138,7 +204,8 @@ namespace EPAX {
     bool BaseBinary::isLastFunction(Function* f){
         EPAXAssert(foundfunctions, "Call firstfunction() before calling this");
         EPAXAssert(IS_VALID_PTR(f), "Null pointer found");
-        EPAXAssert(f->getBinary()->getID() == getID(), "The Function passed in is not from this binary");
+        EPAXAssert(f->getBinary()->getID() == getID(), "The Function passed in"
+          " is not from this binary");
 
         if (functions->size() == f->getIndex() + 1){
             return true;
@@ -146,8 +213,40 @@ namespace EPAX {
         return false;
     }
 
+    void BaseBinary::setOutputFile(std::string n) {
+        outputfile = new OutputFile(n);
+    }
+
     uint64_t BaseBinary::getFileSize(){
         return inputfile->getFileSize();
+    }
+
+    SymbolTable* BaseBinary::getSymbolTable(uint32_t i) {
+        EPAXAssert(i < symtabs->size(), "Index (" << i << ") for symbol table "
+          "is out of range (" << symtabs->size() << ")");
+        return symtabs->at(i);
+    }
+
+    // Returns a symbol table INDEX (in symtabs) if the table
+    // has a pointer to the given symbol at the index of the 
+    // given symbol
+    uint32_t BaseBinary::getSymTabIndexWithSymbol(Symbol* sym){
+        EPAXAssert(foundsymbols, "Call findSymbols() before calling this");
+        uint32_t currentTableIndex = 0;
+        for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin();
+          it != symtabs->end(); it++) {
+            SymbolTable* symTable = (SymbolTable*)(*it);
+            if (sym->getIndex() < symTable->countSymbols())
+            {
+                Symbol* symAtIndex = symTable->getSymbol(sym->getIndex());
+                if(symAtIndex == sym) {
+                    return currentTableIndex;
+                }
+            }
+            currentTableIndex++;
+        }
+        EPAXDie("The given symbol was not found in getSymTabIndex");
+        return 0;
     }
 
     Function* BaseBinary::findFunctionAt(uint64_t addr){

@@ -5,9 +5,9 @@ FMTDIR       = ../formats
 
 # compile settings
 CXX          = @CXX@
-INCLUDE      = @DISASM_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DHAVE_@DISASM_SOURCE@
+INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
 CXXFLAGS     = @CXXFLAGS@ $(INCLUDE)
-LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic
+LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@
 
 ## TODO: detect these with autoconf
 PICFLAGS     = -fPIC
@@ -21,10 +21,12 @@ BINTGT       = epax
 LIBTGT       = lib$(BINTGT).so
 LDLOCAL      = -L. -l$(BINTGT)
 
-FILS         = BaseClass BasicBlock Binary ControlFlow Instruction DarmInstruction CapstoneInstruction InputFile ElfBinary Function Interface MachOBinary LineInformation Loop Section Symbol
+FILS         = BaseClass BasicBlock Binary ControlFlow InstrumentationPoint InstrumentationCommand Instruction DarmInstruction CapstoneInstruction InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Loop Section Symbol
 SRCS         = $(foreach var,$(FILS),$(var).cpp)
 HDRS         = $(foreach var,$(FILS),$(var).hpp)
 OBJS         = $(foreach var,$(FILS),$(var).o)
+
+CLASSIFIER   = $(FMTDIR)/ARMv8_Instruction_Classification.csv
 
 .PHONY: all lib bin local-install clean depend interface
 
@@ -33,22 +35,28 @@ all: lib bin local-install
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
+CapstoneClassification.o: CapstoneClassification.cpp
+	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
+
+CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
+	python ./c_classification.py $< $@
+
 lib: $(LIBTGT)
 
 bin: $(BINTGT)
 
-$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS)
+$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
-$(LIBTGT): interface $(OBJS)
-	$(CXX) -o $@ $(OBJS) $(SHARED) $(LDFLAGS)
+$(LIBTGT): interface $(OBJS) CapstoneClassification.o
+	$(CXX) -o $@ $(OBJS) CapstoneClassification.o $(SHARED) $(LDFLAGS)
 
 local-install: $(BINTGT) $(LIBTGT)
 	$(CP) $(LIBTGT) $(LIBDIR)
 	$(CP) $(BINTGT) $(BINDIR)
 
 depend: interface
-	g++ -E -MM $(INCLUDE) $(SRCS) > .EPAX_DEPENDS
+	g++ -E -MM $(INCLUDE) $(SRCS) CapstoneClassification.cpp > .EPAX_DEPENDS
 
 interface: $(INCDIR)/Interface.h
 $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
