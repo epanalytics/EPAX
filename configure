@@ -4754,15 +4754,15 @@ fi
 # Check whether --with-capstone was given.
 if test "${with_capstone+set}" = set; then :
   withval=$with_capstone; capstone=$withval
-             as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone.h" | $as_tr_sh`
-ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone.h" "$as_ac_Header" "$ac_includes_default"
+             as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/capstone.h" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/capstone.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
   DISASM_INCLUDE=-I$capstone/include
                                                         DISASM_LIBDIR=$capstone
                                                         DISASM_LINK="-L$capstone -lcapstone"
                                                         DISASM_SOURCE=CAPSTONE
 else
-  as_fn_error $? "$capstone/include/capstone.h not found" "$LINENO" 5
+  as_fn_error $? "$capstone/include/capstone/capstone.h not found" "$LINENO" 5
 fi
 
 
@@ -4771,21 +4771,21 @@ fi
 
 found_disasm=""
 if test "$capstone" != ""; then
-    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/arm.h" | $as_tr_sh`
-ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/arm.h" "$as_ac_Header" "$ac_includes_default"
+    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/arm.h" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/arm.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
 
 else
-  as_fn_error $? "$capstone/include/arm.h not found" "$LINENO" 5
+  as_fn_error $? "$capstone/include/capstone/arm.h not found" "$LINENO" 5
 fi
 
 
-    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/arm64.h" | $as_tr_sh`
-ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/arm64.h" "$as_ac_Header" "$ac_includes_default"
+    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/arm64.h" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/arm64.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
 
 else
-  as_fn_error $? "$capstone/include/arm64.h not found" "$LINENO" 5
+  as_fn_error $? "$capstone/include/capstone/arm64.h not found" "$LINENO" 5
 fi
 
 
