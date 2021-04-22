@@ -27,12 +27,25 @@
 #define __EPAX_BaseClass_hpp__
 
 #include "Binary.hpp"
+//#include "Instruction.hpp"
+//#include "InstrumentationPoint.hpp"
+
+#if HAVE_CAPSTONE
+extern "C" {
+#include "capstone.h"
+};
+#endif
 
 namespace EPAX {
 
     class BaseBinary;
     class Function;
     class InputFile;
+    class InstrumentationPoint;
+    class InstrumentationVariable;
+//    class Instruction;
+    class OutputFile;
+    class RelocationTable;
     class Section;
     class StringTable;
     class Symbol;
@@ -52,9 +65,14 @@ namespace EPAX {
 
         BaseBinary* getBinary() { return binary; }
         InputFile* getInputFile();
+        OutputFile* getOutputFile();
+#if HAVE_CAPSTONE
+        csh getCapstoneHandle();
+#endif
         bool is32Bit();
-        uint64_t  getFileOffset() { return offset; }
+        uint64_t getFileOffset() { return offset; }
         uint64_t getFileSize() { return size; }
+        void setFileOffset(uint64_t o) { offset = o; }
         void setFileSize(uint64_t s) { size = s; }
     }; // class FileBase
     
@@ -72,6 +90,7 @@ namespace EPAX {
 
         uint64_t getMemoryAddress() { return addr; }
         uint64_t getMemorySize() { return size; }
+        void setMemoryAddress(uint64_t a) { addr = a; }
         void setMemorySize(uint64_t s) { size = s; }
 
         bool inRange(uint64_t a);
@@ -89,6 +108,7 @@ namespace EPAX {
         void setSymbol(Symbol* s) { sym = s; }
 
         std::string getName();
+        bool isName(std::string n);
     }; // class SymbolBase
 
     class IndexBase {
@@ -114,6 +134,7 @@ namespace EPAX {
         virtual ~NameBase() {}
 
         std::string getName() { return name; }
+        bool isName(std::string n);
         void setName(std::string n) { name.clear(); name.append(n); }
     }; // class NameBase
 
@@ -138,6 +159,19 @@ namespace EPAX {
         InputFile* inputfile;
 
         /**
+         * The instrumented file
+         */
+        OutputFile* outputfile;
+
+#if HAVE_CAPSTONE
+        /**
+         * If Capstone exists we need to create a Capstone handle 
+         * to disassemble instructions for this binary
+         */
+        csh capstoneHandle;
+#endif
+
+        /**
          * Finds and internally stores all functions in the image
          *
          * @return none
@@ -155,6 +189,7 @@ namespace EPAX {
         virtual void findSymbols() = 0;
         void lazySymbols();
         bool foundsymbols;
+        std::vector<RelocationTable*>* reltabs; // relocation tables
         std::vector<SymbolTable*>* symtabs;
         std::vector<StringTable*>* strtabs;
 
@@ -162,11 +197,17 @@ namespace EPAX {
         BaseBinary(std::string n);
         virtual ~BaseBinary();
 
+#if HAVE_CAPSTONE
+        void openCapstoneHandle();
+        void closeCapstoneHandle();
+#endif
+
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;
-        virtual void emit(std::string n) = 0;
+        virtual void emit() = 0;
         virtual bool verify() = 0;
+        virtual bool verifyFormat() = 0;
         virtual bool isARM() = 0;
         virtual void describe() = 0;
 
@@ -184,20 +225,43 @@ namespace EPAX {
         Function* findFunctionAt(uint64_t addr);
 
         InputFile* getInputFile() { return inputfile; }
+        OutputFile* getOutputFile() { return outputfile; }
+#if HAVE_CAPSTONE
+        csh getCapstoneHandle() { return capstoneHandle; }
+#endif
+        void setOutputFile(std::string n);
         
         virtual uint64_t getFileSize();
 
         virtual uint32_t getID() { return 0; } // TODO: should be some kind of unique id
+        SymbolTable* getSymbolTable(uint32_t i);
+        uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
 
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;
+        virtual void printProgramEntry(std::ostream& stream = std::cout) = 0;
+        virtual void printProgramExit(std::ostream& stream = std::cout) = 0;
+
+        // Virtual instrumentation functions
+        // Should only be executed by InstrumentedXBinary objects
+        virtual void addInstrumentationPoint(InstrumentationPoint* instPt) = 0;
+        virtual InstrumentationVariable* addInstrumentationVariable(
+          std::string varName, uint64_t eSize, uint64_t num) = 0;
+        virtual void extendTextSegment() = 0;
+        virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
+          = 0;
+        virtual uint64_t getInstrumentedDataStartAddress() = 0;
+        virtual bool isGlobalVariable(std::string varName) = 0;
+        virtual void makeRoomForInstrumentation() = 0;
+        virtual void setUpInstrumentationPoints() = 0;
+        virtual void setUpInstrumentationVariables() = 0;
 
     }; // class BaseBinary
 
     extern bool compareMemory(MemoryBase* m1, MemoryBase* m2);
 
-} // namespace EPAX
 
+} // namespace EPAX
 #endif // __EPAX_BaseClass_hpp__
 

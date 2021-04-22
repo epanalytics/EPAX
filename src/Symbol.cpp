@@ -63,4 +63,24 @@ namespace EPAX {
     {
     }
 
+    Relocation::Relocation(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
+        : MemoryBase(),
+          FileBase(b, o, s),
+          IndexBase(i),
+          EPAXExport(EPAXExportClass_REL)
+    {
+    }
+
+    RelocationTable::RelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+        : Section(b, o, fs, ma, ms, i, n),
+          relocations(INVALID_PTR)
+    {
+    }
+
+    Relocation* RelocationTable::getRelocation(uint32_t i){
+        EPAXAssert(i < countRelocations(), "Relocation table index out of "
+          "range");
+        return relocations->at(i);
+    }
+
 } // namespace EPAX

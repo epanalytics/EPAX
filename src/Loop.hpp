@@ -66,12 +66,25 @@ namespace EPAX {
         Instruction* getInstruction(uint32_t idx);
         bool isLastInstruction(uint32_t idx);
 
+        dyn_bitset* createCopyOfMembers();
+
         void setDepth(uint32_t d);
         uint32_t getDepth();
 
         bool isChildOf(Loop* lp);
 
     }; // class Loop
+
+    class InstrumentedLoop : public Loop {
+    protected:
+        Loop* original;
+
+    public:
+        InstrumentedLoop(ControlFlow* c, uint32_t h, uint32_t t, uint32_t d, 
+          dyn_bitset* m, uint32_t i, Loop* orig);
+        virtual ~InstrumentedLoop();
+
+    }; // class InstrumentedLoop
 
 } // namespace EPAX
 

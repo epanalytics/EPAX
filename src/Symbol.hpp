@@ -32,12 +32,16 @@
 
 namespace EPAX {
 
+    // TODO: MemoryBase unused here?
     class Symbol : public MemoryBase, public FileBase, public IndexBase, public NameBase, public EPAXExport {
     public:
         Symbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
         virtual ~Symbol() {}
 
+        virtual void emit() = 0;
+
         virtual bool isFunction() = 0;
+        virtual bool isSection() = 0;
         virtual bool isThumbFunction() = 0;
     }; // class Symbol
 
@@ -65,6 +69,30 @@ namespace EPAX {
         virtual char* getStringAt(uint32_t i) = 0;
 
         bool isString() { return true; }
+    }; // class StringTable
+
+    class Relocation : public MemoryBase, public FileBase, public IndexBase, 
+      public EPAXExport {
+    public:
+        Relocation(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
+        virtual ~Relocation() {}
+
+        virtual void emit() = 0;
+    }; // class Relocation
+
+    class RelocationTable : public Section {
+    protected:
+        std::vector<Relocation*>* relocations;
+    public:
+        RelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i,std::string n);
+        virtual ~RelocationTable() {}
+
+        uint32_t countRelocations() { return relocations->size(); }
+        Relocation* getRelocation(uint32_t i);
+
+        virtual void print(std::ostream& stream = std::cout) = 0;
+
+        bool isRelocation() { return true; }
     }; // class StringTable
 
 } // namespace EPAX

@@ -37,14 +37,17 @@ namespace EPAX {
         Section(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
         virtual ~Section() {}
 
+
+        virtual void emit() = 0;
         virtual void print(std::ostream& stream = std::cout);
 
-        virtual bool isText() { return false; }
-        virtual bool isData() { return false; }
         virtual bool isBSS() { return false; }
+        virtual bool isData() { return false; }
         virtual bool isDebug() { return false; }
+        virtual bool isRelocation() { return false; }
         virtual bool isString() { return false; }
         virtual bool isSymbol() { return false; }
+        virtual bool isText() { return false; }
 
     }; // class Section
 

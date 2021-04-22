@@ -67,6 +67,12 @@ namespace EPAX {
                 if (!(iss >> lfile >> lineno >> addrlow >> addrhigh)) { break; }
 
                 LineData* ld = new LineData(lfile, lineno, addrlow, addrhigh);
+                // Check that we aren't overwriting something?
+                // TODO: We are overwriting Line Data here. Not sure which
+                // is the right one.
+                if (IS_VALID_PTR(linedata[addrlow])) {
+                    delete linedata[addrlow];
+                }
                 linedata[addrlow] = ld;
             }
         }
@@ -76,6 +82,16 @@ namespace EPAX {
         delete[] cmd;
         delete[] tmplt;
 #endif // HAVE_LINEINFO
+    }
+
+    LineInformation::~LineInformation(){
+        for (std::map<uint64_t, LineData*>::const_iterator it = 
+          linedata.begin(); it != linedata.end(); it++) {
+            LineData *ld = it->second;
+            if (IS_VALID_PTR(ld)) {
+                delete ld;
+            }
+        }
     }
 
     LineData* LineInformation::findLineData(uint64_t addr){

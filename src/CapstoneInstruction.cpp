@@ -35,30 +35,10 @@ extern "C" {
 namespace EPAX {
 
     void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8){
-        csh handle;
+        csh handle = func->getCapstoneHandle();
         size_t count;
         cs_insn* insn;
 
-        cs_mode csmode = CS_MODE_ARM;
-        cs_arch csarch = CS_ARCH_ARM;
-        if (isARMv8){
-            csarch = CS_ARCH_ARM64;
-        } else {
-            ShouldNotArrive;
-            if (DisasmMode_ARM == mode){
-                csmode = CS_MODE_ARM;
-            } else if (DisasmMode_THUMB2 == mode){
-                csmode = CS_MODE_THUMB;
-            } else {
-                EPAXDie("Unsupported DisasmMode passed to disassembler");
-            }
-        }
-
-        if (cs_open(csarch, csmode, &handle) != CS_ERR_OK){
-            EPAXDie("Cannot open capstone handle");
-        }
-
-        cs_option(handle, CS_OPT_DETAIL, CS_OPT_ON);
         count = cs_disasm(handle, (uint8_t*)buf, size, addr, 0, &insn);
         for (uint32_t i = 0; i < count; i++){
             uint64_t iaddr = insn[i].address;
@@ -68,24 +48,138 @@ namespace EPAX {
             } else {
                 ins = new CapstoneInstructionV7(&(insn[i]), iaddr, &(buf[iaddr - addr]), func, handle);
             }
-            EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null here");
+            EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null "
+              "here");
             insns.push_back(ins);
             insn_map[insn[i].address] = insns.size()-1;
         }
 
-        handlers.push_back((void*)handle);
         handlers.push_back((void*)insn);
         handlers.push_back((void*)count);
     }
 
     void Instruction::freedisasm(std::vector<void*> handlers){
-        EPAXAssert(handlers.size() == 3, "Incorrect number of handlers for this disassembler");
-        csh handle = (csh)handlers[0];
-        cs_insn* insn = (cs_insn*)handlers[1];
-        size_t count = (size_t)handlers[2];
-        cs_free(insn, count);
-        cs_close(&handle);
+        EPAXAssert(handlers.size() % 2 == 0, "Incorrect number of handlers for "
+          "this disassembler");
+        for (uint32_t handlerNum = 0; handlerNum < handlers.size(); 
+          handlerNum = handlerNum + 2) {
+            cs_insn* insn = (cs_insn*)handlers[handlerNum + 0];
+            size_t count = (size_t)handlers[handlerNum + 1];
+            cs_free(insn, count);
+        }
     }
+    
+    // create an instrumentation insn from a single instruction
+    Instruction* Instruction::createInstrumentationInstruction(
+      Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
+        std::string insnString;
+        //if (insn->isOffsetFromPage()) {
+        if (insn->generatesPCRelativeOffset()) {
+            insnString = insn->stringForAssembly(insnAddr);
+        } else {
+            insnString = insn->stringForAssembly(insn->getMemoryAddress());
+        }
+        if (insn->isConditionalBranch()) {
+            EPAXOut << "ALLYSONC: creating instrumentation insn of conditional "
+              "branch @ " << insn->getMemoryAddress() << ENDL;
+            EPAXOut << "ALLYSONC: using string " << insnString << ENDL;
+        }
+        // LDR and STR only allows a label within 0x100000
+        if (insn->isLoad() || insn->isStore()) {
+            if (insn->isLdStImmediate()) {
+                int32_t opImm = insn->getLdStImmediate();
+                if (insnAddr - opImm >= 0x100000) {
+                EPAXErr << "Loads and stores that "
+                  " use a label can only access immediates within 12 bits "
+                  " (4095). Trying to create an inst insn from a load/store " 
+                  " immediate but the new location is greater than 12 bits "
+                  " away. Need to implement a way around this?" << ENDL; 
+                EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+                EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+                EPAXErr << "Original instruction:" << ENDL;
+                insn->print();
+                EPAXDie("Can't create equivalent insn. Aborting.")
+            }
+          }
+        }
+        if (insnAddr == 0x5c0594) {
+            EPAXOut << "ACC: creating insn @ 0x5c0594" << ENDL;
+            EPAXOut << "ACC: insnString = " << insnString << ENDL;
+        }
+        Instruction* newInsn = Instruction::createInstrumentationInstruction(
+          insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+          "here");
+        return newInsn;
+    }
+
+    // create an instrumentation insn from assembly
+    Instruction* Instruction::createInstrumentationInstruction(
+      std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt,
+      BaseBinary* binary) {
+      std::vector<uint8_t> insnBytes;
+
+      // TODO: check what kind of assembly to do
+      Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+
+      csh csHandle = binary->getCapstoneHandle();
+      size_t csCount;
+      cs_insn* csInsn;
+      rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+      uint32_t bytesNum = 0;
+      for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+        it != insnBytes.end(); it++) {
+          uint8_t byte = (uint8_t)(*it);
+          buf[bytesNum] = byte;
+          bytesNum++;
+      }
+
+      csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
+        0, &csInsn);
+      EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
+        "from one string, there must be exactly one instruction");
+
+      if (binary->is64Bit()) {
+          InstrumentationCapstoneInsnV8* newInsn = 
+            new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
+            csInsn[0].address, INVALID_PTR, csHandle, instPt);
+          EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+            "here");
+          // TODO add capstone info to a handler that we can delete!
+          return newInsn;
+      }
+      else {
+          ShouldNotArrive;
+      }
+
+        return INVALID_PTR;
+    }
+
+//    void Instruction::createInstrumentationInstructions(
+//      std::vector<uint8_t>& bytes, std::vector<Instruction*>& insns,
+//      bool isARMv8){
+//        csh handle = func->getCapstoneHandle();
+//        size_t count;
+//        cs_insn* insn;
+//
+//        count = cs_disasm(handle, (uint8_t*)buf, size, addr, 0, &insn);
+//        for (uint32_t i = 0; i < count; i++){
+//            uint64_t iaddr = insn[i].address;
+//            CapstoneInstruction* ins = INVALID_PTR;
+//            if (isARMv8){
+//                ins = new CapstoneInstructionV8(&(insn[i]), iaddr, &(buf[iaddr - addr]), func, handle);
+//            } else {
+//                ins = new CapstoneInstructionV7(&(insn[i]), iaddr, &(buf[iaddr - addr]), func, handle);
+//            }
+//            EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null "
+//              "here");
+//            insns.push_back(ins);
+//            insn_map[insn[i].address] = insns.size()-1;
+//        }
+//
+//        handlers.push_back((void*)insn);
+//        handlers.push_back((void*)count);
+//    }
 
     uint32_t CapstoneInstructionV7::getOpCount(){
         return uint32_t(info->detail->arm.op_count);
@@ -93,6 +187,18 @@ namespace EPAX {
 
     uint32_t CapstoneInstructionV8::getOpCount(){
         return uint32_t(info->detail->arm64.op_count);
+    }
+
+    void CapstoneInstructionV8::printOperandTypes(){
+        EPAXOut << "    Op Immediates: " << ENDL;
+        for (uint32_t opIdx = 0; opIdx < getOpCount(); opIdx++) {
+            if (info->detail->arm64.operands[opIdx].type == 
+              ARM64_OP_IMM) {
+                EPAXOut << "    "  << info->detail->arm64.operands[opIdx].imm 
+                  << ENDL;
+            }
+        }
+        return;
     }
 
     cs_arm_op* getOperandV7(cs_insn* info, uint32_t num){
@@ -159,6 +265,10 @@ namespace EPAX {
             __cond_case_v8(LE);
             __cond_case_v8(AL);
             case ARM64_CC_NV: cond = PredCondition_AL; break;
+            // B v B.cond: Capstone seems to differentiate between these
+            // two mnemonics by setting B's PredCondition to "INVALID"
+            // For EPAX purposes, then, an INVALID pred condition is the
+            // the same as always branching.
             __cond_case_v8(INVALID);
         default:
             EPAXDie("Unexpected condition given to conversion method");
@@ -179,7 +289,8 @@ namespace EPAX {
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : Instruction(a, r, func)
     {
-        EPAXAssert(NULL != insn, "NULL insn passed to CapstoneInstructionV7 ctor");
+        EPAXAssert(NULL != insn, "NULL insn passed to CapstoneInstructionV7 "
+          "ctor");
         info = insn;
         handle = h;
 
@@ -193,6 +304,77 @@ namespace EPAX {
     }
 
     CapstoneInstructionV8::~CapstoneInstructionV8(){
+    }
+
+    // TODO: Given a set of bytes, disassemble and replace the instruction
+    // info with the new bytes. Can only disassemble and replace one
+    // instruction
+    void CapstoneInstruction::replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) {
+
+        //EPAXOut << "Address: " << getMemoryAddress() << ENDL;
+        //EPAXOut << "Size: " << size  << ENDL;
+        //EPAXOut << "Bytes: ";
+        //for (uint32_t i = 0; i < size; i++)
+        //{
+        //  EPAXOut << " " << HEX((int)insnBuf[i]);
+        //}
+        //EPAXOut << ENDL;
+        // Next, disassemble new instruction and set the new instruction 
+        // information to this instruction
+        csh csHandle = getFunction()->getCapstoneHandle();
+        size_t csCount;
+        cs_insn* csInsn;
+
+        csCount = cs_disasm(csHandle, (uint8_t*)insnBuf, size, getMemoryAddress(), 0, &csInsn);
+        EPAXAssert(csCount == 1, "Should only replace one instruction with a"
+          " single instruction");
+        info = &(csInsn[0]);
+        handle = csHandle;
+        getFunction()->addToHandlers((void*)csInsn);
+        getFunction()->addToHandlers((void*)csCount);
+
+    }
+
+    // The passed address is the one you want to offset from
+    std::string CapstoneInstructionV8::stringForAssembly(uint64_t addr){
+        if (generatesPCRelativeOffset()) {
+            csh csHandle = getFunction()->getCapstoneHandle();
+            std::stringstream stream;
+            stream << info->mnemonic << " ";
+            // add ops until we hit the immediate
+            for (uint32_t opIdx = 0; opIdx < getOpCount(); opIdx++) {
+                cs_arm64_op *op = &(info->detail->arm64.operands[opIdx]);
+                int64_t newImm = 0;
+                int64_t pageStart = 0;
+                switch(op->type) {
+                    case ARM64_OP_REG:
+                        stream << cs_reg_name(csHandle, op->reg);
+                        break;
+                    // For some insn (e.g. tbz) there are multiple imms
+                    // I think we only care about the last
+                    case ARM64_OP_IMM:
+                        if (opIdx < (getOpCount() - 1)) {
+                            newImm = (op->imm);
+                        } else if (isOffsetFromPage()) {
+                            pageStart = addr >> 12;
+                            pageStart = pageStart << 12;
+                            newImm = (op->imm) - pageStart;
+                        } else {
+                            newImm = (op->imm) - addr;
+                        }
+                        stream << HEX(newImm);
+                        break;
+                    default:
+                        ShouldNotArrive;
+                }
+                if (opIdx < (getOpCount() - 1)) {
+                    stream << ", ";
+                }
+            }
+            return stream.str();
+        } else {
+            return stringRep();
+        }
     }
 
     std::string CapstoneInstruction::stringRep(){
@@ -400,11 +582,33 @@ namespace EPAX {
             printf("\tWrite-back: True\n");
     }
 
-    bool CapstoneInstructionV7::isConditionalBranch(){
-        return touchesPC() && getCondition() != PredCondition_AL;
+    bool CapstoneInstructionV7::generatesPCRelativeOffset(){
+        ShouldNotArrive;
     }
-    bool CapstoneInstructionV8::isConditionalBranch(){
-        return touchesPC() && getCondition() != PredCondition_AL;
+
+    // See Section C6.3 of ARM reference manual
+    bool CapstoneInstructionV8::generatesPCRelativeOffset(){
+        unsigned int id = info->id;
+        switch (id){
+        case ARM64_INS_ADR:
+//        case ARM64_INS_ADRL:
+        case ARM64_INS_ADRP:
+        case ARM64_INS_CBNZ:
+        case ARM64_INS_CBZ:
+        case ARM64_INS_TBNZ:
+        case ARM64_INS_TBZ:
+            return true;
+            break;
+        case ARM64_INS_B:
+            if (getCondition() == PredCondition_AL || 
+              getCondition() == PredCondition_INVALID) {
+                  return false;
+            } else {
+                  return true;
+            }
+            break;
+        }
+        return false;
     }
 
     bool CapstoneInstructionV7::touchesPC(){
@@ -464,17 +668,19 @@ namespace EPAX {
         case ARM64_INS_BR:
         case ARM64_INS_CBNZ:
         case ARM64_INS_CBZ:
+        case ARM64_INS_TBNZ:
+        case ARM64_INS_TBZ:
+        case ARM64_INS_RET:
             return true;
         }
         return false;
     }
-
-    bool CapstoneInstructionV7::isUnconditionalBranch(){
-        return touchesPC() && (CapstoneToPredConditionV7(info->detail->arm.cc) == PredCondition_AL);
-    }
-
-    bool CapstoneInstructionV8::isUnconditionalBranch(){
-        return touchesPC() && (CapstoneToPredConditionV8(info->detail->arm64.cc) == PredCondition_AL);
+    
+    bool CapstoneInstructionV8::isOffsetFromPage() { 
+        if (info->id == ARM64_INS_ADRP) {
+            return true;
+        }
+        return false;
     }
 
     bool CapstoneInstructionV7::isCall(){
@@ -482,14 +688,15 @@ namespace EPAX {
     }
 
     bool CapstoneInstructionV8::isCall(){
-        return (info->id == ARM64_INS_BL || info->id == ARM64_INS_BLR);
+        return isFunctionCall();
     }
 
     uint64_t CapstoneInstructionV7::getBranchTarget(){
         EPAXAssert(isBranch(), "Cannot call this on a non-branch");
 
         uint32_t op_cnt = getOpCount();
-        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to branch instruction");
+        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to "
+          "branch instruction");
 
         cs_arm_op* op = getOperandV7(info, op_cnt - 1);
         switch (op->type){
@@ -502,18 +709,27 @@ namespace EPAX {
     }
 
     uint64_t CapstoneInstructionV8::getBranchTarget(){
+        // TODO: Handle addresses from registers
         EPAXAssert(isBranch(), "Cannot call this on a non-branch");
 
         uint32_t op_cnt = getOpCount();
-        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to branch instruction");
-
-        cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
-        switch (op->type){
-        case ARM64_OP_IMM:
-            return op->imm;
-        default:
-            return INVALID_ADDRESS;
+        if (!isReturn()){
+            // If the branch is a return, it may not have an operand. If it is
+            // absent, the default is register X30.
+            // This function currently doesn't handle register addresses. Until
+            // then, we return an INVALID address for returns.
+            EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1 "
+            "2, or 3 operands to branch instruction");
+  
+            cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
+            switch (op->type){
+            case ARM64_OP_IMM:
+                return op->imm;
+            default:
+                return INVALID_ADDRESS;
+            }
         }
+
         return INVALID_ADDRESS;
     }
 
@@ -527,33 +743,50 @@ namespace EPAX {
         if (isConditionalBranch()){
             return true;
         }
+        // Function calls are special cases. For the purposes of a control
+        // flow graph, a function call would produce a basic block between
+        // this insn and the fallthrough insn. On the other hand, CFGs are
+        // by function anyway, so maybe we don't care so much for CFGs.
+        // For the purposes of instrumentation, we need to know that the 
+        // fallthrough insn is the next one to be executed TODO
         if (isCall()){
             return true;
         }
+
         return false;
     }
 
     uint64_t CapstoneInstruction::fallthroughTarget(){
-        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o fallthrough");
+        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
+          "fallthrough");
         return getMemoryAddress() + getMemorySize();
     }
 
     uint32_t CapstoneInstruction::getControlTargets(std::vector<uint64_t>& tgts){
         if (hasFallthrough()){
+//            EPAXOut << "  " << HEX(getMemoryAddress()) << " has Fallthrough "
+//              "with addr " << fallthroughTarget() << ENDL;
             tgts.push_back(fallthroughTarget());
         }
         if (isBranch()){
+//            EPAXOut << "  " << HEX(getMemoryAddress()) << " has branch with "
+//              "addr " << getBranchTarget() << ENDL;
             tgts.push_back(getBranchTarget());
         }
         if (!isReturn()){
-            EPAXAssert(tgts.size() > 0, "This instruction appears to have no control targets");
+            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
+              "control targets");
         }
         return tgts.size();
     }
 
-    bool CapstoneInstructionV7::isFpop(){
+    bool CapstoneInstructionV8::isAlias(){
+        return isAliasHelper();
+    }
 
-        // is it better just to check all the operand types for FP regs? or do both?
+    bool CapstoneInstructionV7::isFpOp(){
+        // is it better just to check all the operand types for FP regs? 
+        // or do both?
         for (int i = 0; i < info->detail->groups_count; i++){
             uint8_t grp = info->detail->groups[i];
             switch (grp){
@@ -569,17 +802,146 @@ namespace EPAX {
         return false;
     }
 
-    bool CapstoneInstructionV8::isFpop(){
-        // is it better just to check all the operand types for FP regs? or do both?
-        for (int i = 0; i < info->detail->groups_count; i++){
+    bool CapstoneInstructionV8::isFpOp(){
+        // is it better just to check all the operand types for FP regs? 
+        // or do both?
+      /*  for (int i = 0; i < info->detail->groups_count; i++){
             uint8_t grp = info->detail->groups[i];
             switch (grp){
             case ARM64_GRP_FPARMV8:
             case ARM64_GRP_NEON:
                 return true;
             }
+        } ORIGINAL CODE */
+        return isFPTypeHelper();
+    }
+
+    bool CapstoneInstructionV8::isPolyOp(){
+        return isPolyTypeHelper();
+    }
+
+    bool CapstoneInstructionV8::isAddSubOp(){
+        return isAddSubHelper();
+    }
+
+    bool CapstoneInstructionV8::isComparisonOp(){
+        return isCompareHelper();
+    }
+
+    bool CapstoneInstructionV8::isDivideOp(){
+        return isDivideHelper();
+    }
+
+    bool CapstoneInstructionV8::isLogicOp(){
+        return isLogicHelper();
+    }
+
+    bool CapstoneInstructionV8::isMinMaxOp(){
+        return isMinMaxHelper();
+    }
+
+    bool CapstoneInstructionV8::isMultiplyOp(){
+        return isMultiplyHelper();
+    }
+
+    bool CapstoneInstructionV8::isOtherALUOp(){
+        return isOtherALUOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isPermutationOp(){
+        return isPermuteHelper();
+    }
+
+    bool CapstoneInstructionV8::isReductionOp(){
+        return isReductionHelper();
+    }
+
+    bool CapstoneInstructionV8::isSqrtOp(){
+        return isSqrtHelper();
+    }
+
+    bool CapstoneInstructionV7::isConditionalBranch(){
+        return touchesPC() && getCondition() != PredCondition_AL;
+    }
+
+    bool CapstoneInstructionV8::isConditionalBranch(){
+        if (isConditionalBranchHelper()) {
+            unsigned int id = info->id;
+            // B v B.cond: Capstone seems to differentiate between these
+            // two mnemonics by setting B's PredCondition to "INVALID"
+            // For EPAX purposes, then, an INVALID pred condition is the
+            // the same as always branching.
+            if (id == ARM64_INS_B) {
+                PredCondition condition = CapstoneToPredConditionV8(
+                  info->detail->arm64.cc);
+                if (condition == PredCondition_AL || 
+                  condition == PredCondition_INVALID) {
+                    return false;
+                }
+            }
+            return true;
         }
         return false;
+    }
+
+    bool CapstoneInstructionV7::isUnconditionalBranch(){
+        return touchesPC() && (CapstoneToPredConditionV7(info->detail->arm.cc) == PredCondition_AL);
+    }
+
+    bool CapstoneInstructionV8::isUnconditionalBranch(){
+        // Capstone's detail->arm64.cc condition detail is only collected for
+        // B.cond branches. Thus, we have to label these by hand (2017)
+        if (isUnconditionalBranchHelper()) {
+            unsigned int id = info->id;
+            // B v B.cond: Capstone seems to differentiate between these
+            // two mnemonics by setting B's PredCondition to "INVALID"
+            // For EPAX purposes, then, an INVALID pred condition is the
+            // the same as always branching.
+            if (id == ARM64_INS_B) {
+                PredCondition condition = CapstoneToPredConditionV8(
+                  info->detail->arm64.cc);
+                if (condition == PredCondition_AL || 
+                  condition == PredCondition_INVALID) {
+                    return true;
+                } else {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    bool CapstoneInstructionV8::isFunctionCall(){
+        return isFunctionCallHelper();
+    }
+
+    bool CapstoneInstructionV8::isAddrGenHelperOp(){
+        return isAddrGenHelperOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isBitLogicHelperOp(){
+        return isBitLogicHelperOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isConversionHelperOp(){
+        return isConversionHelperOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isMoveHelperOp(){
+        return isMoveHelperOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isOtherHelperOp(){
+        return isOtherHelperOpHelper();
+    }
+
+    bool CapstoneInstructionV8::isAtomicMemop(){
+        return isAtomicMemopHelper();
+    }
+
+    bool CapstoneInstructionV8::isHintingMemop(){
+        return isHintMemopHelper();
     }
 
     bool CapstoneInstructionV7::isLoad(){
@@ -625,52 +987,7 @@ namespace EPAX {
     }
 
     bool CapstoneInstructionV8::isLoad(){
-        uint32_t id = getId();
-
-        switch(id){
-        case ARM64_INS_LD1:
-        case ARM64_INS_LD1R:
-        case ARM64_INS_LD2R:
-        case ARM64_INS_LD2:
-        case ARM64_INS_LD3R:
-        case ARM64_INS_LD3:
-        case ARM64_INS_LD4:
-        case ARM64_INS_LD4R:
-        case ARM64_INS_LDARB:
-        case ARM64_INS_LDARH:
-        case ARM64_INS_LDAR:
-        case ARM64_INS_LDAXP:
-        case ARM64_INS_LDAXRB:
-        case ARM64_INS_LDAXRH:
-        case ARM64_INS_LDAXR:
-        case ARM64_INS_LDNP:
-        case ARM64_INS_LDP:
-        case ARM64_INS_LDPSW:
-        case ARM64_INS_LDRB:
-        case ARM64_INS_LDR:
-        case ARM64_INS_LDRH:
-        case ARM64_INS_LDRSB:
-        case ARM64_INS_LDRSH:
-        case ARM64_INS_LDRSW:
-        case ARM64_INS_LDTRB:
-        case ARM64_INS_LDTRH:
-        case ARM64_INS_LDTRSB:
-        case ARM64_INS_LDTRSH:
-        case ARM64_INS_LDTRSW:
-        case ARM64_INS_LDTR:
-        case ARM64_INS_LDURB:
-        case ARM64_INS_LDUR:
-        case ARM64_INS_LDURH:
-        case ARM64_INS_LDURSB:
-        case ARM64_INS_LDURSH:
-        case ARM64_INS_LDURSW:
-        case ARM64_INS_LDXP:
-        case ARM64_INS_LDXRB:
-        case ARM64_INS_LDXRH:
-        case ARM64_INS_LDXR:
-            return true;
-        }
-        return false;
+        return isLoadHelper();
     }
 
     bool CapstoneInstructionV7::isStore(){
@@ -711,38 +1028,38 @@ namespace EPAX {
     }
 
     bool CapstoneInstructionV8::isStore(){
+        return isStoreHelper();
+    }
+
+    bool CapstoneInstructionV8::isPrefetch(){
+        return isPrefetchHelper();
+    }
+
+    bool CapstoneInstructionV8::isSingleMemop(){
+        return isSingleMemopHelper();
+    }
+
+    bool CapstoneInstructionV8::isPairMemop(){
+        return isPairMemopHelper();
+    }
+
+    bool CapstoneInstructionV8::isMultipleMemop(){
+        return isMultipleMemopHelper();
+    }
+
+    bool CapstoneInstructionV7::isNop() {
+        ShouldNotArrive;
+    }
+
+    bool CapstoneInstructionV8::isNop() {
         uint32_t id = getId();
-        switch (id){
-	case ARM64_INS_ST1:
-	case ARM64_INS_ST2:
-	case ARM64_INS_ST3:
-	case ARM64_INS_ST4:
-	case ARM64_INS_STLRB:
-	case ARM64_INS_STLRH:
-	case ARM64_INS_STLR:
-	case ARM64_INS_STLXP:
-	case ARM64_INS_STLXRB:
-	case ARM64_INS_STLXRH:
-	case ARM64_INS_STLXR:
-	case ARM64_INS_STNP:
-	case ARM64_INS_STP:
-	case ARM64_INS_STRB:
-	case ARM64_INS_STR:
-	case ARM64_INS_STRH:
-	case ARM64_INS_STTRB:
-	case ARM64_INS_STTRH:
-	case ARM64_INS_STTR:
-	case ARM64_INS_STURB:
-	case ARM64_INS_STUR:
-	case ARM64_INS_STURH:
-	case ARM64_INS_STXP:
-	case ARM64_INS_STXRB:
-	case ARM64_INS_STXRH:
-	case ARM64_INS_STXR:
+        if (id == ARM64_INS_NOP) {
             return true;
         }
         return false;
     }
+
+    
 
     uint32_t CapstoneInstructionV7::getSourceRegisterSizeInBits(){
         return 0;
@@ -786,6 +1103,17 @@ namespace EPAX {
         return rgbits;
     }
 
+    uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){
+        if (getOpCount() > 0){
+            cs_detail* detail = info->detail;
+            cs_arm64_op* op = getOperandV8(info, 0);
+            if (op->type == ARM64_OP_REG){
+                return getRegisterBitsV8(op);
+            }
+        }
+        return 0;
+    }
+
     uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(){
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
@@ -806,7 +1134,8 @@ namespace EPAX {
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
         EPAXAssert(op->type == ARM64_OP_REG, "op must be a register operand");
         if (op->vess != ARM64_VESS_INVALID){
-            EPAXAssert(op->vas == ARM64_VAS_INVALID, "Cannot have vas and vess set");
+            EPAXAssert(op->vas == ARM64_VAS_INVALID, "Cannot have vas and vess "
+              "set");
             switch (op->vess){
             case ARM64_VESS_B:
                 return 8;
@@ -821,7 +1150,8 @@ namespace EPAX {
             }
         }
         if (op->vas != ARM64_VAS_INVALID){
-            EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and vess set");
+            EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and "
+              "vess set");
             switch (op->vas){
             case ARM64_VAS_8B:
             case ARM64_VAS_16B:
@@ -855,6 +1185,130 @@ namespace EPAX {
         return 0;
     }
 
+    // Returns 0 
+    int32_t CapstoneInstructionV8::getADRPImmediate() {
+        if (!(isADRPInsn())) {
+            return 0;
+        }
+        // Immediate is in operand 1
+        cs_arm64_op *op = getOperandV8(info, 1);
+        if (op->type == ARM64_OP_IMM){
+            return op->imm;
+        }
+        return 0;
+    }
+
+    // Returns 0 
+    int32_t CapstoneInstructionV8::getLdStImmediate() {
+        if (!(isLoad() || isStore())) {
+            return 0;
+        }
+        // Immediate is in operand 1
+        cs_arm64_op *op = getOperandV8(info, 1);
+        if (op->type == ARM64_OP_IMM){
+            return op->imm;
+        }
+        return 0;
+    }
+
+    // Returns 0 
+    int32_t CapstoneInstructionV8::getLdStMemOffset() {
+        if (!(isLoad() || isStore())) {
+            return 0;
+        }
+        // Memory Operand is in operand 1
+        cs_arm64_op *op = getOperandV8(info, 1);
+        if (op->type == ARM64_OP_MEM){
+            return op->mem.disp;
+        }
+        // If register, the offset would be 0...
+        return 0;
+    }
+
+    bool CapstoneInstructionV7::isADRPInsn() {
+        ShouldNotArrive;
+    }
+
+    bool CapstoneInstructionV8::isADRPInsn() {
+        uint32_t id = getId();
+        if (id == ARM64_INS_ADRP) {
+            return true;
+        }
+        return false;
+        
+    }
+
+    bool CapstoneInstructionV8::isLdStImmediate() {
+        if (!(isLoad() || isStore())) {
+            return false;
+        }
+        // Immediate is in operand 1
+        cs_arm64_op *op = getOperandV8(info, 1);
+        if (op->type == ARM64_OP_IMM) {
+            return true;
+        }
+        return false;
+    }
+
+
+    Instruction* CapstoneInstructionV7::createInstrumentedInstruction(
+      Function* newFunction){
+        ShouldNotArrive;
+    }
+
+    Instruction* CapstoneInstructionV8::createInstrumentedInstruction(
+      Function* newFunction){
+        // This is the original instruction. Create a pointer to an
+        // instrumentedInstruction and return it
+        // There are a lot of details in the cs_arm64 struct (in particular
+        // the cs_arm64_op struct). It is probably just easier to disassemble
+        // the instruction again (not seeing an easy copy function in 
+        // capstone)
+        // To do this, we'll disassemble the function right here
+        EPAXAssert(isArmV8(), "Trying to create InstrumentedCapstone"
+          "InstructionV8, but the original instruction is not ARMv8");
+
+        csh csHandle = getFunction()->getCapstoneHandle();
+        size_t csCount;
+        cs_insn* csInsn;
+
+        csCount = cs_disasm(csHandle, (uint8_t*)info->bytes, info->size, getMemoryAddress(), 0, &csInsn);
+        EPAXAssert(csCount == 1, "When creating an instrumented isntruction "
+          "from another instruction, there must be exactly one instruction");
+        EPAXAssert(csInsn[0].address == getMemoryAddress(), "Our instrumented "
+          "instruction should be at the same location as the original");
+
+        InstrumentedCapstoneInstructionV8* newInsn = 
+          new InstrumentedCapstoneInstructionV8(&(csInsn[0]), 
+          csInsn[0].address, INVALID_PTR, newFunction, csHandle, this);
+        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+          "here");
+
+        //InstrumentedCapstoneInstructionV8* newInsn = 
+        //  new InstrumentedCapstoneInstructionV8(info, 
+        //  getMemoryAddress(), INVALID_PTR, newFunction, handle, this);
+        //EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+        //  "here");
+
+        newFunction->addToHandlers((void*)csInsn);
+        newFunction->addToHandlers((void*)csCount);
+
+        return newInsn;
+    }
+
+    uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){
+        if (info->size > 0) {
+            for (uint32_t i = 0; i < info->size; i++) {
+                bytes.push_back(info->bytes[i]);
+            }
+        }
+        return bytes.size();
+    }
+
+    uint64_t CapstoneInstruction::getNumBytes(){
+        return info->size;
+    }
+
     uint32_t CapstoneInstruction::getGroupNames(std::vector<std::string>& cls){
         cs_detail* detail = info->detail;
         if (detail->groups_count > 0) {
@@ -864,6 +1318,34 @@ namespace EPAX {
             }
         }
         return cls.size();
+    }
+
+    // NOTE: BB needs to be set outside this function!
+    InstrumentedCapstoneInstructionV8::InstrumentedCapstoneInstructionV8(
+      epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func,
+      size_t h, CapstoneInstructionV8* orig)
+        : CapstoneInstructionV8(insn, a, r, func, h),
+          original(orig)
+    {
+        // Copy over necessary information from original instruction. 
+        // Set memory base (address set during construction)
+        setMemorySize(original->getMemorySize());
+        // Set Index
+        setIndex(original->getIndex());
+        // disasm_res appears to only be used for Darm insns
+        // Function set during construction
+        // Set BB outside function
+        // epax_cs_insn must be set before construction
+        // handle set during construction
+        // Done with copy. I think.
+    }
+
+    InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
+      epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, size_t h, 
+      InstrumentationPoint* instPt)
+        : CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
+          instrumentationPoint(instPt)
+    {
     }
 
 } // namespace EPAX

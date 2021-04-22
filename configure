@@ -624,6 +624,10 @@ ac_includes_default="\
 
 ac_subst_vars='LTLIBOBJS
 LIBOBJS
+ASM_SOURCE
+ASM_LINK
+ASM_LIBDIR
+ASM_INCLUDE
 DISASM_SOURCE
 DISASM_LINK
 DISASM_LIBDIR
@@ -693,6 +697,7 @@ enable_option_checking
 with_lineinfo
 with_darm
 with_capstone
+with_keystone
 '
       ac_precious_vars='build_alias
 host_alias
@@ -1318,6 +1323,7 @@ Optional Packages:
 allow build without line information
   --with-darm=<path>      path to darm header
   --with-capstone=<path>  path to capstone installation
+  --with-keystone=<path>  path to keystone installation
 
 Some influential environment variables:
   CC          C compiler command
@@ -4756,7 +4762,7 @@ if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
                                                         DISASM_LINK="-L$capstone -lcapstone"
                                                         DISASM_SOURCE=CAPSTONE
 else
-  as_fn_error $? "$darm/include/capstone.h not found" "$LINENO" 5
+  as_fn_error $? "$capstone/include/capstone.h not found" "$LINENO" 5
 fi
 
 
@@ -4796,6 +4802,47 @@ fi
 if test "$found_disasm" == ""; then
     as_fn_error $? "you must use either --with-darm or --with-capstone" "$LINENO" 5
 fi
+
+
+
+
+
+
+# The Assembler
+ASM_INCLUDE=""
+ASM_LIBDIR=""
+ASM_LINK=""
+ASM_SOURCE=""
+
+# Check whether --with-keystone was given.
+if test "${with_keystone+set}" = set; then :
+  withval=$with_keystone; keystone=$withval
+             as_ac_Header=`$as_echo "ac_cv_header_$keystone/include/keystone/keystone.h" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$keystone/include/keystone/keystone.h" "$as_ac_Header" "$ac_includes_default"
+if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
+  ASM_INCLUDE=-I$keystone/include
+                                                        ASM_LIBDIR="$keystone/lib"
+                                                        ASM_LINK="-L$keystone/lib -lkeystone"
+                                                        ASM_SOURCE=KEYSTONE
+else
+  as_fn_error $? "$keystone/include/keystone/keystone.h not found" "$LINENO" 5
+fi
+
+
+fi
+
+
+found_asm=""
+if test "$keystone" != ""; then
+    found_asm="keystone"
+fi
+if test "$found_asm" == ""; then
+    as_fn_error $? "you must use --with-keystone" "$LINENO" 5
+fi
+
+
+
+
 
 
 

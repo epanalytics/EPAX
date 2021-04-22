@@ -30,6 +30,8 @@
 #include "ElfBinary.hpp"
 #include "Function.hpp"
 #include "InputFile.hpp"
+#include "Instruction.hpp"
+#include "OutputFile.hpp"
 
 namespace EPAX {
 
@@ -37,18 +39,23 @@ namespace EPAX {
 
 #define EHDR32_ENTRY ((Elf32_Ehdr*)entry)
 #define EHDR64_ENTRY ((Elf64_Ehdr*)entry)
-#define SYM32_ENTRY ((Elf32_Sym*)entry)
-#define SYM64_ENTRY ((Elf64_Sym*)entry)
+#define DYN32_ENTRY  ((Elf32_Dyn*)entry)
+#define DYN64_ENTRY  ((Elf64_Dyn*)entry)
+#define SYM32_ENTRY  ((Elf32_Sym*)entry)
+#define SYM64_ENTRY  ((Elf64_Sym*)entry)
 #define SHDR32_ENTRY ((Elf32_Shdr*)entry)
 #define SHDR64_ENTRY ((Elf64_Shdr*)entry)
 #define PHDR32_ENTRY ((Elf32_Phdr*)entry)
 #define PHDR64_ENTRY ((Elf64_Phdr*)entry)
+#define RELA32_ENTRY  ((Elf32_Rela*)entry)
+#define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
         ElfBinary::ElfBinary(std::string n)
             : BaseBinary(n),
               fileheader(INVALID_PTR),
               foundsections(false), sections(INVALID_PTR),
-              foundsegments(false), segments(INVALID_PTR)
+              foundsegments(false), segments(INVALID_PTR),
+              dynamicTable(INVALID_PTR)
         {
         }
 
@@ -65,14 +72,17 @@ namespace EPAX {
                 delete sections;
             }
 
-	    if (IS_VALID_PTR(segments)){
+	          if (IS_VALID_PTR(segments)){
                 while (segments->size()){
                     delete segments->back();
                     segments->pop_back();
                 }
                 delete segments;
-	    }
+	          }
 
+            if (IS_VALID_PTR(dynamicTable)) {
+                delete dynamicTable;
+            }
         }
 
         bool ElfBinary::insideTextRange(uint64_t a){
@@ -85,16 +95,94 @@ namespace EPAX {
             return false;
         }
 
+        ProgramHeader* ElfBinary::getFirstTextSegment() {
+            for (std::vector<ProgramHeader*>::const_iterator it = 
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                // If this segment is a loadable program segment then it 
+                // contains text or data
+                if (phdr->getSegmentType() == PT_LOAD) {
+                    if(phdr->isExec() && phdr->isRead()) {
+                        return phdr;
+                    } else {
+                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
+                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
+                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXDie("Found segment with loadable with loadable "
+                          "attributes, but does not have properties of a text "
+                          "or data segment.");
+                        return INVALID_PTR;
+                    }
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        SectionHeader* ElfBinary::getFirstTextSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isText()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        SectionHeader* ElfBinary::getPLTSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isPLT()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfBinary::getRelocationWithAddr(uint64_t addr) {
+            for (std::vector<RelocationTable*>::const_iterator it =
+              reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* rt = (ElfRelocationTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(rt), "Relocation table does not "
+                  "exist");
+                ElfRelocation* rela = INVALID_PTR;
+                rela = rt->getRelocationWithAddr(addr);
+                if (IS_VALID_PTR(rela)) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        SectionHeader* ElfBinary::getSectionWithAddr(uint64_t addr) {
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->inRange(addr)) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
         uint64_t ElfBinary::functionEndAddress(Function* f, Function* nextf){
             uint64_t addr = INVALID_ADDRESS;
 
             ElfSymbol* s = (ElfSymbol*)f->getSymbol();
             if (IS_VALID_PTR(s)){
                 if (s->getSection() < sections->size()){
-                    SectionHeader* sh = (*sections)[s->getSection()];
-                    addr = sh->getFileOffset() + sh->getSize();
+                    //SectionHeader* sh = (*sections)[s->getSection()];
+                    SectionHeader* sh = s->inSection();
+                    EPAXAssert(IS_VALID_PTR(sh), "Couldn't find the section?");
+                    addr = sh->getFOffset() + sh->getSize();
                 }
             }
+            
             
             if (IS_VALID_PTR(nextf)){
                 if (nextf->getFileOffset() < addr){
@@ -109,8 +197,179 @@ namespace EPAX {
             return fileheader->getStartAddr();
         }
 
+  
         bool ElfBinary::verify(){
-            return fileheader->verify();
+            // check that file header exists and is in the correct format
+            EPAXAssert(IS_VALID_PTR(fileheader), "File header should exist");
+            EPAXAssert(fileheader->verifyFormat(), "File header does not have "
+              "correct format");
+
+            // verify that the # of segments is consistent w/ file header
+            EPAXAssert(segments->size() == fileheader->getSegmentCount(),
+              "Number of segments (internal) does not match file header segment"
+              " count");
+            // verify that the # of sections is consistent w/ file header
+            EPAXAssert(sections->size() == fileheader->getSectionCount(),
+              "Number of segments (internal) does not match file header segment"
+              " count");
+
+            // verify that there is only 1 text and 1 data segment
+            bool foundTextSegment = false;
+            bool foundDataSegment = false;
+            for (std::vector<ProgramHeader*>::const_iterator it = 
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                // If this segment is a loadable program segment then it 
+                // contains text or data
+                if (phdr->getSegmentType() == PT_LOAD) {
+                    if(phdr->isExec() && phdr->isRead()) {
+                        EPAXAssert(!foundTextSegment, "Cannot have more than "
+                          "one text segment");
+                        foundTextSegment = true;
+                    } else if (phdr->isRead() && phdr->isWrite()) {
+                        EPAXAssert(!foundDataSegment, "Cannot have more than "
+                          "one data segment");
+                        foundDataSegment = true;
+                    } else {
+                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
+                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
+                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXDie("Found segment with loadable with loadable "
+                          "attributes, but does not have properties of a text "
+                          "or data segment.");
+                        return false;
+                    }
+                }
+            }
+
+            // verify that there is only one program interpreter segment
+            bool foundInterpSegment = false;
+            ProgramHeader* interpSegment;
+            for (std::vector<ProgramHeader*>::const_iterator it =
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                if (phdr->getSegmentType() == PT_INTERP) {
+                    EPAXAssert(!foundInterpSegment, "Cannot have more than one "
+                      "program interpreter segment.");
+                    foundInterpSegment = true;
+                    interpSegment = phdr;
+                }
+            }
+
+            // TODO: Do we care to distinguish between static v dynamic linked?             // TODO: PEBIL enforced a constraint that a PT_INTERP segment had 
+            // to preceed any loadable segment, but this doesn't appear to be 
+            // true for segments. It DOES appear to be true for sections.
+            /* // verify that the interpreter segment comes before any loadable
+            // segment
+            if (foundInterpSegment) {
+                for (std::vector<ProgramHeader*>::const_iterator it = 
+                  segments->begin(); it != segments->end(); it++) {
+                    ProgramHeader* phdr = (ProgramHeader*)(*it);
+                    EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                    if (phdr->getSegmentType() == PT_LOAD) {
+                        EPAXOut << "INTERP = " << HEX(interpSegment->getVaddr()) << ENDL;
+                        EPAXOut << "LOAD = " << HEX(phdr->getVaddr()) << ENDL;
+                        EPAXAssert(interpSegment->getVaddr() < phdr->getVaddr(),
+                          "Program interpreter segment must preceed any \
+                          loadable segment.");
+                    }
+                }
+            }
+            */
+
+            // Verfiy that address ranges for each section do not overlap
+            // Format:
+            //    1. ELF header
+            //    2. Program header table
+            //    3. Section 1
+            //    .....
+            //    n. Section header table
+            // For now, only enforce that ranges do not overlap (not order)
+            // First, add all ranges. Then, go through (ordered) map and test
+            // that range does not overlap with preceeding element
+
+            // Create map that is ordered by first address, and value is the 
+            // section size
+            std::map<uint64_t, uint64_t, addrRangeCompare> addrRanges;
+            // Add Elf File Header
+            addrRanges[0] = fileheader->getSize();
+            // Add Program header table
+            addrRanges[fileheader->getSegTableOffset()] = 
+              fileheader->getPhdrSize() * fileheader->getSegmentCount();
+            // Add Section header table
+            addrRanges[fileheader->getSecTableOffset()] = 
+              fileheader->getShdrSize() * fileheader->getSectionCount();
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                // First section is NULL section with size 0
+                if (it == sections->begin()) {
+                    EPAXAssert(shdr->getSize() == 0, "First section should be "
+                      "NULL section with size 0");
+                    continue;
+                }
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                EPAXAssert(shdr->getSize() > 0, "Section size must be greater "
+                  "than 1");
+                EPAXAssert(shdr->getFileOffset() > 0, "Section should not have "
+                  "offset of 0");
+                // Access by file offset, not virtual address. Sections that 
+                // will not appear in the memory image of a process will have an
+                // address of 0. Also, if the section type is SHT_NOBITS then it
+                // occupies no space in the file. So do not add to the map.
+                if (shdr->getType() != SHT_NOBITS) {
+                  addrRanges[shdr->getFOffset()] = shdr->getSize();
+                }
+            }
+
+            uint64_t prevAddr = 0; 
+            uint64_t prevSize = 0;
+            for (std::map<uint64_t, uint64_t>::const_iterator it =
+              addrRanges.begin(); it != addrRanges.end(); it++) {
+                if (it == addrRanges.begin()) {
+                    prevAddr = it->first;
+                    prevSize = it->second; 
+                    continue;
+                }
+                uint64_t currAddr = it->first;
+                uint64_t currSize = it->second;
+                if (currAddr < prevAddr + prevSize) {
+                    EPAXErr << "Address range [" << HEX(currAddr) << ", " <<
+                      HEX(currAddr+currSize) << ") intersects address range [" 
+                      << HEX(prevAddr) << ", " << HEX(prevAddr+prevSize) << ")"
+                      << ENDL;
+                    EPAXDie("Section address ranges should not intersect");
+                }
+                prevAddr = currAddr;
+                prevSize = currSize;
+                
+            }
+
+            // Verify each segment
+            for (std::vector<ProgramHeader*>::const_iterator it =
+              segments->begin(); it != segments->end(); it++) {
+                if (!((ProgramHeader*)(*it))->verify()) {
+                    EPAXDie("Could not verify segment");
+                }
+            }
+
+            // Verify each section
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                if (!((SectionHeader*)(*it))->verify()) {
+                    EPAXDie("Could not verify section");
+                }
+            }
+        
+            // Done!
+            return true;
+        }
+
+        // Function used for detecting format of a binary
+        bool ElfBinary::verifyFormat(){
+            return fileheader->verifyFormat();
         }
 
         bool ElfBinary::isARM(){
@@ -121,28 +380,12 @@ namespace EPAX {
             fileheader->describe();
         }
 
-        ElfBinary32::ElfBinary32(std::string n)
-            : ElfBinary(n)
-        {
-            fileheader = new FileHeader32(this, 0);
-        }
-
-        ElfBinary64::ElfBinary64(std::string n)
-            : ElfBinary(n)
-        {
-            fileheader = new FileHeader64(this, 0);
-        }
-
         bool ElfBinary::is32Bit(){
             return (getFormat() == BinaryFormat_Elf32);
         }
 
         bool ElfBinary::is64Bit(){
             return (getFormat() == BinaryFormat_Elf64);
-        }
-
-        void ElfBinary::emit(std::string n){
-            __do_not_call__;
         }
 
         uint64_t ElfBinary::vaddrToFile(uint64_t v){
@@ -156,33 +399,116 @@ namespace EPAX {
         }
 
         void ElfBinary::findFunctions(){
-            EPAXAssert(!foundfunctions, "this function should only be called once per binary");
+            EPAXAssert(!foundfunctions, "this function should only be called "
+              "once per binary");
             if (foundfunctions){
                 return;
             }
 
+            this->openCapstoneHandle();
             findSymbols();
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
+
+            // The .plt section holds helper functions for libary 
+            // routines. A user may want to be able to instrument the helper
+            // function to count the number of times entered for example.
+            // To test this, we can see if any of our functoins has 
+            // an address of 0
+            bool findPLTFuncs = false;
 
             uint32_t cur = 0;
             for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); it != symtabs->end(); it++){
                 ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
                 for (uint32_t i = 0; i < symt->countSymbols(); i++){
                     ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
-                    if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
+                    //if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
+                    if (s->isFunction()){
                         functions->push_back(new Function(this, vaddrToFile(s->getFunctionAddress()), s->getSize(), s->getFunctionAddress(), cur, s, fileheader->getBits() == 64));
+                        if (s->getFunctionAddress() == 0) {
+                            findPLTFuncs = true;
+                        }
                         cur++;
                     }
                 }
             }
 
-            cur = 0;
+            // If the functions in the .plt section were not found, we
+            // need to disassemble the functions ourselves.
+            if (findPLTFuncs) {
+                findPLTFunctions();
+            }
+
+            // Sometimes there are duplicate symbols which have the same 
+            // information. If this happens to an instrumented function,
+            // the instrumentation could be doubled or have other 
+            // unintended consequences. The user PROBABLY only wants to see
+            // the function once. For now, we will warn the user if there
+            // are duplicate functions, but only keep the first one
             std::sort(functions->begin(), functions->end(), compareMemory);
+            // First! Get rid of functions that have an address of 0 
+            uint64_t lastIdx = 0;
+            for (uint64_t idx = 0; idx < functions->size(); idx++) {
+                if (idx >= functions->size()) {
+                    break;
+                }
+                Function* func = functions->at(idx);
+                EPAXAssert(IS_VALID_PTR(func), "Iterating through "
+                  "new functions and found one that doesn't exist!");
+                uint64_t currentAddress = func->getMemoryAddress();
+                if (currentAddress > 0) {
+                    // The functions are sorted by address. If we encounter 
+                    // something higher than 0, we're done.
+                    lastIdx = idx;
+                    break;
+                }
+            }
+            functions->erase(functions->begin(), functions->begin() + lastIdx);
+            // Going to use logic similar to "mergeSameInstrumentationPoints"
+            // For each index:
+            //    while the next function has the same address:
+            //        delete the next element
+            for (uint64_t idx = 0; idx < functions->size() - 1; idx++) {
+                if (idx >= functions->size()) {
+                    break;
+                }
+                Function* funcToKeep = functions->at(idx);
+                EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
+                  "new functions and found one that doesn't exist!");
+                uint64_t currentAddress = funcToKeep->getMemoryAddress();
+                EPAXAssert(currentAddress != 0, "Functions with address 0 "
+                  "should have been removed by this point. ABORT!");
+
+                // Protect from going out of bounds
+                while (idx + 1 < functions->size()) {
+                    if (idx + 1 >= functions->size()) {
+                        break;
+                    } 
+                    Function* nextFunc = functions->at(idx + 1);
+                    EPAXAssert(IS_VALID_PTR(nextFunc), "Iterating through "
+                      "new functions and found one that doesn't exist!");
+
+                    // Functions sorted. If address doesn't match, done
+                    if (nextFunc->getMemoryAddress() != currentAddress) {
+                        break;
+                    }
+                    
+                    // If still here, address matches. Warn then erase it.
+                    EPAXWarn << "Found duplicate functions symbols for "
+                      "address (" << HEX(currentAddress) << "). Keeping "
+                      << funcToKeep->getName() << " and deleting " 
+                      << nextFunc->getName() << ENDL;
+                    functions->erase(functions->begin() + (idx + 1));
+                }
+            }
+
+            cur = 0;
+            std::vector<Function*>::const_iterator pIt = functions->begin();
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = (*it);
                 f->setIndex(cur++);
+                
             }
 
             for (uint32_t i = 0; i < functions->size(); i++){
@@ -208,9 +534,221 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() < f->getMemoryAddress(), "Functions should be sorted");
+                    EPAXAssert(prev->getMemoryAddress() < 
+                      f->getMemoryAddress(), "Functions should be sorted");
+                }
+                prev = f;
+            }
+        }
+    
+
+        // Sometimes the symbol table isn't populated with addresses of
+        // functions that are located in the .plt section (these are
+        // helper functions that eventually call library functions). This
+        // routine will disassemble the .plt section, divide it into the
+        // functions, and attempt to match each function to ones that we 
+        // already found in the symbol table (in findFunctions()).
+        void ElfBinary::findPLTFunctions() {
+            // First get the PLT section
+            SectionHeader* pltSection = getPLTSection();
+            EPAXAssert(IS_VALID_PTR(pltSection), "This binary has no .plt "
+              "section. Possibly a problem with the binary?");
+
+            // Next, disassemble the .plt section
+            // Unfortunately, the way that disassembly was designed, it 
+            // needs to be associated with a Function. Create a Function to
+            // represent the .plt section...
+            // But, creating a function requires a symbol! Let's find a 
+            // function with address 0, and use it's symbol as a temporary
+            // object.
+            ElfSymbol* tempSymbol = INVALID_PTR;
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++) {
+                Function* f = *it;
+                if (f->getMemoryAddress() == 0) {
+                    tempSymbol = (ElfSymbol*)f->getSymbol();
+                    break;
                 }
             }
+            EPAXAssert(IS_VALID_PTR(tempSymbol), "Couldn't find a function "
+              "with an address of 0. Either there are no functions in the "
+              ".plt section or we shouldn't be in the findPLTFunctions "
+              "function.");
+
+            Function* pltFunction = new Function(this, 
+              vaddrToFile(pltSection->getVirtAddr()), 
+              pltSection->getSize(), pltSection->getVirtAddr(), 0, 
+              tempSymbol, fileheader->getBits() == 64);
+
+            pltFunction->disassemble();
+          
+            // For the most part, each basic block will be a function. We need
+            // to figure out:
+            //    - What the function is
+            //    - Where the function begins (skip any nops?)
+            //    - Where the function ends
+            // If a function spans multiple basic blocks then this algorithm
+            // will probably need to be changed
+            BasicBlock* bb = INVALID_PTR;
+            for (uint32_t bbi = 0; bbi < pltFunction->countBasicBlocks(); 
+              bbi++) {
+                bb = INVALID_PTR;
+                bb = pltFunction->getBasicBlock(bbi);
+                EPAXAssert(IS_VALID_PTR(bb), "Disassembled plt section has a "
+                  "basic block that is returning NULL. Can't match blocks to "
+                  " library functions. Aborting.");
+
+                uint32_t funcStartAddr = 0;
+                uint32_t funcEndAddr = 0;
+                uint32_t currInsnIndex = 0;
+                std::string funcName = "";
+                Instruction* currInsn = INVALID_PTR;
+
+                // Get first "real" instruction (skip any nops).
+                currInsn = bb->getInstruction(currInsnIndex);
+                EPAXAssert(IS_VALID_PTR(currInsn), "Disassembled plt "
+                  "section has a basic block with an instruction that is "
+                  "returning NULL. Something is corrupted. Aborting.");
+               
+                while (currInsn->isNop()) {
+                    currInsnIndex++;
+                    EPAXAssert(currInsnIndex < bb->countInstructions(), 
+                      "Disassembled plt section has a basic block that is "
+                      "made up of only nops...This is probably not correct.");
+                    currInsn = INVALID_PTR;
+                    currInsn = bb->getInstruction(currInsnIndex);
+                    EPAXAssert(IS_VALID_PTR(currInsn), "Disassembled plt "
+                      "section has a basic block with an instruction that is "
+                      "returning NULL. Something is corrupted. Aborting.");
+                } 
+
+                // currInsn should have the first "real" instruction.
+                // This is where our function begins:
+                funcStartAddr = currInsn->getMemoryAddress();
+                funcEndAddr = bb->tail()->getMemoryAddress(); 
+
+                // plt functions are generally formatted as such:
+                // foo@plt:
+                //    adrp  x16, 49a000 <GOT + ...>
+                //    ldr   x17, [x16, #40]
+                //    add   x16, x16, #0x28 
+                //    br x17
+
+                // To find the location name, we're going to need 
+                // 49a000 + HEX(40) == 49a000 + 0x28 == 49a028
+                // This is the address of the relocation table entry
+                // associated with the function.
+
+                // So, need to get the first adrp insn (sometimes the first
+                // insn of a function is a stp):
+                while (!currInsn->isADRPInsn()) {
+                    currInsnIndex++;
+                    EPAXAssert(currInsnIndex < bb->countInstructions(), 
+                      "Disassembled plt section has a basic block that had "
+                      "no adrp insn...This is probably not correct.");
+                    currInsn = INVALID_PTR;
+                    currInsn = bb->getInstruction(currInsnIndex);
+                    EPAXAssert(IS_VALID_PTR(currInsn), "Disassembled plt "
+                      "section has a basic block with an instruction that is "
+                      "returning NULL. Something is corrupted. Aborting.");
+                } 
+                
+                EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+                  "insn for the bb while parsing the plt section.");
+                uint32_t reloAddr = 0;
+                reloAddr = currInsn->getADRPImmediate();
+                EPAXAssert(reloAddr > 0, "Failed to get an address for a bb "
+                  "while parsing the plt section.");
+                currInsnIndex++;
+                EPAXAssert(currInsnIndex < bb->countInstructions(), 
+                  "Disassembled plt section has a basic block that had "
+                  "no adrp insn...This is probably not correct.");
+                currInsn = INVALID_PTR;
+                currInsn = bb->getInstruction(currInsnIndex);
+                EPAXAssert(IS_VALID_PTR(currInsn), "Disassembled plt "
+                  "section has a basic block with an instruction that is "
+                  "returning NULL. Something is corrupted. Aborting.");
+                EPAXAssert(currInsn->isLoad(), "Disassembling the plt section: "
+                  "found an adrp insn but it was not followed by a ldr. This "
+                  "does not follow the appropriate format. Aborting.");
+                reloAddr += currInsn->getLdStMemOffset();
+                
+                ElfRelocation* reloEntry = INVALID_PTR;
+                reloEntry = getRelocationWithAddr(reloAddr);
+                if(!(IS_VALID_PTR(reloEntry))) {
+                    EPAXErr << "Disassembled basic block " << bbi << " in plt "
+                      "section and searched for a relocation entry with the "
+                      "address " << reloAddr << " but was unsuccessful. "
+                      "Skipping." << ENDL;
+                      continue;
+                }
+ 
+                // Okay, so now we have a relocation entry. Each relocation 
+                // entry has a symbol index, which is an index into the 
+                // .dynsym table. This symbol's name is our function name!
+                ElfSymbolTable* dynSymTab = INVALID_PTR;
+                for (std::vector<SymbolTable*>::const_iterator it = 
+                  symtabs->begin(); it != symtabs->end(); it++) {
+                    ElfSymbolTable* st = (ElfSymbolTable*)(*it);
+                    if (st->isName(".dynsym")) {
+                        dynSymTab = st;
+                        break;
+                    }
+                }
+
+                EPAXAssert(IS_VALID_PTR(dynSymTab), "Couldn't find the .dynsym"
+                  " table. Can't relate functions to .plt section. Aborting.");
+                EPAXAssert(reloEntry->getSymbolIndex() < 
+                  dynSymTab->countSymbols(), 
+                  "Relocation entry has a symbol index that's outside the "
+                  "range of the .dynsym table.");
+                ElfSymbol* sym = INVALID_PTR;
+                sym = (ElfSymbol*)dynSymTab->getSymbol(
+                  reloEntry->getSymbolIndex());
+                EPAXAssert(IS_VALID_PTR(sym), "Couldn't find symbol associated "
+                  " with relocation entry.");
+
+                // TODO why would a plt entry not have a symbol labeled as a 
+                // function? example: amg2013 on jetson.
+                if (!sym->isFunction()) {
+                    EPAXWarn << "plt entry #" << bbi << " corresponded with "
+                      "the symbol " << sym->getName() << " but it does not "
+                      "appear to be a function. Unsure how to tolerate this. "
+                      "Skipping for now." << ENDL;
+                    continue;
+                }
+
+                funcName = sym->getName(); 
+                //EPAXOut << "ALLYSONC: Found plt function " << funcName 
+                //  << " starting at " << HEX(funcStartAddr) << " and ending at "
+                //  << HEX(funcEndAddr) << ENDL;
+
+                Function* currFunction = INVALID_PTR;
+                for (std::vector<Function*>::const_iterator it = 
+                  functions->begin(); it != functions->end(); it++) {
+                    Function* func = (*it);
+                    if (func->getSymbol() == sym) {
+                        currFunction = func;
+                        break;
+                    }
+                }
+                EPAXAssert(IS_VALID_PTR(currFunction), "Could not find the "
+                  "function corresponding to the plt symbol. It should have "
+                  "been added already, so something must have gone wrong.");
+
+                // Found the function. Now replace the current data with the
+                // correct data: function memory address, function size, 
+                // function's section (?), function file offset
+                currFunction->setFileOffset(vaddrToFile(funcStartAddr));
+                // TODO: Generalize size...have to add one more insn
+                currFunction->setFileSize(funcEndAddr - funcStartAddr + 4);
+                currFunction->setMemoryAddress(funcStartAddr);
+                currFunction->setMemorySize(funcEndAddr - funcStartAddr + 4);
+                // Also update the symbol's "value"
+                sym->setValue(funcStartAddr);
+            } // for basic block
+
+            delete pltFunction; 
         }
 
         void ElfBinary::printFunctions(std::ostream& stream){
@@ -233,27 +771,46 @@ namespace EPAX {
             return INVALID_PTR;
         }
 
+        // Finding relocations very similar to finding symbols. Find them here.
         void ElfBinary::findSymbols(){
-            EPAXAssert(!foundsymbols, "this function should only be called once per binary");
+            EPAXAssert(!foundsymbols, "this function should only be called once"
+              " per binary");
             if (foundsymbols){
                 return;
             }
 
             symtabs = new std::vector<SymbolTable*>();
             strtabs = new std::vector<StringTable*>();
+            reltabs = new std::vector<RelocationTable*>();
             foundsymbols = true;
 
             findSections();
             findSegments();
 
-            // find string tables
+            // find string tables and dynamic section
+            // Fnd relocations tables here too
             uint32_t cur = 0;
             for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
                 if (h->isString()){
-                    ElfStringTable* st = new ElfStringTable(this, h->getFileOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName());
+                    ElfStringTable* st = new ElfStringTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName());
                     //st->print();
                     strtabs->push_back(st);
+                }
+                if (h->isDynamic()){
+                    EPAXAssert(!IS_VALID_PTR(dynamicTable), "Dynamic Table is "
+                      "already set. Perhaps there are two, or another section "
+                      "is mislabeled.");
+                    dynamicTable = new ElfDynamicTable(this, h->getFOffset(),
+                      h->getSize(), h->getVirtAddr(), h->getSize(), cur,
+                      h->getName());
+                }
+                if (h->isRelocation()){
+                    ElfRelocationTable* rt = new ElfRelocationTable(this, 
+                      h->getFOffset(), h->getSize(), h->getVirtAddr(), 
+                      h->getSize(), cur, h->getName());
+            //        rt->print();
+                    reltabs->push_back(rt);
                 }
                 cur++;
             }
@@ -274,15 +831,17 @@ namespace EPAX {
                 if (h->isSymbol()){
                     ElfStringTable* st = findStringtable(h->getSectionLink());
 
-                    symtabs->push_back(new ElfSymbolTable(this, h->getFileOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName(), st));
+                    symtabs->push_back(new ElfSymbolTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName(), st));
                     //symtabs->back()->print();
                 }
                 cur++;
             }
+
         }
 
         void ElfBinary::findSections(){
-            EPAXAssert(!foundsections, "this function should only be called once per binary");
+            EPAXAssert(!foundsections, "this function should only be called "
+              "once per binary");
             if (foundsections){
                 return;
             }
@@ -303,7 +862,8 @@ namespace EPAX {
         }
 
         void ElfBinary::findSegments(){
-            EPAXAssert(!foundsegments, "this function should only be called once per binary");
+            EPAXAssert(!foundsegments, "this function should only be called "
+              "once per binary");
 
             if (foundsegments){
                 return;
@@ -321,6 +881,1360 @@ namespace EPAX {
                 } else {
                     segments->push_back(new ProgramHeader64(this, off + (i * sz), sz, i));
                 }
+            }
+        }
+
+        SectionHeader* ElfBinary::getSection(uint64_t index) {
+            // If the given index is larger than the number of sections,
+            // then there is no section to return (index starts at 0)
+            if (index >= sections->size()) {
+                return INVALID_PTR;
+            }
+
+            SectionHeader* shdr = INVALID_PTR;
+            shdr = sections->at(index);
+            EPAXAssert(IS_VALID_PTR(shdr), "Could not find a SectionHeader "
+              "at the given index");
+
+            // Check that this is actually the right section header
+            EPAXAssert(shdr->getIndex() == index, "Indices didn't match "
+              "here. Find the correct SectionHeader by iterating through "
+              "the sections.");
+
+            // shdr passes the checks. Return it.
+            return shdr;
+        }
+
+        InstrumentedElfBinary::InstrumentedElfBinary(std::string n)
+            : ElfBinary(n),
+              instrumentationVars(INVALID_PTR),
+              instrumentationPoints(INVALID_PTR),
+              instrumentationInsns(INVALID_PTR),
+              instDataStartAddr(0),
+              instDataSize(0),
+              instTextStartAddr(0)
+        {
+            instrumentationVars = new std::vector<InstrumentationVariable*>();
+            instrumentationPoints = new std::vector<InstrumentationPoint*>();
+        }
+
+        // When static analysis is to be done, it starts with 
+        // ElfBinary::findFunctions. For the instrumented 
+        // version, we want to call it on the original. 
+        // Then, we want to map the pieces of our 
+        // instrumented binary to the original.
+        void InstrumentedElfBinary::findFunctions(){
+            EPAXAssert(!foundfunctions, "this function should only be called "
+              "once per binary");
+            if (foundfunctions){
+                return;
+            }
+ 
+            // First, analyze the original binary
+            original->findFunctions();
+
+            // Open and capstone handle for this binary
+            this->openCapstoneHandle();
+
+            // From the original binary, create the 
+            // InstrumentedX version of our objects
+
+            findSymbols();
+
+            functions = new std::vector<Function*>();
+            foundfunctions = true;
+
+//            uint32_t cur = 0;
+//            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); it != symtabs->end(); it++){
+//                ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
+//                for (uint32_t i = 0; i < symt->countSymbols(); i++){
+//                    ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
+//                    if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
+//                        functions->push_back(new Function(this, vaddrToFile(s->getFunctionAddress()), s->getSize(), s->getFunctionAddress(), cur, s, fileheader->getBits() == 64));
+//                        cur++;
+//                    }
+//                }
+//            }
+//
+//            cur = 0;
+//            std::sort(functions->begin(), functions->end(), compareMemory);
+//            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+//                Function* f = (*it);
+//                f->setIndex(cur++);
+//            }
+
+            // We can match indices from Symbols and 
+            // SymbolTables in the original binary since
+            // the original version should not have changed
+            // since calling "findFunctions" at the 
+            // beginning of this function!
+            // Get each function in the original binary and
+            // create and InstrumentedFunction from its 
+            // information
+            for (Function* f = original->getFirstFunction(); IS_VALID_PTR(f);
+              f = original->getNextFunction(f)) {
+                // Get original symbol and symbol table
+                ElfSymbol* originalSymbol = (ElfSymbol*)f->getSymbol();
+                uint32_t origSymTabIndex = 
+                  original->getSymTabIndexWithSymbol(originalSymbol);
+                uint32_t origSymIndex = originalSymbol->getIndex();
+
+                // Find the equivalent symbol for the instrumented binary
+                ElfSymbolTable* instrumentedSymTab = 
+                  (ElfSymbolTable*)getSymbolTable(origSymTabIndex);
+                ElfSymbol* instrumentedSymbol = 
+                  (ElfSymbol*)instrumentedSymTab->getSymbol(origSymIndex);
+        
+                // Add the new function
+                InstrumentedFunction* newFunction = 
+                  new InstrumentedFunction(this, 
+                  f->getFileOffset(), f->getFileSize(), f->getMemoryAddress(),
+                  f->getIndex(), instrumentedSymbol, 
+                  fileheader->getBits() == 64, f);
+                newFunction->setIndex(f->getIndex());
+                newFunction->setMemorySize(f->getMemorySize());
+                functions->push_back(newFunction);
+            }
+
+            // Don't need to reset memory size, since we used the original's
+            // Don't need to re-disassemble since we're going to just make
+            // copies of the internal data structures
+            // Check to make sure functions are sorted
+            Function* prev = INVALID_PTR;
+            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+                Function* f = *it;
+                if (IS_VALID_PTR(prev)){
+                    EPAXAssert(prev->getMemoryAddress() < f->getMemoryAddress(),
+                      "Functions should be sorted");
+                }
+            }
+        }
+
+        // Instrumentation Functions for InstrumentedElfBinary
+
+        void InstrumentedElfBinary::addInstrumentationPoint(
+          InstrumentationPoint* instPt) {
+            instrumentationPoints->push_back(instPt);
+        }
+
+        InstrumentationVariable* InstrumentedElfBinary::
+          addInstrumentationVariable(std::string varName, uint64_t eSize, 
+          uint64_t num) {
+            InstrumentationVariable* instVar = new InstrumentationVariable(
+              this, varName, eSize, num);
+            instrumentationVars->push_back(instVar);
+            return instVar;
+        }
+
+        InstrumentationVariable* InstrumentedElfBinary::getGlobalVariable(
+          std::string varName) {
+            for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
+                InstrumentationVariable* var = instrumentationVars->at(idx);
+                EPAXAssert(IS_VALID_PTR(var), "Could not find "
+                  "instrumentation variable.");
+                if (var->isName(varName)) {
+                    return var;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        uint64_t InstrumentedElfBinary::getInstrumentedDataStartAddress() {
+            return instDataStartAddr;
+        }
+
+        uint64_t InstrumentedElfBinary::getInstrumentedDataStartOffset() {
+            return instDataStartOffset;
+        }
+
+        uint64_t InstrumentedElfBinary::getInstrumentedTextStartAddress() {
+            return instTextStartAddr;
+        }
+
+        uint64_t InstrumentedElfBinary::getInstrumentedTextStartOffset() {
+            return instTextStartOffset;
+        }
+
+        bool InstrumentedElfBinary::isGlobalVariable(std::string varName) {
+            for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
+                InstrumentationVariable* var = instrumentationVars->at(idx);
+                EPAXAssert(IS_VALID_PTR(var), "Could not find "
+                  "instrumentation variable.");
+                if (var->isName(varName)) {
+                    return true; // Found this variable
+                }
+            }
+            return false;
+        }
+
+        void InstrumentedElfBinary::setInstrumentedDataStartAddress(
+          uint64_t addr) {
+            instDataStartAddr = addr;
+        }
+
+        void InstrumentedElfBinary::setInstrumentedDataStartOffset(
+          uint64_t o) {
+            instDataStartOffset = o;
+        }
+
+        void InstrumentedElfBinary::setInstrumentedTextStartAddress(
+          uint64_t addr) {
+            instTextStartAddr = addr;
+        }
+
+        void InstrumentedElfBinary::setInstrumentedTextStartOffset(
+          uint64_t o) {
+            instTextStartOffset = o;
+        }
+
+        void InstrumentedElfBinary::setTrampolineJump(
+          InstrumentationPoint* instPt, uint64_t jumpAddr) {
+
+
+          std::vector<uint8_t> insnBytes;
+          std::stringstream stream;
+          // Branch can only jump 128 MB (134,217,728)
+          int64_t addrDiff = jumpAddr - 
+            instPt->getInstrumentedInsn()->getMemoryAddress();
+          std::stringstream errStream;
+          if((addrDiff >= 134217728) || (addrDiff <= -134217728)) {
+              EPAXOut << "Trampoline jump too large. Block has " << 
+                DEC(instPt->getInstrumentedInsn()->getBasicBlock()->countInstructions())
+                << " instructions" << ENDL;
+          }
+          //errStream << "Cannot branch from address " << 
+          //  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) <<
+          //  " to " << HEX(jumpAddr) << ". The difference is " << HEX(addrDiff) 
+          //  << " which is not within +/- 128 MB";
+          //EPAXAssert((addrDiff < 134217728) && (addrDiff > -134217728), 
+          //  errStream.str());
+          stream << "B " << HEX(jumpAddr);
+          //stream << "nop";
+          Instruction::assembleFromString(insnBytes, stream.str(), 
+            instPt->getInstrumentedInsn()->getMemoryAddress());
+          csh csHandle = getCapstoneHandle();
+          size_t csCount;
+          cs_insn* csInsn;
+          rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+          uint32_t bytesNum = 0;
+          for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+            it != insnBytes.end(); it++) {
+              uint8_t byte = (uint8_t)(*it);
+              buf[bytesNum] = byte;
+              bytesNum++;
+          }
+          instPt->getInstrumentedInsn()->replaceInstruction(buf, 
+            insnBytes.size());
+        }
+
+        void InstrumentedElfBinary::emit(){
+            // Emit ELF File Header starting at offset 0
+            fileheader->emit();
+
+            // Emit program header table
+            // Instead of assert, should we verify ELF info before starting
+            // emit?
+            EPAXAssert(segments->size() == fileheader->getSegmentCount(), 
+              "Number of program headers in EPAX is not consistent with header "
+              "file information. Cannot emit file.");
+            for (std::vector<ProgramHeader*>::const_iterator it = 
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                phdr->emit();
+            }
+
+            // Emit section header table
+            EPAXAssert(sections->size() == fileheader->getSectionCount(), 
+              "Number of section headers in EPAX is not consistent with header "
+              "file information. Cannot emit file.");
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                shdr->emit();
+            }
+
+            // Emit original sections
+            // (But only for sections that actually used to exist!)
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                // Find corresponding (original) section header
+                SectionHeader* origHeader = INVALID_PTR;
+                origHeader = original->getSection(shdr->getIndex());
+                if (IS_VALID_PTR(origHeader)) {
+                  shdr->emitOriginalSection(origHeader);
+                } else {
+                 // EPAXWarn << "Did not find a section at index " <<
+                 //   shdr->getIndex() << ENDL;
+                }
+            }
+
+            /* TODO: Do these sections change?
+            // Emit string tables
+            for (std::vector<StringTable*>::const_iterator it = 
+              strtabs->begin(); it != strtabs->end(); it++){
+                StringTable* strTable = (StringTable*)(*it);
+                strTable->emit();
+            }*/
+
+            // Emit dynamics in dynamic table
+            if (IS_VALID_PTR(dynamicTable)) {
+                dynamicTable->emit();
+            }
+
+            // Emit symbols in symbol tables
+            for (std::vector<SymbolTable*>::const_iterator it = 
+              symtabs->begin(); it != symtabs->end(); it++){
+                ElfSymbolTable* symTable = (ElfSymbolTable*)(*it);
+                symTable->emit();
+            }
+            
+
+            // Emit current functions.
+            for (std::vector<Function*>::const_iterator it = 
+              functions->begin(); it != functions->end(); it++){
+                Function* f = (*it);
+                f->emit();
+            } 
+
+            // Emit Instrumentation Variables
+            for (std::vector<InstrumentationVariable*>::const_iterator it =
+              instrumentationVars->begin();
+              it != instrumentationVars->end(); it++) {
+                InstrumentationVariable* instVar = (*it);
+                instVar->emit();
+            }
+
+            // Emit Instrumentation Instructions
+            for (std::vector<InstrumentationPoint*>::const_iterator it =
+              instrumentationPoints->begin();
+              it != instrumentationPoints->end(); it++) {
+                InstrumentationPoint* instPt = (*it);
+                instPt->emit();
+            }
+            
+        }
+
+        // Find the next address after the given address that fits the given
+        // alignment. This function is equivalent to the PEBIL version.
+        uint64_t InstrumentedElfBinary::getNextAlignedAddress(uint64_t address,
+          uint64_t alignment) {
+            if (alignment == 0 || alignment == 1) {
+                return address;
+            }
+            else if (address == 0) {
+                return address;
+            }
+            else if (alignment > address) {
+                return alignment;
+            }
+            int32_t pow = -1;
+            uint32_t tempAlign = alignment;
+            uint32_t align_mask_or[32] = {
+              0x00000001, 0x00000002, 0x00000004, 0x00000008,
+              0x00000010, 0x00000020, 0x00000040, 0x00000080,
+              0x00000100, 0x00000200, 0x00000400, 0x00000800,
+              0x00001000, 0x00002000, 0x00004000, 0x00008000,
+              0x00010000, 0x00020000, 0x00040000, 0x00080000,
+              0x00100000, 0x00200000, 0x00400000, 0x00800000,
+              0x01000000, 0x02000000, 0x04000000, 0x08000000,
+              0x10000000, 0x20000000, 0x40000000, 0x80000000,
+            };
+            uint32_t align_mask_and[32] = {
+              0xffffffff, 0xfffffffe, 0xfffffffc, 0xfffffff8,
+              0xfffffff0, 0xffffffe0, 0xffffffc0, 0xffffff80,
+              0xffffff00, 0xfffffe00, 0xfffffc00, 0xfffff800,
+              0xfffff000, 0xffffe000, 0xffffc000, 0xffff8000,
+              0xffff0000, 0xfffe0000, 0xfffc0000, 0xfff80000,
+              0xfff00000, 0xffe00000, 0xffc00000, 0xff800000,
+              0xff000000, 0xfe000000, 0xfc000000, 0xf8000000,
+              0xf0000000, 0xe0000000, 0xc0000000, 0x80000000,
+            };
+            while (tempAlign > 0) {
+                pow++;
+                tempAlign = tempAlign >> 1;
+            }
+            uint64_t alignedAddr = address & align_mask_and[pow];
+            if (alignedAddr < address) {
+                alignedAddr = alignedAddr + align_mask_or[pow];
+            } 
+            return alignedAddr;
+        }
+
+        // ELF control structures, like program header tables and section
+        // tables are written at the beginning of the (first) text segment
+        // immediately before sections are written out. From experience,
+        // the text segment does not begin at the very first byte, so we can
+        // extend it towards the first byte without messing with the sections.
+        // This function is similar to extendTextSection in PEBIL
+        void InstrumentedElfBinary::extendTextSegment() {
+            EPAXOut << "Extending Text Segment" << ENDL;
+
+            // The way getNextAlignedAddress will give an address higher than
+            // th one given. Thus, we need to give it an address that is low 
+            // enough to account for all the new data
+            uint64_t beginAddress = 0x300000;
+
+            // Figure out the new address for our text segment
+            ProgramHeader* textSegment = getFirstTextSegment();
+            EPAXAssert(IS_VALID_PTR(textSegment), "Could not find text segment."
+              " Unable to extend text segment");
+            EPAXAssert(textSegment->verify(), "Text segment could not be "
+              "verified. Can't extend it.");
+            uint64_t newTextSegmentAddress = beginAddress;  
+            newTextSegmentAddress = this->getNextAlignedAddress(beginAddress, 
+              textSegment->getAlignment());
+            // Save the old data to calculate offsets
+            // extra header space will keep track of space we will reserve
+            // for extra things, like segment headers. This will be necessary
+            // to calculate the correct offsets and addresses before the first
+            // text section
+            uint64_t oldTextSegmentAddress = textSegment->getVaddr();
+            uint64_t addressDifference = oldTextSegmentAddress - 
+              newTextSegmentAddress;
+            uint64_t oldTextSegmentSize = textSegment->getFSize();
+            uint64_t oldTextSegmentOffset = textSegment->getFOffset();
+            uint64_t offsetIncrement = oldTextSegmentAddress - 
+              newTextSegmentAddress;
+            uint64_t extraHeaderSpace = 0; 
+            EPAXAssert(addressDifference > 0, "Something went wrong calculating"
+              " the new address for the text segment");
+            EPAXAssert(offsetIncrement > 0, "Something went wrong calculating "
+              "the new offset for the text segment");
+
+            // Start with the program header table. For now, we will assume
+            // that it's at the top of the text segment (TODO check that 
+            // this assumption is correct).
+            // Since we emit the program headers by offset, we don't need to
+            // change anything to move the table. It also looks like the
+            // MemoryBase part of the ProgramHeader is never initialized?
+            // TODO if it ever is, we may need to fix the addresses.
+            
+            // Recall that we are going to add another program header entry.
+            // Let's make room for it now. To do this, we need to increase the
+            // size of the PHDR segment by the size of a Program Header
+            // The PHDR segment should be the first one:
+            ProgramHeader* phdrSegment = segments->front();
+            EPAXAssert(phdrSegment->isPHDRSegment(), "program header segment "
+              "is not the first segment...?");
+            phdrSegment->setFSize(phdrSegment->getFSize() + 
+              fileheader->getPhdrSize());
+            phdrSegment->setMSize(phdrSegment->getMSize() + 
+              fileheader->getPhdrSize());
+            extraHeaderSpace += fileheader->getPhdrSize();
+
+            // Next, we need to fix the segments. We are not moving sections
+            // so the only segment that changes its address is the text
+            // segment. Let's give it a new address:
+            EPAXAssert(textSegment->getVaddr() == textSegment->getPaddr(),
+              "Current code assumes that virtual addresses and physical "
+              "addresses are the same.");
+            textSegment->setVaddr(newTextSegmentAddress); 
+            textSegment->setPaddr(newTextSegmentAddress); 
+
+            // We also need to reset the text segment's size
+            textSegment->setFSize(textSegment->getFSize() + offsetIncrement);
+            textSegment->setMSize(textSegment->getMSize() + offsetIncrement);
+
+            // It's unsure if the segment offsets will ever be used, but
+            // let's keep the metadata consistent anyway.
+            // For segments that occur withing the text segment (e.g. the
+            // INTERP segment), we are going to move these with the text
+            // segment. This is because certain sections (e.g interp and 
+            // note.ABI-tag) must be in the first page of the text segment
+            // and it will just be easier to move all control sections
+            // together. Specifically, we will move all sections that occur
+            // before the first text section
+            SectionHeader* textSection = getFirstTextSection(); 
+            EPAXAssert(IS_VALID_PTR(textSection), "Could not find the first "
+              "text section");
+            EPAXAssert(textSection->verify(), "Text section could not be "
+              "verified.");
+            // Save the old data ??
+            uint64_t oldTextSectionOffset = textSection->getFOffset();
+
+            for (std::vector<ProgramHeader*>::const_iterator it = 
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                // If the vaddr occurs before our new address, then we don't
+                // need to modify this segment (this includes our text 
+                // segment so it should not be modified)
+                if (phdr->getVaddr() <= newTextSegmentAddress) {
+                    continue;
+                }
+                EPAXAssert(phdr != textSegment, "The text segment should have "
+                  "been set to the newTextSegmentAddress");
+                EPAXAssert(phdr->getVaddr() > oldTextSegmentAddress, 
+                  "We assume that "
+                  "there aren't any segments that occur before the text "
+                  "segment and after the new address. If there are, we will "
+                  "need to move these segments. Index = " << phdr->getIndex()); 
+
+                // If the phdr offset occurs before the text section's offset,
+                // then that segment is "moving."
+                // If it's the PHDR segment, then the offset will stay the same
+                // but the address will change.
+                // If it isn't the PHDR segment but a segment that still comes 
+                // before the first text section, then we need to update the 
+                // offset to account for the extra header space, and update the
+                // address as well.
+                // If the address comes after the first section, then the 
+                // segment does not move, so we only update the offset
+                if (phdr->getFOffset() < oldTextSectionOffset) {
+                    if (phdr->isPHDRSegment()) {
+                        phdr->setVaddr(phdr->getVaddr() - addressDifference);
+                        phdr->setPaddr(phdr->getPaddr() - addressDifference);
+                    } else {
+                        phdr->setVaddr(phdr->getVaddr() - addressDifference 
+                          + extraHeaderSpace);
+                        phdr->setPaddr(phdr->getPaddr() - addressDifference
+                          + extraHeaderSpace);
+                        phdr->setFOffset(phdr->getFOffset() + extraHeaderSpace);
+                    }
+                } else {
+                    phdr->setFOffset(phdr->getFOffset() + offsetIncrement);
+                }
+            }
+
+            // Move the Section Header table:
+            // We are going to move it to the space between the last
+            // section to move up and the first text section
+            SectionHeader* lastMovedSection = 
+              sections->at(textSection->getIndex() - 1);
+            uint64_t sectionTableStart = lastMovedSection->getFOffset() + 
+              lastMovedSection->getSize() + extraHeaderSpace;
+            sectionTableStart = this->getNextAlignedAddress(sectionTableStart, 
+              lastMovedSection->getAlignment());
+            fileheader->setSecTableOffset(sectionTableStart);
+
+
+            // Next we update the section offsets, both in the section 
+            // header table and its FileBase offset (so EPAX can write emit
+            // the section appropriately). Remember that we are moving up 
+            // control structures because some sections are required to be in
+            // the first page of the text segment (see above). 
+            // We are going to assume that no section comes before the 
+            // program header table. // TODO check this assumtion
+            // Thus, any section that occurs before the first text section
+            // will need to have the offsets changed to account for extra
+            // header space, and the address changed to acocunt for the new
+            // offset.
+            // If it occurs after the first text section, then the address
+            // will stay the same, but we need to change the offset to reflect
+            // the address.
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+
+                // We moved the section header table so we need to reset the 
+                // offsets. The first will start at sectionTableStart
+                shdr->setFileOffset(sectionTableStart);
+                sectionTableStart += fileheader->getShdrSize();
+
+                // If the section offset is zero, then we won't change it
+                if (shdr->getFOffset() == 0) {
+                    continue;
+                }
+                // If the section offset comes before the text segment's 
+                // offset, then we don't need to move it (but it probably
+                // shouldn't come before it)
+                if (shdr->getFOffset() <= oldTextSegmentOffset) {
+                    continue;
+                }
+                // If the section offset comes before the first text section's
+                // offset, then we don't change the offset, we change the
+                // address
+                if (shdr->getFOffset() < oldTextSectionOffset) {
+                    shdr->setFOffset(shdr->getFOffset() + extraHeaderSpace);
+                    shdr->setVirtAddr(shdr->getVirtAddr() - addressDifference
+                      + extraHeaderSpace);
+                } else {
+                    shdr->setFOffset(shdr->getFOffset() + offsetIncrement);
+                }
+            }
+
+            // For consistency (and debugging purposes) we will update the
+            // symbols for the sections that moved, since they currently
+            // refer to the old address
+            // NOTE: If the symbol table is NOT a moved section, then its 
+            // symbols offsets need to be updated so that they write to the 
+            // correct offset when emitted
+            for (std::vector<SymbolTable*>::const_iterator it =
+              symtabs->begin(); it != symtabs->end(); it++) {
+                ElfSymbolTable* symTab = (ElfSymbolTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(symTab), "Could not find SymbolTable.");
+                // update the offsets if the section was not moved
+                // if it was moved, then we need to account for extra header
+                // space
+                bool updateOffsets = (symTab->getIndex() >=
+                  textSection->getIndex());
+                for (uint32_t symIdx = 0; symIdx < symTab->countSymbols();
+                  symIdx++) {
+                    ElfSymbol* sym = (ElfSymbol*)symTab->getSymbol(symIdx);
+                    EPAXAssert(IS_VALID_PTR(sym), "Could not find symbol.");
+                    if (sym->isSection() && (sym->getValue())) {
+                        if (sym->getValue() < textSection->getVirtAddr()) {
+                            sym->setValue(sym->getValue() - addressDifference
+                              + extraHeaderSpace);                         
+                        }
+                    }
+                    if (updateOffsets) {
+                        sym->setFileOffset(sym->getFileOffset() + 
+                          offsetIncrement);
+                    } else {
+                        sym->setFileOffset(sym->getFileOffset() + 
+                          extraHeaderSpace);
+                    }
+                }
+            }
+
+            EPAXAssert(IS_VALID_PTR(dynamicTable), "Current text segment "
+              "extension assumes that there is a dynamic table, which means "
+              "the dynamic table must be updated. If there is no dynamic "                    "section, then implementation could change.");
+
+            // Sections (like the symbol table) probably moved. The dynamic
+            // table has links to some sections, and needs to be updated
+            // NOTE: Since the dynamic table IS NOT one of the sections that
+            // gets moved up, the dynamic table entries file offsets must be
+            // updated so that the entries can write to the correct place when
+            // we emit the binary
+            for (uint32_t dynIdx = 0; dynIdx < dynamicTable->countDynamics();
+              dynIdx++) {
+                ElfDynamic* dyn = (ElfDynamic*)dynamicTable->getDynamic(dynIdx);
+                EPAXAssert(IS_VALID_PTR(dyn), "Could not find dynamic table "
+                  "entry.");
+                if (dyn->isGNUHash() ||
+                    dyn->isHash() ||
+                    dyn->isJmpRel() ||
+                    dyn->isRel() ||
+                    dyn->isRela() ||
+                    dyn->isStrTab() ||
+                    dyn->isSymTab() ||
+                    dyn->isVerNeed() ||
+                    dyn->isVerSym()) {
+                    EPAXAssert(dyn->getAddrValue() < textSection->getVirtAddr(),
+                      "Current text segment extension assumes that the above "
+                      "entries in the dynamic section table will always be "
+                      "before the first text section. If they aren't, a "
+                      "change in implementation will be required.");
+
+                    dyn->setAddrValue(dyn->getAddrValue() - addressDifference
+                      + extraHeaderSpace);
+                }
+                dyn->setFileOffset(dyn->getFileOffset() + offsetIncrement);
+            }
+
+            // Lastly (?), functions are emitted by file offset. These will be
+            // in text sections, which do not move. Thus, their offsets need to
+            // be reset. We don't need to account for the extra space since 
+            // they are located after the first text section
+            for (std::vector<Function*>::const_iterator it = 
+              functions->begin(); it != functions->end(); it++){
+                Function* f = (*it);
+                f->setFileOffset(f->getFileOffset() + offsetIncrement);
+            }
+
+        }
+
+        // In order to add instrumentation code, we need a place to put it.
+        // This function creates a new segment and adds a text section to it.
+        // The code here is similar to that found in PEBIL's 
+        // ElfFileInst::buildInstrumentationSections()
+        void InstrumentedElfBinary::makeRoomForInstrumentation() {
+            EPAXOut << "Making room for instrumentation" << ENDL;
+
+            // In order to add a new segment, we need to have room for the
+            // new Program and Section headers. When looking at an ELF file,
+            // it seems like the first segment is always the text segment.
+            extendTextSegment();
+
+            // First add a text/data segment
+            // I think it can be added after the last SECTION
+            // Segments are not actually printed to binary, sections are.
+            // Thus, before creating a new segment/section, we must know
+            // where the last section is.
+            SectionHeader* lastSection = sections->back(); 
+            // Find a text segment to copy info from
+            ProgramHeader* firstTextSegment = getFirstTextSegment();
+            EPAXAssert(IS_VALID_PTR(firstTextSegment), "Could not find a"
+              " text segment.");
+  
+            // Figure out address to start new segment. To do this, we need 
+            // to know where the last address that a section will end at. 
+            // This is not necessesarily the last Section's addr + its size.
+            uint64_t lastAddress = 0;
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                // Find where current section ends
+                uint64_t lastShdrAddr = shdr->getVirtAddr() + shdr->getSize();
+                if (lastAddress < lastShdrAddr) {
+                    lastAddress = lastShdrAddr;
+                }
+            }
+            EPAXAssert(lastAddress > 0, "Could not find end of binary.");
+  
+            uint64_t newSegmentOffset = lastSection->getFOffset() + 
+              lastSection->getSize();
+            uint64_t newSegmentAddress = lastAddress;
+            newSegmentOffset = this->getNextAlignedAddress(newSegmentOffset, 
+              firstTextSegment->getAlignment());
+            newSegmentAddress = this->getNextAlignedAddress(newSegmentAddress, 
+              firstTextSegment->getAlignment());
+  
+            EPAXAssert(newSegmentAddress % firstTextSegment->getAlignment() ==
+              newSegmentOffset % firstTextSegment->getAlignment(), "computed "
+              "address (" << newSegmentAddress << ") and offset (" <<
+              newSegmentOffset << ") for new instrumentation segment are not "
+              "congruent with alignment.");
+
+            // To create the new segment, we need a new ProgramHeader with all
+            // the information for this segment. Creating a new ProgramHeader
+            // will automatically fill out the program header entry. Since 
+            // this has nothing to read from, we instead make a copy from the
+            // firstTextSegment, which has already been found.
+            ProgramHeader* lastSegment = segments->back();
+            uint32_t newIndex = lastSegment->getIndex() + 1;
+            // Create empty program header
+            if (is32Bit()){
+                segments->push_back(new ProgramHeader32(this, 
+                  firstTextSegment->getFileOffset(), 
+                  firstTextSegment->getFileSize(), newIndex));
+            } else {
+                segments->push_back(new ProgramHeader64(this, 
+                  firstTextSegment->getFileOffset(), 
+                  firstTextSegment->getFileSize(), newIndex));
+            }
+    
+            // Reset values to represent new segment
+            ProgramHeader* newSegment = segments->back();
+            uint64_t newOffset = lastSegment->getFileOffset() + 
+              lastSegment->getFileSize();
+            newSegment->setFileOffset(newOffset);
+            newSegment->setFOffset(newSegmentOffset);
+            newSegment->setVaddr(newSegmentAddress);
+            newSegment->setPaddr(newSegmentAddress);
+            // We will store data here, so make it writable too
+            newSegment->setWrite();
+
+            // We have added a program header so now other structures must be 
+            // updated to accomodate this. First, we must increase the number
+            // of segments the file header thinks there are
+            fileheader->incrementSegmentCount();
+
+            // The second stage is to add a text section. This will be added
+            // where the new text/data segment went.
+            // To create the new section, we need a new SectionHeader with all
+            // the information for this section. Creating a new SectionHeader
+            // will automatically fill out the section header entry. Since 
+            // this has nothing to read from, we instead make a copy from the
+            // first text section. But, the sections have moved (from the 
+            // extendTextSegment function), so we need to use the original's
+            // first text section
+            SectionHeader* firstTextSection = original->getFirstTextSection();
+            lastSection = sections->back();
+            newIndex = lastSection->getIndex() + 1;
+            // Create empty section header
+            if (is32Bit()){
+                sections->push_back(new SectionHeader32(this, 
+                  firstTextSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            } else {
+                sections->push_back(new SectionHeader64(this, 
+                  firstTextSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            }
+    
+            // Reset values to represent new section
+            SectionHeader* newSection = sections->back();
+            newOffset = lastSection->getFileOffset() + 
+              lastSection->getFileSize();
+            newSection->setFileOffset(newOffset);
+            newSection->setFOffset(newSegmentOffset);
+            newSection->setVirtAddr(newSegmentAddress);
+            // TODO: May want to make section writable
+
+            // We have added a section header so now other structures must be 
+            // updated to accomodate this. First, we must increase the number
+            // of segments the file header thinks there are
+            fileheader->incrementSectionCount();
+            
+        }
+
+        // It might be easier to create multiple instrumentation points for
+        // the same location. Since we cannot actually instrument the same 
+        // point twice, we will merge the information for the duplicate
+        // points. We will keep the order defined by the user. So if a nop
+        // point is declared, and then it's followed by a counter, it would
+        // look like:
+        //        save registers
+        //        nop
+        //        increment counter
+        //        restore registers
+        void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
+
+            // Use stable_stor to preserve order defined by user
+            std::stable_sort(instrumentationPoints->begin(), 
+              instrumentationPoints->end(), compareMemory);
+
+            // Need to be a little careful here since we are modifying the 
+            // vector of points as we iterate through it.
+            // For each index:
+            //    while the next element has the same address:
+            //        merge next element into current element
+            //        erase next element
+            for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
+              idx++) {
+                // Add check just in case the for loop gets optimized poorly
+                if (idx >= instrumentationPoints->size()) {
+                    break;
+                }
+                InstrumentationPoint* pointToKeep = 
+                  instrumentationPoints->at(idx);
+                EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
+                  "instrumentation points, but ran into one that doesn't "
+                  "seem to exist");
+                uint64_t currentAddress = pointToKeep->getMemoryAddress();
+
+                // So we don't go out of bounds
+                while (idx + 1 < instrumentationPoints->size()) {
+                    // Add check just in case the for loop gets optimized poorly
+                    if (idx + 1 >= instrumentationPoints->size()) {
+                        break;
+                    }
+                    InstrumentationPoint* nextPoint = 
+                      instrumentationPoints->at(idx + 1);
+                    EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
+                      "instrumentation points, but ran into one that doesn't "
+                      "seem to exist");
+        
+                    // If the next point isn't the same address, we are
+                    // done merging for the current point
+                    if (nextPoint->getMemoryAddress() != currentAddress) {
+                        break;
+                    }
+
+                    // If we are still in the loop, then we need to merge the
+                    // next point into the point we are keeping.
+                    pointToKeep->addCommandsToBack(nextPoint->getCommands());
+
+                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
+                    EPAXAssert(currTramp == nextTramp, "Merged "
+                      "instrumentation points that had two different "
+                      "trampoline back insns. ABORT.");
+                    
+                    // Erase the element
+                    instrumentationPoints->erase(instrumentationPoints->begin()
+                      + (idx + 1));
+                  
+                }
+            }
+        }
+
+        void InstrumentedElfBinary::setUpInstrumentationPoints() {
+
+            // User may have instrumented same point multiple times. Merge
+            // the information into one point
+            mergeSameInstrumentationPoints();
+
+            uint64_t cur = 0;
+            for (std::vector<InstrumentationPoint*>::const_iterator it =
+              instrumentationPoints->begin(); it != 
+              instrumentationPoints->end(); it++) {
+                InstrumentationPoint* instPt = (InstrumentationPoint*)(*it);
+                EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
+                  "instrumentation point.");
+                instPt->setIndex(cur++);
+            }
+
+            // Find address where we can start adding instrumentation insns
+            // TODO there is probably a better way to find it but for now
+            // we'll just pick that last section
+            SectionHeader* instSection = sections->back();
+            EPAXAssert(IS_VALID_PTR(instSection), "Could not find "
+              "instrumentation section.");
+            EPAXAssert(instSection->isText(), "Instrumentation section should "
+              "be a text section.");
+            // TODO make instrumentation section a data section too
+            //EPAXAssert(instSection->isData(), "Instrumentation section should "
+            //  "be a data section.");
+            uint64_t currInstAddr = getInstrumentedTextStartAddress();
+            uint64_t currInstOffset = getInstrumentedTextStartOffset();
+
+            for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
+                InstrumentationPoint* instPt = instrumentationPoints->at(idx);
+                EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
+                  "instrumentation point.");
+
+                if (idx > 0) {
+                    InstrumentationPoint* prevInstPt = 
+                      instrumentationPoints->at(idx-1);
+                    if (instPt->getMemoryAddress() == 
+                      prevInstPt->getMemoryAddress()) {
+                        EPAXErr << "Instruction @ " << 
+                          instPt->getMemoryAddress() << " was instrumented "
+                          "than once but not merged. Abort." << ENDL;
+                          continue;
+                    }
+                }
+
+                // Set the file offset and start address for this
+                // instrumentation section
+                instPt->setStartAddr(currInstAddr);
+                currInstOffset = getInstrumentedTextStartOffset() + 
+                  (currInstAddr - getInstrumentedTextStartAddress());
+                instPt->setFileOffset(currInstOffset);
+                
+                Instruction* copyOfInstInsn = INVALID_PTR;
+                std::string currInsnString;
+                Instruction* currInsn;
+                std::stringstream stream;
+
+                // If instruction is supposed to be executed first, add it
+                if (instPt->executeInsnBefore()) {
+                    copyOfInstInsn = 
+                      Instruction::createInstrumentationInstruction(
+                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                    setTrampolineJump(instPt, instPt->getStartAddr());
+                    instPt->addInstrumentationInsn(copyOfInstInsn);
+                    currInstAddr += copyOfInstInsn->getNumBytes();
+                }
+
+                // Save state
+                if (is64Bit()) {
+                    // Save x0-x31 (x31 is SP)
+                    // Open up 240 bytes for the first 30 registers
+                    // Then save first 30 registers
+                    // But, in case the compiler is using the stack, skip 
+                    // 128 bytes
+                    currInsnString = "sub sp, sp, #128";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+ 
+                    for (uint32_t regNum = 0; regNum < 30; 
+                      regNum = regNum + 2) {
+                        stream.str("");
+                        stream << "stp x" << regNum << ", x" << (regNum + 1)
+                          << ", [sp,#-16]!" << ENDL;
+                        currInsnString = stream.str();
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          currInsnString, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);  
+                        currInstAddr += currInsn->getNumBytes();
+                        // And d0-d31
+                        stream.str("");
+                        stream << "stp d" << regNum << ", d" << (regNum + 1)
+                          << ", [sp,#-16]!" << ENDL;
+                        currInsnString = stream.str();
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          currInsnString, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);  
+                        currInstAddr += currInsn->getNumBytes();
+                    }
+                    currInsnString = "str x30, [sp,#-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d30, [sp,#-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    // Save NZCV register (negative, zero, carry, overflow)
+                    // to a register and then push to stack
+                    currInsnString = "mrs x0, NZCV";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str x0, [sp,#-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                } else {
+                    ShouldNotArrive;
+                }
+
+                currInstAddr = instPt->createInsnsFromCommands(currInstAddr);
+
+                // Restore state
+                if (is64Bit()) {
+                    // First restore flags to x0, and then write them
+                    currInsnString = "ldr x0, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "msr NZCV, x0";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d30, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr x30, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    // Restore the first 30 registers
+                    for (int32_t regNum = 28; regNum >= 0; 
+                      regNum = regNum - 2) {
+                        stream.str("");
+                        stream << "ldp d" << regNum << ", d" << (regNum + 1)
+                          << ", [sp],#16" << ENDL;
+                        currInsnString = stream.str();
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          currInsnString, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);  
+                        currInstAddr += currInsn->getNumBytes();
+
+                        stream.str("");
+                        stream << "ldp x" << regNum << ", x" << (regNum + 1)
+                          << ", [sp],#16" << ENDL;
+                        currInsnString = stream.str();
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          currInsnString, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);  
+                        currInstAddr += currInsn->getNumBytes();
+                    } 
+                    currInsnString = "add sp, sp, #128";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                } else {
+                    ShouldNotArrive;
+                }
+                // If instruction is supposed to be executed last, add it
+                if (!instPt->executeInsnBefore()) {
+                    EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
+                    "a copy of the instrumented instruction!");
+                    copyOfInstInsn = 
+                      Instruction::createInstrumentationInstruction(
+                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                    setTrampolineJump(instPt, instPt->getStartAddr());
+                    instPt->addInstrumentationInsn(copyOfInstInsn);
+                    currInstAddr += copyOfInstInsn->getNumBytes();
+                }
+                EPAXAssert(IS_VALID_PTR(copyOfInstInsn), "Never created a "
+                  "copy of the instrumented instruction! Abort!");
+
+                // Can't BL cuz we would need to save x30
+                // If our instrumented insn is a return then we don't need to
+                // add anymore code
+                if (copyOfInstInsn->isReturn()) {
+                    continue;
+                }
+                
+                EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
+                  "If the instrumented insn isn't a return, we should know "
+                  "where to jump back to. ");
+                stream.str("");
+                stream << "B " 
+                  << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
+                currInsnString = stream.str();
+                currInsn = Instruction::createInstrumentationInstruction(
+                  currInsnString, currInstAddr, instPt, this);
+                instPt->addInstrumentationInsn(currInsn);  
+                currInstAddr += 4;
+            }
+
+            // Reset the size of the init section:
+            uint64_t newSize = currInstAddr - instSection->getVirtAddr();
+            instSection->setSize(newSize);
+            // Reset the size of the text segment:
+            ProgramHeader* instSegment = segments->back();
+            EPAXAssert(IS_VALID_PTR(instSegment), "Could not find "
+              "instrumentation segment.");
+            // TODO: check that this is the segment we're looking for
+            //EPAXAssert(instSegment->isText(), "Instrumentation segment should "
+            //  "be a text segment.");
+            instSegment->setFSize(newSize);
+            instSegment->setMSize(newSize);
+
+        }
+
+        void InstrumentedElfBinary::setUpInstrumentationVariables() {
+            // Our Instrumentation Section is going to be made up of two parts:
+            // First, the data section for all global variables will be 
+            // declared. Then, we will add the instrumentation code.
+  
+            // Find address where we can start adding instrumentation data
+            // TODO there is probably a better way to find it but for now
+            // we'll just pick that last section
+            SectionHeader* instSection = sections->back();
+            EPAXAssert(IS_VALID_PTR(instSection), "Could not find "
+              "instrumentation section.");
+            EPAXAssert(instSection->isText(), "Instrumentation section should "
+              "be a text section.");
+            // TODO make instrumentation section a data section too
+            //EPAXAssert(instSection->isData(), "Instrumentation section should "
+            //  "be a data section.");
+            uint64_t currInstAddr = instSection->getVirtAddr();
+            uint64_t currInstOffset = instSection->getFOffset();
+
+            // Set the start of the data section:
+            setInstrumentedDataStartAddress(currInstAddr);
+            setInstrumentedDataStartOffset(currInstOffset);
+
+            // Allocate each variable
+            for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
+                InstrumentationVariable* instVar = 
+                  instrumentationVars->at(idx);
+                EPAXAssert(IS_VALID_PTR(instVar), "Could not find "
+                  "instrumentation variable.");
+
+                // Set variable location
+                instVar->setStartAddr(currInstAddr);
+                instVar->setFileOffset(currInstOffset);
+
+                // Find next address based off of size of variable
+                currInstAddr = getNextAlignedAddress(instVar->getStartAddr() +
+                  instVar->getVariableSize(), sizeof(uint64_t));
+                currInstOffset = getNextAlignedAddress(
+                  instVar->getFileOffset() + instVar->getVariableSize(), 
+                  sizeof(uint64_t));
+            }
+  
+            // Set size of data section
+            setInstrumentedDataSize(currInstAddr - 
+              getInstrumentedDataStartAddress());
+
+            // Set the start of the text section:
+            setInstrumentedTextStartAddress(currInstAddr);
+            setInstrumentedTextStartOffset(currInstOffset);
+
+        }
+
+        // An instrumented elf binary doesn't necessarily make the same 
+        // assumptions that we make for a regular binary. Thus, we create a 
+        // verification function that's similar to the ElfBinary::verify()
+        // function
+        bool InstrumentedElfBinary::verify(){
+            // check that file header exists and is in the correct format
+            EPAXAssert(IS_VALID_PTR(fileheader), "File header should exist");
+            EPAXAssert(fileheader->verifyFormat(), "File header does not have "
+              "correct format");
+
+            // verify that the # of segments is consistent w/ file header
+            EPAXAssert(segments->size() == fileheader->getSegmentCount(),
+              "Number of segments (internal) does not match file header segment"
+              " count");
+            // verify that the # of sections is consistent w/ file header
+            EPAXAssert(sections->size() == fileheader->getSectionCount(),
+              "Number of segments (internal) does not match file header segment"
+              " count");
+
+            // verify that there are up to 2 text and 1 data segments
+            int32_t foundTextSegments = 0;
+            int32_t foundDataSegments = 0;
+            for (std::vector<ProgramHeader*>::const_iterator it = 
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                // If this segment is a loadable program segment then it 
+                // contains text or data
+                if (phdr->getSegmentType() == PT_LOAD) {
+                    if(phdr->isExec() && phdr->isRead()) {
+                        foundTextSegments++;
+                    } else if (phdr->isRead() && phdr->isWrite()) {
+                        foundDataSegments++;
+                    } else {
+                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
+                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
+                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXDie("Found segment with loadable with loadable "
+                          "attributes, but does not have properties of a text "
+                          "or data segment.");
+                        return false;
+                    }
+                }
+            }
+            EPAXAssert(foundTextSegments <= 2, "Instrumented binaries cannot "
+              "have more than 2 text segments.");
+            EPAXAssert(foundTextSegments > 0, "Instrumented binaries must "
+              "have at least 1 text segment.");
+            EPAXAssert(foundDataSegments == 1, "Instrumented binaries must "
+              "have exactly 1 data segment.");
+
+            // verify that there is only one program interpreter segment
+            bool foundInterpSegment = false;
+            ProgramHeader* interpSegment;
+            for (std::vector<ProgramHeader*>::const_iterator it =
+              segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                if (phdr->getSegmentType() == PT_INTERP) {
+                    EPAXAssert(!foundInterpSegment, "Cannot have more than one "
+                      "program interpreter segment.");
+                    foundInterpSegment = true;
+                    interpSegment = phdr;
+                }
+            }
+
+            // TODO: Do we care to distinguish between static v dynamic linked?             // TODO: PEBIL enforced a constraint that a PT_INTERP segment had 
+            // to preceed any loadable segment, but this doesn't appear to be 
+            // true for segments. It DOES appear to be true for sections.
+            /* // verify that the interpreter segment comes before any loadable
+            // segment
+            if (foundInterpSegment) {
+                for (std::vector<ProgramHeader*>::const_iterator it = 
+                  segments->begin(); it != segments->end(); it++) {
+                    ProgramHeader* phdr = (ProgramHeader*)(*it);
+                    EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                    if (phdr->getSegmentType() == PT_LOAD) {
+                        EPAXOut << "INTERP = " << HEX(interpSegment->getVaddr()) << ENDL;
+                        EPAXOut << "LOAD = " << HEX(phdr->getVaddr()) << ENDL;
+                        EPAXAssert(interpSegment->getVaddr() < phdr->getVaddr(),
+                          "Program interpreter segment must preceed any \
+                          loadable segment.");
+                    }
+                }
+            }
+            */
+
+            // Verfiy that address ranges for each section do not overlap
+            // Format:
+            //    1. ELF header
+            //    2. Program header table
+            //    3. Section 1
+            //    .....
+            //    n. Section header table
+            // For now, only enforce that ranges do not overlap (not order)
+            // First, add all ranges. Then, go through (ordered) map and test
+            // that range does not overlap with preceeding element
+
+            // Create map that is ordered by first address, and value is the 
+            // section size
+            std::map<uint64_t, uint64_t, addrRangeCompare> addrRanges;
+            // Add Elf File Header
+            addrRanges[0] = fileheader->getSize();
+            // Add Program header table
+            addrRanges[fileheader->getSegTableOffset()] = 
+              fileheader->getPhdrSize() * fileheader->getSegmentCount();
+            // Add Section header table
+            addrRanges[fileheader->getSecTableOffset()] = 
+              fileheader->getShdrSize() * fileheader->getSectionCount();
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                // First section is NULL section with size 0
+                if (it == sections->begin()) {
+                    EPAXAssert(shdr->getSize() == 0, "First section should be "
+                      "NULL section with size 0");
+                    continue;
+                }
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                EPAXAssert(shdr->getSize() > 0, "Section size must be greater "
+                  "than 1");
+                EPAXAssert(shdr->getFileOffset() > 0, "Section should not have "
+                  "offset of 0");
+                // Access by file offset, not virtual address. Sections that 
+                // will not appear in the memory image of a process will have an
+                // address of 0. Also, if the section type is SHT_NOBITS then it
+                // occupies no space in the file. So do not add to the map.
+                if (shdr->getType() != SHT_NOBITS) {
+                  addrRanges[shdr->getFOffset()] = shdr->getSize();
+                }
+            }
+
+            uint64_t prevAddr = 0; 
+            uint64_t prevSize = 0;
+            for (std::map<uint64_t, uint64_t>::const_iterator it =
+              addrRanges.begin(); it != addrRanges.end(); it++) {
+                if (it == addrRanges.begin()) {
+                    prevAddr = it->first;
+                    prevSize = it->second; 
+                    continue;
+                }
+                uint64_t currAddr = it->first;
+                uint64_t currSize = it->second;
+                if (currAddr < prevAddr + prevSize) {
+                    EPAXErr << "Address range [" << HEX(currAddr) << ", " <<
+                      HEX(currAddr+currSize) << ") intersects address range [" 
+                      << HEX(prevAddr) << ", " << HEX(prevAddr+prevSize) << ")"
+                      << ENDL;
+                    EPAXDie("Section address ranges should not intersect");
+                }
+                prevAddr = currAddr;
+                prevSize = currSize;
+                
+            }
+
+            // Verify each segment
+            for (std::vector<ProgramHeader*>::const_iterator it =
+              segments->begin(); it != segments->end(); it++) {
+                if (!((ProgramHeader*)(*it))->verify()) {
+                    EPAXDie("Could not verify segment");
+                }
+            }
+
+            // Verify each section
+            for (std::vector<SectionHeader*>::const_iterator it =
+              sections->begin(); it != sections->end(); it++) {
+                if (!((SectionHeader*)(*it))->verify()) {
+                    EPAXDie("Could not verify section");
+                }
+            }
+        
+            // Done!
+            return true;
+        }
+
+
+        ElfBinary32::ElfBinary32(std::string n)
+            : ElfBinary(n)
+        {
+            fileheader = new FileHeader32(this, 0);
+        }
+
+        ElfBinary64::ElfBinary64(std::string n)
+            : ElfBinary(n)
+        {
+            fileheader = new FileHeader64(this, 0);
+        }
+
+        InstrumentedElfBinary32::InstrumentedElfBinary32(std::string n)
+            : InstrumentedElfBinary(n)
+        {
+            fileheader = new FileHeader32(this, 0);
+            original = new ElfBinary32(n);
+        }
+
+        InstrumentedElfBinary64::InstrumentedElfBinary64(std::string n)
+            : InstrumentedElfBinary(n)
+        {
+            fileheader = new FileHeader64(this, 0);
+            original = new ElfBinary64(n);
+        }
+
+        InstrumentedElfBinary::~InstrumentedElfBinary() {
+            if (IS_VALID_PTR(original)) {
+                delete original;
+            }
+            if (IS_VALID_PTR(instrumentationPoints)) {
+                while (instrumentationPoints->size()) {
+                    delete instrumentationPoints->back();
+                    instrumentationPoints->pop_back();
+                }
+                delete instrumentationPoints;
+            }
+            if (IS_VALID_PTR(instrumentationVars)) {
+                while (instrumentationVars->size()) {
+                    delete instrumentationVars->back();
+                    instrumentationVars->pop_back();
+                }
+                delete instrumentationVars;
             }
         }
 
@@ -358,6 +2272,14 @@ namespace EPAX {
 
         uint64_t FileHeader64::getSegTableOffset(){
             return EHDR64_ENTRY->e_phoff;
+        }
+
+        uint32_t FileHeader32::getSize(){
+            return EHDR32_ENTRY->e_ehsize;
+        }
+
+        uint32_t FileHeader64::getSize(){
+            return EHDR64_ENTRY->e_ehsize;
         }
 
         uint32_t FileHeader32::getPhdrSize(){
@@ -400,6 +2322,30 @@ namespace EPAX {
             return EHDR64_ENTRY->e_type;
         }
 
+        void FileHeader32::incrementSectionCount(){
+            EHDR32_ENTRY->e_shnum++;
+        }
+
+        void FileHeader64::incrementSectionCount(){
+            EHDR64_ENTRY->e_shnum++;
+        }
+
+        void FileHeader32::incrementSegmentCount(){
+            EHDR32_ENTRY->e_phnum++;
+        }
+
+        void FileHeader64::incrementSegmentCount(){
+            EHDR64_ENTRY->e_phnum++;
+        }
+
+        void FileHeader32::setSecTableOffset(uint64_t offset){
+            EHDR32_ENTRY->e_shoff = offset;
+        }
+
+        void FileHeader64::setSecTableOffset(uint64_t offset){
+            EHDR64_ENTRY->e_shoff = offset;
+        }
+
         FileHeader32::FileHeader32(BaseBinary* b, uint64_t o)
             : FileHeader(b, o, sizeof(Elf32_Ehdr))
         {
@@ -435,8 +2381,36 @@ namespace EPAX {
 
             return false;
         }
+  
+        bool FileHeader32::verifyFormat(){
+            if (EHDR32_ENTRY->e_ident[EI_MAG0] == ELFMAG0 &&
+                EHDR32_ENTRY->e_ident[EI_MAG1] == ELFMAG1 &&
+                EHDR32_ENTRY->e_ident[EI_MAG2] == ELFMAG2 &&
+                EHDR32_ENTRY->e_ident[EI_MAG3] == ELFMAG3){
+
+                if (EHDR32_ENTRY->e_ident[EI_CLASS] == ELFCLASS32){
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         bool FileHeader64::verify(){
+            if (EHDR64_ENTRY->e_ident[EI_MAG0] == ELFMAG0 &&
+                EHDR64_ENTRY->e_ident[EI_MAG1] == ELFMAG1 &&
+                EHDR64_ENTRY->e_ident[EI_MAG2] == ELFMAG2 &&
+                EHDR64_ENTRY->e_ident[EI_MAG3] == ELFMAG3){
+
+                if (EHDR64_ENTRY->e_ident[EI_CLASS] == ELFCLASS64){
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool FileHeader64::verifyFormat(){
             if (EHDR64_ENTRY->e_ident[EI_MAG0] == ELFMAG0 &&
                 EHDR64_ENTRY->e_ident[EI_MAG1] == ELFMAG1 &&
                 EHDR64_ENTRY->e_ident[EI_MAG2] == ELFMAG2 &&
@@ -485,6 +2459,10 @@ namespace EPAX {
             std::cout << ENDL;
         }
 
+        void FileHeader::emit() {
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
         uint32_t FileHeader32::getISA(){
             return EHDR32_ENTRY->e_machine;
         }
@@ -513,6 +2491,15 @@ namespace EPAX {
             }
         }
 
+        void ElfSymbolTable::emit() {
+            // Emit each symbol in the symbol table
+            for (std::vector<Symbol*>::const_iterator it = symbols->begin(); 
+              it != symbols->end(); it++){
+                ElfSymbol* symbol = (ElfSymbol*)(*it);
+                symbol->emit();
+            }
+        }
+
         void ElfStringTable::print(std::ostream& stream){
             stream << "ElfStringTable scn=" << DEC(getIndex()) << ENDL;
             uint32_t cur = 1;
@@ -529,6 +2516,10 @@ namespace EPAX {
                 ElfSymbol* sym = (ElfSymbol*)(*it);
                 sym->print(stream);
             }
+        }
+
+        void ElfSymbol::emit(){
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
         }
 
         void ElfSymbol::print(std::ostream& stream){
@@ -617,8 +2608,34 @@ namespace EPAX {
             return SYM64_ENTRY->st_other;
         }
 
+        void ElfSymbol32::setValue(uint64_t val){
+            SYM32_ENTRY->st_value = val;
+        }
+
+        void ElfSymbol64::setValue(uint64_t val){
+            SYM64_ENTRY->st_value = val;
+        }
+
+        SectionHeader* ElfSymbol::inSection(){
+            ElfBinary* b = (ElfBinary*)getBinary();
+            // First try index
+            if (getSection() > 0) {
+                return b->getSection(getSection());
+            }
+            // If address is not 0, figure out the section by the address
+            if (getValue() > 0) {
+                return b->getSectionWithAddr(getValue()); 
+            }
+            return INVALID_PTR;
+            //return (getType() == STT_FUNC);
+        }
+
         bool ElfSymbol::isFunction(){
             return (getType() == STT_FUNC);
+        }
+
+        bool ElfSymbol::isSection(){
+            return (getType() == STT_SECTION);
         }
 
         bool ElfSymbol::isThumbFunction(){
@@ -626,12 +2643,105 @@ namespace EPAX {
         }
 
         uint64_t ElfSymbol::getFunctionAddress(){
-            EPAXAssert(isFunction(), "This may only call this for function symbols");
+            EPAXAssert(isFunction(), "This may only call this for function "
+              "symbols");
             if (isThumbFunction()){
                 return getValue() - 1;
             } else {
                 return getValue();
             }
+        }
+
+        ElfRelocation::ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, 
+          uint32_t i)
+            : Relocation(b, o, s, i),
+              entry(INVALID_PTR)
+        {
+        }
+
+        ElfRelocation::~ElfRelocation(){
+            if (IS_VALID_PTR(entry)){
+                delete entry;
+            }
+        }
+
+        void ElfRelocation::emit(){
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
+        void ElfRelocation::print(std::ostream& stream){
+            stream << TAB "[" << DEC(getIndex()) << "]";
+
+            if (isPLTRelocation()){
+                stream << "JUMP";
+            } else {
+                stream << "OTHER";
+            }
+            stream << TAB "addr=" << HEX(getAddress())
+                      << TAB "SymInd=" << DEC(getSymbolIndex())
+                      << ENDL;
+        }
+
+        ElfRelocation32::ElfRelocation32(BaseBinary* b, uint64_t o, uint32_t i)
+            : ElfRelocation(b, o, sizeof(Elf32_Rela), i)
+        {
+            entry = (rawbyte_t*)new Elf32_Rela();
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        ElfRelocation64::ElfRelocation64(BaseBinary* b, uint64_t o, uint32_t i)
+            : ElfRelocation(b, o, sizeof(Elf64_Rela), i)
+        {
+            entry = (rawbyte_t*)new Elf64_Rela();
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        uint64_t ElfRelocation32::getAddress() {
+            return RELA32_ENTRY->r_offset;
+        }
+
+        uint64_t ElfRelocation64::getAddress() {
+            return RELA64_ENTRY->r_offset;
+        }
+
+        uint64_t ElfRelocation32::getInfo() {
+            return RELA32_ENTRY->r_info;
+        }
+
+        uint64_t ElfRelocation64::getInfo() {
+            return RELA64_ENTRY->r_info;
+        }
+
+        uint64_t ElfRelocation32::getSymbolIndex() {
+            return ((RELA32_ENTRY->r_info) >> 8);
+        }
+
+        uint64_t ElfRelocation64::getSymbolIndex() {
+            return ((RELA64_ENTRY->r_info) >> 32);
+        }
+
+        uint64_t ElfRelocation32::getRelType() {
+            return ((RELA32_ENTRY->r_info) & 0xff);
+        }
+
+        uint64_t ElfRelocation64::getRelType() {
+            return ((RELA64_ENTRY->r_info) & 0xffffffff);
+        }
+
+        bool ElfRelocation32::isPLTRelocation() {
+            // TODO Not sure this is right so break for now
+            ShouldNotArrive;
+            if (getRelType() == R_ARM_JUMP_SLOT) {
+                return true;
+            }
+            return false;
+        }
+
+        bool ElfRelocation64::isPLTRelocation() {
+            if (getRelType() == R_AARCH64_JUMP_SLOT) {
+                return true;
+            }
+            return false;
         }
 
         ElfStringTable::ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
@@ -649,8 +2759,13 @@ namespace EPAX {
             }
         }
 
+        void ElfStringTable::emit() {
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
         char* ElfStringTable::getStringAt(uint32_t i){
-            EPAXAssert(i < getFileSize(), "StringTable index (" << DEC(i) << ") out of bounds (" << DEC(getFileSize()) << ")");
+            EPAXAssert(i < getFileSize(), "StringTable index (" << DEC(i) 
+              << ") out of bounds (" << DEC(getFileSize()) << ")");
             return (char*)&(entry[i]);
         }
 
@@ -659,7 +2774,8 @@ namespace EPAX {
               stringtab(NULL)
         {
             stringtab = st;
-            EPAXAssert(IS_VALID_PTR(stringtab), "A symbol table in ELF requires a valid string table");
+            EPAXAssert(IS_VALID_PTR(stringtab), "A symbol table in ELF requires"
+              " a valid string table");
 
             uint32_t tablesize = 0;
             symbols = new std::vector<Symbol*>();
@@ -679,7 +2795,59 @@ namespace EPAX {
                 cur++;
             }
 
-            EPAXAssert(tablesize == getFileSize(), "Symbol table size (" << DEC(tablesize) << ") does not match expected size (" << DEC(getFileSize()) << ")");
+            EPAXAssert(tablesize == getFileSize(), "Symbol table size (" 
+              << DEC(tablesize) << ") does not match expected size (" 
+              << DEC(getFileSize()) << ")");
+        }
+
+        ElfRelocationTable::ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : RelocationTable(b, o, fs, ma, ms, i, n)
+        {
+            uint32_t tablesize = 0;
+            relocations = new std::vector<Relocation*>();
+
+            uint32_t cur = 0;
+            while (tablesize < getFileSize()){
+                ElfRelocation* rela;
+                if (is32Bit()){
+                    rela = new ElfRelocation32(getBinary(), getFileOffset() + 
+                      tablesize, cur);
+                } else {
+                    rela = new ElfRelocation64(getBinary(), getFileOffset() + 
+                      tablesize, cur);
+                }
+                tablesize += rela->getFileSize();
+
+                relocations->push_back(rela);
+                cur++;
+            }
+
+            EPAXAssert(tablesize == getFileSize(), "Relocation table size (" 
+              << DEC(tablesize) << ") does not match expected size (" 
+              << DEC(getFileSize()) << ")");
+        }
+
+        void ElfRelocationTable::print(std::ostream& stream){
+            stream << "ElfRelocationTable scn=" << DEC(getIndex()) << " count="
+              << DEC(countRelocations()) << ENDL;
+            for (std::vector<Relocation*>::const_iterator it = 
+              relocations->begin(); it != relocations->end(); it++){
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                rela->print(stream);
+            }
+        }
+
+        ElfRelocation* ElfRelocationTable::getRelocationWithAddr(uint64_t addr){
+            for (std::vector<Relocation*>::const_iterator it =
+              relocations->begin(); it != relocations->end(); it++) {
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                EPAXAssert(IS_VALID_PTR(rela), "Relocation entry does not "
+                  "exist");
+                if (rela->getAddress() == addr) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
         }
 
         SectionHeader::SectionHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
@@ -729,12 +2897,57 @@ namespace EPAX {
             }
         }
 
+        void ElfBinary::printProgramEntry(std::ostream& stream){
+            stream << "\tEntry Address: " << HEX(getStartAddr()) << ENDL;
+        }
+
+        void ElfBinary::printProgramExit(std::ostream& stream){
+            if (IS_VALID_PTR(sections)){
+                for (std::vector<SectionHeader*>::const_iterator it = 
+                  sections->begin(); it != sections->end(); it++){
+                    SectionHeader* shdr = (*it);
+                    if(shdr->isFini()) {
+                      stream << "\tExit Address: " << HEX(shdr->getVirtAddr()) 
+                        << ENDL;
+                    }
+                }
+            }
+        }
+
+        void SectionHeader::emit() {
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
+        // Function to emit a sectionHeader's section directly from the 
+        // original binary
+        void SectionHeader::emitOriginalSection(SectionHeader* origSection) {
+            EPAXAssert(IS_VALID_PTR(origSection), "Can't emit the original "
+              "section without a pointer to it.");
+            // Do not emit NULL section or one without bits
+            if ((getType() != SHT_NOBITS) && (getType() != SHT_NULL)) {
+              // Assume that our original section isn't NULL or empty
+              EPAXAssert(origSection->getType() != SHT_NOBITS, "Trying to copy "
+                "from an empty section");
+              EPAXAssert(origSection->getType() != SHT_NULL, "Trying to copy "
+                "from a NULL section");
+              rawbyte_t* sectionContents = 
+                new rawbyte_t[origSection->getSize()];
+              bzero(sectionContents, origSection->getSize());
+              // Get bits from original section header binary
+              origSection->getInputFile()->getBytes(origSection->getFOffset(), 
+                origSection->getSize(), sectionContents);
+              // And put them in our current binary
+              getOutputFile()->putBytes(getFOffset(), getSize(), sectionContents);
+              delete[] sectionContents;
+            }
+        }
+
         void SectionHeader::print(std::ostream& stream){
             stream << "ELF_SHDR [" << std::setw(2) << DEC(getIndex()) << "]"
                       << TAB << std::setw(18) << getName() 
                       << TAB << HEX(getVirtAddr())
                       << TAB << HEX(getSize())
-                      << TAB << HEX(getFileOffset())
+                      << TAB << HEX(getFOffset())
                       << TAB << std::setw(4) << DEC(getAlignment())
                       << TAB << (isRead()? "R":" ") << (isWrite()? "W":" ") << (isExec()? "X":" ") << (isAlloc()? "A":" ") << (isMerge()? "M":" ")
                       << TAB << (isText()? "T":" ") << (isData()? "D":" ") << (isBSS()? "B":" ") << (isDebug()? "D":" ") << (isString()? "R":" ") << (isSymbol()? "Y":" ")
@@ -748,20 +2961,128 @@ namespace EPAX {
             return false;
         }
 
-        bool SectionHeader::isText(){
-            return (getType() == SHT_PROGBITS && isExec());
-        }
+        bool SectionHeader::verify() {
+            // Verify that first section is NULL section
+            if (getIndex() == 0) {
+              EPAXAssert(getType() == SHT_NULL, "First section should be the "
+                "NULL section");
+            }
 
-        bool SectionHeader::isData(){
-            return (getType() == SHT_PROGBITS && isWrite());
+            // Verify that we recognize the type
+            uint64_t headerType = getType();
+            switch(headerType) {
+                case SHT_NULL:
+                case SHT_PROGBITS:
+                case SHT_SYMTAB:
+                case SHT_STRTAB:
+                case SHT_RELA:
+                case SHT_HASH:
+                case SHT_DYNAMIC:
+                case SHT_NOTE:
+                case SHT_NOBITS:
+                case SHT_REL:
+                case SHT_DYNSYM:
+                case SHT_INIT_ARRAY:
+                case SHT_FINI_ARRAY:
+                case SHT_PREINIT_ARRAY:
+                case SHT_GROUP:
+                case SHT_SYMTAB_SHNDX:
+                case SHT_NUM:
+                case SHT_LOOS:
+                case SHT_GNU_ATTRIBUTES:
+                case SHT_GNU_HASH:
+                case SHT_GNU_LIBLIST:
+                case SHT_CHECKSUM:
+                case SHT_LOSUNW:
+                case SHT_GNU_verdef:
+                case SHT_GNU_verneed:
+                case SHT_GNU_versym:
+                case SHT_LOPROC:
+                case SHT_HIPROC:
+                case SHT_LOUSER:
+                case SHT_HIUSER:
+                    break;
+                default:
+                    EPAXDie("Do not recognize this section type " 
+                      << headerType);
+                    break;
+            }
+
+            // TODO: Could make sure that the section isn't a reserved index
+            // Verify that the section is not a reserved index
+            if (getIndex() >= SHN_LORESERVE) {
+                EPAXAssert(getIndex() >= SHN_HIRESERVE, "Section index is a "
+                  "reserved section index. Section header table cannot use it");
+            }
+
+            // Verify that the section has an address if it will reside in 
+            // memory
+            if (isAlloc()) {
+                EPAXAssert(getVirtAddr() > 0, "This section does not have an "
+                  "address, but it will reside in memory");
+            }
+
+            // Verify that the alignment is 0 or a power of 2 
+            EPAXAssert(hasValidAlignment(), "Section alignment must be 0 or a "
+              "a power of 2.");
+
+            // Verify that header address is aligned
+            if (getAlignment() > 0) {
+                EPAXAssert(getVirtAddr() % getAlignment() == 0, "Address must "
+                  "aligned if alignment is not 0");
+            }
+            return true;
+        }
+        
+        bool SectionHeader::hasValidAlignment() {
+            // Segment alignment must either be 0 or a power of 2
+            uint32_t currVal = 1;
+            uint32_t alignment = getAlignment();
+            if (alignment != 0) {
+                // alignment is size uint32_t
+                for (uint32_t i = 0; i < sizeof(uint32_t) * 8; i++) {
+                    if (alignment == currVal) {
+                        return true;
+                    }
+                    currVal *= 2;
+                }
+            } else {
+                return true;
+            }
+            return false;
         }
 
         bool SectionHeader::isBSS(){
             return (getType() == SHT_NOBITS && isWrite());
         }
 
+        bool SectionHeader::isData(){
+            return (getType() == SHT_PROGBITS && isWrite());
+        }
+
         bool SectionHeader::isDebug(){
             return (getType() == SHT_PROGBITS && !isAlloc() && !isWrite() && !isExec());
+        }
+
+        bool SectionHeader::isDynamic(){
+            return (getType() == SHT_DYNAMIC);
+        }
+
+        bool SectionHeader::isFini(){
+            std::string finiStr (".fini");
+            return isName(finiStr);
+        }
+
+        bool SectionHeader::isPLT(){
+            std::string pltStr (".plt");
+            return isName(pltStr);
+        }
+
+        bool SectionHeader::isRelocation(){
+            EPAXAssert(getType() != SHT_REL, "Relocation object currently "
+              "assumes relocation entries with addends...If we fine "
+              "relocation entries without addends, things may break.");
+            return (getType() == SHT_RELA || getType() == SHT_REL);
         }
 
         bool SectionHeader::isString(){
@@ -770,6 +3091,10 @@ namespace EPAX {
 
         bool SectionHeader::isSymbol(){
             return (getType() == SHT_SYMTAB || getType() == SHT_DYNSYM);
+        }
+
+        bool SectionHeader::isText(){
+            return (getType() == SHT_PROGBITS && isExec());
         }
 
         bool SectionHeader::isRead(){
@@ -838,11 +3163,11 @@ namespace EPAX {
             return SHDR64_ENTRY->sh_addr;
         }
 
-        uint64_t SectionHeader32::getFileOffset(){
+        uint64_t SectionHeader32::getFOffset(){
             return SHDR32_ENTRY->sh_offset;
         }
 
-        uint64_t SectionHeader64::getFileOffset(){
+        uint64_t SectionHeader64::getFOffset(){
             return SHDR64_ENTRY->sh_offset;
         }
 
@@ -878,8 +3203,84 @@ namespace EPAX {
             return SHDR64_ENTRY->sh_flags;
         }        
 
+        void SectionHeader32::setVirtAddr(uint64_t addr){
+            SHDR32_ENTRY->sh_addr = addr;
+        }
+
+        void SectionHeader64::setVirtAddr(uint64_t addr){
+            SHDR64_ENTRY->sh_addr = addr;
+        }
+
+        void SectionHeader32::setFOffset(uint64_t offset){
+            SHDR32_ENTRY->sh_offset = offset;
+        }
+
+        void SectionHeader64::setFOffset(uint64_t offset){
+            SHDR64_ENTRY->sh_offset = offset;
+        }
+
+        void SectionHeader32::setSize(uint64_t sz){
+            SHDR32_ENTRY->sh_size = sz;
+        }
+
+        void SectionHeader64::setSize(uint64_t sz){
+            SHDR64_ENTRY->sh_size = sz;
+        }
+
+        bool ProgramHeader::hasValidAlignment() {
+            // Segment alignment must either be 0 or a power of 2
+            uint32_t currVal = 1;
+            uint32_t alignment = getAlignment();
+            if (alignment != 0) {
+                // alignment is size uint32_t
+                for (uint32_t i = 0; i < sizeof(uint32_t) * 8; i++) {
+                    if (alignment == currVal) {
+                        return true;
+                    }
+                    currVal *= 2;
+                }
+            } else {
+                return true;
+            }
+            return false;
+        }
+
+        bool ProgramHeader::isExec(){
+            uint64_t flags = this->getFlags();
+            if (((flags >> 0) & 0x0000000000000001) == 1) {
+              return true;
+            }
+            return false;
+        }
+
+        bool ProgramHeader::isRead(){
+            uint64_t flags = this->getFlags();
+            if (((flags >> 2) & 0x0000000000000001) == 1) {
+              return true;
+            }
+            return false;
+        }
+
+        bool ProgramHeader::isWrite(){
+            uint64_t flags = this->getFlags();
+            if (((flags >> 1) & 0x0000000000000001) == 1) {
+              return true;
+            }
+            return false;
+        }
+        
+        bool ProgramHeader::isPHDRSegment() {
+            return (getSegmentType() == PT_PHDR);
+        }
+
         bool ProgramHeader::isValidVaddr(uint64_t v){
             return (v >= getVaddr() && v < getVaddr() + getMSize());
+        }
+
+        void ProgramHeader::setWrite(){
+            uint64_t flags = this->getFlags();
+            uint64_t writeFlag = (0x0000000000000001 << 1);
+            this->setFlags(flags | writeFlag);
         }
 
         uint64_t ProgramHeader::vaddrToFileaddr(uint64_t v){
@@ -887,6 +3288,35 @@ namespace EPAX {
                 return 0;
             }
             return v - getVaddr() + getFOffset();
+        }
+
+        bool ProgramHeader::verify() {
+            // Verify that file size is not greater than memory size if this is
+            // a loadable segment
+            if (getSegmentType() == PT_LOAD) {
+                EPAXAssert(getFSize() <= getMSize(), "Segment file size may "
+                  "not be greater than memory size for this loadable segment.");
+            }
+
+            // Segment alignment must either be 0 or a power of 2
+            EPAXAssert(hasValidAlignment(), "Segment alignment must be either "
+              "0 or a power of 2.");
+
+            // Virtual address and offset should be congruent, modulo the page 
+            // size (if alignment is not 0 or 1)
+            if (getAlignment() > 1) {
+                EPAXAssert(getVaddr() % getAlignment() == getFOffset() %
+                  getAlignment(), "Segment virtual address and segment offset "
+                  "must be aligned congruently");
+            }
+
+            // Physical and virtual address must be aligned to the page size
+            // TODO Get page alignment
+            return true;
+        }
+
+        void ProgramHeader::emit() {
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
         }
 
         ProgramHeader32::ProgramHeader32(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
@@ -966,6 +3396,207 @@ namespace EPAX {
         uint64_t ProgramHeader64::getFOffset(){
             return PHDR64_ENTRY->p_offset;
         }
+
+        void ProgramHeader32::setVaddr(uint64_t addr){
+            PHDR32_ENTRY->p_vaddr = addr;
+        }
+
+        void ProgramHeader64::setVaddr(uint64_t addr){
+            PHDR64_ENTRY->p_vaddr = addr;
+        }
+
+        void ProgramHeader32::setPaddr(uint64_t addr){
+            PHDR32_ENTRY->p_paddr = addr;
+        }
+
+        void ProgramHeader64::setPaddr(uint64_t addr){
+            PHDR64_ENTRY->p_paddr = addr;
+        }
+
+        void ProgramHeader32::setFSize(uint64_t size){
+            PHDR32_ENTRY->p_filesz = size;
+        }
+
+        void ProgramHeader64::setFSize(uint64_t size){
+            PHDR64_ENTRY->p_filesz = size;
+        }
+
+        void ProgramHeader32::setMSize(uint64_t size){
+            PHDR32_ENTRY->p_memsz = size;
+        }
+
+        void ProgramHeader64::setMSize(uint64_t size){
+            PHDR64_ENTRY->p_memsz = size;
+        }
+
+        void ProgramHeader32::setFlags(uint64_t flags){
+            PHDR32_ENTRY->p_flags = flags;
+        }
+
+        void ProgramHeader64::setFlags(uint64_t flags){
+            PHDR64_ENTRY->p_flags = flags;
+        }
+
+        void ProgramHeader32::setFOffset(uint64_t offset){
+            PHDR32_ENTRY->p_offset = offset;
+        }
+
+        void ProgramHeader64::setFOffset(uint64_t offset){
+            PHDR64_ENTRY->p_offset = offset;
+        }
+
+        ElfDynamic::ElfDynamic(BaseBinary* b, uint64_t o, uint64_t s, 
+              uint32_t i)
+            : FileBase(b, o, s),
+              IndexBase(i),
+              entry(INVALID_PTR)
+        {
+        }
+
+        ElfDynamic::~ElfDynamic(){
+            if (IS_VALID_PTR(entry)){
+                delete entry;
+            }
+        }
+
+        void ElfDynamic::emit(){
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
+        bool ElfDynamic::isGNUHash(){
+            return(getTag() == DT_GNU_HASH);
+        }
+
+        bool ElfDynamic::isHash(){
+            return(getTag() == DT_HASH);
+        }
+
+        bool ElfDynamic::isJmpRel(){
+            return(getTag() == DT_JMPREL);
+        }
+
+        bool ElfDynamic::isRel(){
+            return(getTag() == DT_REL);
+        }
+
+        bool ElfDynamic::isRela(){
+            return(getTag() == DT_RELA);
+        }
+
+        bool ElfDynamic::isStrTab(){
+            return(getTag() == DT_STRTAB);
+        }
+
+        bool ElfDynamic::isSymTab(){
+            return(getTag() == DT_SYMTAB);
+        }
+
+        bool ElfDynamic::isVerNeed(){
+            return(getTag() == DT_VERNEED);
+        }
+
+        bool ElfDynamic::isVerSym(){
+            return(getTag() == DT_VERSYM);
+        }
+
+        uint64_t ElfDynamic32::getAddrValue(){
+            return DYN32_ENTRY->d_un.d_ptr;
+        }
+
+        uint64_t ElfDynamic64::getAddrValue(){
+            return DYN64_ENTRY->d_un.d_ptr;
+        }
+
+        uint64_t ElfDynamic32::getIntValue(){
+            return DYN32_ENTRY->d_un.d_val;
+        }
+
+        uint64_t ElfDynamic64::getIntValue(){
+            return DYN64_ENTRY->d_un.d_val;
+        }
+
+        uint64_t ElfDynamic32::getTag(){
+            return DYN32_ENTRY->d_tag;
+        }
+
+        uint64_t ElfDynamic64::getTag(){
+            return DYN64_ENTRY->d_tag;
+        }
+
+        void ElfDynamic32::setAddrValue(uint64_t addr){
+            DYN32_ENTRY->d_un.d_ptr = addr;
+        }
+
+        void ElfDynamic64::setAddrValue(uint64_t addr){
+            DYN64_ENTRY->d_un.d_ptr = addr;
+        }
+
+        ElfDynamic32::ElfDynamic32(BaseBinary* b, uint64_t o, uint32_t i)
+            : ElfDynamic(b, o, sizeof(Elf32_Dyn), i)
+        {
+            entry = (rawbyte_t*)new Elf32_Dyn();
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        ElfDynamic64::ElfDynamic64(BaseBinary* b, uint64_t o, uint32_t i)
+            : ElfDynamic(b, o, sizeof(Elf64_Dyn), i)
+        {
+            entry = (rawbyte_t*)new Elf64_Dyn();
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        ElfDynamicTable::ElfDynamicTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : Section(b, o, fs, ma, ms, i, n),
+              dynamics(INVALID_PTR)
+        {
+
+            uint32_t tablesize = 0;
+            dynamics = new std::vector<ElfDynamic*>();
+
+            uint32_t cur = 0;
+            while (tablesize < getFileSize()){
+                ElfDynamic* e;
+                if (is32Bit()){
+                    e = new ElfDynamic32(getBinary(), getFileOffset() + tablesize, cur);
+                } else {
+                    e = new ElfDynamic64(getBinary(), getFileOffset() + tablesize, cur);
+                }
+                tablesize += e->getFileSize();
+
+                dynamics->push_back(e);
+                cur++;
+            }
+
+            EPAXAssert(tablesize == getFileSize(), "Dynamic table size (" 
+              << DEC(tablesize) << ") does not match expected size (" 
+              << DEC(getFileSize()) << ")");
+        }
+
+        ElfDynamicTable::~ElfDynamicTable() {
+            if (IS_VALID_PTR(dynamics)) {
+                while (dynamics->size()) {
+                    delete dynamics->back();
+                    dynamics->pop_back();
+                }
+                delete dynamics;
+            }
+        }
+
+        void ElfDynamicTable::emit() {
+            // Emit each dynamic in the dynamic table
+            for (std::vector<ElfDynamic*>::const_iterator it = 
+              dynamics->begin(); it != dynamics->end(); it++){
+                ElfDynamic* dynamic = (ElfDynamic*)(*it);
+                dynamic->emit();
+            }
+        }
+
+        ElfDynamic* ElfDynamicTable::getDynamic(uint32_t i) {
+            EPAXAssert(i < countDynamics(), "Index for dynamic table out of "
+              "range");
+            return dynamics->at(i);
+        }
+
 
     } // namespace Elf
 

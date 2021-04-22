@@ -44,14 +44,18 @@ namespace EPAX {
         CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstruction();
 
+        void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
+        virtual bool isArmV8() = 0;
+
         virtual PredCondition getCondition() = 0;
 
         virtual uint32_t getOpCount() = 0;
+        virtual void printOperandTypes() = 0;
         uint32_t getId();
 
         // control-related
-        virtual bool isConditionalBranch() = 0;
-        virtual bool isUnconditionalBranch() = 0;
+        virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool isOffsetFromPage() = 0;
         bool hasFallthrough();
         virtual bool touchesPC() = 0;
         virtual bool isCall() = 0;
@@ -60,17 +64,71 @@ namespace EPAX {
         virtual uint64_t getBranchTarget() = 0;
         uint32_t getControlTargets(std::vector<uint64_t>& tgts);
 
-        virtual bool isFpop() = 0;
+        // ***Instruction Operations
+        virtual bool isAlias() = 0;
+
+        //    ALU bools
+        virtual bool isFpOp() = 0;
+        virtual bool isPolyOp() = 0;
+        virtual bool isAddSubOp() = 0;
+        virtual bool isComparisonOp() = 0;
+        virtual bool isDivideOp() = 0;
+        virtual bool isLogicOp() = 0;
+        virtual bool isMinMaxOp() = 0;
+        virtual bool isMultiplyOp() = 0;
+        virtual bool isOtherALUOp() = 0;
+        virtual bool isPermutationOp() = 0;
+        virtual bool isReductionOp() = 0;
+        virtual bool isSqrtOp() = 0;
+
+        //    Branch bools
+        virtual bool isConditionalBranch() = 0;
+        virtual bool isUnconditionalBranch() = 0;
+        virtual bool isFunctionCall() = 0;
+
+        //   Helper bools
+        virtual bool isAddrGenHelperOp() = 0;
+        virtual bool isBitLogicHelperOp() = 0;
+        virtual bool isConversionHelperOp() = 0;
+        virtual bool isMoveHelperOp() = 0;
+        virtual bool isOtherHelperOp() = 0;
+
+        //   Memop bools
+        virtual bool isAtomicMemop() = 0;
+        virtual bool isHintingMemop() = 0;
         virtual bool isLoad() = 0;
         virtual bool isStore() = 0;
+        virtual bool isPrefetch() = 0;
+        virtual bool isSingleMemop() = 0;
+        virtual bool isPairMemop() = 0;
+        virtual bool isMultipleMemop() = 0;
 
+        virtual bool isNop() = 0;
+
+        virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
 
+        virtual int32_t getLdStImmediate() = 0;
+        virtual bool isLdStImmediate() = 0;
+
+        // More specific insns
+        virtual bool isADRPInsn() = 0;
+
+        // Assembly may require an offset instead of an address
+        // Use stringRep for a disassembled string, and use
+        // stringForAssembly to generate assembly
+        // The passed address is the one you want to offset from
+        virtual std::string stringForAssembly(uint64_t addr) = 0;
         std::string stringRep();
         virtual void print(std::ostream& stream = std::cout) = 0;
 
+        uint32_t getBytes(std::vector<uint8_t>& bytes);
+        uint64_t getNumBytes();
         uint32_t getGroupNames(std::vector<std::string>& cls);
+
+        // Instrumentation
+        virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
     }; // class CapstoneInstruction
 
     class CapstoneInstructionV7 : public CapstoneInstruction {
@@ -78,25 +136,84 @@ namespace EPAX {
         CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
+        bool isArmV8() { return false; };
+
         PredCondition getCondition();
 
         uint32_t getOpCount();
+        void printOperandTypes() { ShouldNotArrive; };
 
-        bool isConditionalBranch();
-        bool isUnconditionalBranch();
+        bool generatesPCRelativeOffset();
+        bool isOffsetFromPage() { ShouldNotArrive; };
         bool touchesPC();
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
 
-        bool isFpop();
+        // ***Instruction Operations
+        bool isAlias() { ShouldNotArrive; }
+
+        //    ALU bools
+        bool isFpOp();
+        bool isPolyOp() { ShouldNotArrive; }
+        bool isAddSubOp() { ShouldNotArrive; }
+        bool isComparisonOp() { ShouldNotArrive; }
+        bool isDivideOp() { ShouldNotArrive; }
+        bool isLogicOp() { ShouldNotArrive; }
+        bool isMinMaxOp() { ShouldNotArrive; }
+        bool isMultiplyOp() { ShouldNotArrive; }
+        bool isOtherALUOp() { ShouldNotArrive; }
+        bool isPermutationOp() { ShouldNotArrive; }
+        bool isReductionOp() { ShouldNotArrive; }
+        bool isSqrtOp() { ShouldNotArrive; }
+
+        //    Branch bools
+        bool isConditionalBranch();
+        bool isUnconditionalBranch();   
+        bool isFunctionCall() { ShouldNotArrive; }
+
+        //   Helper bools
+        bool isAddrGenHelperOp() { ShouldNotArrive; }
+        bool isBitLogicHelperOp() { ShouldNotArrive; }
+        bool isConversionHelperOp() { ShouldNotArrive; }
+        bool isMoveHelperOp() { ShouldNotArrive; }
+        bool isOtherHelperOp() { ShouldNotArrive; }
+
+        //   Memop bools
+        bool isAtomicMemop() { ShouldNotArrive; }
+        bool isHintingMemop() { ShouldNotArrive; }
         bool isLoad();
         bool isStore();
+        bool isPrefetch() { ShouldNotArrive; }
+        bool isSingleMemop() { ShouldNotArrive; }
+        bool isPairMemop() { ShouldNotArrive; }
+        bool isMultipleMemop() { ShouldNotArrive; }
 
+        bool isNop();
+
+        uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
 
+        int32_t getADRPImmediate() { ShouldNotArrive; };
+        int32_t getLdStImmediate() { ShouldNotArrive; };
+        int32_t getLdStMemOffset() { ShouldNotArrive; };
+
+
+        // More specific insns
+        bool isADRPInsn();
+        bool isLdStImmediate() { ShouldNotArrive; };
+
+        // Assembly may require an offset instead of an address
+        // Use stringRep for a disassembled string, and use
+        // stringForAssembly to generate assembly
+        // The passed address is the one you want to offset from
+        std::string stringForAssembly(uint64_t addr) { ShouldNotArrive; };
         void print(std::ostream& stream = std::cout);
+
+        // Instrumentation
+        Instruction* createInstrumentedInstruction(Function* newFunction);
+
     }; // class CapstoneInstructionV7
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
@@ -104,26 +221,152 @@ namespace EPAX {
         CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
+        bool isArmV8() { return true; };
+
         PredCondition getCondition();
 
         uint32_t getOpCount();
+        void printOperandTypes();
 
-        bool isConditionalBranch();
-        bool isUnconditionalBranch();
+        bool generatesPCRelativeOffset();
+        bool isOffsetFromPage();
         bool touchesPC();
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
 
-        bool isFpop();
+        // ***Instruction Operations
+        bool isAlias();
+
+        //    ALU bools
+        bool isFpOp();
+        bool isPolyOp();
+        bool isAddSubOp();
+        bool isComparisonOp();
+        bool isDivideOp();
+        bool isLogicOp();
+        bool isMinMaxOp();
+        bool isMultiplyOp();
+        bool isOtherALUOp();
+        bool isPermutationOp();
+        bool isReductionOp();
+        bool isSqrtOp();
+
+        //    Branch bools
+        bool isConditionalBranch();
+        bool isUnconditionalBranch();   
+        bool isFunctionCall();
+
+        //   Helper bools
+        bool isAddrGenHelperOp();
+        bool isBitLogicHelperOp();
+        bool isConversionHelperOp();
+        bool isMoveHelperOp();
+        bool isOtherHelperOp();
+
+        //   Memop bools
+        bool isAtomicMemop();
+        bool isHintingMemop();
         bool isLoad();
         bool isStore();
+        bool isPrefetch();
+        bool isSingleMemop();
+        bool isPairMemop();
+        bool isMultipleMemop();
 
+        bool isNop();
+
+        uint32_t getDestinationRegisterSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
 
+        int32_t getADRPImmediate();
+        int32_t getLdStImmediate();
+        int32_t getLdStMemOffset();
+
+        // More specific insns
+        bool isADRPInsn();
+        bool isLdStImmediate();
+
+        // Classification helper functions
+        bool isFPTypeHelper();
+        bool isPolyTypeHelper();
+
+        bool isConditionalBranchHelper();
+        bool isUnconditionalBranchHelper();
+        bool isFunctionCallHelper();
+
+        bool isLoadHelper();
+        bool isStoreHelper();
+        bool isPrefetchHelper();
+        bool isSingleMemopHelper();
+        bool isPairMemopHelper();
+        bool isMultipleMemopHelper();
+        bool isHintMemopHelper();
+        bool isAtomicMemopHelper();
+
+        bool isAddSubHelper();
+        bool isMultiplyHelper();
+        bool isDivideHelper();
+        bool isCompareHelper();
+        bool isLogicHelper();
+        bool isMinMaxHelper();
+        bool isSqrtHelper();
+        bool isPermuteHelper();
+        bool isReductionHelper();
+        bool isOtherALUOpHelper();
+        
+        bool isMoveHelperOpHelper();
+        bool isBitLogicHelperOpHelper();
+        bool isConversionHelperOpHelper();
+        bool isAddrGenHelperOpHelper();
+        bool isOtherHelperOpHelper();
+
+        bool isAliasHelper();
+
+        // Assembly may require an offset instead of an address
+        // Use stringRep for a disassembled string, and use
+        // stringForAssembly to generate assembly
+        // The passed address is the one you want to offset from
+        std::string stringForAssembly(uint64_t addr);
         void print(std::ostream& stream = std::cout);
+
+        // Instrumentation
+        Instruction* createInstrumentedInstruction(Function* newFunction);
+
     }; // class CapstoneInstructionV8
+
+    // Instrumented Instructions are instructions that can be instrumented.
+    // Thus, there should be an original instruction (one from the original
+    // inputted binary)
+    class InstrumentedCapstoneInstructionV8 : public CapstoneInstructionV8 {
+    protected:
+        CapstoneInstructionV8* original;
+
+    public:
+        InstrumentedCapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a,
+          const rawbyte_t* r, Function* func, size_t h,
+          CapstoneInstructionV8* orig);
+        // We assume that original pointers will be deleted when the original
+        // binary is deleted...maybe this is a poor assumption.
+        virtual ~InstrumentedCapstoneInstructionV8() {};
+
+    }; // class InstrumentedCapstoneInstructionV8
+
+    // Instrumentation Instructions are those that are added by 
+    // instrumentation. 
+    class InstrumentationCapstoneInsnV8 : public CapstoneInstructionV8 {
+    protected:
+        InstrumentationPoint* instrumentationPoint;
+
+    public:
+        InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
+          const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
+        virtual ~InstrumentationCapstoneInsnV8() {};
+
+    }; // class InstrumentationCapstoneInsnV8
+
+
 
 } // namespace EPAX
 

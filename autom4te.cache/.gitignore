@@ -1,0 +1,3 @@
+# I think we can ignore autoconf files
+*
+!.gitignore

@@ -83,6 +83,13 @@ namespace EPAX {
 
         virtual ~Instruction(){}
 
+        virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) = 0;
+        
+        // NOTE: Unconditional jumps need to be an offset, not an address in 
+        //       the instruction string
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
+        //static uint32_t assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
+
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
         static void freedisasm(std::vector<void*> handlers);
 
@@ -93,10 +100,11 @@ namespace EPAX {
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
 
+        virtual void printOperandTypes() = 0;
+
         // control-related
-        virtual bool isBranch();
-        virtual bool isConditionalBranch() = 0;
-        virtual bool isUnconditionalBranch() = 0;
+        virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool isOffsetFromPage() = 0;
         virtual bool hasFallthrough() = 0;
         virtual bool touchesPC() = 0;
         virtual bool isReturn() = 0;
@@ -105,18 +113,83 @@ namespace EPAX {
         virtual uint64_t getBranchTarget() = 0;
         virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts) = 0;
 
-        virtual bool isFpop() = 0;
+        // Instruction Operations
+        virtual bool isAlias() = 0;
+
+        // ALU bools
+        virtual bool isALUOp();
+        virtual bool isFpOp() = 0;
+        virtual bool isPolyOp() = 0;
+        virtual bool isAddSubOp() = 0;
+        virtual bool isComparisonOp() = 0;
+        virtual bool isDivideOp() = 0;
+        virtual bool isLogicOp() = 0;
+        virtual bool isMinMaxOp() = 0;
+        virtual bool isMultiplyOp() = 0;
+        virtual bool isOtherALUOp() = 0;
+        virtual bool isPermutationOp() = 0;
+        virtual bool isReductionOp() = 0;
+        virtual bool isSqrtOp() = 0;
+
+        // Branch bools
+        virtual bool isBranch();
+        virtual bool isConditionalBranch() = 0;
+        virtual bool isUnconditionalBranch() = 0;
+        virtual bool isFunctionCall() = 0;
+
+        // Helper bools
+        virtual bool isHelperOp();
+        virtual bool isAddrGenHelperOp() = 0;
+        virtual bool isBitLogicHelperOp() = 0;
+        virtual bool isConversionHelperOp() = 0;
+        virtual bool isMoveHelperOp() = 0;
+        virtual bool isOtherHelperOp() = 0;
+
+        // Memop bools
+        virtual bool isMemop();
+        virtual bool isAtomicMemop() = 0;
+        virtual bool isHintingMemop() = 0;
         virtual bool isLoad() = 0;
         virtual bool isStore() = 0;
-        virtual bool isMemop();
+        virtual bool isPrefetch() = 0;
+        virtual bool isSingleMemop() = 0;
+        virtual bool isPairMemop() = 0;
+        virtual bool isMultipleMemop() = 0;
 
+        virtual bool isNop() = 0;
+
+        virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
 
+        virtual int32_t getADRPImmediate() = 0;
+        virtual int32_t getLdStImmediate() = 0;
+        virtual int32_t getLdStMemOffset() = 0;
+
+        // More specific insns
+        virtual bool isADRPInsn() = 0;
+        virtual bool isLdStImmediate() = 0;
+
+        // Assembly may require an offset instead of an address
+        // Use stringRep for a disassembled string, and use
+        // stringForAssembly to generate assembly
+        // The passed address is the one you want to offset from
+        virtual std::string stringForAssembly(uint64_t addr) = 0;
         virtual std::string stringRep() = 0;
         virtual void print(std::ostream& stream = std::cout) = 0;
 
+        // Returns # of bytes
+        virtual uint32_t getBytes(std::vector<uint8_t>& bytes) = 0;
+        virtual uint64_t getNumBytes() = 0;
         virtual uint32_t getGroupNames(std::vector<std::string>& cls);
+
+        // Instrumentation functions
+        virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
+        static Instruction* createInstrumentationInstruction(Instruction* insn,
+          uint64_t insnAddr, InstrumentationPoint* instPt);
+        static Instruction* createInstrumentationInstruction(std::string insnString, 
+          uint64_t insnAddr, InstrumentationPoint* instPt, BaseBinary* binary);
+        //void createInstrumentationInstructions(Function* func);
     }; // class Instruction
 
 } // namespace EPAX

@@ -136,7 +136,8 @@ namespace EPAX {
         c.clear();
 
         DFS(backedg, start, v, c);
-        EPAXAssert(backedg.size() % 2 == 0, "Expecting back edges to come in head/tail pairs");
+        EPAXAssert(backedg.size() % 2 == 0, "Expecting back edges to come in "
+          "head/tail pairs");
     }
     
     void ControlFlow::initialize(std::vector<BasicBlock*> bbs){
@@ -258,6 +259,10 @@ namespace EPAX {
         }
     }
 
+    // TODO: Should probably verify that insns and insns within BBs are
+    // consistent
+
+
     void ControlFlow::print(std::ostream& stream){
         for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); it != basicblocks.end(); it++){
             BasicBlock* bb = (*it);
@@ -295,6 +300,10 @@ namespace EPAX {
         return basicblocks.size();
     }
 
+    void ControlFlow::addBasicBlock(BasicBlock* newBlock) {
+        basicblocks.push_back(newBlock);
+    }
+
     BasicBlock* ControlFlow::findBasicBlock(uint64_t addr){
         // TODO: should binary search
         for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); it != basicblocks.end(); it++){
@@ -313,8 +322,39 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    // For now, return the exit block. To get the exitting insn, check the tail
+    // TODO: This could probably be split into "calls" and "non-calls"
+    //       It could probably also return instructions instead
+    std::vector<BasicBlock*> ControlFlow::getExitBlocks(){
+        std::vector<BasicBlock*> exitBlocks;
+        EPAXAssert(function, "No assigned function");
+        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin();
+          it != basicblocks.end(); it++) {
+            // Check each block to see if there is a target that is not in range
+            BasicBlock* block = (*it);
+            bool blockPushed = false;
+            std::vector<uint64_t> tailTargets;
+            block->tail()->getControlTargets(tailTargets);
+            for (std::vector<uint64_t>::const_iterator iit = 
+              tailTargets.begin(); iit != tailTargets.end(); iit++) {
+                uint64_t targetAddr = (*iit);
+                if(!function->inRange(targetAddr) && blockPushed == false) {
+                    exitBlocks.push_back(block);
+                    // If pushed, don't need to push it again
+                    blockPushed = true;
+                }
+            }
+ 
+        }
+        return exitBlocks;
+    }
+
     uint32_t ControlFlow::countInstructions(){
         return instructions.size();
+    }
+
+    void ControlFlow::addInstruction(Instruction* newInsn) {
+        instructions.push_back(newInsn);
     }
 
     Instruction* ControlFlow::findInstruction(uint64_t addr){
@@ -335,8 +375,68 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    // Find the next insn(s)
+    std::vector<Instruction*> ControlFlow::getNextInstructions(
+      Instruction* insn) {
+        EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
+          "Instruction");
+        std::vector<Instruction*> nextInsns;
+        // If the insn is not the last in a bb, then the next insn is
+        // is just the one after it in the bb
+        BasicBlock* insnsBlock = insn->getBasicBlock();
+        EPAXAssert(IS_VALID_PTR(insnsBlock), "could not find the "
+          "instruction's block");
+
+        // If the instruction is a return, we currently can't calculate the 
+        // next instruction (where it's returning to). This is TODO.
+        // Until then, don't return any instructions
+        if (insn->isReturn()) {
+            return nextInsns;
+        }
+
+        if (insnsBlock->tail() != insn) {
+            nextInsns.push_back(insnsBlock->getInstruction(insn->getIndex() 
+              + 1));
+            return nextInsns;
+        }
+
+        // If the insn is last in the bb, then we get the control targets
+        std::vector<uint64_t> tgts;
+        insn->getControlTargets(tgts);
+        for (uint32_t i = 0; i < tgts.size(); i++) {
+            BasicBlock* nextBlock = findBasicBlock(tgts[i]);
+            if (IS_VALID_PTR(nextBlock)) {
+                nextInsns.push_back(nextBlock->head());
+            }
+            else {
+                Function* nextFunc =
+                  getFunction()->getBinary()->findFunctionAt(tgts[i]);
+                if (IS_VALID_PTR(nextFunc)) {
+                    nextBlock = nextFunc->findBasicBlock(tgts[i]);
+                    if (!IS_VALID_PTR(nextBlock)) {
+                        EPAXOut << "Couldn't find block for target " << tgts[i]
+                          << " in function " << nextFunc->getName() << ENDL;
+                        continue;
+                    }
+                    nextInsns.push_back(nextBlock->head());
+                }
+                else {
+                    // Probably a return?
+                    //ShouldNotArrive;
+                    EPAXOut << "Couldn't find BB or Function for target "
+                      << tgts[i] << ENDL;
+                }
+            }
+        }
+        return nextInsns;
+    }
+
     uint32_t ControlFlow::countLoops(){
         return loops.size();
+    }
+
+    void ControlFlow::addLoop(Loop* newLoop) {
+        loops.push_back(newLoop);
     }
 
     Loop* ControlFlow::findLoop(uint64_t addr){
@@ -366,4 +466,159 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    InstrumentedControlFlow::InstrumentedControlFlow(Function* f, 
+      std::vector<BasicBlock*> bbs, ControlFlow* orig)
+        : ControlFlow(f, bbs),
+          original(orig)
+    {
+        // ControlFlow::initialize() will be called, but will return
+        // immediately assuming InstrumentedControlFlow is constructed with
+        // an empty basicblock vector.
+        EPAXAssert(bbs.size() == 0, "An InstrumentedControlFlow should be "
+          "created with an empty vector of basic blocks.");
+
+        // Call the InstrumentedControlFlow init function to copy over
+        // data structures.
+        initialize();
+    }
+
+    InstrumentedControlFlow::~InstrumentedControlFlow(){ 
+        // We assume that original pointers will be deleted when the original
+        // binary is deleted...maybe this is a poor assumption.
+        //if(IS_VALID_PTR(original)){
+        //    delete original;
+        //}
+    }
+
+    void InstrumentedControlFlow::initialize(){
+        // First create new BasicBlocks
+        for (uint32_t origBlockIndex = 0; origBlockIndex < 
+          original->countBasicBlocks(); origBlockIndex++) {
+            BasicBlock* origBlock = original->getBasicBlock(origBlockIndex);
+            EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
+              "at index " << origBlockIndex);
+
+            InstrumentedBasicBlock* newBlock = 
+              new InstrumentedBasicBlock(getFunction(), 
+              origBlock->getMemoryAddress(), origBlock->getIndex(), origBlock);
+            addBasicBlock(newBlock);
+        }
+
+        // Presumably, indices are set. Maybe double-check this while 
+        // adding insns to the ControlFlow instructions vector
+        EPAXAssert(countBasicBlocks() == original->countBasicBlocks(),
+          "Instrumented Control Flow doesn't have same number of Basic Blocks "
+          "as original control Flow");
+        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
+          blockIndex++) {
+            InstrumentedBasicBlock* currBlock = 
+              (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
+            EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
+              "BasicBlock at index " << blockIndex);
+            BasicBlock* origBlock = original->getBasicBlock(blockIndex);
+            EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
+              "at index " << blockIndex);
+
+            EPAXAssert(currBlock->getIndex() == origBlock->getIndex(), 
+              "instrumented and original block indices are inconsistent");
+            EPAXAssert(currBlock->countInstructions() == 
+              origBlock->countInstructions(), "InstrumentedControlFlow block "
+              << blockIndex << " does not have same number of instructions as "
+              "the original.");
+            for (uint32_t insnIndex = 0; 
+              insnIndex < currBlock->countInstructions(); insnIndex++) {
+                Instruction* currInsn = currBlock->getInstruction(insnIndex);
+                EPAXAssert(IS_VALID_PTR(currInsn), "Could not find instruction "
+                  << insnIndex << " in InstrumentedBasicBlock " << blockIndex);
+                Instruction* origInsn = origBlock->getInstruction(insnIndex);
+                EPAXAssert(IS_VALID_PTR(origInsn), "Could not find instruction "
+                  << insnIndex << " in BasicBlock " << blockIndex);
+
+                EPAXAssert(currInsn->getIndex() == origInsn->getIndex(),
+                  "instrumented and original instructions are inconsistent");
+                addInstruction(currInsn);
+            }
+        }
+
+        // Next, set sources and targets for each BB
+        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
+          blockIndex++) {
+            InstrumentedBasicBlock* currBlock = 
+              (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
+            EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
+              "BasicBlock at index " << blockIndex);
+            BasicBlock* origBlock = original->getBasicBlock(blockIndex);
+            EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
+              "at index " << blockIndex);
+            
+            // get each source for the orig block and corresponding block
+            for (uint32_t srcIndex = 0; srcIndex < origBlock->countSources(); 
+              srcIndex++){
+                BasicBlock* origSrc = origBlock->getSource(srcIndex);
+                EPAXAssert(IS_VALID_PTR(origSrc), "Could not find source "
+                  "at index " << srcIndex);
+                InstrumentedBasicBlock* currSrc = 
+                  (InstrumentedBasicBlock*)getBasicBlock(origSrc->getIndex());
+                EPAXAssert(IS_VALID_PTR(currSrc), "Could not find source "
+                  "at index " << origSrc->getIndex());
+                currBlock->addSource(currSrc);
+            }
+            
+            // get each target for the orig block and corresponding block
+            for (uint32_t tgtIndex = 0; tgtIndex < origBlock->countTargets(); 
+              tgtIndex++){
+                BasicBlock* origTgt = origBlock->getTarget(tgtIndex);
+                EPAXAssert(IS_VALID_PTR(origTgt), "Could not find target "
+                  "at index " << tgtIndex);
+                InstrumentedBasicBlock* currTgt = 
+                  (InstrumentedBasicBlock*)getBasicBlock(origTgt->getIndex());
+                EPAXAssert(IS_VALID_PTR(currTgt), "Could not find target "
+                  "at index " << origTgt->getIndex());
+                currBlock->addTarget(currTgt);
+            }
+            
+        }
+
+        // BasicBlocks should only be missing loops at this point
+        // So....we need to create the loops for this CFG
+        for (uint32_t origLoopIndex = 0; origLoopIndex < 
+          original->countLoops(); origLoopIndex++) {
+            Loop* origLoop = original->getLoop(origLoopIndex);
+            EPAXAssert(IS_VALID_PTR(origLoop), "Could not find Loop "
+              "at index " << origLoopIndex);
+
+            // Get loop and tail indices
+            BasicBlock* origLoopHead = origLoop->head();
+            EPAXAssert(IS_VALID_PTR(origLoopHead), "Could not find head to "
+              "Loop at index " << origLoopIndex);
+            BasicBlock* origLoopTail = origLoop->tail();
+            EPAXAssert(IS_VALID_PTR(origLoopTail), "Could not find tail to "
+              "Loop at index " << origLoopIndex);
+
+            uint32_t headIndex = origLoopHead->getIndex();
+            uint32_t tailIndex = origLoopTail->getIndex();
+
+            // Check that loop and tail blocks exist in our CFG
+            EPAXAssert(getBasicBlock(headIndex), "Could not find the head "
+              "block (index " << headIndex << ") for loop " << origLoopIndex);
+            EPAXAssert(getBasicBlock(tailIndex), "Could not find the tail "
+              "block (index " << tailIndex << ") for loop " << origLoopIndex);
+
+            // Need to create members. This should have been created with
+            // the number of bbs, so we should be able to just construct
+            // a dyn_bitset of size "countBasicBlocks()". Must remember to
+            // copy bits
+            dyn_bitset* newMembers = origLoop->createCopyOfMembers();
+
+            InstrumentedLoop* newLoop = 
+              new InstrumentedLoop(this, headIndex, tailIndex,
+                origLoop->getDepth(), newMembers, origLoop->getIndex(),
+                origLoop);
+            addLoop(newLoop);
+        }
+    
+        // Lastly, loops for BBs are set during Loop creation. We don't need
+        // to set it here. Also. not all BBs will be a part of a loop.
+        
+    }
 } // namespace EPAX

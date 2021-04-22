@@ -52,7 +52,9 @@ namespace EPAX {
         virtual ~BasicBlock();
 
         uint32_t countInstructions();
-        void addInstruction(Instruction* insn);
+        // If you don't need to increase the block size, set the incMem bool
+        // to false
+        void addInstruction(Instruction* insn, bool incMem = true);
         Instruction* getInstruction(uint32_t idx);
 
         Instruction* head();
@@ -81,6 +83,16 @@ namespace EPAX {
         void print(std::ostream& stream = std::cout);
 
     }; // class BasicBlock
+
+    class InstrumentedBasicBlock : public BasicBlock {
+    protected:
+        BasicBlock* original;
+
+    public:
+        InstrumentedBasicBlock(Function* f, uint64_t a, uint32_t i, BasicBlock* orig);
+        virtual ~InstrumentedBasicBlock();
+
+    }; // class InstrumentedBasicBlock
 
 } // namespace EPAX
 

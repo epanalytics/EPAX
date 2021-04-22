@@ -31,6 +31,7 @@
 #include "ControlFlow.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
 #include "Symbol.hpp"
 #include "Section.hpp"
@@ -44,9 +45,80 @@ namespace EPAX {
         return new Binary(fileName, BinaryFormat_undefined);
     }
 
+    VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
+      std::string s) {
+        EPAXVerifyType(BIN, bin);
+        VAR stringVar = bin->createInstrumentationVariable(varName, 
+          sizeof(char), s.size() + 1); // Make room for \0
+        std::vector<uint8_t> initString;
+        // Create vector of bytes to initialize var
+        for (std::string::iterator it = s.begin(); it != s.end(); it++) {
+            char c = (*it);
+            initString.push_back(c);
+        }
+        stringVar->setInitialBytes(initString);
+        return stringVar;
+    }
+
+    VAR BIN_declareStringVariable(BIN bin, std::string varName, std::string s) {
+        EPAXVerifyType(BIN, bin);
+        VAR stringVar = bin->createInstrumentationVariable(varName, 
+          sizeof(char), s.size() + 1); // Make room for \0
+        std::vector<uint8_t> initString;
+        // Create vector of bytes to initialize var
+        for (std::string::iterator it = s.begin(); it != s.end(); it++) {
+            char c = (*it);
+            initString.push_back(c);
+        }
+        initString.push_back('\0');
+        stringVar->setInitialBytes(initString);
+        return stringVar;
+    }
+
+    VAR BIN_declareVariable(BIN bin, std::string varName, uint64_t eSize, 
+      uint64_t num) {
+        EPAXVerifyType(BIN, bin);
+        return bin->createInstrumentationVariable(varName, eSize, num);
+    }
+
+    void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName) {
+        EPAXVerifyType(BIN, bin);
+        bin->createInstrumentedBinary(fileName);
+    }
+
+    void BIN_finalizeInstrumentation(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        bin->finalizeInstrumentation();
+    }
+
     std::string BIN_getName(BIN bin){
         EPAXVerifyType(BIN, bin);
         return bin->getName();
+    }
+
+    FUNC BIN_getFunction(BIN bin, std::string funcName) {
+        EPAXVerifyType(BIN, bin);
+        for (FUNC f = BIN_firstFunc(bin); f != NULL; f = BIN_nextFunc(bin, f)) {
+            if (FUNC_hasName(f, funcName)) {
+                return f;
+            }
+        }        
+        return NULL;
+    }
+
+    VAR BIN_getVariable(BIN bin, std::string varName) {
+        EPAXVerifyType(BIN, bin);
+        return bin->getVariable(varName);
+    }
+
+    bool BIN_hasFunction(BIN bin, std::string funcName) {
+        EPAXVerifyType(BIN, bin);
+        for (FUNC f = BIN_firstFunc(bin); f != NULL; f = BIN_nextFunc(bin, f)) {
+            if (FUNC_hasName(f, funcName)) {
+                return true;
+            }
+        }        
+        return false;
     }
 
     void BIN_destroy(BIN bin){
@@ -60,8 +132,9 @@ namespace EPAX {
     void BIN_run(BIN bin, int argc, char* argv[]){
         EPAXVerifyType(BIN, bin);
 
-        EPAXAssert(BIN_isExecutable(bin), "This function only operates on executable binaries");
-	bin->runBasic(argc, argv);
+        EPAXAssert(BIN_isExecutable(bin), "This function only operates on "
+          "executable binaries");
+	      bin->runBasic(argc, argv);
 
         ShouldNotArrive;
     }
@@ -120,7 +193,7 @@ namespace EPAX {
         staticfile << "# appsize        = " << BIN_fileSize(bin) << ENDL;
 
         uint32_t bbcount = 0, insncount = 0;
-        for (FUNC f = BIN_firstFunc(bin); !BIN_isLastFunc(bin, f); f = BIN_nextFunc(bin, f)){
+        for (FUNC f = BIN_firstFunc(bin); IS_VALID_PTR(f); f = BIN_nextFunc(bin, f)){
             bbcount += FUNC_countBbl(f);
             insncount += FUNC_countInsn(f);
         }
@@ -232,7 +305,7 @@ namespace EPAX {
 
                     staticfile << TAB << "+cnt"
                                << TAB << DEC(INSN_isBranch(insn))
-                               << TAB << DEC(INSN_isFpop(insn))
+                               << TAB << DEC(INSN_isFpOp(insn))
                                << TAB << DEC(INSN_isLoad(insn))
                                << TAB << DEC(INSN_isStore(insn))
                                << ENDL;
@@ -242,7 +315,7 @@ namespace EPAX {
 
                     if(bitsInReg != 0 && bitsInElem != 0) {
                         staticfile << TAB << "+srg";
-                        uint32_t isFp = INSN_isFpop(insn);
+                        uint32_t isFp = INSN_isFpOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
                         staticfile << TAB << elemInReg << "x" << bitsInElem << ":" << isFp << ":" << !isFp;
                         staticfile << ENDL;
@@ -282,6 +355,23 @@ namespace EPAX {
         return bin->hasDebugLineInfo();
     }
 
+    bool BIN_hasMPI(BIN bin){
+        EPAXVerifyType(BIN, bin);
+        for (FUNC f = BIN_firstFunc(bin); f != NULL; 
+          f = BIN_nextFunc(bin, f)) {
+            if (f->isName("mpi_init_")) {
+                return true;
+            }
+            if (f->isName("MPI_Init")) {
+                return true;
+            }
+            if (f->isName("MPI_Init_thread")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     uint32_t BIN_debugLineNumber(BIN bin, uint64_t addr){
         EPAXVerifyType(BIN, bin);
         return bin->getDebugLineNumber(addr);
@@ -292,6 +382,63 @@ namespace EPAX {
         return bin->getDebugLineFile(addr);
     }
 
+    void BIN_printReadableBin(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        FUNC func = BIN_firstFunc(bin); 
+        bin->printFunctions(std::cout);
+    //    bin->printSections(std::cout);
+    }
+
+    void BIN_printBinToFile(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        FUNC func = BIN_firstFunc(bin); 
+        bin->printBinaryToFile();
+    }
+
+    bool BIN_sanityCheck(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        FUNC func = BIN_firstFunc(bin); 
+        return bin->sanityCheck();
+    }
+
+    void BIN_printInstrumentationPoints(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        FUNC func = BIN_firstFunc(bin); 
+
+        std::cout << "Program Entry:" << ENDL;
+        std::cout << ENDL;
+        bin->printProgramEntry(std::cout);
+        std::cout << ENDL;
+
+        std::cout << "Program Exit:" << ENDL;
+        std::cout << ENDL;
+        bin->printProgramExit(std::cout);
+        std::cout << ENDL;
+
+        std::cout << "Function entries" << ENDL;
+        std::cout << ENDL;
+        for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); 
+          func = BIN_nextFunc(bin, func)){
+            if (!FUNC_countBbl(func)){
+                continue;
+            }
+            func->printFunctionEntry(std::cout);
+        }
+        std::cout << ENDL;
+
+        std::cout << "Function exits" << ENDL;
+        std::cout << ENDL;
+        for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); 
+          func = BIN_nextFunc(bin, func)){
+            if (!FUNC_countBbl(func)){
+                continue;
+            }
+            func->printFunctionExits(std::cout);
+        }
+        std::cout << ENDL;
+    }
+
+
     FUNC FUNC_create(uint8_t* bytes, uint32_t size){
         ShouldNotArrive; // TODO        
         return INVALID_PTR;
@@ -300,6 +447,11 @@ namespace EPAX {
     void FUNC_destroy(FUNC func){
         EPAXVerifyType(FUNC, func);
         ShouldNotArrive; // TODO
+    }
+
+    uint64_t FUNC_index(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        return func->getIndex();
     }
 
     void FUNC_print(FUNC func){
@@ -351,6 +503,45 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(BBL, bbl);
         return func->getBasicBlock(bbl->getIndex() + 1);
+    }
+
+    std::string FUNC_getName(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return (func->getName());
+    }
+
+    bool FUNC_hasName(FUNC func, std::string funcName){
+        EPAXVerifyType(FUNC, func);
+        return (func->isName(funcName));
+    }
+
+    bool FUNC_isFiniFunc(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return (func->isName("_fini"));
+    }
+
+    bool FUNC_isInitFunc(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return (func->isName("_init"));
+    }
+
+    bool FUNC_isPrintfFunc(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        if (func->isName("printf")) {
+            return true;
+        }
+        if (func->isName("__printf_chk")) {
+            return true;
+        }
+        if (func->isName("__printf_chk@@GLIBC_2.17")) {
+            return true;
+        }
+        return false;
+    }
+
+    bool FUNC_isStartFunc(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return (func->isName("_start"));
     }
 
     bool FUNC_isLastBbl(FUNC func, BBL bbl){
@@ -423,6 +614,246 @@ namespace EPAX {
     uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList){
         EPAXVerifyType(FUNC, func);
         ShouldNotArrive; // TODO
+    }
+
+    void FUNC_closeFile(FUNC func, VAR fd) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, fd);
+        ((InstrumentedFunction*)func)->closeFile(fd); 
+    }
+
+    bool FUNC_entryIsInstrumentable(FUNC func, bool after) {
+        EPAXVerifyType(FUNC, func);
+        if (after) {
+          return ((InstrumentedFunction*)func)->entryIsInstrumentable(
+            InsnPosition_after); 
+        }
+        return ((InstrumentedFunction*)func)->entryIsInstrumentable(
+          InsnPosition_before); 
+    }
+
+    bool FUNC_returnsAreInstrumentable(FUNC func, bool after) {
+        EPAXVerifyType(FUNC, func);
+        if (after) {
+          return ((InstrumentedFunction*)func)->returnsAreInstrumentable(
+            InsnPosition_after); 
+        }
+        return ((InstrumentedFunction*)func)->returnsAreInstrumentable(
+          InsnPosition_before); 
+    }
+
+    void FUNC_getRankNumber(FUNC func, FUNC commRank, VAR worldVar, VAR var,
+      VAR errVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(FUNC, commRank);
+        EPAXVerifyType(VAR, worldVar);
+        EPAXVerifyType(VAR, var);
+        EPAXVerifyType(VAR, errVar);
+        ((InstrumentedFunction*)func)->getRankNumber(commRank, worldVar, var,
+          errVar);
+    }
+
+    void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, VAR hwcFd) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, perfAttr);
+        EPAXVerifyType(VAR, hwcFd);
+        ((InstrumentedFunction*)func)->openHWCFD(perfAttr, hwcFd);
+    }
+
+    void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, var);
+        ((InstrumentedFunction*)func)->initializeVariableWithInt(var, 
+          initValue);
+    }
+
+    void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, counterVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithCounter(counterVar);
+    }
+
+    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
+          counterVar);
+    }
+
+    void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR hwcFdVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, hwcVar);
+        EPAXVerifyType(VAR, hwcFdVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithHWCRead(hwcVar, 
+          hwcFdVar);
+    }
+
+    void FUNC_instrumentReturnsWithHWCRead(FUNC func, VAR hwcVar, 
+      VAR hwcFdVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, hwcVar);
+        EPAXVerifyType(VAR, hwcFdVar);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithHWCRead(hwcVar, 
+          hwcFdVar);
+    }
+
+    void FUNC_instrumentEntryWithHWCDiff(FUNC func, VAR start, VAR end, 
+      VAR diff) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, start);
+        EPAXVerifyType(VAR, end);
+        EPAXVerifyType(VAR, diff);
+        ((InstrumentedFunction*)func)->instrumentEntryWithHWCDiff(start,
+          end, diff);
+    }
+
+    void FUNC_instrumentReturnsWithHWCDiff(FUNC func, VAR start, VAR end, 
+      VAR diff) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, start);
+        EPAXVerifyType(VAR, end);
+        EPAXVerifyType(VAR, diff);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithHWCDiff(start,
+          end, diff);
+    }
+
+    void FUNC_instrumentEntryWithNop(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        ((InstrumentedFunction*)func)->instrumentEntryWithNop();
+    }
+
+    void FUNC_instrumentExitsWithNop(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        ((InstrumentedFunction*)func)->instrumentExitsWithNop();
+    }
+
+    void FUNC_instrumentEntryWithStateSquash(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        ((InstrumentedFunction*)func)->instrumentEntryWithStateSquash();
+    }
+
+    void FUNC_instrumentExitsWithStateSquash(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        ((InstrumentedFunction*)func)->instrumentExitsWithStateSquash();
+    }
+
+    void FUNC_instrumentEntryWithTauPrintEntry(FUNC func, FUNC entryFunc, 
+      VAR funcNameVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(FUNC, entryFunc);
+        EPAXVerifyType(VAR, funcNameVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithTauPrintEntry(
+          entryFunc, funcNameVar);
+    }
+
+    void FUNC_instrumentReturnsWithTauPrintExit(FUNC func, FUNC exitFunc, 
+      VAR funcNameVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(FUNC, exitFunc);
+        EPAXVerifyType(VAR, funcNameVar);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithTauPrintExit(
+          exitFunc, funcNameVar);
+    }
+
+    void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, timerVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithTimer(timerVar);
+    }
+
+    void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, timerVar);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithTimer(timerVar);
+    }
+
+    void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, VAR end, 
+      VAR diff) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, start);
+        EPAXVerifyType(VAR, end);
+        EPAXVerifyType(VAR, diff);
+        ((InstrumentedFunction*)func)->instrumentEntryWithTimeDiff(start,
+          end, diff);
+    }
+
+    void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, VAR end, 
+      VAR diff) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, start);
+        EPAXVerifyType(VAR, end);
+        EPAXVerifyType(VAR, diff);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithTimeDiff(start,
+          end, diff);
+    }
+
+    void FUNC_openFileTrunc(FUNC func, VAR fileName, VAR fd) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, fileName);
+        EPAXVerifyType(VAR, fd);
+        ((InstrumentedFunction*)func)->openTruncatedFile(fileName, fd); 
+    }
+
+    void FUNC_openFileTruncMPI(FUNC func, VAR fileName, VAR fd, VAR rankAddr, 
+      uint64_t byteToOverwrite) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, fileName);
+        EPAXVerifyType(VAR, fd);
+        EPAXVerifyType(VAR, rankAddr);
+        ((InstrumentedFunction*)func)->openTruncatedFileForMPI(fileName, fd,
+          rankAddr, byteToOverwrite); 
+    }
+
+    void FUNC_printNonStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
+      VAR var) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(FUNC, printFunc);
+        EPAXVerifyType(VAR, formatStr);
+        EPAXVerifyType(VAR, var);
+        ((InstrumentedFunction*)func)->printNonStringVariable(printFunc, 
+          formatStr, var);
+    }
+
+    void FUNC_printStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
+      VAR var) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(FUNC, printFunc);
+        EPAXVerifyType(VAR, formatStr);
+        EPAXVerifyType(VAR, var);
+        ((InstrumentedFunction*)func)->printStringVariable(printFunc, 
+          formatStr, var);
+    }
+
+    void FUNC_setHWCConfig(FUNC func, VAR perfAttr, uint64_t newConfig) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, perfAttr);
+        ((InstrumentedFunction*)func)->setHWCConfig(perfAttr, newConfig); 
+    }
+
+    void FUNC_setHWCType(FUNC func, VAR perfAttr, uint32_t newType) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, perfAttr);
+        ((InstrumentedFunction*)func)->setHWCType(perfAttr, newType); 
+    }
+    
+    void FUNC_storeMPIWorldAddress(FUNC func, VAR worldVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, worldVar);
+        ((InstrumentedFunction*)func)->storeMPIWorldAddress(worldVar); 
+    }
+
+    void FUNC_storeRankAddress(FUNC func, VAR rankAddrVar) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, rankAddrVar);
+        ((InstrumentedFunction*)func)->storeRankAddress(rankAddrVar); 
+    }
+
+    void FUNC_writeVarToFile(FUNC func, VAR fd, VAR var) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, fd);
+        EPAXVerifyType(VAR, var);
+        ((InstrumentedFunction*)func)->writeVariableToFile(fd, var); 
     }
 
     uint32_t CFG_countLoop(CFG cfg){
@@ -670,6 +1101,11 @@ namespace EPAX {
         return bbl->getInstruction(0);
     }
 
+    uint32_t BBL_index(BBL bbl) {
+        EPAXVerifyType(BBL, bbl);
+        return bbl->getIndex();
+    }
+
     INSN BBL_nextInsn(BBL bbl, INSN insn){
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(INSN, insn);
@@ -729,6 +1165,52 @@ namespace EPAX {
         }
         return c;
     }
+/*
+    void INSN_assembleDisassemble(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        std::string disassembly = INSN_string(insn);
+        uint64_t insnAddr = INSN_addr(insn);
+        std::vector<uint8_t> insnBytes;
+        if (insn->isConditionalBranch() ||
+            insn->generatesPCRelativeOffset()) {
+            insn->getBytes(insnBytes); 
+        } else {
+            Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
+        }
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t byteNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
+          it != insnBytes.end(); it++) {
+            uint8_t byte = (uint8_t)(*it);
+            buf[byteNum] = byte;
+            byteNum++;
+        }
+        insn->replaceInstruction(buf, insnBytes.size());
+        delete buf;
+    }
+*/
+    void INSN_assembleDisassemble(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        std::string disassembly = INSN_string(insn);
+        uint64_t insnAddr = INSN_addr(insn);
+        std::vector<uint8_t> insnBytes;
+        if (insn->generatesPCRelativeOffset()) {
+            disassembly = insn->stringForAssembly(insnAddr);
+            //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
+            //  << disassembly << ENDL;
+        }
+        Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t byteNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
+          it != insnBytes.end(); it++) {
+            uint8_t byte = (uint8_t)(*it);
+            buf[byteNum] = byte;
+            byteNum++;
+        }
+        insn->replaceInstruction(buf, insnBytes.size());
+        delete buf;
+    }
 
     uint32_t INSN_targets(INSN insn, std::vector<uint64_t>& tlist){
         EPAXVerifyType(INSN, insn);
@@ -767,6 +1249,19 @@ namespace EPAX {
         return insn->stringRep();
     }
 
+    uint64_t INSN_branchTarget(INSN insn){
+        EPAXVerifyType(INSN, insn);
+
+        if (insn->isBranch()){
+            uint64_t tgt = insn->getBranchTarget();
+            if (INVALID_ADDRESS == tgt){
+                return 0;
+            }
+            return tgt;
+        }
+        return 0;
+    }
+
     uint64_t INSN_callTarget(INSN insn){
         EPAXVerifyType(INSN, insn);
 
@@ -780,14 +1275,144 @@ namespace EPAX {
         return 0;
     }
 
+    bool INSN_isAlias(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isAlias();
+    }
+
+    // ALU ops
+    bool INSN_isALUOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isALUOp();
+    }
+
+    bool INSN_isFpOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isFpOp();
+    }
+
+    bool INSN_isIntOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return !(INSN_isFpOp(insn) || INSN_isPolyOp(insn));
+    }
+
+    bool INSN_isPolyOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isPolyOp();
+    }
+
+    bool INSN_isAddSubOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isAddSubOp();
+    }
+
+    bool INSN_isComparisonOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isComparisonOp();
+    }
+
+    bool INSN_isDivideOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isDivideOp();
+    }
+
+    bool INSN_isLogicOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isLogicOp();
+    }
+
+    bool INSN_isMinMaxOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isMinMaxOp();
+    }
+
+    bool INSN_isMultiplyOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isMultiplyOp();
+    }
+
+    bool INSN_isOtherALUOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isOtherALUOp();
+    }
+
+    bool INSN_isPermutationOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isPermutationOp();
+    }
+
+    bool INSN_isReductionOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isReductionOp();
+    }
+
+    bool INSN_isSqrtOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isSqrtOp();
+    }
+
+    // Helper
+    bool INSN_isHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isHelperOp();
+    }
+
+    bool INSN_isAddrGenHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isAddrGenHelperOp();
+    }
+
+    bool INSN_isBitLogicHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isBitLogicHelperOp();
+    }
+
+    bool INSN_isConversionHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isConversionHelperOp();
+    }
+
+    bool INSN_isMoveHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isMoveHelperOp();
+    }
+
+    bool INSN_isOtherHelperOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isOtherHelperOp();
+    }
+
+    // Branches
     bool INSN_isBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isBranch();
     }
 
-    bool INSN_isFpop(INSN insn){
+    bool INSN_isConditionalBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isFpop();
+        return insn->isConditionalBranch();
+    }
+
+    bool INSN_isUnconditionalBranch(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isUnconditionalBranch();
+    }
+
+    bool INSN_isFunctionCall(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isFunctionCall();
+    }
+
+    
+    // Memops
+    bool INSN_isAtomicMemop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isAtomicMemop();
+    }
+
+    bool INSN_isHintingMemop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isHintingMemop();
     }
 
     bool INSN_isMemop(INSN insn){
@@ -805,6 +1430,26 @@ namespace EPAX {
         return insn->isStore();
     }
 
+    bool INSN_isPrefetch(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isPrefetch();
+    }
+
+    bool INSN_isSingleMemop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isSingleMemop();
+    }
+
+    bool INSN_isPairMemop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isPairMemop();
+    }
+
+    bool INSN_isMultipleMemop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isMultipleMemop();
+    }
+
     uint32_t INSN_size(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getMemorySize();        
@@ -818,6 +1463,11 @@ namespace EPAX {
     bool INSN_fallsThrough(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->hasFallthrough();
+    }
+
+    uint32_t INSN_destinationRegisterSizeInBits(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->getDestinationRegisterSizeInBits();
     }
 
     uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
@@ -981,7 +1631,8 @@ extern "C" {
     }
 
     uint32_t EPAX_func_targets(EPAX_func func, EPAX_func* funcList){
-        EPAXAssert(IS_VALID_PTR(funcList), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(funcList), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<EPAX::FUNC> fv;
         uint32_t res = EPAX::FUNC_targets((EPAX::FUNC)func, fv);
 
@@ -1077,7 +1728,8 @@ extern "C" {
     }
 
     uint32_t EPAX_loop_exits(EPAX_loop loop, EPAX_insn* insnList){
-        EPAXAssert(IS_VALID_PTR(insnList), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(insnList), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<EPAX::INSN> iv;
         uint32_t res = EPAX::LOOP_exits((EPAX::LOOP)loop, iv);
 
@@ -1161,7 +1813,8 @@ extern "C" {
     }
 
     uint32_t EPAX_bbl_targets(EPAX_bbl bbl, EPAX_bbl* bblList){
-        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<EPAX::BBL> bv;
         uint32_t res = EPAX::BBL_targets((EPAX::BBL)bbl, bv);
 
@@ -1185,7 +1838,8 @@ extern "C" {
     }
 
     uint32_t EPAX_bbl_jumpTargets(EPAX_bbl bbl, EPAX_bbl* bblList){
-        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<EPAX::BBL> bv;
         uint32_t res = EPAX::BBL_jumpTargets((EPAX::BBL)bbl, bv);
 
@@ -1201,7 +1855,8 @@ extern "C" {
     }
 
     uint32_t EPAX_bbl_sources(EPAX_bbl bbl, EPAX_bbl* bblList){
-        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<EPAX::BBL> bv;
         uint32_t res = EPAX::BBL_sources((EPAX::BBL)bbl, bv);
 
@@ -1213,7 +1868,8 @@ extern "C" {
     }
 
     uint32_t EPAX_insn_targets(EPAX_insn insn, uint64_t* tlist){
-        EPAXAssert(IS_VALID_PTR(tlist), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(tlist), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<uint64_t> tv;
         uint32_t res = EPAX::INSN_targets((EPAX::INSN)insn, tv);
 
@@ -1254,7 +1910,7 @@ extern "C" {
     }
 
     uint32_t EPAX_insn_isFpop(EPAX_insn insn){
-        return (uint32_t)EPAX::INSN_isFpop((EPAX::INSN)insn);
+        return (uint32_t)EPAX::INSN_isFpOp((EPAX::INSN)insn);
     }
 
     uint32_t EPAX_insn_isMemop(EPAX_insn insn){
@@ -1291,7 +1947,8 @@ extern "C" {
     }
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
-        EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for output parameter");
+        EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for "
+          "output parameter");
         std::vector<std::string> grps;
         EPAX::INSN_groupNames((EPAX::INSN)insn, grps);
 

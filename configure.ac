@@ -93,7 +93,7 @@ AC_ARG_WITH(capstone,
                                                         DISASM_LIBDIR=$capstone
                                                         DISASM_LINK="-L$capstone -lcapstone"
                                                         DISASM_SOURCE=CAPSTONE],
-                             [AC_MSG_ERROR($darm/include/capstone.h not found)])],)
+                             [AC_MSG_ERROR($capstone/include/capstone.h not found)])],)
 
 found_disasm=""
 if test "$capstone" != ""; then
@@ -119,6 +119,37 @@ AC_SUBST(DISASM_INCLUDE)
 AC_SUBST(DISASM_LIBDIR)
 AC_SUBST(DISASM_LINK)
 AC_SUBST(DISASM_SOURCE)
+
+# The Assembler
+ASM_INCLUDE=""
+ASM_LIBDIR=""
+ASM_LINK=""
+ASM_SOURCE=""
+AC_ARG_WITH(keystone,
+            [AS_HELP_STRING([--with-keystone=<path>],[path to keystone installation])],
+            [keystone=$withval
+             AC_CHECK_HEADER([$keystone/include/keystone/keystone.h],[ASM_INCLUDE=-I$keystone/include
+                                                        ASM_LIBDIR="$keystone/lib"
+                                                        ASM_LINK="-L$keystone/lib -lkeystone"
+                                                        ASM_SOURCE=KEYSTONE],
+                             [AC_MSG_ERROR($keystone/include/keystone/keystone.h not found)])],)
+
+found_asm=""
+if test "$keystone" != ""; then
+    found_asm="keystone"
+fi
+if test "$found_asm" == ""; then
+    AC_MSG_ERROR(you must use --with-keystone)
+fi
+
+AC_SUBST(ASM_INCLUDE)
+AC_SUBST(ASM_LIBDIR)
+AC_SUBST(ASM_LINK)
+AC_SUBST(ASM_SOURCE)
+
+
+
+
 
 # for Elf
 AC_CHECK_HEADERS([elf.h])

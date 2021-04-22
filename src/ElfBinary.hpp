@@ -27,6 +27,10 @@
 #define __EPAX_ElfBinary_hpp__
 
 #include "BaseClass.hpp"
+#include "BasicBlock.hpp"
+#include "InstrumentationPoint.hpp"
+#include "InstrumentationCommand.hpp"
+#include "Instruction.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 
@@ -38,6 +42,9 @@ namespace EPAX {
         class FileHeader;
         class SectionHeader;
         class ProgramHeader;
+        class ElfDynamicTable;
+        class ElfRelocation;
+//        class Instruction;
 
         class ElfBinary : public BaseBinary {
         protected:
@@ -47,6 +54,8 @@ namespace EPAX {
             std::vector<SectionHeader*>* sections;
             bool foundsegments;
             std::vector<ProgramHeader*>* segments;
+
+            ElfDynamicTable* dynamicTable;
         
         public:
             ElfBinary(std::string n);
@@ -54,9 +63,9 @@ namespace EPAX {
 
             virtual BinaryFormat getFormat() = 0;
             uint64_t getStartAddr();
-            void emit(std::string n);
 
             bool verify();
+            bool verifyFormat();
             bool isARM();
             void describe();
 
@@ -64,6 +73,9 @@ namespace EPAX {
             void findSymbols();
             void findSections();
             void findSegments();
+            void findPLTFunctions();
+
+            SectionHeader* getSection(uint64_t index);
 
             bool is32Bit();
             bool is64Bit();
@@ -73,13 +85,105 @@ namespace EPAX {
             ElfStringTable* findStringtable(uint32_t i);
             bool insideTextRange(uint64_t a);
 
+            ProgramHeader* getFirstTextSegment();
+            SectionHeader* getFirstTextSection();
+            SectionHeader* getPLTSection();
+
+            ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            SectionHeader* getSectionWithAddr(uint64_t addr);
+
             void printSections(std::ostream& stream = std::cout);
-            void printFunctions(std::ostream& stream = std::cout);
+            void printFunctions(std::ostream& stream = std::cout);  
+            void printProgramEntry(std::ostream& stream = std::cout);
+            void printProgramExit(std::ostream& stream = std::cout);
 
             uint64_t vaddrToFile(uint64_t v);
             uint64_t functionEndAddress(Function* f, Function* nextf);
+            struct addrRangeCompare {
+                bool operator () (const uint64_t& lhs, const uint64_t& rhs) 
+                  const { return lhs < rhs; }
+            };
+
+            // Instrumentation functions
+            // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationPoint(InstrumentationPoint* instPt) 
+              { ShouldNotArrive; }
+            InstrumentationVariable* addInstrumentationVariable(
+              std::string varName, uint64_t eSize, uint64_t num) 
+              { ShouldNotArrive; }
+            void emit() { ShouldNotArrive; }
+            void extendTextSegment() { ShouldNotArrive; }
+            InstrumentationVariable* getGlobalVariable(std::string varName) 
+              { ShouldNotArrive; }
+            uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
+            void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationVariables() { ShouldNotArrive; }
+
 
         }; // class ElfBinary
+
+        // Instrumented version of the ElfBinary that has
+        // all the functionality of an ElfBinary plus extra
+        // instrumentation functionality. It also contains
+        // a copy of the ElfBinary in case this is ever
+        // necessary.
+        class InstrumentedElfBinary : public ElfBinary {
+        protected:
+            ElfBinary* original;
+            std::vector<InstrumentationVariable*>* instrumentationVars;
+            std::vector<InstrumentationPoint*>* instrumentationPoints;
+            // TODO verify that each instruction here is an instrumentation
+            // instruction
+            std::vector<Instruction*>* instrumentationInsns;
+
+            // Variables to marks certain sections
+            uint64_t instDataStartAddr; // Where variables start
+            uint64_t instDataStartOffset; // Where variables start
+            uint64_t instDataSize;      // Total size of data section
+            uint64_t instTextStartAddr; // Where code starts
+            uint64_t instTextStartOffset; // Where code starts
+
+        public:
+            InstrumentedElfBinary(std::string n);
+            virtual ~InstrumentedElfBinary();
+
+            void findFunctions();
+            bool verify();
+
+
+            // Virtual instrumentation functions
+            // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationPoint(InstrumentationPoint* instPt);
+            InstrumentationVariable* addInstrumentationVariable(
+              std::string varName, uint64_t eSize, uint64_t num);
+            InstrumentationVariable* getGlobalVariable(std::string varName);
+            uint64_t getInstrumentedDataStartAddress();
+            uint64_t getInstrumentedDataStartOffset();
+            uint64_t getInstrumentedDataSize() { return instDataSize; }
+            uint64_t getInstrumentedTextStartAddress();
+            uint64_t getInstrumentedTextStartOffset();
+            bool isGlobalVariable(std::string varName);
+            void setInstrumentedDataStartAddress(uint64_t addr);
+            void setInstrumentedDataStartOffset(uint64_t o);
+            void setInstrumentedDataSize(uint64_t sz) { instDataSize = sz; }
+            void setInstrumentedTextStartAddress(uint64_t addr);
+            void setInstrumentedTextStartOffset(uint64_t o);
+            void setTrampolineJump(InstrumentationPoint* instPt, 
+              uint64_t jumpAddr);
+            void emit();
+            void extendTextSegment();
+            uint64_t getNextAlignedAddress(uint64_t address, 
+              uint64_t alignment);
+            void makeRoomForInstrumentation();
+            void mergeSameInstrumentationPoints();
+            void setUpInstrumentationPoints();
+            void setUpInstrumentationVariables();
+
+
+        }; // class InstrumentedElfBinary
+
 
         class ElfBinary32 : public ElfBinary {
         public:
@@ -87,6 +191,7 @@ namespace EPAX {
             virtual ~ElfBinary32() {}
 
             BinaryFormat getFormat() { return BinaryFormat_Elf32; }
+
         }; // class ElfBinary32
 
         class ElfBinary64 : public ElfBinary {
@@ -95,8 +200,25 @@ namespace EPAX {
             virtual ~ElfBinary64() {}
 
             BinaryFormat getFormat() { return BinaryFormat_Elf64; }
+
         }; // class ElfBinary64
 
+        class InstrumentedElfBinary32 : public InstrumentedElfBinary {
+        public:
+            InstrumentedElfBinary32(std::string n);
+            virtual ~InstrumentedElfBinary32() {}
+
+            BinaryFormat getFormat() { return BinaryFormat_Elf32; }
+        }; // class InstrumentedElfBinary32
+
+        class InstrumentedElfBinary64 : public InstrumentedElfBinary {
+        public:
+            InstrumentedElfBinary64(std::string n);
+            virtual ~InstrumentedElfBinary64() {}
+
+
+            BinaryFormat getFormat() { return BinaryFormat_Elf64; }
+        }; // class InstrumentedElfBinary64
 
         class FileHeader : public FileBase {
         protected:
@@ -108,10 +230,13 @@ namespace EPAX {
 
             virtual uint64_t getStartAddr() = 0;
             virtual bool verify() = 0;
+            virtual bool verifyFormat() = 0;
             virtual bool isARM() = 0;
             virtual void describe();
             virtual uint32_t getISA() = 0;
             virtual uint32_t getBits() = 0;
+
+            void emit();
 
             virtual uint32_t getSectionCount() = 0;
             virtual uint64_t getSecTableOffset() = 0;
@@ -119,8 +244,13 @@ namespace EPAX {
             virtual uint32_t getShdrStringIndex() = 0;
             virtual uint32_t getSegmentCount() = 0;
             virtual uint64_t getSegTableOffset() = 0;
+            virtual uint32_t getSize() = 0;
             virtual uint32_t getPhdrSize() = 0;
             virtual uint32_t getFileType() = 0;
+
+            virtual void incrementSectionCount() = 0;
+            virtual void incrementSegmentCount() = 0;
+            virtual void setSecTableOffset(uint64_t) = 0;
 
         }; // class FileHeader
 
@@ -132,6 +262,7 @@ namespace EPAX {
 
             uint64_t getStartAddr();
             bool verify();
+            bool verifyFormat();
             bool isARM();
             uint32_t getISA();
             uint32_t getBits();
@@ -142,8 +273,13 @@ namespace EPAX {
             uint32_t getShdrStringIndex();
             uint32_t getSegmentCount();
             uint64_t getSegTableOffset();
+            uint32_t getSize();
             uint32_t getPhdrSize();
             uint32_t getFileType();
+
+            void incrementSectionCount();
+            void incrementSegmentCount();
+            void setSecTableOffset(uint64_t);
 
         }; // class FileHeader32
 
@@ -154,6 +290,7 @@ namespace EPAX {
 
             uint64_t getStartAddr();
             bool verify();
+            bool verifyFormat();
             bool isARM();
             uint32_t getISA();
             uint32_t getBits();
@@ -164,8 +301,13 @@ namespace EPAX {
             uint32_t getShdrStringIndex();
             uint32_t getSegmentCount();
             uint64_t getSegTableOffset();
+            uint32_t getSize();
             uint32_t getPhdrSize();
             uint32_t getFileType();
+
+            void incrementSectionCount();
+            void incrementSegmentCount();
+            void setSecTableOffset(uint64_t);
 
         }; // class FileHeader64
 
@@ -177,19 +319,25 @@ namespace EPAX {
             ElfSymbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~ElfSymbol();
 
+            void emit();
             void print(std::ostream& stream = std::cout);
 
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getValue() = 0;
-            virtual uint32_t getSection() = 0;
+            virtual uint32_t getSection() = 0; // Section Index
             virtual uint32_t getSize() = 0;
             virtual uint32_t getType() = 0;
             virtual uint32_t getBinding() = 0;
             virtual uint64_t getVisibility() = 0;
 
+            SectionHeader* inSection(); // Section the address is located in
             bool isFunction();
+            bool isSection();
             bool isThumbFunction();
             uint64_t getFunctionAddress();
+
+            virtual void setValue(uint64_t) = 0;
+
         }; // class ElfSymbol
 
         class ElfSymbol32 : public ElfSymbol {
@@ -205,6 +353,8 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setValue(uint64_t);
+  
         }; // class ElfSymbol32
 
         class ElfSymbol64 : public ElfSymbol {
@@ -220,7 +370,57 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setValue(uint64_t);
+
         }; // class ElfSymbol64
+
+        class ElfRelocation : public Relocation {
+        protected:
+            rawbyte_t* entry;
+
+        public:
+            ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
+            virtual ~ElfRelocation();
+
+            void emit();
+            void print(std::ostream& stream = std::cout);
+
+            virtual uint64_t getAddress() = 0;
+            virtual uint64_t getInfo() = 0;
+            virtual uint64_t getSymbolIndex() = 0;
+            virtual uint64_t getRelType() = 0;
+
+            virtual bool isPLTRelocation() = 0;
+  
+        }; // class ElfRelocation
+
+        class ElfRelocation32 : public ElfRelocation {
+        public:
+            ElfRelocation32(BaseBinary* b, uint64_t o, uint32_t i);
+            virtual ~ElfRelocation32() {}
+
+            uint64_t getAddress();
+            uint64_t getInfo();
+            uint64_t getSymbolIndex();
+            uint64_t getRelType();
+
+            bool isPLTRelocation();
+  
+        }; // class ElfRelocation32
+
+        class ElfRelocation64 : public ElfRelocation {
+        public:
+            ElfRelocation64(BaseBinary* b, uint64_t o, uint32_t i);
+            virtual ~ElfRelocation64() {}
+
+            uint64_t getAddress();
+            uint64_t getInfo();
+            uint64_t getSymbolIndex();
+            uint64_t getRelType();
+
+            bool isPLTRelocation();
+
+        }; // class ElfRelocation64
 
         class ElfStringTable : public StringTable {
         private:
@@ -229,6 +429,8 @@ namespace EPAX {
         public:
             ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfStringTable();
+
+            void emit();
 
             char* getStringAt(uint32_t i);
 
@@ -243,9 +445,23 @@ namespace EPAX {
             ElfSymbolTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n, ElfStringTable* st);
             ~ElfSymbolTable() {}
 
+            void emit();
+
             void print(std::ostream& stream = std::cout);
             
         }; // class ElfSymbolTable
+
+        class ElfRelocationTable : public RelocationTable {
+        public:
+            ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
+            ~ElfRelocationTable() {}
+
+            void print(std::ostream& stream = std::cout);
+            void emit() {};
+
+            ElfRelocation* getRelocationWithAddr(uint64_t addr);
+
+        }; // class ElfRelocationTable
 
         class SectionHeader : public FileBase, public NameBase, public IndexBase {
         protected:
@@ -255,14 +471,23 @@ namespace EPAX {
             SectionHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~SectionHeader();
 
+            void emit();
+            void emitOriginalSection(SectionHeader* origSection);
+
             void print(std::ostream& stream = std::cout);
 
-            bool isText();
-            bool isData();
+            bool hasValidAlignment();
+
             bool isBSS();
+            bool isData();
             bool isDebug();
+            bool isDynamic();
+            bool isFini();
+            bool isPLT();
+            bool isRelocation();
             bool isString();
             bool isSymbol();
+            bool isText();
 
             bool isRead();
             bool isWrite();
@@ -271,16 +496,21 @@ namespace EPAX {
             bool isMerge();
 
             bool inRange(uint64_t a);
+            bool verify();
 
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getType() = 0;
             virtual uint64_t getVirtAddr() = 0;
-            virtual uint64_t getFileOffset() = 0;
+            virtual uint64_t getFOffset() = 0;
             virtual uint64_t getSectionLink() = 0;
             virtual uint64_t getAlignment() = 0;
             virtual uint64_t getEntrySize() = 0;
             virtual uint64_t getFlags() = 0;
             virtual uint64_t getSize() = 0;
+
+            virtual void setVirtAddr(uint64_t) = 0;
+            virtual void setFOffset(uint64_t) = 0;
+            virtual void setSize(uint64_t) = 0;
 
         }; // class SectionHeader
 
@@ -292,12 +522,16 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getType();
             uint64_t getVirtAddr();
-            uint64_t getFileOffset();
+            uint64_t getFOffset();
             uint64_t getSectionLink();
             uint64_t getAlignment();
             uint64_t getEntrySize();
             uint64_t getFlags();
             uint64_t getSize();
+
+            void setVirtAddr(uint64_t);
+            void setFOffset(uint64_t);
+            void setSize(uint64_t);
 
         }; // class SectionHeader32
 
@@ -309,12 +543,16 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getType();
             uint64_t getVirtAddr();
-            uint64_t getFileOffset();
+            uint64_t getFOffset();
             uint64_t getSectionLink();
             uint64_t getAlignment();
             uint64_t getEntrySize();
             uint64_t getFlags();
             uint64_t getSize();
+
+            void setVirtAddr(uint64_t);
+            void setFOffset(uint64_t);
+            void setSize(uint64_t);
 
         }; // class SectionHeader64
 
@@ -323,11 +561,22 @@ namespace EPAX {
             rawbyte_t* entry;
 
         public:
+            // TODO MemoryBase is never initialized. Does it make sense to 
+            // have it?
             ProgramHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~ProgramHeader();
 
+            bool hasValidAlignment();
+            bool isExec();
+            bool isRead();
+            bool isWrite();
+            bool isPHDRSegment();
             bool isValidVaddr(uint64_t v);
+            void setWrite();
             uint64_t vaddrToFileaddr(uint64_t v);
+            bool verify();
+
+            void emit();
 
             virtual uint64_t getVaddr() = 0;
             virtual uint64_t getPaddr() = 0;
@@ -337,6 +586,14 @@ namespace EPAX {
             virtual uint64_t getFlags() = 0;
             virtual uint32_t getAlignment() = 0;
             virtual uint64_t getFOffset() = 0;
+
+            virtual void setVaddr(uint64_t) = 0;
+            virtual void setPaddr(uint64_t) = 0;
+            virtual void setFSize(uint64_t) = 0;
+            virtual void setMSize(uint64_t) = 0;
+            virtual void setFlags(uint64_t) = 0;
+            virtual void setFOffset(uint64_t) = 0;
+
         }; // class ProgramHeader
 
         class ProgramHeader32 : public ProgramHeader {
@@ -352,6 +609,13 @@ namespace EPAX {
             uint64_t getFlags();
             uint32_t getAlignment();
             uint64_t getFOffset();
+
+            void setVaddr(uint64_t);
+            void setPaddr(uint64_t);
+            void setFSize(uint64_t);
+            void setMSize(uint64_t);
+            void setFlags(uint64_t);
+            void setFOffset(uint64_t);
         }; // class ProgramHeader32
 
         class ProgramHeader64 : public ProgramHeader {
@@ -367,7 +631,86 @@ namespace EPAX {
             uint64_t getFlags();
             uint32_t getAlignment();
             uint64_t getFOffset();
+
+            void setVaddr(uint64_t);
+            void setPaddr(uint64_t);
+            void setFSize(uint64_t);
+            void setMSize(uint64_t);
+            void setFlags(uint64_t);
+            void setFOffset(uint64_t);
         }; // class ProgramHeader32
+
+        // The Dynamic table includes a set of dynamic structures (ElfDynamic)
+        class ElfDynamic : public FileBase, public IndexBase {
+        protected:
+            rawbyte_t* entry;
+
+        public:
+            ElfDynamic(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
+            virtual ~ElfDynamic();
+            
+            void emit();
+
+            virtual uint64_t getAddrValue() = 0;
+            virtual uint64_t getIntValue() = 0;
+            virtual uint64_t getTag() = 0;
+
+            bool isGNUHash();
+            bool isHash();
+            bool isJmpRel();
+            bool isRel();
+            bool isRela();
+            bool isStrTab();
+            bool isSymTab();
+            bool isVerNeed();
+            bool isVerSym();
+
+            virtual void setAddrValue(uint64_t) = 0;
+
+        }; // class ElfDynamic
+
+        class ElfDynamic32 : public ElfDynamic {
+        public:
+            ElfDynamic32(BaseBinary* b, uint64_t o, uint32_t i);
+            virtual ~ElfDynamic32() {}
+
+            uint64_t getAddrValue();
+            uint64_t getIntValue();
+            uint64_t getTag();
+
+            void setAddrValue(uint64_t);
+
+        }; // class ElfDynamic32
+
+        class ElfDynamic64 : public ElfDynamic {
+        public:
+            ElfDynamic64(BaseBinary* b, uint64_t o, uint32_t i);
+            virtual ~ElfDynamic64() {}
+
+            uint64_t getAddrValue();
+            uint64_t getIntValue();
+            uint64_t getTag();
+
+            void setAddrValue(uint64_t);
+
+        }; // class ElfDynamic64
+
+        // The Dynamic section includes a table, which is a set of dymamic
+        // structures, which we will store as ElfDynamics
+        class ElfDynamicTable : public Section {
+        protected:
+            std::vector<ElfDynamic*>* dynamics;
+
+        public:
+            ElfDynamicTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
+            ~ElfDynamicTable();
+
+            uint32_t countDynamics() { return dynamics->size(); }
+            void emit();
+            ElfDynamic* getDynamic(uint32_t i);
+
+        }; // class ElfDynamicTable
+
 
     } // namespace Elf    
 

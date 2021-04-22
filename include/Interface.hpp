@@ -43,16 +43,18 @@ namespace EPAX {
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
     // TODO: "const" for input params, label all params as in/out?
+    class InstrumentationVariable;
 
-    typedef Binary*        BIN;
-    typedef Section*       SECT;
-    typedef Function*      FUNC;
-    typedef ControlFlow*   CFG;
-    typedef Loop*          LOOP;
-    typedef BasicBlock*    BBL;
-    typedef Instruction*   INSN;
-    typedef Symbol*        SYM;
-    typedef FlowEquation*  FLOW;
+    typedef Binary*                   BIN;
+    typedef Section*                  SECT;
+    typedef Function*                 FUNC;
+    typedef ControlFlow*              CFG;
+    typedef Loop*                     LOOP;
+    typedef BasicBlock*               BBL;
+    typedef Instruction*              INSN;
+    typedef Symbol*                   SYM;
+    typedef FlowEquation*             FLOW;
+    typedef InstrumentationVariable*  VAR;
 
     /**
      * Creates a BIN object
@@ -61,6 +63,60 @@ namespace EPAX {
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
+    
+    /**
+     * Declares a global string variable to be used in instrumentation,
+     * but does not add null terminating character at the end of the string
+     * 
+     * @param bin a BIN object
+     * @param varName The name that the variable will be referred to
+     * @param s the string to initialize the string variable
+     * @return a VAR object created using the input parameters
+     */
+    extern VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
+      std::string s);
+    
+    /**
+     * Declares a global string variable to be used in instrumentation
+     * 
+     * @param bin a BIN object
+     * @param varName The name that the variable will be referred to
+     * @param s the string to initialize the string variable
+     * @return a VAR object created using the input parameters
+     */
+    extern VAR BIN_declareStringVariable(BIN bin, std::string varName, 
+      std::string s);
+    
+    /**
+     * Declares a global variable to be used in instrumentation
+     * Note: Not recommended for strings
+     * 
+     * @param bin a BIN object
+     * @param varName The name that the variable will be referred to
+     * @param eSize The size of each element
+     * @param num The number of elements of size eSize
+     * @return a VAR object created using the input parameters
+     */
+    extern VAR BIN_declareVariable(BIN bin, std::string varName, 
+      uint64_t eSize, uint64_t num);
+
+    /**
+     * Creates an instrumented binary from the given BIN and sets the name to 
+      *  the given file name
+     * 
+     * @param bin a BIN object
+     * @param fileName The name of the instrumented binary file. 
+     * @return none
+     */
+    extern void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName);
+
+    /**
+     * Makes instrumentation changes binary bin
+     * 
+     * @param bin a BIN object
+     * @return none
+     */
+    void BIN_finalizeInstrumentation(BIN bin);
 
 
     /**
@@ -70,6 +126,33 @@ namespace EPAX {
      * @return the name of the file used to create bin
      */
     extern std::string BIN_getName(BIN bin);
+
+    /**
+     * returns the function with the given name
+     *
+     * @param bin a BIN
+     * @param funcName string representation of the function
+     * @return the FUNC object with the given name (NULL if it doesn't exist)
+     */
+    extern FUNC BIN_getFunction(BIN bin, std::string funcName);
+
+    /**
+     * returns the user-defined variable with the given name
+     *
+     * @param bin a BIN
+     * @param varName string representation of the variable 
+     * @return the VAR object with the given name (NULL if it doesn't exist)
+     */
+    extern VAR BIN_getVariable(BIN bin, std::string varName);
+
+    /**
+     * returns true if the BIN has a function by the given name
+     *
+     * @param bin a BIN
+     * @param funcName string representation of the function
+     * @return true iif there is a FUNC object with the given name
+     */
+    extern bool BIN_hasFunction(BIN bin, std::string funcName);
 
     /**
      * frees all memory associated with a BIN object
@@ -167,6 +250,14 @@ namespace EPAX {
     extern bool BIN_hasDebugLineInfo(BIN bin);
 
     /**
+     * Does this binary have MPI
+     *
+     * @param bin a BIN
+     * @return true iff this binary has MPI
+     */
+    extern bool BIN_hasMPI(BIN bin);
+
+    /**
      * Get the line number for a virtual address
      *
      * @param bin a BIN
@@ -183,6 +274,38 @@ namespace EPAX {
      * @return the file name for addr, undefined if BIN_hasDebugLineInfo(BIN)==false
      */
     extern std::string BIN_debugFileName(BIN bin, uint64_t addr);
+
+    /**
+     * Print a human-readable version of the BIN
+     *
+     * @param bin a BIN
+     * @return none
+     */
+    extern void BIN_printReadableBin(BIN bin);
+
+    /**
+     * Print the contents of the current BIN to an already set file
+     *
+     * @param bin a BIN
+     * @return none
+     */
+    extern void BIN_printBinToFile(BIN bin);
+
+    /**
+     * Verify that the binary still makes sense
+     *
+     * @param bin a BIN
+     * @return bool
+     */
+    extern bool BIN_sanityCheck(BIN bin);
+
+    /**
+     * Debug function: prints instrumentation points
+     *
+     * @param bin a BIN
+     * @return bool
+     */
+    extern void BIN_printInstrumentationPoints(BIN bin);
 
     /**
      * Generate a function using the supplied bytes. Note that the size of the function
@@ -203,6 +326,14 @@ namespace EPAX {
      * @return none
      */
     extern void FUNC_destroy(FUNC func);
+
+    /**
+     * Get the index of a FUNC
+     *
+     * @param func a FUNC object
+     * @return the index of func
+     */
+    extern uint64_t FUNC_index(FUNC func);
 
     /**
      * Print a FUNC
@@ -285,6 +416,59 @@ namespace EPAX {
      * @return the BBL from func that is subsequent to bbl, or NULL if no such BBL exists
      */
     extern BBL FUNC_nextBbl(FUNC func, BBL bbl);
+    
+    /**
+     * Returns a function's name
+     *
+     * @param func a FUNC object
+     * @return a string representation of the function's name
+     */
+    std::string FUNC_getName(FUNC func);
+    
+    /**
+     * Tests whether the FUNC has the given name
+     *
+     * @param func a FUNC object
+     * @param funcName a string representing a function name
+     * @return true iff FUNC's name matches funcName
+     */
+    bool FUNC_hasName(FUNC func, std::string funcName);
+
+    /**
+     * Tests whether the FUNC is the "_fini" function. Useful place to
+     * finish instrumentation
+     *
+     * @param func a FUNC object
+     * @return true iff FUNC is the "_fini" function, false otherwise
+     */
+    extern bool FUNC_isFiniFunc(FUNC func);
+
+    /**
+     * Tests whether the FUNC is the "_init" function. Note that this 
+     * function will likely be called multiple times. It is not the 
+     * program entry. For that, use "isStartFunc"
+     *
+     * @param func a FUNC object
+     * @return true iff FUNC is the "_init" function, false otherwise
+     */
+    extern bool FUNC_isInitFunc(FUNC func);
+
+    /**
+     * Tests whether the FUNC is a printf function.
+     *
+     * @param func a FUNC object
+     * @return true iff FUNC is the printf function, false otherwise
+     */
+    extern bool FUNC_isPrintfFunc(FUNC func);
+
+    /**
+     * Tests whether the FUNC is the "_start" function. Useful place to
+     * initialize instrumentation
+     *
+     * @param func a FUNC object
+     * @return true iff FUNC is the "_start" function, false otherwise
+     */
+    extern bool FUNC_isStartFunc(FUNC func);
 
     /**
      * Tests whether a BBL is the last in a FUNC
@@ -363,6 +547,341 @@ namespace EPAX {
      */
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
+    /**
+     * Instruments a function's (FUNC) entry to close a file for a
+     * given file descriptor
+     *
+     * @param func a FUNC object to instrument
+     * @param fd a VAR object with the file descriptor
+     */
+    extern void FUNC_closeFile(FUNC func, VAR fd);
+
+    /**
+     * Checks to see if a function's entry instruction would 
+     * be instrumentable
+     *
+     * @param func a FUNC object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the entry instruction is instrumentable
+     */
+    extern bool FUNC_entryIsInstrumentable(FUNC func, bool after);
+
+    /**
+     * Checks to see if a function's return instructions are
+     * instrumentable
+     *
+     * @param func a FUNC object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the return instructions are instrumentable
+     */
+    extern bool FUNC_returnsAreInstrumentable(FUNC func, bool after);
+  
+    /**
+     * Instruments a function's (FUNC) entry with a call to 
+     * MPI_Comm_rank, and stores the value in a user-defined
+     * variable
+     *
+     * @param func a FUNC object to instrument
+     * @param commRank the FUNC representing MPI_Comm_rank
+     * @param worldVar VAR object with address to MPI_COMM_WORLD
+     * @param var a VAR object to hold the rank value
+     * @param errVar a VAR object to hold an error (FORTRAN)
+     */
+    extern void FUNC_getRankNumber(FUNC func, FUNC commRank, 
+      VAR worldVar, VAR var, VAR errVar);
+    
+    /**
+     * Instruments a function's (FUNC) entry to initialize the perf hwcs
+     *
+     * @param func a FUNC object to instrument
+     * @param perfAttr a VAR object with a perf_event_attr
+     * @param hwcFd a VAR object with file descriptor to read hardware counter
+     */
+    extern void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, 
+      VAR hwcFd);
+
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     */
+    extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
+      int64_t initValue);
+
+    /**
+     * Instruments a function (FUNC) entry with a counter
+     *
+     * @param func a FUNC object
+     * @param counterVar VAR object that will store count
+     */
+    extern void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar);
+
+    /**
+     * Instruments a function (FUNC) entry with a counter
+     *
+     * @param func a FUNC object
+     * @param counterVar VAR object that will store count
+     */
+    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar);
+
+
+    /**
+     * Instruments a function (FUNC) entry with a HWC read
+     * Note that hwcVar should be a long long
+     *
+     * @param func a FUNC object
+     * @param hwcVar VAR object that will store the HWC value
+     * @param hwcFdVar VAR object that holds the file descriptor from when the hwcs were initialized
+     */
+    extern void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR
+      hwcFdVar);
+
+    /**
+     * Instruments a function's (FUNC) RETURNS with a HWC read
+     * Note that hwcVar should be a long long
+     *
+     * @param func a FUNC object
+     * @param hwcVar VAR object that will store the HWC value
+     * @param hwcFdVar VAR object that holds the file descriptor from when the hwcs were initialized
+     */
+    extern void FUNC_instrumentReturnsWithHWCRead(FUNC func, VAR hwcVar, VAR
+      hwcFdVar);
+
+    /**
+     * Instruments a function's (FUNC) entry with logic that calculates the
+     * the difference between two hardware counter variables and adds it to 
+     * the value in diff.
+     * Note that diff should be a long long
+     *
+     * @param func a FUNC object
+     * @param start VAR object storing a HWC value
+     * @param end VAR object storing a HWC value
+     * @param diff VAR object that accumulates the total HWC values between start and end
+     */
+    extern void FUNC_instrumentEntryWithHWCDiff(FUNC func, VAR start, 
+      VAR end, VAR diff);
+
+    /**
+     * Instruments a function's (FUNC) RETURNS with logic that calculates the
+     * the difference between two hardware counter variables and adds it to 
+     * the value in diff.
+     * Note that diff should be a long long
+     *
+     * @param func a FUNC object
+     * @param start VAR object storing a HWC value
+     * @param end VAR object storing a HWC value
+     * @param diff VAR object that accumulates the total HWC values between start and end
+     */
+    extern void FUNC_instrumentReturnsWithHWCDiff(FUNC func, VAR start, 
+      VAR end, VAR diff);
+
+    /**
+     * Instruments a function (FUNC) entry with a nop
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentEntryWithNop(FUNC func);
+
+    /**
+     * Instruments a function (FUNC) entry with a call to tau_print_entry
+     *
+     * @param func a FUNC object
+     * @param entryFunc a FUNC object with tau_print_entry
+     * @param funcNameVar VAR object that holds the function name
+     */
+    extern void FUNC_instrumentEntryWithTauPrintEntry(FUNC func, FUNC entryFunc,
+      VAR funcNameVar);
+
+    /**
+     * Instruments a function's (FUNC) returns with a call to tau_print_exit
+     *
+     * @param func a FUNC object
+     * @param exitFunc a FUNC object with tau_print_exit_
+     * @param funcNameVar VAR object that holds the function name
+     */
+    extern void FUNC_instrumentReturnsWithTauPrintExit(FUNC func, FUNC exitFunc,
+      VAR funcNameVar);
+
+    /**
+     * Instruments a function (FUNC) entry with a timer
+     *
+     * @param func a FUNC object
+     * @param timerVar VAR object that will store the recorded time
+     */
+    extern void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar);
+
+    /**
+     * Instruments a function's (FUNC) exits with a nop
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentExitsWithNop(FUNC func);
+    
+    /**
+     * Instruments a function (FUNC) entry with a state squasher
+     * (overwrites registers and flags)
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentEntryWithStateSquash(FUNC func);
+
+    /**
+     * Instruments a function's (FUNC) exits with a state squasher
+     * (overwrites registers and flags)
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentExitsWithStateSquash(FUNC func);
+
+    /**
+     * Instruments a function's (FUNC) RETURNS with a timer
+     *
+     * @param func a FUNC object
+     * @param timerVar VAR object that will store the recorded time
+     */
+    extern void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar);
+
+    /**
+     * Instruments a function's (FUNC) entry with logic that calculates the
+     * the time between two timespec variables and adds it to the value in diff.
+     * Note that diff should be a double
+     *
+     * @param func a FUNC object
+     * @param start VAR object storing a timespec where the timer started
+     * @param end VAR object storing a timespec where the timer ended
+     * @param diff VAR object that accumulates the total time between start and end
+     */
+    extern void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, 
+      VAR end, VAR diff);
+
+    /**
+     * Instruments a function's (FUNC) RETURNS with logic that calculates the
+     * the time between two timespec variables and adds it to the value in diff.
+     * Note that diff should be a double
+     *
+     * @param func a FUNC object
+     * @param start VAR object storing a timespec where the timer started
+     * @param end VAR object storing a timespec where the timer ended
+     * @param diff VAR object that accumulates the total time between start and end
+     */
+    extern void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, 
+      VAR end, VAR diff);
+    
+    /**
+     * Instruments a function's (FUNC) entry to open a file for 
+     * writing. It creates a new file if it doesn't already exist,
+     * and cleares it if it already existed. The underlying system
+     * call is "openat"
+     *
+     * @param func a FUNC object to instrument
+     * @param fileName VAR object containing the file name
+     * @param fd a VAR object to store the returned file descriptor
+     */
+    extern void FUNC_openFileTrunc(FUNC func, VAR fileName, VAR fd);
+    
+    /**
+     * Instruments a function's (FUNC) entry to open a file for 
+     * writing. Similar to FUNC_openFileTrunc but gives the file a
+     * unique name for each rank. 
+     *
+     * @param func a FUNC object to instrument
+     * @param fileName VAR object containing the file name
+     * @param fd a VAR object to store the returned file descriptor
+     * @param rankAddress a VAR object that has the address where the rank # 
+     * is stored
+     * @param byteToOverwrite location in file name to overwrite with rank,
+     * where the first byte in the string is location 0
+     */
+    extern void FUNC_openFileTruncMPI(FUNC func, VAR fileName, VAR fd,
+      VAR rankAddr, uint64_t byteToOverwrite);
+    
+    /**
+     * Instruments a function's (FUNC) entry with a stdout print
+     * statement. The user must define the print string and can only
+     * print a single non-string variable. The user must also pass the printf 
+     * function
+     *
+     * @param func a FUNC object to instrument
+     * @param printFunc the FUNC to use to print
+     * @param formatStr VAR object containing formatted string
+     * @param var a VAR object that doesn't represent a string to print in           * instrumentation
+     */
+    extern void FUNC_printNonStringVariable(FUNC func, FUNC printFunc, 
+      VAR formatStr, VAR var);
+    
+    /**
+     * Instruments a function's (FUNC) entry with a stdout print
+     * statement. The user must define the print string and can only
+     * print a single string variable. The user must also pass the printf 
+     * function
+     *
+     * @param func a FUNC object to instrument
+     * @param printFunc the FUNC to use to print
+     * @param formatStr VAR object containing formatted string
+     * @param var a VAR object (representing a string) to print in 
+     * instrumentation
+     */
+    extern void FUNC_printStringVariable(FUNC func, FUNC printFunc, 
+      VAR formatStr, VAR var);
+    
+    /**
+     * Instruments a function's (FUNC) entry to set perfAttr.config
+     *
+     * @param func a FUNC object to instrument
+     * @param perfAttr a VAR object with a perf_event_attr
+     * @param newConfig the configuration to set perf_event_attr.config
+     */
+    extern void FUNC_setHWCConfig(FUNC func, VAR perfAttr, uint64_t newConfig);
+    
+    /**
+     * Instruments a function's (FUNC) entry to set perfAttr.type
+     *
+     * @param func a FUNC object to instrument
+     * @param perfAttr a VAR object with a perf_event_attr
+     * @param newType the configuration to set perf_event_attr.type
+     */
+    extern void FUNC_setHWCType(FUNC func, VAR perfAttr, uint32_t newType);
+    
+    /**
+     * Instruments a function's (FUNC) entry with logic to store the 
+     * address of MPI_COMM_WORLD
+     * Should only instrument MPI_Comm_xxxx functions
+     *
+     * @param func a FUNC object to instrument
+     * @param worldVar a VAR object to store the MPI_COMM_WORLD address at 
+     */
+    extern void FUNC_storeMPIWorldAddress(FUNC func, VAR worldVar);
+    
+    /**
+     * Instruments a function's (FUNC) entry with logic to store the 
+     * address of where the application's rank is being stored. 
+     * Should only instrument MPI_Comm_rank (or equivalent)
+     *
+     * @param func a FUNC object to instrument
+     * @param rankAddrVar a VAR object to store the rank address at 
+     */
+    extern void FUNC_storeRankAddress(FUNC func, VAR rankAddrVar);
+
+    /**
+     * Instruments a function's (FUNC) entry to write the value of a 
+     * variable to a file. NOTE: This uses the underlying "write"
+     * system call. This means that a file descriptor with the 
+     * value of 1 can be used to write to stdout. It also means that
+     * any non-char variable will be written as a string (so ASCII).
+     * To convert back, go char by char in reverse, converting the
+     * ASCII value back to the int.
+     *
+     * @param func a FUNC object to instrument
+     * @param fd a VAR object with the file descriptor
+     * @param var the VAR object whose value will be written to the file
+     */
+    extern void FUNC_writeVarToFile(FUNC func, VAR fd, VAR var);
+    
     /**
      * Count the number of loops in a CFG
      *
@@ -674,6 +1193,14 @@ namespace EPAX {
     extern INSN BBL_firstInsn(BBL bbl);
 
     /**
+     * Get the index # of a BBL
+     *
+     * @param bbl a BBL object
+     * @return the first INSN in bbl
+     */
+    extern uint32_t BBL_index(BBL bbl);
+
+    /**
      * Get the next INSN object in a BBL
      *
      * @param bbl a BBL object
@@ -759,6 +1286,15 @@ namespace EPAX {
     extern uint32_t BBL_sources(BBL bbl, std::vector<BBL>& bblList);
 
     /**
+     * A debug function that puts the through the assembler and then back
+     * through the disassembler
+     *
+     * @param insn an INSN
+     * @return none
+     */
+    extern void INSN_assembleDisassemble(INSN insn);
+
+    /**
      * Get the control target INSNs for an INSN
      *
      * @param insn an INSN object
@@ -808,12 +1344,143 @@ namespace EPAX {
     extern std::string INSN_string(INSN insn);
 
     /**
+     * Get the branch target of an INSN
+     *
+     * @param insn an INSN object
+     * @return the address of the branch target of insn, or 0 if the target cannot be found
+     */
+    extern uint64_t INSN_branchTarget(INSN insn);
+
+    /**
      * Get the call target of an INSN
      *
      * @param insn an INSN object
      * @return the address of the call target of insn, or 0 if the target cannot be found
      */
     extern uint64_t INSN_callTarget(INSN insn);
+
+    /**
+     * Is an INSN an alias for another mnemonic
+     *
+     * @param insn an INSN object
+     * @return true iff insn is an alias for another instruction
+     */
+    extern bool INSN_isAlias(INSN insn);
+
+    /**** ALU OPS ****/
+
+    /**
+     * Is an INSN an arithmetic op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a arithmetic op of any kind
+     */
+    extern bool INSN_isALUOp(INSN insn);
+
+    /**
+     * Is an INSN a floating-point op
+     * @param insn an INSN object
+     * @return true iff either source or destination operands is fp data
+     */
+    extern bool INSN_isFpOp(INSN insn);
+
+    /**
+     * Is an INSN an integer op
+     * @param insn an INSN object
+     * @return true iff source or destination operands are neither
+     *   fp nor polynomial
+     */
+    extern bool INSN_isIntOp(INSN insn);
+
+    /**
+     * Is an INSN a polynomial op
+     * @param insn an INSN object
+     * @return true iff either source or destination operands is poly data
+     */
+    extern bool INSN_isPolyOp(INSN insn);
+
+    /**
+     * Is an INSN an add or sub op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is an add or sub op
+     */
+    extern bool INSN_isAddSubOp(INSN insn);
+
+    /**
+     * Is an INSN a comparison op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a comparison op
+     */
+    extern bool INSN_isComparisonOp(INSN insn);
+
+    /**
+     * Is an INSN a division op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a division op
+     */
+    extern bool INSN_isDivideOp(INSN insn);
+
+    /**
+     * Is an INSN a logic op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a logib op
+     */
+    extern bool INSN_isLogicOp(INSN insn);
+
+    /**
+     * Is an INSN a min/max op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a min/max op
+     */
+    extern bool INSN_isMinMaxOp(INSN insn);
+
+    /**
+     * Is an INSN a multiplication
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a multiplication op
+     */
+    extern bool INSN_isMultiplyOp(INSN insn);
+
+    /**
+     * Is an INSN an ALU op that doesn't fit into the other categories
+     *
+     * @param insn an INSN object
+     * @return true iff insn is an ALU op that doesn't fit into the other 
+     *  categories
+     */
+    extern bool INSN_isOtherALUOp(INSN insn);
+
+    /**
+     * Is an INSN a permutation op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a permutation op
+     */
+    extern bool INSN_isPermutationOp(INSN insn);
+
+    /**
+     * Is an INSN a reduction op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a reduction op
+     */
+    extern bool INSN_isReductionOp(INSN insn);
+
+    /**
+     * Is an INSN a square root op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a square root op
+     */
+    extern bool INSN_isSqrtOp(INSN insn);
+
+    /**** BRANCH OPS ****/
 
     /**
      * Is an INSN a branch
@@ -824,32 +1491,146 @@ namespace EPAX {
     extern bool INSN_isBranch(INSN insn);
 
     /**
-     * Is an INSN an fp op
+     * Is an INSN a conditional branch
+     *
      * @param insn an INSN object
-     * @return true iff either source or destination operands is fp data
+     * @return true iff insn is a conditional branch instruction of any kind
      */
-    extern bool INSN_isFpop(INSN insn);
+    extern bool INSN_isConditionalBranch(INSN insn);
+
+    /**
+     * Is an INSN an unconditional branch
+     *
+     * @param insn an INSN object
+     * @return true iff insn is an unconditional branch instruction of any kind
+     */
+    extern bool INSN_isUnconditionalBranch(INSN insn);
+
+    /**
+     * Is an INSN a function call
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a function call instruction of any kind
+     */
+    extern bool INSN_isFunctionCall(INSN insn);
+
+    /**** HELPER OPS ****/
+
+    /**
+     * Is an INSN a helper op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a helper instruction of any kind. These are
+     * filler insns that don't branch, touch memory, or do arithmetic
+     */
+    extern bool INSN_isHelperOp(INSN insn);
+
+    /**
+     * Is an INSN a address generation op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is one that generates an address
+     */
+    extern bool INSN_isAddrGenHelperOp(INSN insn);
+
+    /**
+     * Is an INSN a bit logic op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is one that does logic on the bits (like a shift)
+     */
+    extern bool INSN_isBitLogicHelperOp(INSN insn);
+
+    /**
+     * Is an INSN a data conversion op
+     *
+     * @param insn an INSN object
+     * @return true iff insn converts the data (e.g. from fp to int)
+     */
+    extern bool INSN_isConversionHelperOp(INSN insn);
+
+    /**
+     * Is an INSN a helper move op
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a reg-reg move (or reg-imm move)
+     */
+    extern bool INSN_isMoveHelperOp(INSN insn);
+
+    /**
+     * Is an INSN a helper op that doesn't fit in the other categories
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a helper insn that doesn't fit in the other 
+     *   categories
+     */
+    extern bool INSN_isOtherHelperOp(INSN insn);
+
+    /**** MEMOPS ****/
+
+    /**
+     * Is an INSN an atomic memop
+     * @param insn an INSN object
+     * @return true iff the insn does memory operation atomically
+     */
+    extern bool INSN_isAtomicMemop(INSN insn);
+
+    /**
+     * Is an INSN a hinting memop
+     * @param insn an INSN object
+     * @return true iff the insn hints to hardware
+     */
+    extern bool INSN_isHintingMemop(INSN insn);
 
     /**
      * Is an INSN a mem op
      * @param insn an INSN object
-     * @return true iff the insns touches memory
+     * @return true iff the insn touches memory
      */
     extern bool INSN_isMemop(INSN insn);
 
     /**
-     * Is an INSN a mem op
+     * Is an INSN a load op
      * @param insn an INSN object
-     * @return true iff the insns reads memory
+     * @return true iff the insn reads memory
      */
     extern bool INSN_isLoad(INSN insn);
 
     /**
-     * Is an INSN a mem op
+     * Is an INSN a store op
      * @param insn an INSN object
-     * @return true iff the insns writes memory
+     * @return true iff the insn writes memory
      */
     extern bool INSN_isStore(INSN insn);
+
+    /**
+     * Is an INSN a prefetch op
+     * @param insn an INSN object
+     * @return true iff the insn prefetches memory
+     */
+    extern bool INSN_isPrefetch(INSN insn);
+
+    /**
+     * Is an INSN a single memop
+     * @param insn an INSN object
+     * @return true iff the insn does one memory operation
+     */
+    extern bool INSN_isSingleMemop(INSN insn);
+
+    /**
+     * Is an INSN a pair of memops
+     * @param insn an INSN object
+     * @return true iff the insn does two memory operation
+     */
+    extern bool INSN_isPairMemop(INSN insn);
+
+    /**
+     * Is an INSN multiple memops
+     * @param insn an INSN object
+     * @return true iff the insn can do more than two memory operations (but
+     *  it may not do more than one!)
+     */
+    extern bool INSN_isMultipleMemop(INSN insn);
 
     /**
      * Get the size in of an INSN in bytes
@@ -874,6 +1655,14 @@ namespace EPAX {
      * @return true iff control can fall through insn
      */
     extern bool INSN_fallsThrough(INSN insn);
+
+    /**
+     * Size of a destination register in bits
+     *
+     * @param insn an INSN object
+     * @return the number of bits in a destination register
+     */
+    extern uint32_t INSN_destinationRegisterSizeInBits(INSN insn);
 
     /**
      * Size of a source register in bits

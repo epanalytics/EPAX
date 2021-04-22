@@ -80,12 +80,18 @@ namespace EPAX {
             machheader = new MachHeader64(this, 0);
         }
 
-        void MachOBinary::emit(std::string n){
+        void MachOBinary::emit(){
             __do_not_call__;
         }
 
         bool MachOBinary::verify(){
-            return machheader->verify();
+            //TODO: Implement function for verifying
+            // assumptions we make about the binary
+            return machheader->verifyFormat();
+        }
+
+        bool MachOBinary::verifyFormat(){
+            return machheader->verifyFormat();
         }
 
         bool MachOBinary::isARM(){
@@ -113,6 +119,14 @@ namespace EPAX {
         }
 
         void MachOBinary::printFunctions(std::ostream& stream){
+            __do_not_call__;
+        }
+
+        void MachOBinary::printProgramEntry(std::ostream& stream){
+            __do_not_call__;
+        }
+
+        void MachOBinary::printProgramExit(std::ostream& stream){
             __do_not_call__;
         }
 
@@ -150,14 +164,14 @@ namespace EPAX {
             return MHDR64_ENTRY->cputype;
         }
 
-        bool MachHeader32::verify(){
+        bool MachHeader32::verifyFormat(){
             if (MHDR32_ENTRY->magic == MH_MAGIC){
                 return true;
             }
             return false;
         }
 
-       bool MachHeader64::verify(){
+       bool MachHeader64::verifyFormat(){
             if (MHDR64_ENTRY->magic == MH_MAGIC_64){
                 return true;
             }

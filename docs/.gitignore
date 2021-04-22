@@ -1,0 +1,13 @@
+# Probably should NOT keep most of the automatically generated files.
+# Should keep *.pdf, Makefile, build.sh, and Doxyfiles at least?
+devel/html/*
+devel/latex/*
+devel/man/*
+
+user/html/*
+user/latex/*
+user/man/*
+
+# Keep the refman.pdf so that the user doesn't need to rebuild every time
+!devel/latex/refman.pdf
+!user/latex/refman.pdf
