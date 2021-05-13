@@ -69,6 +69,8 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationLibrary(std::string libName) 
+              { ShouldNotArrive; }
             void addInstrumentationPoint(InstrumentationPoint* instPt) 
               { ShouldNotArrive; }
             InstrumentationVariable* addInstrumentationVariable(
@@ -80,6 +82,7 @@ namespace EPAX {
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 

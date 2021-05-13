@@ -121,6 +121,11 @@ namespace EPAX {
         return false;
     }
 
+    void BIN_linkLibrary(BIN bin, std::string libName) {
+        EPAXVerifyType(BIN, bin);
+        bin->addInstrumentationLibrary(libName);
+    }
+
     void BIN_destroy(BIN bin){
         EPAXVerifyType(BIN, bin);
 

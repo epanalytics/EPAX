@@ -95,6 +95,18 @@ namespace EPAX {
             return false;
         }
 
+        SectionHeader* ElfBinary::getDynamicSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isDynamic()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
         ProgramHeader* ElfBinary::getFirstTextSegment() {
             for (std::vector<ProgramHeader*>::const_iterator it = 
               segments->begin(); it != segments->end(); it++) {
@@ -761,7 +773,7 @@ namespace EPAX {
             }
         }
 
-        ElfStringTable* ElfBinary::findStringtable(uint32_t i){
+        ElfStringTable* ElfBinary::findStringTable(uint32_t i){
             for (std::vector<StringTable*>::const_iterator it = strtabs->begin(); it != strtabs->end(); it++){
                 ElfStringTable* s = (ElfStringTable*)(*it);
                 if (s->getIndex() == i){
@@ -815,7 +827,7 @@ namespace EPAX {
                 cur++;
             }
 
-            ElfStringTable* shdrtab = findStringtable(fileheader->getShdrStringIndex());
+            ElfStringTable* shdrtab = findStringTable(fileheader->getShdrStringIndex());
             if (IS_VALID_PTR(shdrtab)){
                 for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                     SectionHeader* h = (SectionHeader*)(*it);
@@ -829,7 +841,7 @@ namespace EPAX {
             for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
                 if (h->isSymbol()){
-                    ElfStringTable* st = findStringtable(h->getSectionLink());
+                    ElfStringTable* st = findStringTable(h->getSectionLink());
 
                     symtabs->push_back(new ElfSymbolTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName(), st));
                     //symtabs->back()->print();
@@ -907,6 +919,8 @@ namespace EPAX {
 
         InstrumentedElfBinary::InstrumentedElfBinary(std::string n)
             : ElfBinary(n),
+              instrumentationFunctions(INVALID_PTR),
+              instrumentationLibraries(INVALID_PTR),
               instrumentationVars(INVALID_PTR),
               instrumentationPoints(INVALID_PTR),
               instrumentationInsns(INVALID_PTR),
@@ -914,6 +928,8 @@ namespace EPAX {
               instDataSize(0),
               instTextStartAddr(0)
         {
+            instrumentationFunctions = new std::vector<NameBase*>();
+            instrumentationLibraries = new std::vector<NameBase*>();
             instrumentationVars = new std::vector<InstrumentationVariable*>();
             instrumentationPoints = new std::vector<InstrumentationPoint*>();
         }
@@ -1011,6 +1027,11 @@ namespace EPAX {
         }
 
         // Instrumentation Functions for InstrumentedElfBinary
+
+        void InstrumentedElfBinary::addInstrumentationLibrary(std::string
+          libName) {
+            instrumentationLibraries->push_back(new NameBase(libName));
+        }
 
         void InstrumentedElfBinary::addInstrumentationPoint(
           InstrumentationPoint* instPt) {
@@ -1623,6 +1644,34 @@ namespace EPAX {
             // of segments the file header thinks there are
             fileheader->incrementSegmentCount();
 
+            // The first section in our new segment is the dynamic section
+            SectionHeader* dynamicSection = original->getDynamicSection();
+            // Increase size of dynamic section as needed
+            uint64_t extraSectionSize = instrumentationLibraries->size() * 
+              dynamicTable->getSizeOfDynamic();
+
+            lastSection = sections->back();
+            newIndex = lastSection->getIndex() + 1;
+            // Create empty section header
+            if (is32Bit()){
+                sections->push_back(new SectionHeader32(this, 
+                  dynamicSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            } else {
+                sections->push_back(new SectionHeader64(this, 
+                  dynamicSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            }
+
+            SectionHeader* newSection = sections->back();
+            newOffset = lastSection->getFileOffset() + 
+              lastSection->getFileSize();
+            newSection->setFileOffset(newOffset);
+            newSection->setFOffset(newSegmentOffset);
+            newSection->setVirtAddr(newSegmentAddress);
+            newSection->setSize(dynamicSection->getSize() + extraSectionSize);
+            fileheader->incrementSectionCount();
+
             // The second stage is to add a text section. This will be added
             // where the new text/data segment went.
             // To create the new section, we need a new SectionHeader with all
@@ -1647,12 +1696,20 @@ namespace EPAX {
             }
     
             // Reset values to represent new section
-            SectionHeader* newSection = sections->back();
+            uint64_t newSectionOffset = lastSection->getFOffset() + 
+              lastSection->getSize();
+            uint64_t newSectionAddress = lastSection->getVirtAddr() + 
+              lastSection->getSize();
+            newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
+              firstTextSegment->getAlignment());
+            newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
+              firstTextSegment->getAlignment());
+            newSection = sections->back();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
             newSection->setFileOffset(newOffset);
-            newSection->setFOffset(newSegmentOffset);
-            newSection->setVirtAddr(newSegmentAddress);
+            newSection->setFOffset(newSectionOffset);
+            newSection->setVirtAddr(newSectionAddress);
             // TODO: May want to make section writable
 
             // We have added a section header so now other structures must be 
@@ -1731,6 +1788,29 @@ namespace EPAX {
                   
                 }
             }
+        }
+
+        // Add the declared instrumentation libraries to the binary
+        void InstrumentedElfBinary::setUpInstrumentationLibraries() {
+
+            // For each library, create a dynamic and put it at the 
+            // top of the list
+            // First create a vector of dynamics from the first dynamic
+            uint64_t firstDynamicOffset = original->getDynamicTable()->
+              getDynamic(0)->getFileOffset();
+            std::vector<ElfDynamic*> newDynamics;
+            for (auto it = instrumentationLibraries->begin(); it !=
+                instrumentationLibraries->end(); it++) {
+                if (is32Bit()){
+                    newDynamics.push_back(new ElfDynamic32(this, 
+                      firstDynamicOffset, 0));
+                } else {
+                    newDynamics.push_back(new ElfDynamic64(this, 
+                      firstDynamicOffset, 0));
+                }
+            }
+
+            dynamicTable->addDynamicsToFront(newDynamics);
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
@@ -1959,6 +2039,7 @@ namespace EPAX {
             // TODO: check that this is the segment we're looking for
             //EPAXAssert(instSegment->isText(), "Instrumentation segment should "
             //  "be a text segment.");
+            newSize = currInstAddr - instSegment->getVaddr();
             instSegment->setFSize(newSize);
             instSegment->setMSize(newSize);
 
@@ -3580,6 +3661,42 @@ namespace EPAX {
                 }
                 delete dynamics;
             }
+        }
+
+        // Add the given dynamics and put them at the top of the dynamic 
+        // table. The first dynamic in the given vector will be at the 
+        // top of the table
+        void ElfDynamicTable::addDynamicsToFront(std::vector<ElfDynamic*>&
+          newDynamics) {
+            // First, set the offset and index for the new dynamics. 
+            // The first dynamic in the given vector will go first
+            uint64_t offsetIncrement = getSizeOfDynamic();
+            uint64_t beginFileOffset = getDynamic(0)->getFileOffset();
+            uint64_t newDynamicNumber = 0;
+            
+            for (auto it = newDynamics.begin(); it != newDynamics.end(); it++) {
+                ElfDynamic* newDynamic = *it;
+                newDynamic->setFileOffset(beginFileOffset + (newDynamicNumber *
+                  offsetIncrement));
+                newDynamic->setIndex(newDynamicNumber);
+                newDynamicNumber++;
+            }
+
+            // Next, modify each of the dynamics currently in the table 
+            // to reflect the additional dynamics
+            offsetIncrement = newDynamics.size() * getSizeOfDynamic();
+            uint64_t indexIncrement = newDynamics.size();
+            for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
+                ElfDynamic* oldDynamic = *it;
+                uint64_t oldOffset = oldDynamic->getFileOffset();
+                uint64_t oldIndex = oldDynamic->getIndex();
+                oldDynamic->setFileOffset(oldOffset + offsetIncrement);
+                oldDynamic->setIndex(oldIndex + indexIncrement);
+            }
+
+            // Finally, add the new dynamics to the front of the table
+            dynamics->insert(dynamics->begin(), newDynamics.begin(), 
+              newDynamics.end());
         }
 
         void ElfDynamicTable::emit() {

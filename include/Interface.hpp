@@ -155,6 +155,15 @@ namespace EPAX {
     extern bool BIN_hasFunction(BIN bin, std::string funcName);
 
     /**
+     * links a given library of the given name to the BIN
+     *
+     * @param bin a BIN
+     * @param libName string representation of the library
+     * @return none
+     */
+    extern void BIN_linkLibrary(BIN bin, std::string libName);
+
+    /**
      * frees all memory associated with a BIN object
      *
      * @param bin a BIN object, which is set to NULL during this operation.

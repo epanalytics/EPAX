@@ -75,6 +75,7 @@ namespace EPAX {
             void findSegments();
             void findPLTFunctions();
 
+            ElfDynamicTable* getDynamicTable() { return dynamicTable; }
             SectionHeader* getSection(uint64_t index);
 
             bool is32Bit();
@@ -82,9 +83,10 @@ namespace EPAX {
 
             bool isExecutable();
 
-            ElfStringTable* findStringtable(uint32_t i);
+            ElfStringTable* findStringTable(uint32_t i);
             bool insideTextRange(uint64_t a);
 
+            SectionHeader* getDynamicSection();
             ProgramHeader* getFirstTextSegment();
             SectionHeader* getFirstTextSection();
             SectionHeader* getPLTSection();
@@ -106,6 +108,8 @@ namespace EPAX {
 
             // Instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationLibrary(std::string libName)
+              { ShouldNotArrive; }
             void addInstrumentationPoint(InstrumentationPoint* instPt) 
               { ShouldNotArrive; }
             InstrumentationVariable* addInstrumentationVariable(
@@ -118,6 +122,7 @@ namespace EPAX {
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 
@@ -132,6 +137,8 @@ namespace EPAX {
         class InstrumentedElfBinary : public ElfBinary {
         protected:
             ElfBinary* original;
+            std::vector<NameBase*>* instrumentationFunctions;
+            std::vector<NameBase*>* instrumentationLibraries;
             std::vector<InstrumentationVariable*>* instrumentationVars;
             std::vector<InstrumentationPoint*>* instrumentationPoints;
             // TODO verify that each instruction here is an instrumentation
@@ -155,6 +162,7 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationLibrary(std::string libName);
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
@@ -178,6 +186,7 @@ namespace EPAX {
               uint64_t alignment);
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
+            void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
             void setUpInstrumentationVariables();
 
@@ -705,9 +714,12 @@ namespace EPAX {
             ElfDynamicTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfDynamicTable();
 
+            void addDynamicsToFront(std::vector<ElfDynamic*>& newDynamics);
             uint32_t countDynamics() { return dynamics->size(); }
             void emit();
             ElfDynamic* getDynamic(uint32_t i);
+            uint32_t getSizeOfDynamic() { return 
+              dynamics->front()->getFileSize(); }
 
         }; // class ElfDynamicTable
 
