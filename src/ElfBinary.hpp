@@ -38,12 +38,14 @@ namespace EPAX {
 
     namespace Elf {
 
+        class ElfDynamicTable;
+        class ElfRelocation;
+        class ElfRelocationTable;
         class ElfStringTable;
+        class ElfSymbolTable;
         class FileHeader;
         class SectionHeader;
         class ProgramHeader;
-        class ElfDynamicTable;
-        class ElfRelocation;
 //        class Instruction;
 
         class ElfBinary : public BaseBinary {
@@ -55,7 +57,10 @@ namespace EPAX {
             bool foundsegments;
             std::vector<ProgramHeader*>* segments;
 
+            ElfStringTable* dynamicStringTable;
+            ElfSymbolTable* dynamicSymbolTable;
             ElfDynamicTable* dynamicTable;
+            ElfRelocationTable* pltTable;
         
         public:
             ElfBinary(std::string n);
@@ -75,7 +80,12 @@ namespace EPAX {
             void findSegments();
             void findPLTFunctions();
 
+            ElfStringTable* getDynamicStringTable() {
+              return dynamicStringTable; }
+            ElfSymbolTable* getDynamicSymbolTable() {
+              return dynamicSymbolTable; }
             ElfDynamicTable* getDynamicTable() { return dynamicTable; }
+            ElfRelocationTable* getPLTTable() { return pltTable; }
             SectionHeader* getSection(uint64_t index);
 
             bool is32Bit();
@@ -108,6 +118,8 @@ namespace EPAX {
 
             // Instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationFunction(std::string funcName)
+              { ShouldNotArrive; }
             void addInstrumentationLibrary(std::string libName)
               { ShouldNotArrive; }
             void addInstrumentationPoint(InstrumentationPoint* instPt) 
@@ -120,8 +132,9 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
-            bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
+            bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
@@ -162,6 +175,7 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            void addInstrumentationFunction(std::string funcName);
             void addInstrumentationLibrary(std::string libName);
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
@@ -186,10 +200,11 @@ namespace EPAX {
               uint64_t alignment);
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
+            void setUpInstrumentationFunctions();
             void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
             void setUpInstrumentationVariables();
-
+            void updateSectionOffsets(SectionHeader* increasedSectionHeader);
 
         }; // class InstrumentedElfBinary
 
@@ -345,7 +360,13 @@ namespace EPAX {
             bool isThumbFunction();
             uint64_t getFunctionAddress();
 
+            virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;
+            virtual void setSection(uint32_t) = 0;
+            virtual void setSize(uint32_t) = 0;
+            virtual void setType(uint32_t) = 0;
+            virtual void setBinding(uint32_t) = 0;
+            virtual void setVisibility(uint64_t) = 0;
 
         }; // class ElfSymbol
 
@@ -362,7 +383,13 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setNameIndex(uint64_t);
             void setValue(uint64_t);
+            void setSection(uint32_t);
+            void setSize(uint32_t);
+            void setType(uint32_t);
+            void setBinding(uint32_t);
+            void setVisibility(uint64_t);
   
         }; // class ElfSymbol32
 
@@ -379,7 +406,13 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setNameIndex(uint64_t);
             void setValue(uint64_t);
+            void setSection(uint32_t);
+            void setSize(uint32_t);
+            void setType(uint32_t);
+            void setBinding(uint32_t);
+            void setVisibility(uint64_t);
 
         }; // class ElfSymbol64
 
@@ -400,6 +433,10 @@ namespace EPAX {
             virtual uint64_t getRelType() = 0;
 
             virtual bool isPLTRelocation() = 0;
+
+            virtual void setAddress(uint64_t) = 0;
+            virtual void setSymbolIndex(uint64_t) = 0;
+            virtual void setRelType(uint64_t) = 0;
   
         }; // class ElfRelocation
 
@@ -415,6 +452,10 @@ namespace EPAX {
 
             bool isPLTRelocation();
   
+            void setAddress(uint64_t);
+            void setSymbolIndex(uint64_t);
+            void setRelType(uint64_t);
+
         }; // class ElfRelocation32
 
         class ElfRelocation64 : public ElfRelocation {
@@ -428,6 +469,10 @@ namespace EPAX {
             uint64_t getRelType();
 
             bool isPLTRelocation();
+  
+            void setAddress(uint64_t);
+            void setSymbolIndex(uint64_t);
+            void setRelType(uint64_t);
 
         }; // class ElfRelocation64
 
@@ -438,6 +483,8 @@ namespace EPAX {
         public:
             ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfStringTable();
+
+            uint64_t addStringToTable(std::string newString);
 
             void emit();
 
@@ -454,7 +501,11 @@ namespace EPAX {
             ElfSymbolTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n, ElfStringTable* st);
             ~ElfSymbolTable() {}
 
+            void addSymbolsToTable(std::vector<ElfSymbol*>& newSymbols);
+
             void emit();
+            uint32_t getSizeOfSymbol() { return 
+              symbols->front()->getFileSize(); }
 
             void print(std::ostream& stream = std::cout);
             
@@ -465,10 +516,16 @@ namespace EPAX {
             ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfRelocationTable() {}
 
-            void print(std::ostream& stream = std::cout);
-            void emit() {};
+            void addRelocationsToTable(std::vector<ElfRelocation*>& 
+              newRelocations);
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            uint64_t getSizeOfRelocation();
+
+            void emit();
+            void moveRelocationsToFileOffset(uint64_t newOffset);
+            void print(std::ostream& stream = std::cout);
+
 
         }; // class ElfRelocationTable
 
@@ -675,6 +732,8 @@ namespace EPAX {
             bool isVerSym();
 
             virtual void setAddrValue(uint64_t) = 0;
+            virtual void setIntValue(uint64_t) = 0;
+            virtual void setTag(uint64_t) = 0;
 
         }; // class ElfDynamic
 
@@ -688,6 +747,8 @@ namespace EPAX {
             uint64_t getTag();
 
             void setAddrValue(uint64_t);
+            void setIntValue(uint64_t);
+            void setTag(uint64_t);
 
         }; // class ElfDynamic32
 
@@ -701,6 +762,8 @@ namespace EPAX {
             uint64_t getTag();
 
             void setAddrValue(uint64_t);
+            void setIntValue(uint64_t);
+            void setTag(uint64_t);
 
         }; // class ElfDynamic64
 
@@ -720,6 +783,7 @@ namespace EPAX {
             ElfDynamic* getDynamic(uint32_t i);
             uint32_t getSizeOfDynamic() { return 
               dynamics->front()->getFileSize(); }
+            void updateAddress(uint64_t old, uint64_t current);
 
         }; // class ElfDynamicTable
 

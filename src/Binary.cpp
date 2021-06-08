@@ -339,6 +339,10 @@ namespace EPAX {
     }
 
     // Instrumentation Functions
+    void Binary::addInstrumentationFunction(std::string funcName) {
+        binary->addInstrumentationFunction(funcName);
+    }
+
     void Binary::addInstrumentationLibrary(std::string libName) {
         binary->addInstrumentationLibrary(libName);
     }
@@ -354,6 +358,7 @@ namespace EPAX {
         binary->makeRoomForInstrumentation();
 
         binary->setUpInstrumentationLibraries();
+        binary->setUpInstrumentationFunctions();
 
         // Next, set up instrumentation variables and points
         // Variables must come first!

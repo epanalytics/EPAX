@@ -75,6 +75,15 @@ namespace EPAX {
      */
     extern VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s);
+
+    /**
+     * Adds a given library function of the given name to the BIN
+     *
+     * @param bin a BIN
+     * @param funcName string representation of the library function
+     * @return none
+     */
+    extern void BIN_declareLibraryFunction(BIN bin, std::string funcName);
     
     /**
      * Declares a global string variable to be used in instrumentation

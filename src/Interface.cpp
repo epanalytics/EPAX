@@ -75,6 +75,11 @@ namespace EPAX {
         return stringVar;
     }
 
+    void BIN_declareLibraryFunction(BIN bin, std::string funcName) {
+        EPAXVerifyType(BIN, bin);
+        bin->addInstrumentationFunction(funcName);
+    }
+
     VAR BIN_declareVariable(BIN bin, std::string varName, uint64_t eSize, 
       uint64_t num) {
         EPAXVerifyType(BIN, bin);

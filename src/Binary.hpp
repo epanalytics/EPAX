@@ -184,6 +184,7 @@ namespace EPAX {
          *
          */
 
+        void addInstrumentationFunction(std::string funcName);
         void addInstrumentationLibrary(std::string libName);
   
         InstrumentationVariable* createInstrumentationVariable(
