@@ -63,6 +63,12 @@ namespace EPAX {
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
+
+	/**
+	 * Sets the length of the SVE Register
+	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	 */
+	extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
     
     /**
      * Declares a global string variable to be used in instrumentation,

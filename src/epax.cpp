@@ -47,6 +47,18 @@ int main(int argc, char** argv){
     // create a BIN
     EPAX::BIN mybin = EPAX::BIN_create(fname);
 
+	// READ SVE env var
+	const char* env = std::getenv("SVELENGTH")
+	std::string envStr = env;
+	int envInt = std::stoi(envStr);
+	int defaultVal = 512;
+	//between 128 and 2048 and divisible by 128
+	if (envInt < 128 || > 2048 || !(envInt % 128 == 0)) {
+		envInt = 512;
+	}
+
+	EPAX::BIN_setSVERegisterLength(mybin, envInt);
+
     // print out static analysis of the BIN to a file
     std::string sfname(fname);
     sfname.append(".static");

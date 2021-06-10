@@ -90,6 +90,7 @@ namespace EPAX {
           foundfunctions(false), functions(INVALID_PTR),
           foundsymbols(false), reltabs(INVALID_PTR), 
           symtabs(INVALID_PTR), strtabs(INVALID_PTR)
+		  sveRegLength(512)
     {
         inputfile = new InputFile(getName());
     }
@@ -155,6 +156,10 @@ namespace EPAX {
         }
     }
 #endif
+
+	void BaseBinary::setSVELength(int sveLength){
+		sveRegLength = sveLength;
+	}
 
     const char* BaseBinary::getFormatName(BinaryFormat f){
         EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, 

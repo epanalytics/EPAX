@@ -45,6 +45,11 @@ namespace EPAX {
         return new Binary(fileName, BinaryFormat_undefined);
     }
 
+	void BIN_setSVERegisterLength(BIN bin, int sveLength){
+		EPAXVerifyType(BIN, bin);
+		bin->setSVERegisterLength(sveLength);
+	}
+
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
         EPAXVerifyType(BIN, bin);
@@ -1501,6 +1506,10 @@ extern "C" {
         std::string s(fileName);
         return (EPAX_bin)EPAX::BIN_create(s);
     }
+
+	void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
+		EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
+	}
 
     const char* EPAX_bin_getName(EPAX_bin bin){
         std::string s(EPAX::BIN_getName((EPAX::BIN)bin));

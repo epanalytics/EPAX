@@ -65,6 +65,10 @@ namespace EPAX {
         binary->setOutputFile(fname);
     }
 
+	void Binary::setSVERegisterLength(int sveLength){
+		binary->setSVELength(sveLength);
+	}
+
     void Binary::printStaticFile(std::string& fname){
         printStaticFile(fname.c_str());
     }
