@@ -55,8 +55,10 @@ namespace EPAX {
     class FileBase {
     private:
         BaseBinary* binary;
-        uint64_t offset;
         uint64_t size;
+
+	protected:
+        uint64_t offset;
 
     public:
         FileBase(BaseBinary* b, uint64_t o, uint64_t s)

@@ -419,20 +419,30 @@ namespace EPAX {
             bool findPLTFuncs = false;
 
             uint32_t cur = 0;
-            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); it != symtabs->end(); it++){
+            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); 
+			  it != symtabs->end(); it++){
+
                 ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
                 for (uint32_t i = 0; i < symt->countSymbols(); i++){
+
                     ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
                     //if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
+                    //EPAXWarn << "ElfSymbol: " << s->getName() << " Offset: " 
+					  //<< HEX(s->getOffset()) << ENDL;
                     if (s->isFunction()){
-                        functions->push_back(new Function(this, vaddrToFile(s->getFunctionAddress()), s->getSize(), s->getFunctionAddress(), cur, s, fileheader->getBits() == 64));
+
+                        functions->push_back(new Function(this, 
+						  vaddrToFile(s->getFunctionAddress()), s->getSize(), 
+						  s->getFunctionAddress(), cur, s, fileheader->getBits() 
+						  == 64));
                         if (s->getFunctionAddress() == 0) {
+
                             findPLTFuncs = true;
-                        }
+                        }//if s->getFunctions
                         cur++;
-                    }
-                }
-            }
+                    } //if s->isFunction()
+                } //for i<symt->countSymbols
+            }//std::vector<SymbolTable*>::const_iterator
 
             // If the functions in the .plt section were not found, we
             // need to disassemble the functions ourselves.
@@ -476,6 +486,7 @@ namespace EPAX {
                 Function* funcToKeep = functions->at(idx);
                 EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
                   "new functions and found one that doesn't exist!");
+				//funcToKeep->print(); //EMMET
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
@@ -2651,6 +2662,10 @@ namespace EPAX {
                 return getValue();
             }
         }
+
+		uint64_t ElfSymbol::getOffset(){
+			return offset;
+		}
 
         ElfRelocation::ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, 
           uint32_t i)

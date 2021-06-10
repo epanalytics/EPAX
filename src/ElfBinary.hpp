@@ -335,6 +335,7 @@ namespace EPAX {
             bool isSection();
             bool isThumbFunction();
             uint64_t getFunctionAddress();
+            uint64_t getOffset();
 
             virtual void setValue(uint64_t) = 0;
 

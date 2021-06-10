@@ -89,7 +89,7 @@ namespace EPAX {
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
           commands->begin(); it != commands->end(); it++) {
               InstrumentationCommand* newCommand = (*it);
-              // NEED TO RESET COMMAND's INST POINT!
+              // NEED TO RESET COMMAND's INST POINT! //EMMET is this a todo or a note?
               newCommand->setInstrumentationPoint(this);
               instCommands->push_back(newCommand);
         }

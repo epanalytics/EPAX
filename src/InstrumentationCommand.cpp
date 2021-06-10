@@ -31,7 +31,7 @@ namespace EPAX {
 
     class Instruction;
 
-    const char* EPAXRegisterString[EPAXRegister_total] {
+    const char* EPAXRegisterString[EPAXRegister_total] { //TODO add more?
         "x0",
         "x1",
         "x2",

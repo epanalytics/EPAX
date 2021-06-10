@@ -178,6 +178,20 @@ namespace EPAX {
         }
     }
 
+	/*void Function::instrument(std::vector<Function*>* newFunctions) {
+		for (uint32_t i = 0; i < countInstructions(); i++) {
+			Instruction* insn = getInstruction(i);
+			if (insn->isLoad() || insn->isStore()) {
+				// create new function
+				Function* fn = instrumemntMemoryInsn(insn);
+				// add function to newFunctions
+				newFunctions->pushBack(fn);
+				// change insn to bl insn to new function
+				*insn = Instruction(
+			}
+		}
+	}*/
+
     void Function::printHeader(std::ostream& stream){
         stream << "FUNC [" << std::setw(2) << "ID" << "]"
                << TAB << "VIRTADDR"
@@ -505,6 +519,7 @@ namespace EPAX {
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
       InstrumentationVariable* counterVar) {
+
         if (countInstructions() <= 0  or bbl->countInstructions() <= 0) {
             return; 
         }
@@ -516,7 +531,7 @@ namespace EPAX {
             EPAXOut << "Didn't find inst point for " << getName()
 	            << " and block: " << HEX(entryInsn->getMemoryAddress())
 	            << ". Returning." << ENDL;
-        return;
+            return;
         }
     
         /* Incrementing a counter:
@@ -660,6 +675,7 @@ namespace EPAX {
     void InstrumentedFunction::instrumentReturnsWithHWCDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
       InstrumentationVariable* diffVar) {
+
         if (countInstructions() <= 0) {
             return;
         }
@@ -1592,6 +1608,5 @@ namespace EPAX {
         instPt->addSimpleCommand("svc #0");
         
     }
-
 
 } // namespace EPAX

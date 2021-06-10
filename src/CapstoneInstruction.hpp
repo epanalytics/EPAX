@@ -49,6 +49,11 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
+		//EMMET
+		//std::string getMemTracerName() = 0;
+		virtual void instrumentMemOp(Binary* binary, 
+		  InstrumentationVariable* fileDescVar) = 0;
+
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
         uint32_t getId();
@@ -138,6 +143,11 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
+		//EMMET TODO this should probably work for v7
+		//std::string getMemTracerName() { ShouldNotArrive; };
+		void instrumentMemOp(Binary* binary, 
+		  InstrumentationVariable* fileDescVar) { ShouldNotArrive; };
+
         PredCondition getCondition();
 
         uint32_t getOpCount();
@@ -222,6 +232,11 @@ namespace EPAX {
         virtual ~CapstoneInstructionV8();
 
         bool isArmV8() { return true; };
+
+		//EMMET
+		//std::string getMemTracerName();
+		void instrumentMemOp(Binary* binary, 
+		  InstrumentationVariable* fileDescVar);
 
         PredCondition getCondition();
 

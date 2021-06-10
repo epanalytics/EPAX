@@ -26,6 +26,8 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "CapstoneInstruction.hpp"
+#include "BasicBlock.hpp"//EMMET
+#include "InstrumentationPoint.hpp"//EMMET
 #include "Function.hpp"
 
 extern "C" {
@@ -391,6 +393,155 @@ namespace EPAX {
     PredCondition CapstoneInstructionV8::getCondition(){
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
+
+	/*std::string getMemTracerName(){
+		//TODO optimize string use
+		//TODO only doing ldr str and ldpr stpr for now
+		//  info->detail
+		//		regs_read
+		//		regs_write
+		//		cs_arm64
+		//			cs_arm64_op[8]
+		//				vector_index
+		//				arm64_reg/imm
+		//				access
+		//				arm64_op_mem
+		//					arm64_reg base
+		//					arm64_reg index
+		//					int32_t disp
+		uint64_t leftReg = 0, rightReg = 0;
+		leftReg = info->detail->arm64.operand[0];
+		rightReg = info->detail->arm64.operand[1];
+		std::string op("");
+		switch(info->id){
+			case ARM64_INS_STR: // regular store
+				op = "STR";
+				break;
+			case ARM64_INS_STP: // regular store pair
+				op = "STP";
+				break;
+			case ARM64_INS_LDR: // regular load 
+				op = "LDR";
+				break;
+			case ARM64_INS_LDP: // regular load pair 
+				op = "LDP";
+				break;
+			default:
+				EPAXDie("EMMET: Can only process str, stp, ldr, ldp at the moment");
+				break;
+		};
+		if (leftReg >= ARM64_REG_W0 && <= ARM64_REG_W30) {
+			// makes leftReg 0 if reg is w0 1 if reg is w1 etc
+			leftReg -= ARM64_REG_W0; 
+			//TODO add indication for left vs right
+		} else if (leftReg >= ARM64_REG_X1 && leftReg <= ARM64_REG_X30) {
+			// makes leftReg 0 if reg is x0 1 if reg is x1 etc
+			leftReg -= ARM64_REG_X0;
+		} else {
+			EPAXDie("EMMET: Can only process w and x registers at the moment");
+		}
+
+		if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_W30) {
+			rightReg -= ARM64_REG_W0;
+		} else if (rightReg >= ARM64_REG_X0 && rightReg <= ARM64_REG_X30) {
+			rightReg -= ARM64_REG_X0;
+		} else {
+			EPAXDie("EMMET: Can only process w and x registers at the moment");
+		}
+
+		std::string output("");
+		output << op << "_" << std::to_string(leftReg) << "_" 
+		  << std::to_string(rightReg);
+		return ouptut;
+	}*/
+
+	void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
+	  InstrumentationVariable* fileDescVar) {
+		//basic checks
+		EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
+
+		BaseBinary* baseBinary = binary->getBaseBinary();
+
+		//create instPt
+		InstrumentationPoint* instPt = new InstrumentationPoint(
+		  baseBinary, this, InsnPosition_after);
+
+		// set bounce back point
+		BasicBlock* bbl = getBasicBlock();
+		Instruction* nextInsn = bbl->getInstruction(getIndex()+1);
+		instPt->setTrampolineBackInsn(nextInsn);
+
+		//add to binary
+		baseBinary->addInstrumentationPoint(instPt);
+
+		//figure out where we are grabbing the address from
+		uint64_t leftReg = 0, rightReg = 0, op = 0;
+		bool leftRegW = false, rightRegW = false;
+		std::string mnemonic(info->mnemonic);
+		std::string op_str(info->mnemonic);
+
+		switch(info->id){
+			case ARM64_INS_STR: // regular store
+				op = 1;
+				break;
+			case ARM64_INS_LDR: // regular load 
+				op = 2;
+				break;
+			default:
+				EPAXErr << "InsnAddr: " << std::to_string(info->address) 
+				  << std::endl;
+				EPAXErr << "Insn: " << mnemonic << " " << op_str 
+				  << std::endl;
+				EPAXDie("EMMET: Can only process str, ldr at the moment");
+				break;
+		};
+
+		if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_W30) {
+			rightReg -= ARM64_REG_W0;
+			rightRegW = true;
+		} else if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_X30) {
+			rightReg -= ARM64_REG_X0;
+		} else {
+			EPAXErr << "InsnAddr: " << std::to_string(info->address) 
+			  << std::endl;
+			EPAXErr << "Insn: " << mnemonic << " " << op_str 
+			  << std::endl;
+			EPAXDie("EMMET: can only process w and x registers at the moment");
+		}
+
+		//take address and store it into x4
+		std::string movOp("");
+		movOp += "mov x4 ";
+		if (rightRegW) {
+			movOp += "w";
+		} else {
+			movOp += "x";
+		}
+		movOp += std::to_string(rightReg);
+		instPt->addSimpleCommand(movOp);
+
+		//store x4 on the stack so we can take address of it
+		//TODO figure out sp addressing
+		instPt->addSimpleCommand("str x4, sp");
+
+
+		/* Writing a variable to a file with "write()":
+         *    x1 <-- address of file descriptor variable
+         *    x0 <-- value of x1 (fileDescVar)
+         *    x1 <-- address of variable to write
+         *    x2 <-- number of bytes to write
+         *    x8 <-- write (64)
+         *    svc (trigger trap)
+         */
+
+		instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+		instPt->addSimpleCommand("ldr x0, [x1]");
+		instPt->addSimpleCommand("mov x1, sp");
+		//move 8 into x2 for number of bytes to write
+		instPt->addSimpleCommand("mov x2, #8");
+		instPt->addSimpleCommand("mov x8, #64");
+        instPt->addSimpleCommand("svc #0");
+	}
 
     void CapstoneInstructionV7::print(std::ostream& stream){
         cs_detail* detail = info->detail;

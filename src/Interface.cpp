@@ -1492,6 +1492,17 @@ namespace EPAX {
         return count;
     }
 
+	/*std::string INSN_getMemTracerName(INSN insn){
+		EPAXVerifyType(INSN, insn);
+		insn->getMemTracerName();
+	}*/
+
+	void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
+		EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(VAR, fd);
+		insn->instrumentMemOp(bin, fd);
+	}
+
 } // namespace EPAX
 
 /* these C implementations are just a thin layer around the C++ implementations */

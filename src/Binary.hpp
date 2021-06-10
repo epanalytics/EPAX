@@ -123,6 +123,8 @@ namespace EPAX {
          */
         const char* getFormatName();
 
+		BaseBinary* getBaseBinary() { return binary; }
+
 
         /**
          * Counts the functions in the binary
