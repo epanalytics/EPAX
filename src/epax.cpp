@@ -48,12 +48,12 @@ int main(int argc, char** argv){
     EPAX::BIN mybin = EPAX::BIN_create(fname);
 
 	// READ SVE env var
-	const char* env = std::getenv("SVELENGTH")
+	const char* env = std::getenv("SVELENGTH");
 	std::string envStr = env;
 	int envInt = std::stoi(envStr);
 	int defaultVal = 512;
 	//between 128 and 2048 and divisible by 128
-	if (envInt < 128 || > 2048 || !(envInt % 128 == 0)) {
+	if (envInt < 128 || envInt > 2048 || !(envInt % 128 == 0)) {
 		envInt = 512;
 	}
 

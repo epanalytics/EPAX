@@ -1690,7 +1690,7 @@ namespace EPAX {
      * @param insn an INSN object
      * @return the number of bits in a source operand
      */
-    extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
+    extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn, uint32_t sveLength);
 
     /**
      * Names of the groups this instruction belongs to

@@ -570,9 +570,9 @@ namespace EPAX {
             if (op->vas != ARM64_VAS_INVALID){
                 printf("\t\t\tVECT vas %d\n", op->vas);
             }
-            if (op->vess != ARM64_VESS_INVALID){
+            /*if (op->vess != ARM64_VESS_INVALID){
                 printf("\t\t\tVECT vess %d\n", op->vess);
-            }
+            }*/ //TODO EMMET
         }
 
         if (detail->arm.update_flags)
@@ -1136,7 +1136,8 @@ namespace EPAX {
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
         EPAXAssert(op->type == ARM64_OP_REG, "op must be a register operand");
-        if (op->vess != ARM64_VESS_INVALID){
+		//EMMET TODO finish gutting vess code
+        /*if (op->vess != ARM64_VESS_INVALID){
             EPAXAssert(op->vas == ARM64_VAS_INVALID, "Cannot have vas and vess "
               "set");
             switch (op->vess){
@@ -1151,10 +1152,10 @@ namespace EPAX {
             default:
                 EPAXDie("Unknown vector element size specifier used");
             }
-        }
+        }*/
         if (op->vas != ARM64_VAS_INVALID){
-            EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and "
-              "vess set");
+            //EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and "
+              //"vess set");
             switch (op->vas){
             case ARM64_VAS_8B:
             case ARM64_VAS_16B:
