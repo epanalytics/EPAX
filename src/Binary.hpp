@@ -103,6 +103,11 @@ namespace EPAX {
          * @param the length to use for the SVE Register
          */
 		void setSVERegisterLength(int sveLength);
+
+		/*
+		 * Gets the SVE Register length from BaseBinary
+		 */
+		uint32_t getSVELength();
 	
 
         void runBasic(int argc, char* argv[]);

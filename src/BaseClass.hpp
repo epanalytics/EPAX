@@ -204,6 +204,7 @@ namespace EPAX {
 #endif
 
 		void setSVELength(int sveLength);
+		uint32_t getSVELength();
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;

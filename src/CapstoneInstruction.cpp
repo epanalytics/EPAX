@@ -1061,7 +1061,7 @@ namespace EPAX {
 
     
 
-    uint32_t CapstoneInstructionV7::getSourceRegisterSizeInBits(){
+    uint32_t CapstoneInstructionV7::getSourceRegisterSizeInBits(uint32_t sveLength){
         return 0;
     }
 
@@ -1114,18 +1114,21 @@ namespace EPAX {
         return 0;
     }
 
-    uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(){
+    uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(uint32_t sveLength){
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
+				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z30) {
+					return sveLength; //TODO EMMET check that above range is correct
+				}
                 return getRegisterBitsV8(op);
             }
         }
         return 0;
     }
 
-    uint32_t CapstoneInstructionV7::getSourceDatatypeSizeInBits(){
+    uint32_t CapstoneInstructionV7::getSourceDatatypeSizeInBits(uint32_t sveLength){
         return 0;
     }
 
@@ -1174,7 +1177,7 @@ namespace EPAX {
         return getRegisterBitsV8(op);
     }
 
-    uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(){
+    uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(uint32_t sveLength){
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);

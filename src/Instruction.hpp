@@ -159,8 +159,8 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+        virtual uint32_t getSourceRegisterSizeInBits(uint32_t sveLength) = 0;
+        virtual uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength) = 0;
 
         virtual int32_t getADRPImmediate() = 0;
         virtual int32_t getLdStImmediate() = 0;

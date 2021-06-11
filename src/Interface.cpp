@@ -50,6 +50,11 @@ namespace EPAX {
 		bin->setSVERegisterLength(sveLength);
 	}
 
+	uint32_t BIN_getSVELength(BIN bin){
+		EPAXVerifyType(BIN, bin);
+		bin->getSVELength();
+	}
+
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
         EPAXVerifyType(BIN, bin);
@@ -315,8 +320,9 @@ namespace EPAX {
                                << TAB << DEC(INSN_isStore(insn))
                                << ENDL;
 
-                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
-                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
+					uint32_t sveLength = BIN_getSVELength(bin)
+                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn, sveLength);
+                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn, sveLength);
 
                     if(bitsInReg != 0 && bitsInElem != 0) {
                         staticfile << TAB << "+srg";
@@ -1475,14 +1481,14 @@ namespace EPAX {
         return insn->getDestinationRegisterSizeInBits();
     }
 
-    uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
+    uint32_t INSN_sourceRegisterSizeInBits(INSN insn, uint32_t sveLength){
         EPAXVerifyType(INSN, insn);
-        return insn->getSourceRegisterSizeInBits();
+        return insn->getSourceRegisterSizeInBits(sveLength);
     }
 
-    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn){
+    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn, uint32_t sveLength){
         EPAXVerifyType(INSN, insn);
-        return insn->getSourceDatatypeSizeInBits();
+        return insn->getSourceDatatypeSizeInBits(sveLength);
     }
 
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
@@ -1509,6 +1515,10 @@ extern "C" {
 
 	void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
 		EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
+	}
+
+	uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
+		return EPAX::BIN_getSVELength((EPAX::BIN)bin);
 	}
 
     const char* EPAX_bin_getName(EPAX_bin bin){
