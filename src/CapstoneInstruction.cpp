@@ -209,6 +209,10 @@ namespace EPAX {
 
     cs_arm64_op* getOperandV8(cs_insn* info, uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
+		if (op_cnt <= num) {
+			EPAXWarn << "op_cnt: " << op_cnt << std::endl;
+			EPAXWarn << "num: " << num << std::endl;
+		}
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
     }
@@ -1119,8 +1123,28 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
-				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z30) {
-					return sveLength; //TODO EMMET check that above range is correct
+				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+					if (info->detail->arm64.op_count > 2) {
+						op = getOperandV8(info, 2);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					} else {
+						op = getOperandV8(info, 0);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					}
+					// p ((CapstoneInstructionV8*) insn)->info[0]
+				}
+				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+					return sveLength; 
 				}
                 return getRegisterBitsV8(op);
             }
@@ -1183,6 +1207,29 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
+				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+					if (info->detail->arm64.op_count > 2) {
+						op = getOperandV8(info, 2);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					} else {
+						op = getOperandV8(info, 0);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					}
+				}
+				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+					//TODO this isn't right
+					return sveLength; 
+				}
                 return getDatatypeBitsV8(op);
             }
         }
