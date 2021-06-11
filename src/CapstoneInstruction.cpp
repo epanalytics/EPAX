@@ -1141,7 +1141,6 @@ namespace EPAX {
 							return 0;
 						}
 					}
-					// p ((CapstoneInstructionV8*) insn)->info[0]
 				}
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
 					return sveLength; 
@@ -1158,6 +1157,7 @@ namespace EPAX {
 
 
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
+		// p ((CapstoneInstructionV8*) insn)->info[0]
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
         EPAXAssert(op->type == ARM64_OP_REG, "op must be a register operand");
 		//EMMET TODO finish gutting vess code
@@ -1181,12 +1181,15 @@ namespace EPAX {
             //EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and "
               //"vess set");
             switch (op->vas){
+			case ARM64_VAS_1B:
             case ARM64_VAS_8B:
             case ARM64_VAS_16B:
                 return 8;
+			case ARM64_VAS_1H:
             case ARM64_VAS_4H:
             case ARM64_VAS_8H:
                 return 16;
+            case ARM64_VAS_1S:
             case ARM64_VAS_2S:
             case ARM64_VAS_4S:
                 return 32;
