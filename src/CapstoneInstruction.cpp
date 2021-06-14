@@ -1124,15 +1124,7 @@ namespace EPAX {
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
 				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-					if (info->detail->arm64.op_count > 2) {
-						op = getOperandV8(info, 2);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					} else {
+					//if (info->detail->arm64.op_count > 2) {
 						op = getOperandV8(info, 0);
 						if (op->type != ARM64_OP_REG) {
 							return 0;
@@ -1140,8 +1132,16 @@ namespace EPAX {
 						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
 							return 0;
 						}
-					}
-				}
+					}/* else {
+						op = getOperandV8(info, 0);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					}*/
+				//}//if opcount > 2
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
 					return sveLength; 
 				}
@@ -1211,15 +1211,7 @@ namespace EPAX {
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
 				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-					if (info->detail->arm64.op_count > 2) {
-						op = getOperandV8(info, 2);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					} else {
+					//if (info->detail->arm64.op_count > 2) {
 						op = getOperandV8(info, 0);
 						if (op->type != ARM64_OP_REG) {
 							return 0;
@@ -1227,8 +1219,16 @@ namespace EPAX {
 						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
 							return 0;
 						}
-					}
-				}
+					} /*else {
+						op = getOperandV8(info, 0);
+						if (op->type != ARM64_OP_REG) {
+							return 0;
+						}
+						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+							return 0;
+						}
+					}*/
+				//}if opcount > 2
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
 					//TODO this isn't right
 					return sveLength; 
