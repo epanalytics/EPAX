@@ -211,6 +211,10 @@ namespace EPAX {
 
     cs_arm64_op* getOperandV8(cs_insn* info, uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
+		if (! op_cnt > num) {
+			EPAXErr << "op_cnt: " << op_cnt << std::endl;
+			EPAXErr << "num: " << num << std::endl;
+		}
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
     }
@@ -455,6 +459,66 @@ namespace EPAX {
 		return ouptut;
 	}*/
 
+	void instrumentMemOpMem(arm64_reg base, int32_t disp, 
+	  InstrumentationPoint* instPt) {
+		uint32_t baseInt = (int)base;
+		std::string addOp = "";
+		if (baseInt == ARM64_REG_SP) {
+			addOp = "add x4 sp #" + std::to_string(disp); 
+			instPt->addSimpleCommand(addOp);
+			return;
+		}
+		uint32_t scaledDown = baseInt - ARM64_REG_X0;
+		// add x4 x0 #32 example
+		addOp = "add x4 x" + std::to_string(scaledDown) 
+		  + " #" + std::to_string(disp);
+	}
+
+	void instrumentMemOpReg(arm64_reg regType, InstrumentationPoint* instPt,
+	  epax_cs_insn* info) {
+		bool rightRegW = false;
+		bool isSP = false;
+		uint32_t reg = (uint32_t) regType;
+		EPAXErr << "reg: " << reg << std::endl;
+		EPAXErr << "W0: " << ARM64_REG_W0 << std::endl;
+		EPAXErr << "X0: " << ARM64_REG_X0 << std::endl;
+		EPAXErr << "FP: " << ARM64_REG_FP << std::endl;
+
+		if (reg >= ARM64_REG_W0 && reg <= ARM64_REG_W30) {
+			reg -= ARM64_REG_W0;
+			rightRegW = true;
+		} else if (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) {
+			reg -= ARM64_REG_X0;
+		} else if ( reg == ARM64_REG_FP || reg == ARM64_REG_LR) {
+
+			reg -= ARM64_REG_FP; //Bring to 0 or 1
+			reg += 29; // make 29 or 30
+
+		} else if ( reg == ARM64_REG_SP) {
+			isSP = true;
+		} else {
+			EPAXErr << "InsnAddr: " << HEX(info->address) 
+			  << std::endl;
+			//EPAXErr << "Insn: " << mnemonic << " " << op_str 
+			  //<< std::endl;
+			EPAXDie("EMMET: can only process w and x registers at the moment 2");
+		}
+
+		//take address and store it into x4
+		std::string movOp("");
+		movOp += "mov x4 ";
+		if (rightRegW) {
+			movOp += "w"; //TODO more then just moving w reg into x reg
+		} else {
+			movOp += "x";
+		}
+		movOp += std::to_string(reg);
+		if (isSP) {
+			movOp = "mov x4 SP";
+		}
+		instPt->addSimpleCommand(movOp);
+	}
+
 	void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
 	  InstrumentationVariable* fileDescVar) {
 		//basic checks
@@ -474,21 +538,29 @@ namespace EPAX {
 		//add to binary
 		baseBinary->addInstrumentationPoint(instPt);
 
+		//move below to own function?
 		//figure out where we are grabbing the address from
-		uint64_t leftReg = 0, rightReg = 0, op = 0;
+		uint64_t leftReg = 0, op;//, rightReg = 0, op = 0;
+		cs_arm64_op rightReg;
 		bool leftRegW = false, rightRegW = false;
 		std::string mnemonic(info->mnemonic);
 		std::string op_str(info->mnemonic);
 
 		switch(info->id){
 			case ARM64_INS_STR: // regular store
-				op = 1;
-				break;
 			case ARM64_INS_LDR: // regular load 
-				op = 2;
+			case ARM64_INS_LDRB: // TODO EMMET fix guess at ldrb value
+			case ARM64_INS_STRB:
+			case ARM64_INS_LDRH:
+			case ARM64_INS_STRH:
+				op = 1; //two ops
+				break;
+			case ARM64_INS_STP: //TODO EMMET DOUBLE CHECK
+			case ARM64_INS_LDP: //TODO EMMET DOUBLE CHECK
+				op = 2; //three ops
 				break;
 			default:
-				EPAXErr << "InsnAddr: " << std::to_string(info->address) 
+				EPAXErr << "InsnAddr: " << HEX(info->address) 
 				  << std::endl;
 				EPAXErr << "Insn: " << mnemonic << " " << op_str 
 				  << std::endl;
@@ -496,30 +568,41 @@ namespace EPAX {
 				break;
 		};
 
-		if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_W30) {
-			rightReg -= ARM64_REG_W0;
-			rightRegW = true;
-		} else if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_X30) {
-			rightReg -= ARM64_REG_X0;
+		if (op == 1) {
+			//ops are reg and memory address for ldr and str
+			//rightReg = info->detail->arm64.operands[1].reg;
+			rightReg = info->detail->arm64.operands[1];
+			
+		} else if (op == 2) {
+			//ops are reg1, reg2, and mem address for ldp and stp
+			// probably not a reg but sp and offset
+			//rightReg = info->detail->arm64.operands[2].reg;
+			rightReg = info->detail->arm64.operands[2];
 		} else {
-			EPAXErr << "InsnAddr: " << std::to_string(info->address) 
+			EPAXErr << "InsnAddr: " << HEX(info->address) 
 			  << std::endl;
 			EPAXErr << "Insn: " << mnemonic << " " << op_str 
 			  << std::endl;
-			EPAXDie("EMMET: can only process w and x registers at the moment");
+			EPAXDie("EMMET: can only process w and x registers at the moment 1");
 		}
 
-		//take address and store it into x4
-		std::string movOp("");
-		movOp += "mov x4 ";
-		if (rightRegW) {
-			movOp += "w";
+		if (rightReg.type == ARM64_OP_MEM) {
+			//EPAXErr << "MEM Base: " << ((int)rightReg.mem.base) << std::endl;
+			//EPAXErr << "MEM index: " << ((int)rightReg.mem.index) << std::endl;
+			//EPAXErr << "MEM disp: " << rightReg.mem.disp << std::endl;
+			instrumentMemOpMem(rightReg.mem.base, rightReg.mem.index, instPt);
+			//instrumentMemOpReg(rightReg.mem.base, instPt, info);
+		} else if (rightReg.type == ARM64_OP_REG) {
+			EPAXErr << "REG: " << ((int)rightReg.reg) << std::endl;
+			instrumentMemOpReg(rightReg.reg, instPt, info);
+		} else if (rightReg.type == ARM64_OP_IMM) {
+
 		} else {
-			movOp += "x";
+			EPAXErr << "InsnAddr: " << HEX(info->address) 
+			  << std::endl;
+			EPAXDie("EMMET: undefined operand type");
 		}
-		movOp += std::to_string(rightReg);
-		instPt->addSimpleCommand(movOp);
-
+		
 		//store x4 on the stack so we can take address of it
 		//TODO figure out sp addressing
 		instPt->addSimpleCommand("str x4, sp");
