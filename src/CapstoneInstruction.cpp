@@ -138,6 +138,10 @@ namespace EPAX {
 
       csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
         0, &csInsn);
+	  if (csCount != 1) {
+		EPAXWarn << " About to fail csCount: " << std::to_string(csCount) 
+		  << std::endl;
+	  }
       EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
         "from one string, there must be exactly one instruction");
 
@@ -464,14 +468,14 @@ namespace EPAX {
 		uint32_t baseInt = (int)base;
 		std::string addOp = "";
 		if (baseInt == ARM64_REG_SP) {
-			addOp = "add x4 sp #" + std::to_string(disp); 
+			addOp = "add x4, sp, #" + std::to_string(disp); 
 			instPt->addSimpleCommand(addOp);
 			return;
 		}
 		uint32_t scaledDown = baseInt - ARM64_REG_X0;
 		// add x4 x0 #32 example
-		addOp = "add x4 x" + std::to_string(scaledDown) 
-		  + " #" + std::to_string(disp);
+		addOp = "add x4, x" + std::to_string(scaledDown) 
+		  + ", #" + std::to_string(disp);
 	}
 
 	void instrumentMemOpReg(arm64_reg regType, InstrumentationPoint* instPt,
@@ -506,7 +510,7 @@ namespace EPAX {
 
 		//take address and store it into x4
 		std::string movOp("");
-		movOp += "mov x4 ";
+		movOp += "mov x4, ";
 		if (rightRegW) {
 			movOp += "w"; //TODO more then just moving w reg into x reg
 		} else {
@@ -514,7 +518,7 @@ namespace EPAX {
 		}
 		movOp += std::to_string(reg);
 		if (isSP) {
-			movOp = "mov x4 SP";
+			movOp = "mov x4, SP";
 		}
 		instPt->addSimpleCommand(movOp);
 	}
@@ -531,8 +535,30 @@ namespace EPAX {
 		  baseBinary, this, InsnPosition_after);
 
 		// set bounce back point
-		BasicBlock* bbl = getBasicBlock();
-		Instruction* nextInsn = bbl->getInstruction(getIndex()+1);
+		/*BasicBlock* bbl = getBasicBlock();
+		uint32_t index = getIndex();
+		Instruction* nextInsn = bbl->getInstruction(index+1);
+		if (nextInsn == nullptr) {
+			Function* func = bbl->getFunction();
+			EPAXWarn << "EMMET YOU DONE FUCKED UP" << std::endl;
+			EPAXWarn << "bbl->size(): " << std::to_string(bbl->countInstructions()) << std::endl;
+			EPAXWarn << "bbl->head(): " << HEX(bbl->head()->getAddr()) << std::endl;
+			EPAXWarn << "bbl->tail(): " << HEX(bbl->tail()->getAddr()) << std::endl;
+		}*/
+		Function* func = getFunction();
+		std::vector<Instruction*> nextIns = func->getNextInstructions(this);
+		Instruction* nextInsn;
+		if (nextIns.size() == 0) {
+			EPAXWarn << "Instrumented last instruction of a function that "
+			  << "doesn't have a ret, insn in question: " << HEX(getAddr()) 
+			  << std::endl;
+			EPAXWarn << "EXITING EMMET" << std::endl;
+			exit(1);
+		} else {
+			nextInsn = nextIns.at(0);
+		}
+		EPAXWarn << "Setting nextInsn: " << HEX(nextInsn->getAddr()) 
+		  << " for insn located at: " << HEX(getAddr()) << std::endl;
 		instPt->setTrampolineBackInsn(nextInsn);
 
 		//add to binary
@@ -553,6 +579,7 @@ namespace EPAX {
 			case ARM64_INS_STRB:
 			case ARM64_INS_LDRH:
 			case ARM64_INS_STRH:
+			case ARM64_INS_LDRSW:
 				op = 1; //two ops
 				break;
 			case ARM64_INS_STP: //TODO EMMET DOUBLE CHECK
@@ -605,7 +632,8 @@ namespace EPAX {
 		
 		//store x4 on the stack so we can take address of it
 		//TODO figure out sp addressing
-		instPt->addSimpleCommand("str x4, sp");
+		instPt->addSimpleCommand("str x4, [sp]");
+		//instPt->addSimpleCommand("str x4, [sp, #-16]");
 
 
 		/* Writing a variable to a file with "write()":
@@ -620,6 +648,7 @@ namespace EPAX {
 		instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
 		instPt->addSimpleCommand("ldr x0, [x1]");
 		instPt->addSimpleCommand("mov x1, sp");
+		//instPt->addSimpleCommand("sub x1, sp, #16");
 		//move 8 into x2 for number of bytes to write
 		instPt->addSimpleCommand("mov x2, #8");
 		instPt->addSimpleCommand("mov x8, #64");

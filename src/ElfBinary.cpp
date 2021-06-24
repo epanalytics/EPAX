@@ -488,6 +488,9 @@ namespace EPAX {
                   "new functions and found one that doesn't exist!");
 				//funcToKeep->print(); //EMMET
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
+				if (currentAddress == 0) {
+					EPAXWarn << "currentAddress: 0" << std::endl;
+				}
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
 
@@ -1946,7 +1949,13 @@ namespace EPAX {
                 if (copyOfInstInsn->isReturn()) {
                     continue;
                 }
-                
+
+				if (!IS_VALID_PTR(instPt->getTrampolineBackInsn())) {
+					EPAXWarn << "ABOUT TO FAIL EMMET" << std::endl;
+					EPAXWarn << "Insn->addr: " << 
+					  HEX(instPt->getInstrumentedInsn()->getAddr()) << std::endl;
+				}  
+
                 EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");

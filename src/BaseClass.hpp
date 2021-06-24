@@ -79,8 +79,9 @@ namespace EPAX {
     }; // class FileBase
     
     class MemoryBase {
-    private:
+	protected://EMMET
         uint64_t addr;
+    private:
         uint64_t size;
 
     public:
