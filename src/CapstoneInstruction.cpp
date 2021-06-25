@@ -468,14 +468,21 @@ namespace EPAX {
 		uint32_t baseInt = (int)base;
 		std::string addOp = "";
 		if (baseInt == ARM64_REG_SP) {
-			addOp = "add x4, sp, #" + std::to_string(disp); 
+			EPAXErr << "MEM SP OP, DISP: " << std::to_string(disp) << std::endl;
+			//addOp = "add x4, sp, #" + std::to_string(disp); 
+			addOp = "mov x4, sp";
+			instPt->addSimpleCommand(addOp);
+			addOp = "add x4, x4, #" + std::to_string(disp);
 			instPt->addSimpleCommand(addOp);
 			return;
 		}
 		uint32_t scaledDown = baseInt - ARM64_REG_X0;
+		EPAXErr << "MEM REG OP, REG: X" << scaledDown << std::endl;
+		EPAXErr << "MEM REG OP, DISP: " << disp << std::endl;
 		// add x4 x0 #32 example
 		addOp = "add x4, x" + std::to_string(scaledDown) 
 		  + ", #" + std::to_string(disp);
+		instPt->addSimpleCommand(addOp);
 	}
 
 	void instrumentMemOpReg(arm64_reg regType, InstrumentationPoint* instPt,
@@ -523,6 +530,78 @@ namespace EPAX {
 		instPt->addSimpleCommand(movOp);
 	}
 
+	void instrumentMemOpImm(int64_t dispSigned, InstrumentationPoint* instPt) {
+		uint64_t disp = static_cast<uint64_t>(dispSigned);
+		EPAXErr << "dispSigned: " << dispSigned << std::endl;
+		EPAXErr << "HEX(disp): " << HEX(disp) << std::endl;
+		EPAXErr << "disp: " << disp << std::endl;
+		// zero x4
+		// disp >> 48 into x5
+		// and x5 x5 0xffff
+		// orr x4 x4 x5
+		// lsl x4 16
+		// disp >> 32 into x5
+		// and x5 x5 0xffff
+		// orr x4 x4 x5
+		// lsl x4 16
+		// disp >> 16 into x5
+		// and x5 x5 0xffff
+		// orr x4 x4 x5
+		// lsl x4 16
+		// disp into x5
+		// and x5 x5 0xffff
+		// orr x4 x4 x5
+		
+		/*std::string op = "mov x4, #" + std::to_string(dispSigned);
+		instPt->addSimpleCommand(op);*/
+
+		// zero x4
+		std::string op = "mov x4, xzr";
+		instPt->addSimpleCommand(op);
+		// disp >> 48 into x5
+		// and x5 x5 0xffff
+		uint64_t top16 = disp >> 48;
+		top16 = top16 & 0xffff;
+		EPAXErr << "top16: " << HEX(top16) << std::endl;
+		op = "mov x5, #" + std::to_string(top16);
+		instPt->addSimpleCommand(op);
+		// orr x4 x4 x5
+		// lsl x4 16
+		op = "orr x4, x4, x5, lsl #16";
+		instPt->addSimpleCommand(op);
+		// disp >> 32 into x5
+		// and x5 x5 0xffff
+		uint64_t second16 = disp >> 32;
+		second16 = second16 & 0xffff;
+		EPAXErr << "second16: " << HEX(second16) << std::endl;
+		op = "mov x5, #" + std::to_string(second16);
+		instPt->addSimpleCommand(op);
+		// orr x4 x4 x5
+		// lsl x4 16
+		op = "orr x4, x4, x5, lsl #16";
+		instPt->addSimpleCommand(op);
+		// disp >> 16 into x5
+		// and x5 x5 0xffff
+		uint64_t third16 = disp >> 16;
+		third16 = third16 & 0xffff;
+		EPAXErr << "third16: " << HEX(third16) << std::endl;
+		op = "mov x5, #" + std::to_string(third16);
+		instPt->addSimpleCommand(op);
+		// orr x4 x4 x5
+		// lsl x4 16
+		op = "orr x4, x4, x5, lsl #16";
+		instPt->addSimpleCommand(op);
+		// disp into x5
+		// and x5 x5 0xffff
+		uint64_t bottom16 = disp & 0xffff;
+		EPAXErr << "bottom16: " << HEX(bottom16) << std::endl;
+		op = "mov x5, #" + std::to_string(bottom16);
+		instPt->addSimpleCommand(op);
+		// orr x4 x4 x5
+		op = "orr x4, x4, x5";
+		instPt->addSimpleCommand(op);
+	}
+
 	void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
 	  InstrumentationVariable* fileDescVar) {
 		//basic checks
@@ -535,16 +614,6 @@ namespace EPAX {
 		  baseBinary, this, InsnPosition_after);
 
 		// set bounce back point
-		/*BasicBlock* bbl = getBasicBlock();
-		uint32_t index = getIndex();
-		Instruction* nextInsn = bbl->getInstruction(index+1);
-		if (nextInsn == nullptr) {
-			Function* func = bbl->getFunction();
-			EPAXWarn << "EMMET YOU DONE FUCKED UP" << std::endl;
-			EPAXWarn << "bbl->size(): " << std::to_string(bbl->countInstructions()) << std::endl;
-			EPAXWarn << "bbl->head(): " << HEX(bbl->head()->getAddr()) << std::endl;
-			EPAXWarn << "bbl->tail(): " << HEX(bbl->tail()->getAddr()) << std::endl;
-		}*/
 		Function* func = getFunction();
 		std::vector<Instruction*> nextIns = func->getNextInstructions(this);
 		Instruction* nextInsn;
@@ -614,16 +683,19 @@ namespace EPAX {
 		}
 
 		if (rightReg.type == ARM64_OP_MEM) {
+			EPAXErr << "MemType" << std::endl;
 			//EPAXErr << "MEM Base: " << ((int)rightReg.mem.base) << std::endl;
 			//EPAXErr << "MEM index: " << ((int)rightReg.mem.index) << std::endl;
 			//EPAXErr << "MEM disp: " << rightReg.mem.disp << std::endl;
-			instrumentMemOpMem(rightReg.mem.base, rightReg.mem.index, instPt);
+			instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
 			//instrumentMemOpReg(rightReg.mem.base, instPt, info);
 		} else if (rightReg.type == ARM64_OP_REG) {
+			EPAXErr << "RegType" << std::endl;
 			EPAXErr << "REG: " << ((int)rightReg.reg) << std::endl;
 			instrumentMemOpReg(rightReg.reg, instPt, info);
 		} else if (rightReg.type == ARM64_OP_IMM) {
-
+			EPAXErr << "ImmType" << std::endl;
+			instrumentMemOpImm(rightReg.imm, instPt);
 		} else {
 			EPAXErr << "InsnAddr: " << HEX(info->address) 
 			  << std::endl;
@@ -632,8 +704,8 @@ namespace EPAX {
 		
 		//store x4 on the stack so we can take address of it
 		//TODO figure out sp addressing
-		instPt->addSimpleCommand("str x4, [sp]");
-		//instPt->addSimpleCommand("str x4, [sp, #-16]");
+		//instPt->addSimpleCommand("str x4, [sp]");
+		instPt->addSimpleCommand("str x4, [sp, #-16]");
 
 
 		/* Writing a variable to a file with "write()":
@@ -647,8 +719,8 @@ namespace EPAX {
 
 		instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
 		instPt->addSimpleCommand("ldr x0, [x1]");
-		instPt->addSimpleCommand("mov x1, sp");
-		//instPt->addSimpleCommand("sub x1, sp, #16");
+		//instPt->addSimpleCommand("mov x1, sp");
+		instPt->addSimpleCommand("sub x1, sp, #16");
 		//move 8 into x2 for number of bytes to write
 		instPt->addSimpleCommand("mov x2, #8");
 		instPt->addSimpleCommand("mov x8, #64");

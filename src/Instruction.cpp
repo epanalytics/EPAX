@@ -69,6 +69,7 @@ namespace EPAX {
 		bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, &size, &count)); 
 		if ( !passed) {
 			EPAXWarn << "about to fail, insnString:\n" << insnString << std::endl;
+			EPAXWarn << "for Insn at addr: "  << this->getAddr() <<  std::endl;
 		}
         EPAXAssert(passed, "Failed to assemble " << insnString);
         for (uint32_t i = 0; i < size; i++) {
