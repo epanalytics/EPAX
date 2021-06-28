@@ -124,9 +124,15 @@ namespace EPAX {
 
     // Returns next address
     uint64_t InstrumentationPoint::createInsnsFromCommands(uint64_t startAddr) {
+		EPAXErr << "about to loop through instrumentation commands for instruction "
+		  << "instrumented at address: " << HEX(this->getInstrumentedInsn()->getAddr())
+		  << std::endl;
+		EPAXErr << "startAddr: " << HEX(startAddr) << std::endl;
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
           instCommands->begin(); it != instCommands->end(); it++) {
             InstrumentationCommand* c = (*it);
+			EPAXErr << "Printing c: " << std::endl;
+			c->print();
             startAddr = c->submitInstructions(startAddr);
         }
         return startAddr;
