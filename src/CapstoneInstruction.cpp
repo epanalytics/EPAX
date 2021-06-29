@@ -209,10 +209,6 @@ namespace EPAX {
 
     cs_arm64_op* getOperandV8(cs_insn* info, uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
-		if (op_cnt <= num) {
-			EPAXWarn << "op_cnt: " << op_cnt << std::endl;
-			EPAXWarn << "num: " << num << std::endl;
-		}
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
     }
@@ -574,9 +570,6 @@ namespace EPAX {
             if (op->vas != ARM64_VAS_INVALID){
                 printf("\t\t\tVECT vas %d\n", op->vas);
             }
-            /*if (op->vess != ARM64_VESS_INVALID){
-                printf("\t\t\tVECT vess %d\n", op->vess);
-            }*/ //TODO EMMET
         }
 
         if (detail->arm.update_flags)
@@ -1118,30 +1111,22 @@ namespace EPAX {
         return 0;
     }
 
-    uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(uint32_t sveLength){
+    uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(
+	  uint32_t sveLength){
+
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
 				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-					//if (info->detail->arm64.op_count > 2) {
-						op = getOperandV8(info, 0);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					}/* else {
-						op = getOperandV8(info, 0);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					}*/
-				//}//if opcount > 2
+					op = getOperandV8(info, 0);
+					if (op->type != ARM64_OP_REG) {
+						return 0;
+					}
+					if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+						return 0;
+					}
+				}
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
 					return sveLength; 
 				}
@@ -1161,29 +1146,9 @@ namespace EPAX {
 
 
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
-		// p ((CapstoneInstructionV8*) insn)->info[0]
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
         EPAXAssert(op->type == ARM64_OP_REG, "op must be a register operand");
-		//EMMET TODO finish gutting vess code
-        /*if (op->vess != ARM64_VESS_INVALID){
-            EPAXAssert(op->vas == ARM64_VAS_INVALID, "Cannot have vas and vess "
-              "set");
-            switch (op->vess){
-            case ARM64_VESS_B:
-                return 8;
-            case ARM64_VESS_H:
-                return 16;
-            case ARM64_VESS_S:
-                return 32;
-            case ARM64_VESS_D:
-                return 64;
-            default:
-                EPAXDie("Unknown vector element size specifier used");
-            }
-        }*/
         if (op->vas != ARM64_VAS_INVALID){
-            //EPAXAssert(op->vess == ARM64_VESS_INVALID, "Cannot have vas and "
-              //"vess set");
             switch (op->vas){
 			case ARM64_VAS_1B:
             case ARM64_VAS_8B:
@@ -1209,7 +1174,9 @@ namespace EPAX {
         return getRegisterBitsV8(op);
     }
 
-    uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(uint32_t sveLength){
+    uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(
+	  uint32_t sveLength){
+
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
@@ -1224,10 +1191,8 @@ namespace EPAX {
 					}
 				} 
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-					// TODO is this right?
+					// TODO is this right? make sure this gets tested
 					return getDatatypeBitsV8(op);
-					//TODO this isn't right
-					//return sveLength; 
 				}
                 return getDatatypeBitsV8(op);
             }
@@ -1235,9 +1200,9 @@ namespace EPAX {
         return 0;
     }
 
-    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(uint32_t sveLength){
+    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(
+	  uint32_t sveLength){
 
-		//EMMET TODO
 		if (getOpCount() <= 1) {
 			return 0;
 		}
@@ -1263,8 +1228,8 @@ namespace EPAX {
 			return 1;
 		}
 		if (op->vas == ARM64_VAS_INVALID) {
-			EPAXWarn << "Found instruction with unknown element size at "
-			  << "address: " << HEX(this->getAddr()) << std::endl;
+			//EPAXWarn << "Found instruction with unknown element size at "
+			  //<< "address: " << HEX(this->getAddr()) << std::endl;
 			return 0;
 		}
 		uint32_t datatypeBits = getDatatypeBitsV8(op);
@@ -1291,8 +1256,8 @@ namespace EPAX {
 			case ARM64_VAS_1Q:
 				return 1;
 			default:
-				EPAXWarn << "Found instruction with unknown element size at "
-				  << "address: " << HEX(this->getAddr()) << std::endl;
+				//EPAXWarn << "Found instruction with unknown element size at "
+				  //<< "address: " << HEX(this->getAddr()) << std::endl;
 				return 0;
 		}
 	}

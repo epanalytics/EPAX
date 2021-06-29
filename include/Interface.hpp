@@ -66,12 +66,16 @@ namespace EPAX {
 
 	/**
 	 * Sets the length of the SVE Register
+	 * @param the bin that we are setting the sveLength register on
 	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
 	 */
 	extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
 	/**
 	 * Returns the length of the SVE Register
+	 * 
+	 * @param the bin that we are retrieving the sve length for
+	 * @return the sve length that was set or the default of 512
 	 */
 	extern uint32_t BIN_getSVELength(BIN bin);
     
@@ -1679,7 +1683,8 @@ namespace EPAX {
      * Size of a source register in bits
      *
      * @param insn an INSN object
-     * @param sveLength the assumed length of the sve registers
+     * @param sveLength the assumed length of the sve registers needed for
+     * determing the register size of sve registers
      * @return the number of bits in a source register
      */
     extern uint32_t INSN_sourceRegisterSizeInBits(INSN insn, uint32_t sveLength);
@@ -1688,6 +1693,8 @@ namespace EPAX {
      * Size of source datatype in bits
      *
      * @param insn an INSN object
+     * @param sveLength the assumed length of the sve registers needed for
+     * determing the register size of sve registers
      * @return the number of bits in a source operand
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn, uint32_t sveLength);

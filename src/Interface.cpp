@@ -328,6 +328,8 @@ namespace EPAX {
 					uint32_t numOfElems = INSN_sourceNumberOfElements(insn, 
 					  sveLength);
 
+					// TODO for another time
+					// make sure this is only printing when we want it to
                     if(bitsInReg != 0 && bitsInElem != 0) {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);

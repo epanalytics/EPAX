@@ -106,6 +106,8 @@ namespace EPAX {
 
 		/*
 		 * Gets the SVE Register length from BaseBinary
+		 *
+		 * @return the sve register length in bits
 		 */
 		uint32_t getSVELength();
 	
