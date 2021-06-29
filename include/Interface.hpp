@@ -1692,6 +1692,15 @@ namespace EPAX {
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn, uint32_t sveLength);
 
+	/**
+	 * Number of elements in source registers
+	 *
+	 * @param insn an INSN object
+	 * @param sveLength the assumed length of the sve registers
+	 * @return the number of elements found in the source operand
+	 */
+    extern uint32_t INSN_sourceNumberOfElements(INSN insn, uint32_t sveLength);
+
     /**
      * Names of the groups this instruction belongs to
      *

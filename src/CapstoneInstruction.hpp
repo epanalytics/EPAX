@@ -108,6 +108,7 @@ namespace EPAX {
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits(uint32_t sveLength) = 0;
         virtual uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength) = 0;
+		virtual uint32_t getSourceNumberOfElements(uint32_t sveLength) = 0;
 
         virtual int32_t getLdStImmediate() = 0;
         virtual bool isLdStImmediate() = 0;
@@ -194,6 +195,7 @@ namespace EPAX {
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits(uint32_t sveLength);
         uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength);
+		uint32_t getSourceNumberOfElements(uint32_t sveLength);
 
         int32_t getADRPImmediate() { ShouldNotArrive; };
         int32_t getLdStImmediate() { ShouldNotArrive; };
@@ -279,6 +281,7 @@ namespace EPAX {
         uint32_t getDestinationRegisterSizeInBits();
         uint32_t getSourceRegisterSizeInBits(uint32_t sveLength);
         uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength);
+		uint32_t getSourceNumberOfElements(uint32_t sveLength);
 
         int32_t getADRPImmediate();
         int32_t getLdStImmediate();

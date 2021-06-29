@@ -1155,6 +1155,10 @@ namespace EPAX {
         return 0;
     }
 
+	uint32_t CapstoneInstructionV7::getSourceNumberOfElements(uint32_t sveLength){
+		return 0;//EMMET not sure if we should implement this
+	}
+
 
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
 		// p ((CapstoneInstructionV8*) insn)->info[0]
@@ -1211,33 +1215,87 @@ namespace EPAX {
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
 				if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-					//if (info->detail->arm64.op_count > 2) {
-						op = getOperandV8(info, 0);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					} /*else {
-						op = getOperandV8(info, 0);
-						if (op->type != ARM64_OP_REG) {
-							return 0;
-						}
-						if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-							return 0;
-						}
-					}*/
-				//}if opcount > 2
+					op = getOperandV8(info, 0);
+					if (op->type != ARM64_OP_REG) {
+						return 0;
+					}
+					if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+						return 0;
+					}
+				} 
 				if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+					// TODO is this right?
+					return getDatatypeBitsV8(op);
 					//TODO this isn't right
-					return sveLength; 
+					//return sveLength; 
 				}
                 return getDatatypeBitsV8(op);
             }
         }
         return 0;
     }
+
+    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(uint32_t sveLength){
+
+		//EMMET TODO
+		if (getOpCount() <= 1) {
+			return 0;
+		}
+		cs_detail* detail = info->detail;
+		cs_arm64_op* op = getOperandV8(info, 1);
+		if (op->type != ARM64_OP_REG) {
+			return 0;
+		}
+		if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+			op = getOperandV8(info, 0);
+			if (op->type != ARM64_OP_REG) {
+				return 0;
+			}
+			if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+				return 0;
+			}
+		}
+		if ( (op->reg >= ARM64_REG_X0 && op->reg <= ARM64_REG_X28)
+		  || (op->reg >= ARM64_REG_FP && op->reg <= ARM64_REG_SP) 
+		  || (op->reg >= ARM64_REG_B0 && op->reg <= ARM64_REG_H31) //b,d,h regs
+		  || (op->reg >= ARM64_REG_Q0 && op->reg <= ARM64_REG_W30) //q,s,w regs
+		) { //end of if statement logic
+			return 1;
+		}
+		if (op->vas == ARM64_VAS_INVALID) {
+			EPAXWarn << "Found instruction with unknown element size at "
+			  << "address: " << HEX(this->getAddr()) << std::endl;
+			return 0;
+		}
+		uint32_t datatypeBits = getDatatypeBitsV8(op);
+		if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+			return datatypeBits/sveLength;
+		}
+		switch (op->vas) {
+			case ARM64_VAS_16B:
+				return 16;
+			case ARM64_VAS_8B:
+			case ARM64_VAS_8H:
+				return 8;
+			case ARM64_VAS_4B:
+			case ARM64_VAS_4H:
+			case ARM64_VAS_4S:
+				return 4;
+			case ARM64_VAS_2H:
+			case ARM64_VAS_2S:
+			case ARM64_VAS_2D:
+				return 2;
+			case ARM64_VAS_1H:
+			case ARM64_VAS_1S:
+			case ARM64_VAS_1D: 
+			case ARM64_VAS_1Q:
+				return 1;
+			default:
+				EPAXWarn << "Found instruction with unknown element size at "
+				  << "address: " << HEX(this->getAddr()) << std::endl;
+				return 0;
+		}
+	}
 
     // Returns 0 
     int32_t CapstoneInstructionV8::getADRPImmediate() {

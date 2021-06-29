@@ -321,14 +321,18 @@ namespace EPAX {
                                << ENDL;
 
 					uint32_t sveLength = BIN_getSVELength(bin);
-                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn, sveLength);
-                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn, sveLength);
+                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn, 
+					  sveLength);
+                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn, 
+					  sveLength);
+					uint32_t numOfElems = INSN_sourceNumberOfElements(insn, 
+					  sveLength);
 
                     if(bitsInReg != 0 && bitsInElem != 0) {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
-                        uint32_t elemInReg = bitsInReg / bitsInElem;
-                        staticfile << TAB << elemInReg << "x" << bitsInElem << ":" << isFp << ":" << !isFp;
+                        //uint32_t elemInReg = bitsInReg / bitsInElem;
+                        staticfile << TAB << numOfElems << "x" << bitsInElem << ":" << isFp << ":" << !isFp;
                         staticfile << ENDL;
                     }
 
@@ -1491,6 +1495,11 @@ namespace EPAX {
         return insn->getSourceDatatypeSizeInBits(sveLength);
     }
 
+	uint32_t INSN_sourceNumberOfElements(INSN insn, uint32_t sveLength) {
+		EPAXVerifyType(INSN, insn);
+		return insn->getSourceNumberOfElements(sveLength);
+	}
+
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
         return insn->getGroupNames(groups);
@@ -1964,6 +1973,10 @@ extern "C" {
     uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn, uint32_t sveLength){
         return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn, sveLength);
     }
+
+	uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn, uint32_t sveLength) {
+		return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn, sveLength);
+	}
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
         EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for "
