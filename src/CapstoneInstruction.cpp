@@ -402,67 +402,6 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
-	/*std::string getMemTracerName(){
-		//TODO optimize string use
-		//TODO only doing ldr str and ldpr stpr for now
-		//  info->detail
-		//		regs_read
-		//		regs_write
-		//		cs_arm64
-		//			cs_arm64_op[8]
-		//				vector_index
-		//				arm64_reg/imm
-		//				access
-		//				arm64_op_mem
-		//					arm64_reg base
-		//					arm64_reg index
-		//					int32_t disp
-		uint64_t leftReg = 0, rightReg = 0;
-		leftReg = info->detail->arm64.operand[0];
-		rightReg = info->detail->arm64.operand[1];
-		std::string op("");
-		switch(info->id){
-			case ARM64_INS_STR: // regular store
-				op = "STR";
-				break;
-			case ARM64_INS_STP: // regular store pair
-				op = "STP";
-				break;
-			case ARM64_INS_LDR: // regular load 
-				op = "LDR";
-				break;
-			case ARM64_INS_LDP: // regular load pair 
-				op = "LDP";
-				break;
-			default:
-				EPAXDie("EMMET: Can only process str, stp, ldr, ldp at the moment");
-				break;
-		};
-		if (leftReg >= ARM64_REG_W0 && <= ARM64_REG_W30) {
-			// makes leftReg 0 if reg is w0 1 if reg is w1 etc
-			leftReg -= ARM64_REG_W0; 
-			//TODO add indication for left vs right
-		} else if (leftReg >= ARM64_REG_X1 && leftReg <= ARM64_REG_X30) {
-			// makes leftReg 0 if reg is x0 1 if reg is x1 etc
-			leftReg -= ARM64_REG_X0;
-		} else {
-			EPAXDie("EMMET: Can only process w and x registers at the moment");
-		}
-
-		if (rightReg >= ARM64_REG_W0 && rightReg <= ARM64_REG_W30) {
-			rightReg -= ARM64_REG_W0;
-		} else if (rightReg >= ARM64_REG_X0 && rightReg <= ARM64_REG_X30) {
-			rightReg -= ARM64_REG_X0;
-		} else {
-			EPAXDie("EMMET: Can only process w and x registers at the moment");
-		}
-
-		std::string output("");
-		output << op << "_" << std::to_string(leftReg) << "_" 
-		  << std::to_string(rightReg);
-		return ouptut;
-	}*/
-
 	void instrumentMemOpMem(arm64_reg base, int32_t disp, 
 	  InstrumentationPoint* instPt) {
 		uint32_t baseInt = (int)base;
@@ -639,12 +578,13 @@ namespace EPAX {
 
 		//move below to own function?
 		//figure out where we are grabbing the address from
-		uint64_t leftReg = 0, op;//, rightReg = 0, op = 0;
+		uint64_t op = 0;
 		cs_arm64_op rightReg;
-		bool leftRegW = false, rightRegW = false;
+		bool rightRegW = false;
 		std::string mnemonic(info->mnemonic);
 		std::string op_str(info->mnemonic);
 
+		//make below function
 		switch(info->id){
 			case ARM64_INS_STR: // regular store
 			case ARM64_INS_LDR: // regular load 
@@ -685,6 +625,7 @@ namespace EPAX {
 			  << std::endl;
 			EPAXDie("EMMET: can only process w and x registers at the moment 1");
 		}
+		//end of make above function
 
 		if (rightReg.type == ARM64_OP_MEM) {
 			//EPAXErr << "MemType" << std::endl;
