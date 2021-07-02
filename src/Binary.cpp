@@ -65,13 +65,13 @@ namespace EPAX {
         binary->setOutputFile(fname);
     }
 
-	void Binary::setSVERegisterLength(int sveLength){
-		binary->setSVELength(sveLength);
-	}
+    void Binary::setSVERegisterLength(int sveLength){
+        binary->setSVELength(sveLength);
+    }
 
-	uint32_t Binary::getSVELength(){
-		return binary->getSVELength();
-	}
+    uint32_t Binary::getSVELength(){
+        return binary->getSVELength();
+    }
 
     void Binary::printStaticFile(std::string& fname){
         printStaticFile(fname.c_str());
@@ -134,13 +134,13 @@ namespace EPAX {
         siginfo_t s;
         struct user_regs bregs;
 
-	      // wait, then be sure the signal caught is a SIGTRAP from child's execve
+          // wait, then be sure the signal caught is a SIGTRAP from child's execve
         wait(NULL);
         PTRACE_AND_CHECK(PTRACE_GETSIGINFO, pid, NULL, &s);
         EPAXAssert(s.si_signo == SIGTRAP, "unexpected signal caught (expect "
           "SIGTRAP resulting from execve)");
 
-	// grab the PC of the child process
+    // grab the PC of the child process
         PTRACE_AND_CHECK(PTRACE_GETREGS, pid, NULL, &bregs);
         EPAXOut << getName() << " PC: " << HEX(bregs.uregs[15]) << ENDL; // TODO: get magic num 15 from armd
 
@@ -170,7 +170,7 @@ namespace EPAX {
     // TODO: write the ARMv8 version of this function (see examples/pcsample.cpp for some useful bits)
 #else // HAVE_ARMV7_NATIVE
     void Binary::runBasic(int argc, char* argv[]){
-	EPAXDie("ARMv7 Native support not enabled. You cannot run executables.");
+    EPAXDie("ARMv7 Native support not enabled. You cannot run executables.");
     }
 #endif // HAVE_ARMV7_NATIVE
 

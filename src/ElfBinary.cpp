@@ -72,13 +72,13 @@ namespace EPAX {
                 delete sections;
             }
 
-	          if (IS_VALID_PTR(segments)){
+              if (IS_VALID_PTR(segments)){
                 while (segments->size()){
                     delete segments->back();
                     segments->pop_back();
                 }
                 delete segments;
-	          }
+              }
 
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;

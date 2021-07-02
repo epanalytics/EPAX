@@ -106,9 +106,9 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceRegisterSizeInBits(uint32_t sveLength) = 0;
-        virtual uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength) = 0;
-		virtual uint32_t getSourceNumberOfElements(uint32_t sveLength) = 0;
+        virtual uint32_t getSourceRegisterSizeInBits() = 0;
+        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+        virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getLdStImmediate() = 0;
         virtual bool isLdStImmediate() = 0;
@@ -193,9 +193,9 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
-        uint32_t getSourceRegisterSizeInBits(uint32_t sveLength);
-        uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength);
-		uint32_t getSourceNumberOfElements(uint32_t sveLength);
+        uint32_t getSourceRegisterSizeInBits();
+        uint32_t getSourceDatatypeSizeInBits();
+        uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate() { ShouldNotArrive; };
         int32_t getLdStImmediate() { ShouldNotArrive; };
@@ -279,9 +279,9 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits();
-        uint32_t getSourceRegisterSizeInBits(uint32_t sveLength);
-        uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength);
-		uint32_t getSourceNumberOfElements(uint32_t sveLength);
+        uint32_t getSourceRegisterSizeInBits();
+        uint32_t getSourceDatatypeSizeInBits();
+        uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
         int32_t getLdStImmediate();

@@ -96,7 +96,7 @@ namespace EPAX {
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
-		uint64_t getAddr() { return addr; }
+        uint64_t getAddr() { return addr; }
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
@@ -160,9 +160,9 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceRegisterSizeInBits(uint32_t sveLength) = 0;
-        virtual uint32_t getSourceDatatypeSizeInBits(uint32_t sveLength) = 0;
-		virtual uint32_t getSourceNumberOfElements(uint32_t sveLength) = 0;
+        virtual uint32_t getSourceRegisterSizeInBits() = 0;
+        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+        virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getADRPImmediate() = 0;
         virtual int32_t getLdStImmediate() = 0;
