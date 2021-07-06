@@ -402,6 +402,20 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
+    uint64_t getOperand(CapstoneInstructionV8* insn, int id) {
+        uint64_t op = 0;
+        if (insn->isSingleMemopHelper()) {
+            return 1;
+        } else if (insn->isPairMemopHelper()) {
+            return 2;
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(insn->getAddr()) 
+              << std::endl;
+            EPAXDie("EMMET: Can only process str, ldr at the moment");
+        }
+        return op;
+    }
+
 	void instrumentMemOpMem(arm64_reg base, int32_t disp, 
 	  InstrumentationPoint* instPt) {
 		uint32_t baseInt = (int)base;
@@ -590,29 +604,9 @@ namespace EPAX {
 		std::string mnemonic(info->mnemonic);
 		std::string op_str(info->mnemonic);
 
+        op = getOperand(this, info->id);
 		//make below function
-		switch(info->id){
-			case ARM64_INS_STR: // regular store
-			case ARM64_INS_LDR: // regular load 
-			case ARM64_INS_LDRB: // TODO EMMET fix guess at ldrb value
-			case ARM64_INS_STRB:
-			case ARM64_INS_LDRH:
-			case ARM64_INS_STRH:
-			case ARM64_INS_LDRSW:
-				op = 1; //two ops
-				break;
-			case ARM64_INS_STP: //TODO EMMET DOUBLE CHECK
-			case ARM64_INS_LDP: //TODO EMMET DOUBLE CHECK
-				op = 2; //three ops
-				break;
-			default:
-				EPAXErr << "InsnAddr: " << HEX(info->address) 
-				  << std::endl;
-				EPAXErr << "Insn: " << mnemonic << " " << op_str 
-				  << std::endl;
-				EPAXDie("EMMET: Can only process str, ldr at the moment");
-				break;
-		};
+		
 
 		if (op == 1) {
 			//ops are reg and memory address for ldr and str
