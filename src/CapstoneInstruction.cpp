@@ -419,6 +419,12 @@ namespace EPAX {
 		if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
 			scaledDown = baseInt - ARM64_REG_X0;
 		}
+        if (baseInt == ARM64_REG_FP) {
+            scaledDown = 29;
+        }
+        if (baseInt == ARM64_REG_LR) {
+            scaledDown = 30;
+        }
 		EPAXErr << "MEM REG OP, REG: X" << scaledDown << std::endl;
 		EPAXErr << "MEM REG OP, REGRAW: " << baseInt << std::endl;
 		EPAXErr << "MEM REG OP, DISP: " << disp << std::endl;
@@ -656,7 +662,7 @@ namespace EPAX {
 		//TODO figure out sp addressing
 		//instPt->addSimpleCommand("str x4, [sp]");
 		instPt->addSimpleCommand("str x4, [sp, #-16]");
-
+        instPt->addSimpleCommand("sub sp, sp, 16");
 
 		/* Writing a variable to a file with "write()":
          *    x1 <-- address of file descriptor variable
@@ -670,11 +676,28 @@ namespace EPAX {
 		instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
 		instPt->addSimpleCommand("ldr x0, [x1]");
 		//instPt->addSimpleCommand("mov x1, sp");
-		instPt->addSimpleCommand("sub x1, sp, #16");
+		instPt->addSimpleCommand("mov x1, sp");
 		//move 8 into x2 for number of bytes to write
 		instPt->addSimpleCommand("mov x2, #8");
 		instPt->addSimpleCommand("mov x8, #64");
         instPt->addSimpleCommand("svc #0");
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+        // Do the same for the address we are coming from
+        uint64_t address = info->address;
+        instrumentMemOpImm(address, instPt);
+		instPt->addSimpleCommand("str x4, [sp, #-16]");
+        instPt->addSimpleCommand("sub sp, sp, 16");
+
+        instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+		instPt->addSimpleCommand("ldr x0, [x1]");
+		//instPt->addSimpleCommand("mov x1, sp");
+		instPt->addSimpleCommand("mov x1, sp");
+		//move 8 into x2 for number of bytes to write
+		instPt->addSimpleCommand("mov x2, #8");
+		instPt->addSimpleCommand("mov x8, #64");
+        instPt->addSimpleCommand("svc #0");
+        instPt->addSimpleCommand("add sp, sp, 16");
 	}
 
     void CapstoneInstructionV7::print(std::ostream& stream){
