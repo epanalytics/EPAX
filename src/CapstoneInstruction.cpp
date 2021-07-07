@@ -416,6 +416,141 @@ namespace EPAX {
         return op;
     }
 
+    uint8_t CapstoneInstructionV8::getWriteSize() {
+        //int id = this->info->id;
+        uint8_t amount = 0;
+        cs_arm64_op* op0 = getOperandV8(info, 0);
+        if (op0->type != ARM64_OP_REG) {
+            EPAXWarn << "READ/WRITE FROM NON REG AT ADDR: " 
+              << HEX(getAddr()) << std::endl;
+            EPAXWarn << "EXITING EMMET" << std::endl;
+            exit(1);
+        }
+        switch (info->id) {
+            // TODO do ops from isMultipleMemopHelper
+            // 16
+
+            // 8
+            case ARM64_INS_LDPSW:
+                amount = 8;
+                break;
+
+            // 4
+            case ARM64_INS_LDRSW:
+            case ARM64_INS_LDTRSW:
+            case ARM64_INS_LDURSW:
+                amount = 4;
+                break;
+
+            // 2
+            case ARM64_INS_LDARH:
+            case ARM64_INS_LDAXRH:
+            case ARM64_INS_LDRH:
+            case ARM64_INS_LDRSH:
+            case ARM64_INS_LDTRH:
+            case ARM64_INS_LDTRSH:
+            case ARM64_INS_LDURH:
+            case ARM64_INS_LDURSH:
+            case ARM64_INS_LDXRH:
+            case ARM64_INS_STLRH:
+            case ARM64_INS_STLXRH:
+            case ARM64_INS_STRH:
+            case ARM64_INS_STTRH:
+            case ARM64_INS_STURH:
+            case ARM64_INS_STXRH:
+                amount = 2;
+                break;
+
+            // 1
+            case ARM64_INS_LDARB:
+            case ARM64_INS_LDAXRB:
+            case ARM64_INS_LDRB:
+            case ARM64_INS_LDRSB:
+            case ARM64_INS_LDTRB:
+            case ARM64_INS_LDTRSB:
+            case ARM64_INS_LDURB:
+            case ARM64_INS_LDURSB:
+            case ARM64_INS_LDXRB:
+            case ARM64_INS_STLRB:
+            case ARM64_INS_STLXRB:
+            case ARM64_INS_STRB:
+            case ARM64_INS_STTRB:
+            case ARM64_INS_STURB:
+            case ARM64_INS_STXRB:
+                amount = 1;
+                break;
+
+            //case depends on destination register x is 8, w is 4
+            case ARM64_INS_LDAR:
+            case ARM64_INS_LDAXR:
+            case ARM64_INS_LDR:
+            case ARM64_INS_LDTR:
+            case ARM64_INS_LDUR:
+            case ARM64_INS_LDXR:
+            case ARM64_INS_STLR:
+            case ARM64_INS_STLXR:
+            case ARM64_INS_STR:
+            case ARM64_INS_STTR:
+            case ARM64_INS_STUR:
+            case ARM64_INS_STXR:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)  // x reg
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ){
+                    amount = 8;
+                } else if ( (op0->reg >= ARM64_REG_W0 && op0->reg <= ARM64_REG_W28) // w reg
+                  || (op0->reg == ARM64_REG_WZR) ){ 
+                    amount = 4;
+                } else {
+                    EPAXWarn << "2: Uknown register: " << op0->reg << std::endl;
+                    exit(1);
+                }
+                break;
+
+            //case depends on destination register x is 16, w is 8
+            case ARM64_INS_LDAXP:
+            case ARM64_INS_LDNP:
+            case ARM64_INS_LDP:
+            case ARM64_INS_LDXP:
+            case ARM64_INS_STLXP:
+            case ARM64_INS_STNP:
+            case ARM64_INS_STP:
+            case ARM64_INS_STXP:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)  // x reg
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ){
+                    amount = 16;
+                } else if ( (op0->reg >= ARM64_REG_W0 && op0->reg <= ARM64_REG_W28) // w reg
+                  || (op0->reg == ARM64_REG_WZR) ){ 
+                    amount = 8;
+                } else {
+                    EPAXWarn << "1: Uknown register: " << op0->reg << std::endl;
+                    exit(1);
+                }
+                break;
+        };
+        return amount;
+    }
+
+    void writeSPToFile(InstrumentationPoint* instPt, 
+      InstrumentationVariable* fileDescVar, uint32_t numBytesToWrite) {
+		/* Writing a variable to a file with "write()":
+         *    x1 <-- address of file descriptor variable
+         *    x0 <-- value of x1 (fileDescVar)
+         *    x1 <-- address of variable to write
+         *    x2 <-- number of bytes to write
+         *    x8 <-- write (64)
+         *    svc (trigger trap)
+         */
+        instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+        instPt->addSimpleCommand("ldr x0, [x1]");
+        instPt->addSimpleCommand("mov x1, sp");
+        // move numBytesToWrite into x2
+        std::string movOp = "mov x2, #" + std::to_string(numBytesToWrite);
+        instPt->addSimpleCommand(movOp);
+        instPt->addSimpleCommand("mov x8, #64");
+        instPt->addSimpleCommand("svc #0");
+    }
+
 	void instrumentMemOpMem(arm64_reg base, int32_t disp, 
 	  InstrumentationPoint* instPt) {
 		uint32_t baseInt = (int)base;
@@ -599,24 +734,21 @@ namespace EPAX {
 		//move below to own function?
 		//figure out where we are grabbing the address from
 		uint64_t op = 0;
+        uint8_t amount = 0; 
 		cs_arm64_op rightReg;
 		bool rightRegW = false;
 		std::string mnemonic(info->mnemonic);
-		std::string op_str(info->mnemonic);
+		std::string op_str(info->op_str);
 
         op = getOperand(this, info->id);
-		//make below function
-		
+        amount = getWriteSize();
 
 		if (op == 1) {
 			//ops are reg and memory address for ldr and str
-			//rightReg = info->detail->arm64.operands[1].reg;
 			rightReg = info->detail->arm64.operands[1];
-			
 		} else if (op == 2) {
 			//ops are reg1, reg2, and mem address for ldp and stp
 			// probably not a reg but sp and offset
-			//rightReg = info->detail->arm64.operands[2].reg;
 			rightReg = info->detail->arm64.operands[2];
 		} else {
 			EPAXErr << "InsnAddr: " << HEX(info->address) 
@@ -629,14 +761,11 @@ namespace EPAX {
 
 		if (rightReg.type == ARM64_OP_MEM) {
 			//EPAXErr << "MemType" << std::endl;
-			//EPAXErr << "MEM Base: " << ((int)rightReg.mem.base) << std::endl;
-			//EPAXErr << "MEM index: " << ((int)rightReg.mem.index) << std::endl;
-			//EPAXErr << "MEM disp: " << rightReg.mem.disp << std::endl;
-			EPAXErr << "instrumenting memop for address: " 
-			  << HEX(this->getAddr()) << std::endl;
-			EPAXErr << "rightReg.mem.base: " << rightReg.mem.base << std::endl;
-			EPAXErr << "rightReg.mem.index: " << rightReg.mem.index << std::endl;
-			EPAXErr << "rightReg.mem.disp: " << rightReg.mem.disp << std::endl;
+			//EPAXErr << "instrumenting memop for address: " 
+			  //<< HEX(this->getAddr()) << std::endl;
+			//EPAXErr << "rightReg.mem.base: " << rightReg.mem.base << std::endl;
+			//EPAXErr << "rightReg.mem.index: " << rightReg.mem.index << std::endl;
+			//EPAXErr << "rightReg.mem.disp: " << rightReg.mem.disp << std::endl;
 			instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
 			//instrumentMemOpReg(rightReg.mem.base, instPt, info);
 		} else if (rightReg.type == ARM64_OP_REG) {
@@ -652,45 +781,51 @@ namespace EPAX {
 			EPAXDie("EMMET: undefined operand type");
 		}
 		
+        //we should now have our memory address in x4
 		//store x4 on the stack so we can take address of it
-		//TODO figure out sp addressing
-		//instPt->addSimpleCommand("str x4, [sp]");
 		instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
-		/* Writing a variable to a file with "write()":
-         *    x1 <-- address of file descriptor variable
-         *    x0 <-- value of x1 (fileDescVar)
-         *    x1 <-- address of variable to write
-         *    x2 <-- number of bytes to write
-         *    x8 <-- write (64)
-         *    svc (trigger trap)
-         */
-
-		instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+        writeSPToFile(instPt, fileDescVar, 8);
+		/*instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
 		instPt->addSimpleCommand("ldr x0, [x1]");
-		//instPt->addSimpleCommand("mov x1, sp");
 		instPt->addSimpleCommand("mov x1, sp");
 		//move 8 into x2 for number of bytes to write
 		instPt->addSimpleCommand("mov x2, #8");
 		instPt->addSimpleCommand("mov x8, #64");
-        instPt->addSimpleCommand("svc #0");
+        instPt->addSimpleCommand("svc #0");*/
+        //restore sp
         instPt->addSimpleCommand("add sp, sp, 16");
+
 
         // Do the same for the address we are coming from
         uint64_t address = info->address;
+        //store address into x4
         instrumentMemOpImm(address, instPt);
+        //store x4 into sp
 		instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
-        instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+        writeSPToFile(instPt, fileDescVar, 8);
+        /*instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
 		instPt->addSimpleCommand("ldr x0, [x1]");
-		//instPt->addSimpleCommand("mov x1, sp");
 		instPt->addSimpleCommand("mov x1, sp");
 		//move 8 into x2 for number of bytes to write
 		instPt->addSimpleCommand("mov x2, #8");
 		instPt->addSimpleCommand("mov x8, #64");
-        instPt->addSimpleCommand("svc #0");
+        instPt->addSimpleCommand("svc #0");*/
+        //restore sp
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+        // move amount accessed into a byte at sp
+        // for debugging purposes it will always be 1
+        //uint8_t debug = 1;
+        std::string movOp = "mov w4, #" + std::to_string(amount);
+        instPt->addSimpleCommand(movOp);
+        //store 1 byte at sp
+        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
+        //instPt->addSimpleCommand("sub, sp, sp, 16");
+        writeSPToFile(instPt, fileDescVar, 1);
         instPt->addSimpleCommand("add sp, sp, 16");
 	}
 

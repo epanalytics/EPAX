@@ -242,6 +242,7 @@ namespace EPAX {
 
         uint32_t getOpCount();
         void printOperandTypes();
+        uint8_t getWriteSize();
 
         bool generatesPCRelativeOffset();
         bool isOffsetFromPage();
