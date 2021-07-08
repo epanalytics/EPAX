@@ -742,6 +742,18 @@ namespace EPAX {
 
         op = getOperand(this, info->id);
         amount = getWriteSize();
+        bool isLoad = this->isLoad();
+        bool isStore = this->isStore();
+        if ( !(isLoad || isStore) ) {
+            EPAXWarn << "Insn was not a load or store at address: "
+              << HEX(this->getAddr()) << std::endl;
+            exit(1);
+        }
+        uint8_t loadFlag = 0;
+        if (isLoad) {
+            loadFlag = 0xff;
+        }
+        
 
 		if (op == 1) {
 			//ops are reg and memory address for ldr and str
@@ -825,6 +837,12 @@ namespace EPAX {
         //store 1 byte at sp
         instPt->addSimpleCommand("strb w4, [sp, #-16]!");
         //instPt->addSimpleCommand("sub, sp, sp, 16");
+        writeSPToFile(instPt, fileDescVar, 1);
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+        movOp = "mov w4, #" + std::to_string(loadFlag);
+        instPt->addSimpleCommand(movOp);
+        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
         writeSPToFile(instPt, fileDescVar, 1);
         instPt->addSimpleCommand("add sp, sp, 16");
 	}
