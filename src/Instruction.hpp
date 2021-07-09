@@ -97,11 +97,9 @@ namespace EPAX {
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
 
-		//EMMET
 		//std::string getMemTracerName() = 0;
 		virtual void instrumentMemOp(Binary* binary, 
 		  InstrumentationVariable* fileDescVar) = 0;
-		uint64_t getAddr() { return addr; }
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;

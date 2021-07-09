@@ -484,13 +484,7 @@ namespace EPAX {
                     break;
                 }
                 Function* funcToKeep = functions->at(idx);
-                EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
-                  "new functions and found one that doesn't exist!");
-				//funcToKeep->print(); //EMMET
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
-				if (currentAddress == 0) {
-					EPAXWarn << "currentAddress: 0" << std::endl;
-				}
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
 
@@ -1950,11 +1944,11 @@ namespace EPAX {
                     continue;
                 }
 
-				if (!IS_VALID_PTR(instPt->getTrampolineBackInsn())) {
-					EPAXWarn << "ABOUT TO FAIL EMMET" << std::endl;
+				/*if (!IS_VALID_PTR(instPt->getTrampolineBackInsn())) {
+					EPAXWarn << "ABOUT TO FAIL" << std::endl;
 					EPAXWarn << "Insn->addr: " << 
-					  HEX(instPt->getInstrumentedInsn()->getAddr()) << std::endl;
-				}  
+					  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) << std::endl;
+				}*/  
 
                 EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
                   "If the instrumented insn isn't a return, we should know "

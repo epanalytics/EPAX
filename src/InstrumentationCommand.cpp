@@ -154,13 +154,13 @@ namespace EPAX {
           movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
 		std::vector<uint8_t> myBytes;
 		movInsn->getBytes(myBytes);
-		EPAXErr << "movStringStream: " << movStringStream.str() << std::endl;
+		/*EPAXErr << "movStringStream: " << movStringStream.str() << std::endl;
 		EPAXErr << "myBytes.size(): " << std::to_string(myBytes.size()) << std::endl;
 		EPAXErr << "movInsn->getBytes: " << std::endl;
 		for (int i=0;i<4;i++) {
 			EPAXErr << std::to_string(myBytes.at(i)) << std::endl;
 		}
-		EPAXErr << std::endl;
+		EPAXErr << std::endl;*/
         instPoint->addInstrumentationInsn(movInsn);
         startAddr = startAddr + movInsn->getNumBytes();
 

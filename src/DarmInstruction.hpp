@@ -47,8 +47,7 @@ namespace EPAX {
 
         PredCondition getCondition();
 
-		//EMMET TODO should this work for darm?
-		std::string getMemTracerName() = { ShouldNotArrive };
+		//TODO should this work for darm?
 		void instrumentMemOp() = { ShouldNotArrive };
 
         void printOperandTypes() { ShouldNotArrive; };
