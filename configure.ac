@@ -89,18 +89,18 @@ AC_ARG_WITH(darm,
 AC_ARG_WITH(capstone,
             [AS_HELP_STRING([--with-capstone=<path>],[path to capstone installation])],
             [capstone=$withval
-             AC_CHECK_HEADER([$capstone/include/capstone.h],[DISASM_INCLUDE=-I$capstone/include
+             AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],[DISASM_INCLUDE=-I$capstone/include/capstone
                                                         DISASM_LIBDIR=$capstone
                                                         DISASM_LINK="-L$capstone -lcapstone"
                                                         DISASM_SOURCE=CAPSTONE],
-                             [AC_MSG_ERROR($capstone/include/capstone.h not found)])],)
+                             [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])],)
 
 found_disasm=""
 if test "$capstone" != ""; then
-    AC_CHECK_HEADER([$capstone/include/arm.h],,
-                [AC_MSG_ERROR($capstone/include/arm.h not found)])
-    AC_CHECK_HEADER([$capstone/include/arm64.h],,
-                [AC_MSG_ERROR($capstone/include/arm64.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
+                [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
+                [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
     found_disasm="capstone"
 fi
 
