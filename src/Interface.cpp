@@ -321,12 +321,9 @@ namespace EPAX {
                                << ENDL;
 
                     uint32_t sveLength = BIN_getSVELength(bin);
-                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn, 
-                      sveLength);
-                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn, 
-                      sveLength);
-                    uint32_t numOfElems = INSN_sourceNumberOfElements(insn, 
-                      sveLength);
+                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
+                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
+                    uint32_t numOfElems = INSN_sourceNumberOfElements(insn);
 
                     // TODO for another time
                     // make sure this is only printing when we want it to
@@ -1487,19 +1484,19 @@ namespace EPAX {
         return insn->getDestinationRegisterSizeInBits();
     }
 
-    uint32_t INSN_sourceRegisterSizeInBits(INSN insn, uint32_t sveLength){
+    uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->getSourceRegisterSizeInBits(sveLength);
+        return insn->getSourceRegisterSizeInBits();
     }
 
-    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn, uint32_t sveLength){
+    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->getSourceDatatypeSizeInBits(sveLength);
+        return insn->getSourceDatatypeSizeInBits();
     }
 
-    uint32_t INSN_sourceNumberOfElements(INSN insn, uint32_t sveLength) {
+    uint32_t INSN_sourceNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getSourceNumberOfElements(sveLength);
+        return insn->getSourceNumberOfElements();
     }
 
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
@@ -1968,16 +1965,16 @@ extern "C" {
         return (uint32_t)EPAX::INSN_fallsThrough((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_sourceRegisterSizeInBits(EPAX_insn insn, uint32_t sveLength){
-        return EPAX::INSN_sourceRegisterSizeInBits((EPAX::INSN)insn, sveLength);
+    uint32_t EPAX_insn_sourceRegisterSizeInBits(EPAX_insn insn){
+        return EPAX::INSN_sourceRegisterSizeInBits((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn, uint32_t sveLength){
-        return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn, sveLength);
+    uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn){
+        return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn, uint32_t sveLength) {
-        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn, sveLength);
+    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
+        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
     }
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
