@@ -38,7 +38,7 @@ namespace EPAX {
     InstrumentationPoint::InstrumentationPoint(BaseBinary* b, 
       Instruction* insn, InsnPosition pos)
         : FileBase(b, 0, 0),
-          MemoryBase(insn->getMemoryAddress(), 0),
+          MemoryBase(),
           IndexBase(0),
           EPAXExport(EPAXExportClass_INSTPT),
           instrumentedInsn(insn),
@@ -51,6 +51,8 @@ namespace EPAX {
           trampolineCreated(false),
           instrumentationAddr(0)
     {
+        if (insn != INVALID_PTR)
+            setMemoryAddress(insn->getMemoryAddress());
         assemblyStrings = new std::vector<std::vector<std::string>>();
         instrumentationInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
@@ -82,6 +84,12 @@ namespace EPAX {
 
     void InstrumentationPoint::addAssembly(std::vector<std::string> str) {
         assemblyStrings->push_back(str);
+    }
+
+    void InstrumentationPoint::addCallCommand(InstrumentationFunction* 
+      instFunc) {
+        CallCommand* c = new CallCommand(this, instFunc);
+        instCommands->push_back(c);
     }
         
     void InstrumentationPoint::addCommandsToBack(
@@ -234,5 +242,30 @@ namespace EPAX {
     void InstrumentationVariable::setStartAddr(uint64_t addr) {
         startAddr = addr;
     }
+
+    InstrumentationFunction::InstrumentationFunction(BaseBinary* b,
+      std::string funcName)
+        : FileBase(b, 0, 0),
+          IndexBase(0),
+          NameBase(funcName),
+          EPAXExport(EPAXExportClass_INSTFUNC),
+          instrumentation(INVALID_PTR),
+          relocationAddress(0)
+    {
+        instrumentation = new InstrumentationPoint(b, INVALID_PTR, 
+          InsnPosition_INVLD);
+    }
+
+    InstrumentationFunction::~InstrumentationFunction() {
+        delete instrumentation;
+    }
+
+    void InstrumentationFunction::emit() {
+        instrumentation->emit();
+
+        getOutputFile()->putBytes(getFileOffset(), sizeof(uint64_t), 
+          &relocationValue);
+    }
+
 
 }; // namespace EPAX

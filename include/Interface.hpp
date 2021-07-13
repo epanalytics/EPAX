@@ -43,6 +43,7 @@ namespace EPAX {
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
     // TODO: "const" for input params, label all params as in/out?
+    class InstrumentationFunction;
     class InstrumentationVariable;
 
     typedef Binary*                   BIN;
@@ -54,6 +55,7 @@ namespace EPAX {
     typedef Instruction*              INSN;
     typedef Symbol*                   SYM;
     typedef FlowEquation*             FLOW;
+    typedef InstrumentationFunction*  IFUNC;
     typedef InstrumentationVariable*  VAR;
 
     /**
@@ -81,9 +83,9 @@ namespace EPAX {
      *
      * @param bin a BIN
      * @param funcName string representation of the library function
-     * @return none
+     * @return an IFUNC object created using the input parameters
      */
-    extern void BIN_declareLibraryFunction(BIN bin, std::string funcName);
+    extern IFUNC BIN_declareLibraryFunction(BIN bin, std::string funcName);
     
     /**
      * Declares a global string variable to be used in instrumentation
@@ -564,6 +566,15 @@ namespace EPAX {
      * @return the number of unique targets of func
      */
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
+
+    /**
+     * Instruments a function's (FUNC) entry with a call to a given 
+     * instrumentation library function
+     *
+     * @param func a FUNC object to instrument
+     * @param ifunc the IFUNC to call
+     */
+    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
 
     /**
      * Instruments a function's (FUNC) entry to close a file for a

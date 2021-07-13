@@ -295,6 +295,24 @@ namespace EPAX {
         setControlFlow(newFlow);
     }
 
+    void InstrumentedFunction::callLibraryFunction(InstrumentationFunction* 
+      instFunc) {
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        /* call instFunc()
+         *    bl instFunc's stub address
+         */
+        instPt->addCallCommand(instFunc);
+    }
+
     void InstrumentedFunction::closeFile(InstrumentationVariable* fileDescVar) {
         EPAXAssert(countInstructions() > 0, "functions that close files "
           "must have instructions.");

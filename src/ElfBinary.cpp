@@ -956,10 +956,14 @@ namespace EPAX {
               instrumentationPoints(INVALID_PTR),
               instrumentationInsns(INVALID_PTR),
               instDataStartAddr(0),
+              instDataStartOffset(0),
               instDataSize(0),
-              instTextStartAddr(0)
+              instDataOffsetSize(0),
+              instTextStartAddr(0),
+              instTextStartOffset(0)
         {
-            instrumentationFunctions = new std::vector<NameBase*>();
+            instrumentationFunctions = new 
+              std::vector<InstrumentationFunction*>();
             instrumentationLibraries = new std::vector<NameBase*>();
             instrumentationVars = new std::vector<InstrumentationVariable*>();
             instrumentationPoints = new std::vector<InstrumentationPoint*>();
@@ -1058,9 +1062,13 @@ namespace EPAX {
         }
 
         // Instrumentation Functions for InstrumentedElfBinary
-        void InstrumentedElfBinary::addInstrumentationFunction(std::string 
-          funcName) {
-            instrumentationFunctions->push_back(new NameBase(funcName));
+        InstrumentationFunction* InstrumentedElfBinary::
+          addInstrumentationFunction(std::string funcName) {
+            InstrumentationFunction* instFunc = new InstrumentationFunction(
+              this, funcName);
+            instFunc->setIndex(instrumentationFunctions->size());
+            instrumentationFunctions->push_back(instFunc);
+            return instFunc;
         }
 
         void InstrumentedElfBinary::addInstrumentationLibrary(std::string
@@ -1264,6 +1272,14 @@ namespace EPAX {
               it != instrumentationVars->end(); it++) {
                 InstrumentationVariable* instVar = (*it);
                 instVar->emit();
+            }
+
+            // Emit the PLT stubs
+            for (std::vector<InstrumentationFunction*>::const_iterator it =
+              instrumentationFunctions->begin();
+              it != instrumentationFunctions->end(); it++) {
+                InstrumentationFunction* instFunc = (*it);
+                instFunc->emit();
             }
 
             // Emit Instrumentation Instructions
@@ -1846,6 +1862,60 @@ namespace EPAX {
 
         // Add the declared instrumentation functions to the binary
         void InstrumentedElfBinary::setUpInstrumentationFunctions() {
+            // Our Instrumentation Section is going to be made up of two parts:
+            // First, the data section for all library function addresses 
+            // and global variables will be declared. Then, we will add the 
+            // instrumentation code.
+  
+            // First we add the library function addresses
+
+            // Find address where we can start adding instrumentation data
+            // TODO there is probably a better way to find it but for now
+            // we'll just pick that last section
+            SectionHeader* instSection = sections->back();
+            EPAXAssert(IS_VALID_PTR(instSection), "Could not find "
+              "instrumentation section.");
+            EPAXAssert(instSection->isText(), "Instrumentation section should "
+              "be a text section.");
+            // TODO make instrumentation section a data section too
+            //EPAXAssert(instSection->isData(), "Instrumentation section should "
+            //  "be a data section.");
+            uint64_t currInstAddr = instSection->getVirtAddr();
+            uint64_t currInstOffset = instSection->getFOffset();
+
+            // Set the start of the data section:
+            setInstrumentedDataStartAddress(currInstAddr);
+            setInstrumentedDataStartOffset(currInstOffset);
+
+            // Find the PLT Section
+            SectionHeader* pltSectionHdr = getPLTSection();
+
+            // Allocate space for address for each function
+            for (uint64_t idx = 0; idx < instrumentationFunctions->size(); 
+              idx++) {
+                InstrumentationFunction* instFunction = 
+                  instrumentationFunctions->at(idx);
+                EPAXAssert(IS_VALID_PTR(instFunction), "Could not find "
+                  "instrumentation function.");
+
+                // Set relocation location
+                instFunction->setRelocationAddress(currInstAddr);
+                instFunction->setRelocationValue(pltSectionHdr->getVirtAddr());
+                instFunction->setFileOffset(currInstOffset);
+
+                // Find next address
+                currInstAddr = getNextAlignedAddress(currInstAddr +
+                  sizeof(uint64_t), sizeof(uint64_t));
+                currInstOffset = getNextAlignedAddress(currInstOffset + 
+                  sizeof(uint64_t), sizeof(uint64_t));
+            }
+  
+            // Set size of data section
+            setInstrumentedDataSize(currInstAddr - 
+              getInstrumentedDataStartAddress());
+            setInstrumentedDataOffsetSize(currInstOffset - 
+              getInstrumentedDataStartOffset());
+
             // Make room for the new symbols
             SectionHeader* symbolTableHeader = sections->at(
               dynamicSymbolTable->getIndex());
@@ -1907,6 +1977,9 @@ namespace EPAX {
                     newSymbols.push_back(newSymbol);
                 }
             }
+            EPAXAssert(instrumentationFunctions->size() == newSymbols.size(), 
+              "Adding symbols to symbol table that doesn't match the number "
+              "of instrumentation functions");
             dynamicSymbolTable->addSymbolsToTable(newSymbols);
             dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
 
@@ -1919,18 +1992,22 @@ namespace EPAX {
             // generate this when we set up the instrumentation variables 
             // since the address needs to be added to the data section
             std::vector<ElfRelocation*> newRelocations;
-            for (auto it = newSymbols.begin(); it != newSymbols.end(); it++) {
-                ElfSymbol* newSymbol = (*it);
+            for (auto idx = 0; idx < newSymbols.size(); idx++) {
+                ElfSymbol* newSymbol = newSymbols[idx];
+                InstrumentationFunction* instFunc = instrumentationFunctions->
+                  at(idx);
 
                 if (is32Bit()) {
                     ElfRelocation32* newRelocation = new ElfRelocation32(this,
                       firstRelocationOffset, 0);
+                    newRelocation->setAddress(instFunc->getRelocationAddress());
                     newRelocation->setSymbolIndex(newSymbol->getIndex());
                     newRelocation->setRelType(R_ARM_JUMP_SLOT);
                     newRelocations.push_back(newRelocation);
                 } else {
                     ElfRelocation64* newRelocation = new ElfRelocation64(this,
                       firstRelocationOffset, 0);
+                    newRelocation->setAddress(instFunc->getRelocationAddress());
                     newRelocation->setSymbolIndex(newSymbol->getIndex());
                     newRelocation->setRelType(R_AARCH64_JUMP_SLOT);
                     newRelocations.push_back(newRelocation);
@@ -2018,6 +2095,69 @@ namespace EPAX {
             //  "be a data section.");
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
             uint64_t currInstOffset = getInstrumentedTextStartOffset();
+
+            // First add plt stubs for library functions
+            for (auto idx = 0; idx < instrumentationFunctions->size(); idx++) {
+                InstrumentationFunction* instFunction = 
+                  instrumentationFunctions->at(idx);
+                EPAXAssert(IS_VALID_PTR(instFunction), "Could not find "
+                  "instrumentation function.");
+                InstrumentationPoint* instPt = instFunction->
+                  getInstrumentation();
+
+                // Set the file offset and start address for this
+                // instrumentation section
+                instPt->setStartAddr(currInstAddr);
+                currInstOffset = getInstrumentedTextStartOffset() + 
+                  (currInstAddr - getInstrumentedTextStartAddress());
+                instPt->setFileOffset(currInstOffset);
+                instFunction->setStubAddress(currInstAddr);
+
+                std::string currInsnString;
+                Instruction* currInsn;
+                std::stringstream stream;
+
+                // adrp x16, <begin our plt addrs>
+                // ldr  x17, [x16, #<func index * 8>]
+                // add  x16, x16, #<func index * 8>]
+                // br   x17
+                stream.str("");
+                int64_t bOffset = currInstAddr >> 12;
+                bOffset = bOffset << 12;
+                bOffset = getInstrumentedDataStartAddress() - bOffset;
+
+                stream << "adrp x16, " << HEX(bOffset);
+                currInsnString = stream.str();
+                currInsn = Instruction::createInstrumentationInstruction(
+                  currInsnString, currInstAddr, instPt, this);
+                instPt->addInstrumentationInsn(currInsn);  
+                currInstAddr += 4;
+
+                uint64_t offset = idx * 8;
+                stream.str("");
+                stream << "ldr x17, [x16, #" << DEC(offset) << "]";
+                currInsnString = stream.str();
+                currInsn = Instruction::createInstrumentationInstruction(
+                  currInsnString, currInstAddr, instPt, this);
+                instPt->addInstrumentationInsn(currInsn);  
+                currInstAddr += 4;
+
+                stream.str("");
+                stream << "add x16, x16, #" << DEC(offset);
+                currInsnString = stream.str();
+                currInsn = Instruction::createInstrumentationInstruction(
+                  currInsnString, currInstAddr, instPt, this);
+                instPt->addInstrumentationInsn(currInsn);  
+                currInstAddr += 4;
+
+                stream.str("");
+                stream << "br x17";
+                currInsnString = stream.str();
+                currInsn = Instruction::createInstrumentationInstruction(
+                  currInsnString, currInstAddr, instPt, this);
+                instPt->addInstrumentationInsn(currInsn);  
+                currInstAddr += 4;
+            }
 
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
@@ -2222,29 +2362,11 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationVariables() {
-            // Our Instrumentation Section is going to be made up of two parts:
-            // First, the data section for all global variables will be 
-            // declared. Then, we will add the instrumentation code.
-  
-            // Find address where we can start adding instrumentation data
-            // TODO there is probably a better way to find it but for now
-            // we'll just pick that last section
-            SectionHeader* instSection = sections->back();
-            EPAXAssert(IS_VALID_PTR(instSection), "Could not find "
-              "instrumentation section.");
-            EPAXAssert(instSection->isText(), "Instrumentation section should "
-              "be a text section.");
-            // TODO make instrumentation section a data section too
-            //EPAXAssert(instSection->isData(), "Instrumentation section should "
-            //  "be a data section.");
-            uint64_t currInstAddr = instSection->getVirtAddr();
-            uint64_t currInstOffset = instSection->getFOffset();
-
-            // Set the start of the data section:
-            setInstrumentedDataStartAddress(currInstAddr);
-            setInstrumentedDataStartOffset(currInstOffset);
-
-            // TODO: Allocate relocation addresses and set them
+            // Find address where we can continue adding instrumentation data
+            uint64_t currInstAddr = getInstrumentedDataStartAddress() + 
+              getInstrumentedDataSize();
+            uint64_t currInstOffset = getInstrumentedDataStartOffset() +
+              getInstrumentedDataOffsetSize();
 
             // Allocate each variable
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
@@ -2268,6 +2390,8 @@ namespace EPAX {
             // Set size of data section
             setInstrumentedDataSize(currInstAddr - 
               getInstrumentedDataStartAddress());
+            setInstrumentedDataOffsetSize(currInstOffset - 
+              getInstrumentedDataStartOffset());
 
             // Set the start of the text section:
             setInstrumentedTextStartAddress(currInstAddr);

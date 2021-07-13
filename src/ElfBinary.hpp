@@ -118,7 +118,8 @@ namespace EPAX {
 
             // Instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
-            void addInstrumentationFunction(std::string funcName)
+            InstrumentationFunction* addInstrumentationFunction(std::string 
+              funcName)
               { ShouldNotArrive; }
             void addInstrumentationLibrary(std::string libName)
               { ShouldNotArrive; }
@@ -150,7 +151,7 @@ namespace EPAX {
         class InstrumentedElfBinary : public ElfBinary {
         protected:
             ElfBinary* original;
-            std::vector<NameBase*>* instrumentationFunctions;
+            std::vector<InstrumentationFunction*>* instrumentationFunctions;
             std::vector<NameBase*>* instrumentationLibraries;
             std::vector<InstrumentationVariable*>* instrumentationVars;
             std::vector<InstrumentationPoint*>* instrumentationPoints;
@@ -159,11 +160,12 @@ namespace EPAX {
             std::vector<Instruction*>* instrumentationInsns;
 
             // Variables to marks certain sections
-            uint64_t instDataStartAddr; // Where variables start
-            uint64_t instDataStartOffset; // Where variables start
+            uint64_t instDataStartAddr; // Where plt addrs + variables start
+            uint64_t instDataStartOffset; // ''
             uint64_t instDataSize;      // Total size of data section
+            uint64_t instDataOffsetSize; // ''
             uint64_t instTextStartAddr; // Where code starts
-            uint64_t instTextStartOffset; // Where code starts
+            uint64_t instTextStartOffset; // ''
 
         public:
             InstrumentedElfBinary(std::string n);
@@ -175,7 +177,8 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
-            void addInstrumentationFunction(std::string funcName);
+            InstrumentationFunction* addInstrumentationFunction(std::string 
+              funcName);
             void addInstrumentationLibrary(std::string libName);
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
@@ -184,12 +187,16 @@ namespace EPAX {
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();
             uint64_t getInstrumentedDataSize() { return instDataSize; }
+            uint64_t getInstrumentedDataOffsetSize() { 
+              return instDataOffsetSize; }
             uint64_t getInstrumentedTextStartAddress();
             uint64_t getInstrumentedTextStartOffset();
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
             void setInstrumentedDataSize(uint64_t sz) { instDataSize = sz; }
+            void setInstrumentedDataOffsetSize(uint64_t sz) { 
+              instDataOffsetSize = sz; }
             void setInstrumentedTextStartAddress(uint64_t addr);
             void setInstrumentedTextStartOffset(uint64_t o);
             void setTrampolineJump(InstrumentationPoint* instPt, 

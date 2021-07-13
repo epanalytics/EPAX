@@ -41,6 +41,7 @@ namespace EPAX {
     class BaseBinary;
     class Function;
     class InputFile;
+    class InstrumentationFunction;
     class InstrumentationPoint;
     class InstrumentationVariable;
 //    class Instruction;
@@ -245,7 +246,8 @@ namespace EPAX {
 
         // Virtual instrumentation functions
         // Should only be executed by InstrumentedXBinary objects
-        virtual void addInstrumentationFunction(std::string funcName) = 0;
+        virtual InstrumentationFunction* addInstrumentationFunction(std::string
+          funcName) = 0;
         virtual void addInstrumentationLibrary(std::string libName) = 0;
         virtual void addInstrumentationPoint(InstrumentationPoint* instPt) = 0;
         virtual InstrumentationVariable* addInstrumentationVariable(

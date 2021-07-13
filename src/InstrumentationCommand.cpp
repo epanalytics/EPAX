@@ -101,6 +101,37 @@ namespace EPAX {
         return (startAddr + insn->getNumBytes());
     }
 
+    CallCommand::CallCommand(InstrumentationPoint* pt, InstrumentationFunction*
+      func)
+      : InstrumentationCommand(pt),
+        function(func)
+    {
+    }
+
+    void CallCommand::print() {
+        EPAXOut << "COMMAND: Call library function " << function->getName() 
+          << ENDL;
+    }
+
+    uint64_t CallCommand::submitInstructions(uint64_t startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
+
+        // To call the function, we need the stub address:
+        uint64_t target = function->getStubAddress();
+        EPAXAssert(target > 0, "Address not set. Must set address before "
+          "submitting command instructions. (This is done with the finalize "
+          "instrumentation function");
+        
+        // bl addr
+        std::stringstream callStringStream;
+        callStringStream << "bl " << HEX(target);
+        Instruction* callInsn = Instruction::createInstrumentationInstruction(
+          callStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+        instPoint->addInstrumentationInsn(callInsn);
+        return (startAddr + callInsn->getNumBytes());
+    }
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
       InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var)

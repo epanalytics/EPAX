@@ -70,6 +70,18 @@ namespace EPAX {
 
     }; // class SimpleInstrumentationCommand
 
+    // Call a function (for now, call an instrumentation function)
+    class CallCommand : public InstrumentationCommand {
+    protected:
+        InstrumentationFunction* function;
+    public:
+      CallCommand(InstrumentationPoint* pt, InstrumentationFunction* func);
+      virtual ~CallCommand() {}
+
+      void print();
+      uint64_t submitInstructions(uint64_t startAddr);
+    }; // class CallCommand
+
     // Load the address for a user variable into a register
     class LoadAddressIntoRegCommand : public InstrumentationCommand {
     protected:

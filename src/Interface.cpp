@@ -75,9 +75,9 @@ namespace EPAX {
         return stringVar;
     }
 
-    void BIN_declareLibraryFunction(BIN bin, std::string funcName) {
+    IFUNC BIN_declareLibraryFunction(BIN bin, std::string funcName) {
         EPAXVerifyType(BIN, bin);
-        bin->addInstrumentationFunction(funcName);
+        return bin->addInstrumentationFunction(funcName);
     }
 
     VAR BIN_declareVariable(BIN bin, std::string varName, uint64_t eSize, 
@@ -624,6 +624,12 @@ namespace EPAX {
     uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList){
         EPAXVerifyType(FUNC, func);
         ShouldNotArrive; // TODO
+    }
+
+    void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(INSTFUNC, ifunc);
+        ((InstrumentedFunction*)func)->callLibraryFunction(ifunc);
     }
 
     void FUNC_closeFile(FUNC func, VAR fd) {

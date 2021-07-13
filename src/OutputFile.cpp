@@ -55,6 +55,17 @@ namespace EPAX {
           << offset << "," << (offset + size) << ") in " << getName() << ".");
     }
 
+    void OutputFile::putBytes(uint64_t offset, uint64_t size, uint64_t* uint) {
+        EPAXAssert(size == sizeof(uint64_t), "putBytes with uint64_t* should "
+          "have size of uint64_t");
+
+        uint64_t numBytes = size/sizeof(rawbyte_t);
+        rawbyte_t* bytes = (rawbyte_t*)malloc(sizeof(rawbyte_t) * numBytes);
+        memcpy(bytes, uint, size);
+        putBytes(offset, size, bytes);
+        free(bytes);
+    }
+
     void OutputFile::makeExecutable()
     {
       chmod(getName().c_str(),0750);

@@ -94,6 +94,7 @@ namespace EPAX {
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
 
+        void callLibraryFunction(InstrumentationFunction* instFunc);
         void closeFile(InstrumentationVariable* fileDescVar);
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);
