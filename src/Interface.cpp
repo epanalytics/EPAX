@@ -327,7 +327,9 @@ namespace EPAX {
 
                     // TODO for another time
                     // make sure this is only printing when we want it to
-                    if(bitsInReg != 0 && bitsInElem != 0 && INSN_isALUOp(insn)) {
+                    if(bitsInReg != 0 && bitsInElem != 0 && numOfElems !=0 
+                      && INSN_isALUOp(insn)) {
+
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
                         //uint32_t elemInReg = bitsInReg / bitsInElem;
