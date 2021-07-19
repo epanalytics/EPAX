@@ -1090,7 +1090,6 @@ namespace EPAX {
         void InstrumentedElfBinary::setTrampolineJump(
           InstrumentationPoint* instPt, uint64_t jumpAddr) {
 
-
           std::vector<uint8_t> insnBytes;
           std::stringstream stream;
           // Branch can only jump 128 MB (134,217,728)
@@ -1125,6 +1124,128 @@ namespace EPAX {
           }
           instPt->getInstrumentedInsn()->replaceInstruction(buf, 
             insnBytes.size());
+        }
+
+        void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            std::string str1 = "movz x10, #" + std::to_string(jumpAddr);
+            std::string str2 = "BR x10";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+        }
+
+        void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 16;
+            uint16_t bottom = jumpAddr & 0xffff;
+            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #16";
+            std::string str2 = "movk x10, #" + std::to_string(bottom);
+            std::string str3 = "BR x10";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+        }
+
+        void jump4Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 32;
+            uint16_t middle = (jumpAddr >> 16) & 0xffff;
+            uint16_t bottom = jumpAddr & 0xffff;
+            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #32";
+            std::string str2 = "movk x10, #" + std::to_string(middle) + ", LSL #16";
+            std::string str3 = "movk x10, #" + std::to_string(bottom);
+            std::string str4 = "BR x10";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+            retVect->push_back(str4);
+        }
+
+        void jump5Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 48;
+            uint16_t midTop = (jumpAddr >> 32) & 0xffff;
+            uint16_t midBot = (jumpAddr >> 16) & 0xffff;
+            uint16_t bottom = jumpAddr & 0xffff;
+            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #48";
+            std::string str2 = "movk x10, #" + std::to_string(midTop) + ", LSL #32";
+            std::string str3 = "movk x10, #" + std::to_string(midBot) + ", LSL #16";
+            std::string str4 = "movk x10, #" + std::to_string(bottom);
+            std::string str5 = "BR x10";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+            retVect->push_back(str4);
+            retVect->push_back(str5);
+        }
+
+        void InstrumentedElfBinary::setTrampolineLongJump(
+          InstrumentationPoint* instPt, uint64_t jumpAddr) {
+ 
+            std::vector< std::vector<uint8_t> > insnBytesVector;
+            //decide how many instructions to use
+            // every 16 bits requires an additional instruction 
+            // range of 2-5 
+            int numOfInsns = 0;
+            if (jumpAddr <= 0xffff) {
+                numOfInsns = 2;
+            } else if (jumpAddr <= 0xffffffff) { // 0xffff ffff
+                numOfInsns = 3;
+            } else if (jumpAddr <= 0xffffffffffff) { // 0xffff ffff ffff
+                numOfInsns = 4;
+            } else { // 0xffff ffff ffff ffff
+                numOfInsns = 5;
+            }
+            std::vector<std::string> jumpInsns;
+            switch (numOfInsns) {
+                case 2:
+                    jump2Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 3:
+                    jump3Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 4:
+                    jump4Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 5:
+                    jump5Insns(&jumpInsns, jumpAddr);
+                    break;
+                default:
+                    EPAXWarn << "something dun goofed, exiting from inside "
+                      << "setTrampolineLongJump from original insn at addr: "
+                      << HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) << std::endl;
+                    exit(1);
+            }
+
+            csh csHandle = getCapstoneHandle();
+            size_t csCount;
+            cs_insn* csInsn;
+            // We should have checked that we can instrument this function
+            // before calling this function
+            Instruction* toReplace = instPt->getInstrumentedInsn();
+
+            for (std::vector<std::string>::iterator it = jumpInsns.begin();
+              it != jumpInsns.end(); it++) {
+
+                // encode the instructions
+                std::vector<uint8_t> insnBytes;
+                Instruction::assembleFromString(insnBytes, (*it), 
+                  instPt->getInstrumentedInsn()->getMemoryAddress());
+                insnBytesVector.push_back(insnBytes);
+
+                // converte uint8_t to rawbyte_t
+                rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+                uint32_t bytesNum = 0;
+                for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+                  it != insnBytes.end(); it++) {
+                    uint8_t byte = (uint8_t)(*it);
+                    buf[bytesNum] = byte;
+                    bytesNum++;
+                }
+
+                // replace the instruction 
+                toReplace->replaceInstruction(buf, insnBytes.size());
+                Instruction* nextInsn = 
+                  toReplace->getFunction()->getNextInstructions(toReplace)[0];
+                toReplace = nextInsn;
+                // TODO add check for last time through loop
+            }
         }
 
         void InstrumentedElfBinary::emit(){
@@ -1674,7 +1795,7 @@ namespace EPAX {
         //        restore registers
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
-            // Use stable_stor to preserve order defined by user
+            // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
@@ -1762,6 +1883,7 @@ namespace EPAX {
             //  "be a data section.");
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
             uint64_t currInstOffset = getInstrumentedTextStartOffset();
+            EPAXWarn << "currInstAddr: " << HEX(currInstAddr) << std::endl;
 
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
@@ -1778,6 +1900,15 @@ namespace EPAX {
                           "than once but not merged. Abort." << ENDL;
                           continue;
                     }
+                }
+
+                Function* func = 
+                  instPt->getInstrumentedInsn()->getFunction();
+                if (func->countInstructions() <= 5) {
+                    EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
+                      << " does not have enough space to instrument (6 or more"
+                      << " insns), continuing" << std::endl;
+                    continue;
                 }
 
                 // Set the file offset and start address for this
@@ -1797,10 +1928,19 @@ namespace EPAX {
                     copyOfInstInsn = 
                       Instruction::createInstrumentationInstruction(
                       instPt->getInstrumentedInsn(), currInstAddr, instPt);
-                    setTrampolineJump(instPt, instPt->getStartAddr());
+                    // EMMET here
+                    setTrampolineLongJump(instPt, instPt->getStartAddr());
                     instPt->addInstrumentationInsn(copyOfInstInsn);
                     currInstAddr += copyOfInstInsn->getNumBytes();
                 }
+                /*if (instPt->executeInsnBefore()) {
+                    copyOfInstInsn = 
+                      Instruction::createInstrumentationInstruction(
+                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                    setTrampolineJump(instPt, instPt->getStartAddr());
+                    instPt->addInstrumentationInsn(copyOfInstInsn);
+                    currInstAddr += copyOfInstInsn->getNumBytes();
+                }*/
 
                 // Save state
                 if (is64Bit()) {
@@ -1808,7 +1948,7 @@ namespace EPAX {
                     // Open up 240 bytes for the first 30 registers
                     // Then save first 30 registers
                     // But, in case the compiler is using the stack, skip 
-                    // 128 bytes
+                    // 128 bytes first
                     currInsnString = "sub sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
                       currInsnString, currInstAddr, instPt, this);
@@ -1915,6 +2055,7 @@ namespace EPAX {
                 } else {
                     ShouldNotArrive;
                 }
+
                 // If instruction is supposed to be executed last, add it
                 if (!instPt->executeInsnBefore()) {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
@@ -1922,7 +2063,9 @@ namespace EPAX {
                     copyOfInstInsn = 
                       Instruction::createInstrumentationInstruction(
                       instPt->getInstrumentedInsn(), currInstAddr, instPt);
-                    setTrampolineJump(instPt, instPt->getStartAddr());
+
+                    //setTrampolineJump(instPt, instPt->getStartAddr());
+                    setTrampolineLongJump(instPt, instPt->getStartAddr());
                     instPt->addInstrumentationInsn(copyOfInstInsn);
                     currInstAddr += copyOfInstInsn->getNumBytes();
                 }

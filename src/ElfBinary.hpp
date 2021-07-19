@@ -172,6 +172,8 @@ namespace EPAX {
             void setInstrumentedTextStartOffset(uint64_t o);
             void setTrampolineJump(InstrumentationPoint* instPt, 
               uint64_t jumpAddr);
+            void setTrampolineLongJump(InstrumentationPoint* instPt, 
+              uint64_t jumpAddr);
             void emit();
             void extendTextSegment();
             uint64_t getNextAlignedAddress(uint64_t address, 
