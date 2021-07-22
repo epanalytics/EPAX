@@ -1249,9 +1249,9 @@ namespace EPAX {
                 currInstAddr += copyOfToReplace->getNumBytes();
 
                 // replace the instruction 
-                toReplace->replaceInstruction(buf, insnBytes.size());
                 Instruction* nextInsn = 
                   toReplace->getFunction()->getNextInstructions(toReplace)[0];
+                toReplace->replaceInstruction(buf, insnBytes.size());
                 toReplace = nextInsn;
                 // TODO add check for last time through loop
             }

@@ -89,6 +89,20 @@ namespace EPAX {
             if (insn->isLdStImmediate()) {
                 int32_t opImm = insn->getLdStImmediate();
                 if (insnAddr - opImm >= 0x100000) {
+                    //get all insns in function
+                    //loop through them and keep track of
+                    //  each newInsn
+                    //  their index in func
+                    //  newInsn->getMemoryAddress()
+                    //compare newInsn->getMemoryAddress to insn->getMemoryAddres
+                    //calculate index of where we are loading from 
+                    //opImm-insnAdd/4 + current index
+                    //copy that data to instrumented code
+                    //
+                    // DOES NOT WORK FOR STORE would we ever store in this way
+                    // instead of to a register or a memory location/stack?
+
+
                 EPAXErr << "Loads and stores that "
                   " use a label can only access immediates within 12 bits "
                   " (4095). Trying to create an inst insn from a load/store " 
@@ -112,6 +126,7 @@ namespace EPAX {
           "here");
         newInsn->function = insn->getFunction();
         newInsn->basicblock = insn->getBasicBlock();
+        //newInsn->branchtarget = insn->getBranchTarget();
         return newInsn;
     }
 

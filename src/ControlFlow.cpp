@@ -378,6 +378,7 @@ namespace EPAX {
     // Find the next insn(s)
     std::vector<Instruction*> ControlFlow::getNextInstructions(
       Instruction* insn) {
+
         EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
           "Instruction");
         std::vector<Instruction*> nextInsns;
@@ -423,6 +424,7 @@ namespace EPAX {
                 else {
                     // Probably a return?
                     //ShouldNotArrive;
+                    // EMMET TODO bug here 
                     EPAXOut << "Couldn't find BB or Function for target "
                       << tgts[i] << ENDL;
                 }
