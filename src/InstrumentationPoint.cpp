@@ -147,7 +147,6 @@ namespace EPAX {
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
             Instruction* insn = instrumentationInsns->at(i);
             insn->getBytes(bytesInInstPt);
-            EPAXWarn << "emit->insn->addr: " << insn->getMemoryAddress() << std::endl;
         }
 
         if (bytesInInstPt.size() > 0) {
