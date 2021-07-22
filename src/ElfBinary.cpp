@@ -1127,8 +1127,8 @@ namespace EPAX {
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
-            std::string str1 = "movz x10, #" + std::to_string(jumpAddr);
-            std::string str2 = "BR x10";
+            std::string str1 = "movz x12, #" + std::to_string(jumpAddr);
+            std::string str2 = "BR x12";
             retVect->push_back(str1);
             retVect->push_back(str2);
         }
@@ -1136,9 +1136,9 @@ namespace EPAX {
         void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
             uint16_t top = jumpAddr >> 16;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #16";
-            std::string str2 = "movk x10, #" + std::to_string(bottom);
-            std::string str3 = "BR x10";
+            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #16";
+            std::string str2 = "movk x12, #" + std::to_string(bottom);
+            std::string str3 = "BR x12";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1148,10 +1148,10 @@ namespace EPAX {
             uint16_t top = jumpAddr >> 32;
             uint16_t middle = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #32";
-            std::string str2 = "movk x10, #" + std::to_string(middle) + ", LSL #16";
-            std::string str3 = "movk x10, #" + std::to_string(bottom);
-            std::string str4 = "BR x10";
+            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #32";
+            std::string str2 = "movk x12, #" + std::to_string(middle) + ", LSL #16";
+            std::string str3 = "movk x12, #" + std::to_string(bottom);
+            std::string str4 = "BR x12";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1163,11 +1163,11 @@ namespace EPAX {
             uint16_t midTop = (jumpAddr >> 32) & 0xffff;
             uint16_t midBot = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x10, #" + std::to_string(top) + ", LSL #48";
-            std::string str2 = "movk x10, #" + std::to_string(midTop) + ", LSL #32";
-            std::string str3 = "movk x10, #" + std::to_string(midBot) + ", LSL #16";
-            std::string str4 = "movk x10, #" + std::to_string(bottom);
-            std::string str5 = "BR x10";
+            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #48";
+            std::string str2 = "movk x12, #" + std::to_string(midTop) + ", LSL #32";
+            std::string str3 = "movk x12, #" + std::to_string(midBot) + ", LSL #16";
+            std::string str4 = "movk x12, #" + std::to_string(bottom);
+            std::string str5 = "BR x12";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1946,8 +1946,9 @@ namespace EPAX {
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    // EMMET here
                     setTrampolineLongJump(instPt, instPt->getStartAddr());
+                    //loop through the instrumented instructions and added them
+                    //to the instrumentation point and update the currInstAddr
                     for (std::vector<Instruction*>::iterator extraInsnIt =
                       instPt->begin(); extraInsnIt != instPt->end();
                       extraInsnIt++) {
@@ -1957,14 +1958,6 @@ namespace EPAX {
                         currInstAddr += deRef->getNumBytes();
                     }
                 }
-                /*if (instPt->executeInsnBefore()) {
-                    copyOfInstInsn = 
-                      Instruction::createInstrumentationInstruction(
-                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
-                    setTrampolineJump(instPt, instPt->getStartAddr());
-                    instPt->addInstrumentationInsn(copyOfInstInsn);
-                    currInstAddr += copyOfInstInsn->getNumBytes();
-                }*/
 
                 // Save state
                 if (is64Bit()) {
@@ -2086,8 +2079,8 @@ namespace EPAX {
                     "a copy of the instrumented instruction!");
 
                     setTrampolineLongJump(instPt, instPt->getStartAddr());
-                    std::vector<Instruction*>* extraExtra = instPt->getExtraInsns();
-                    int i = 1;
+                    //loop through the instrumented instructions and add them
+                    //to the instrumentation point and update currInstAddr
                     for (std::vector<Instruction*>::iterator extraInsnIt = 
                       instPt->begin(); extraInsnIt != instPt->end();
                       extraInsnIt++) {
@@ -2110,6 +2103,8 @@ namespace EPAX {
                     continue;
                 }
                 
+                //get trampolineBack address and create instrumentation insn
+                //strings for jumping back
                 Instruction* trampolineBack = instPt->getTrampolineBackInsn();
                 uint64_t trampolineBackAddress = 
                   trampolineBack->getMemoryAddress();
@@ -2127,6 +2122,7 @@ namespace EPAX {
                     jump5Insns(&jumpBackInsns, trampolineBackAddress);
                 }
 
+                //loop through the instructions needed for a jump back
                 for (std::vector<std::string>::iterator jbIT = 
                   jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
 

@@ -380,7 +380,6 @@ namespace EPAX {
       Instruction* insn) {
         EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
           "Instruction");
-        // EMMET Won't this immediately get popped off the stack?
         std::vector<Instruction*> nextInsns;
         // If the insn is not the last in a bb, then the next insn is
         // is just the one after it in the bb

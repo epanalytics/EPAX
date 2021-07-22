@@ -88,6 +88,7 @@ namespace EPAX {
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
 
+        // quick methods for accessing extraInsns
         void pushBack(Instruction* toPush) { extraInsns->push_back(toPush); }
         std::vector<Instruction*>::iterator begin() { return extraInsns->begin(); }
         std::vector<Instruction*>::iterator end() { return extraInsns->end(); }

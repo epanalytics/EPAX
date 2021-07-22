@@ -66,7 +66,6 @@ namespace EPAX {
             }
             delete instrumentationInsns;
         }
-        // TODO EMMET add deleyion of extraInsns
         if (IS_VALID_PTR(extraInsns)) {
             while (extraInsns->size()) {
                 extraInsns->pop_back();
