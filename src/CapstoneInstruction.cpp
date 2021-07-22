@@ -110,6 +110,9 @@ namespace EPAX {
           insnString, insnAddr, instPt, insn->getFunction()->getBinary());
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
+        // TODO EMMET add original function back here or in above call
+        newInsn->function = insn->getFunction();
+        newInsn->basicblock = insn->getBasicBlock();
         return newInsn;
     }
 
@@ -145,6 +148,7 @@ namespace EPAX {
             csInsn[0].address, INVALID_PTR, csHandle, instPt);
           EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
             "here");
+        // Fix F***ED up spacing
           // TODO add capstone info to a handler that we can delete!
           return newInsn;
       }

@@ -42,6 +42,7 @@ namespace EPAX {
           IndexBase(0),
           EPAXExport(EPAXExportClass_INSTPT),
           instrumentedInsn(insn),
+          extraInsns(INVALID_PTR),
           trampolineTo(INVALID_PTR),
           trampolineBack(INVALID_PTR),
           instrumentationInsns(INVALID_PTR),
@@ -53,6 +54,7 @@ namespace EPAX {
     {
         assemblyStrings = new std::vector<std::vector<std::string>>();
         instrumentationInsns = new std::vector<Instruction*>();
+        extraInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
@@ -63,6 +65,13 @@ namespace EPAX {
                 instrumentationInsns->pop_back();
             }
             delete instrumentationInsns;
+        }
+        // TODO EMMET add deleyion of extraInsns
+        if (IS_VALID_PTR(extraInsns)) {
+            while (extraInsns->size()) {
+                extraInsns->pop_back();
+            }
+            delete extraInsns;
         }
         if (IS_VALID_PTR(assemblyStrings)) {
             while (assemblyStrings->size()) {
@@ -138,6 +147,7 @@ namespace EPAX {
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
             Instruction* insn = instrumentationInsns->at(i);
             insn->getBytes(bytesInInstPt);
+            EPAXWarn << "emit->insn->addr: " << insn->getMemoryAddress() << std::endl;
         }
 
         if (bytesInInstPt.size() > 0) {

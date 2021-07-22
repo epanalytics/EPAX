@@ -1220,6 +1220,7 @@ namespace EPAX {
             // before calling this function
             Instruction* toReplace = instPt->getInstrumentedInsn();
 
+            uint64_t currInstAddr = getInstrumentedTextStartAddress();
             for (std::vector<std::string>::iterator it = jumpInsns.begin();
               it != jumpInsns.end(); it++) {
 
@@ -1239,6 +1240,14 @@ namespace EPAX {
                     bytesNum++;
                 }
 
+                //add to extraInsns
+                // EMMET TODO look up side effects of this function call
+                Instruction* copyOfToReplace = 
+                  Instruction::createInstrumentationInstruction(
+                  toReplace, currInstAddr, instPt);
+                instPt->pushBack(copyOfToReplace);
+                currInstAddr += copyOfToReplace->getNumBytes();
+
                 // replace the instruction 
                 toReplace->replaceInstruction(buf, insnBytes.size());
                 Instruction* nextInsn = 
@@ -1246,6 +1255,8 @@ namespace EPAX {
                 toReplace = nextInsn;
                 // TODO add check for last time through loop
             }
+            //TODO EMMET make trampoline back to replace right here
+            instPt->setTrampolineBackInsn(toReplace);
         }
 
         void InstrumentedElfBinary::emit(){
@@ -1855,7 +1866,6 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
-
             // User may have instrumented same point multiple times. Merge
             // the information into one point
             mergeSameInstrumentationPoints();
@@ -1902,12 +1912,24 @@ namespace EPAX {
                     }
                 }
 
-                Function* func = 
-                  instPt->getInstrumentedInsn()->getFunction();
-                if (func->countInstructions() <= 5) {
+                uint64_t jumpAddr = instPt->getStartAddr();
+                uint32_t numInsnsNeeded = 0;
+                if (jumpAddr <= 0xffff) {
+                    numInsnsNeeded = 2;
+                } else if (jumpAddr <= 0xffffffff) {
+                    numInsnsNeeded = 3;
+                } else if (jumpAddr <= 0xffffffffffff) {
+                    numInsnsNeeded = 4;
+                } else {
+                    numInsnsNeeded = 5;
+                }
+                BasicBlock* bbl = 
+                  instPt->getInstrumentedInsn()->getBasicBlock();
+                if (bbl->countInstructions() < numInsnsNeeded) {
                     EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
-                      << " does not have enough space to instrument (6 or more"
-                      << " insns), continuing" << std::endl;
+                      << " does not have enough space to instrument ("
+                      << numInsnsNeeded << " or more"
+                      << " insns needed), continuing" << std::endl;
                     continue;
                 }
 
@@ -1925,13 +1947,16 @@ namespace EPAX {
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    copyOfInstInsn = 
-                      Instruction::createInstrumentationInstruction(
-                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
                     // EMMET here
                     setTrampolineLongJump(instPt, instPt->getStartAddr());
-                    instPt->addInstrumentationInsn(copyOfInstInsn);
-                    currInstAddr += copyOfInstInsn->getNumBytes();
+                    for (std::vector<Instruction*>::iterator extraInsnIt =
+                      instPt->begin(); extraInsnIt != instPt->end();
+                      extraInsnIt++) {
+
+                        Instruction* deRef = *extraInsnIt;
+                        instPt->addInstrumentationInsn(deRef);
+                        currInstAddr += deRef->getNumBytes();
+                    }
                 }
                 /*if (instPt->executeInsnBefore()) {
                     copyOfInstInsn = 
@@ -2060,37 +2085,106 @@ namespace EPAX {
                 if (!instPt->executeInsnBefore()) {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
                     "a copy of the instrumented instruction!");
-                    copyOfInstInsn = 
+                    /*copyOfInstInsn = 
                       Instruction::createInstrumentationInstruction(
-                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                      instPt->getInstrumentedInsn(), currInstAddr, instPt);*/
 
                     //setTrampolineJump(instPt, instPt->getStartAddr());
                     setTrampolineLongJump(instPt, instPt->getStartAddr());
-                    instPt->addInstrumentationInsn(copyOfInstInsn);
-                    currInstAddr += copyOfInstInsn->getNumBytes();
+                    std::vector<Instruction*>* extraExtra = instPt->getExtraInsns();
+                    int i = 1;
+                    for (std::vector<Instruction*>::iterator extraInsnIt = 
+                      instPt->begin(); extraInsnIt != instPt->end();
+                      extraInsnIt++) {
+                        
+                        Instruction* deRef = *extraInsnIt;
+                        //deRef->print();
+                        instPt->addInstrumentationInsn(deRef);
+                        currInstAddr += deRef->getNumBytes();
+                    }
                 }
+                EPAXWarn << "1-------------" << std::endl;
+                //Loop through extra Insns adding to back
+                //copyOfInstInsn = instPt->front();
+                EPAXWarn << "extraInsns->size(): " << instPt->size() << std::endl;
+                for (std::vector<Instruction*>::iterator temp = instPt->begin();
+                  temp != instPt->end(); temp++) {
+                    EPAXWarn << "Instruction: " << HEX(*temp) << std::endl;
+                    EPAXWarn << "Instruction->addr: " << HEX((*temp)->getMemoryAddress()) << std::endl;
+                    Function* temp4 = (*temp)->getFunction();
+                    EPAXWarn << "func: " << HEX(temp4) << std::endl;
+                    std::vector<Instruction*> temp5 = temp4->getNextInstructions(*temp);
+                    EPAXWarn << "func->next.size: " << temp5.size() << std::endl;
+                    Instruction* temp6 = temp5[0];
+                    EPAXWarn << "func->next[0]: " << HEX(temp6) << std::endl;
+                    uint64_t temp7 = temp6->getMemoryAddress();
+                    EPAXWarn << "Insn2->addr: " << HEX(temp7) << std::endl;
+                    EPAXWarn << "HELLO THERE" << std::endl;
+                    
+                    /*Instruction* temp2 = 
+                      (*temp)->getFunction()->getNextInstructions(*temp)[0];
+                    EPAXWarn << "temp2: " << HEX(temp2) << std::endl;
+                    uint64_t temp3 = temp2->getMemoryAddress();
+                    EPAXWarn << "temp3: " << HEX(temp3) << std::endl;*/
+                    
+                }
+                copyOfInstInsn = instPt->back();
                 EPAXAssert(IS_VALID_PTR(copyOfInstInsn), "Never created a "
                   "copy of the instrumented instruction! Abort!");
+                EPAXWarn << "2-------------" << std::endl;
+                EPAXWarn << "copyOfInstInsn->addr: " << copyOfInstInsn->getMemoryAddress() << std::endl;
 
                 // Can't BL cuz we would need to save x30
                 // If our instrumented insn is a return then we don't need to
                 // add anymore code
                 if (copyOfInstInsn->isReturn()) {
+                    EPAXWarn << "Last instrumented insn is a ret" << std::endl;
                     continue;
                 }
+                EPAXWarn << "3-------------" << std::endl;
                 
-                EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
+                /*EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
+                  "If the instrumented insn isn't a return, we should know "
+                  "where to jump back to. ");*/
+                Instruction* trampolineBack = instPt->getTrampolineBackInsn();
+                EPAXWarn << "trampolineBack: " << HEX(trampolineBack) << std::endl;
+                uint64_t trampolineBackAddress = 
+                  trampolineBack->getMemoryAddress();
+                EPAXWarn << "trampolineBackAddress: " << HEX(trampolineBackAddress) << std::endl;
+                EPAXAssert(IS_VALID_PTR(trampolineBack), 
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");
-                stream.str("");
-                stream << "B " 
-                  << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                std::vector<std::string> jumpBackInsns;
+                if (trampolineBackAddress <= 0xffff) {
+                    jump2Insns(&jumpBackInsns, trampolineBackAddress);
+                } else if (trampolineBackAddress <= 0xffffffff) {
+                    jump3Insns(&jumpBackInsns, trampolineBackAddress);
+                } else if (trampolineBackAddress <= 0xffffffffffff){
+                    jump4Insns(&jumpBackInsns, trampolineBackAddress);
+                } else {
+                    jump5Insns(&jumpBackInsns, trampolineBackAddress);
+                }
+
+                for (std::vector<std::string>::iterator jbIT = 
+                  jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
+
+                    /*stream.str("");
+                    stream << "B " 
+                      << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += 4;*/
+                    std::string toAdd = (*jbIT);
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      toAdd, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);
+                    currInstAddr += 4;
+                }
             }
+
+            EPAXWarn << "HELLO THERE" << std::endl;
 
             // Reset the size of the init section:
             uint64_t newSize = currInstAddr - instSection->getVirtAddr();
