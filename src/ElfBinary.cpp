@@ -1241,7 +1241,6 @@ namespace EPAX {
                 }
 
                 //add to extraInsns
-                // EMMET TODO look up side effects of this function call
                 Instruction* copyOfToReplace = 
                   Instruction::createInstrumentationInstruction(
                   toReplace, currInstAddr, instPt);
@@ -1253,9 +1252,8 @@ namespace EPAX {
                   toReplace->getFunction()->getNextInstructions(toReplace)[0];
                 toReplace->replaceInstruction(buf, insnBytes.size());
                 toReplace = nextInsn;
-                // TODO add check for last time through loop
+                // TODO add check for last time through loop?
             }
-            //TODO EMMET make trampoline back to replace right here
             instPt->setTrampolineBackInsn(toReplace);
         }
 
@@ -1865,6 +1863,57 @@ namespace EPAX {
             }
         }
 
+        //EMMET 
+        bool isFarLdSt(InstrumentationPoint* instPt, uint64_t currAddr, 
+          uint32_t numOfInsnsNeeded ) {
+
+            Instruction* toCheck = instPt->getInstrumentedInsn();
+            EPAXWarn << "numOfInsnsNeeded: " << numOfInsnsNeeded << std::endl;
+            EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
+            for (int i = 0; i < numOfInsnsNeeded; i++) {
+                EPAXWarn << "I: " << i << std::endl;
+                EPAXWarn << "toCheck: " << toCheck << std::endl;
+                EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
+                if ( toCheck->isLoad() || toCheck->isStore() ) {
+                    if ( toCheck->isLdStImmediate()) {
+                        int32_t opImm = toCheck->getLdStImmediate();
+                        if (currAddr - opImm >= 0x100000) {
+                            EPAXWarn << "currAddr: " << HEX(currAddr) << std::endl;
+                            EPAXWarn << "opImm: " << HEX(currAddr) << std::endl;
+                            EPAXWarn << "RET TRUE" << std::endl;
+                            return true;
+                        }
+                    }
+                }
+                uint64_t newAddr = toCheck->getMemoryAddress()+4;
+                toCheck = toCheck->getFunction()->findInstruction(newAddr);
+            }
+            EPAXWarn << "RET false" << std::endl;
+            return false;
+        }
+
+        //EMMET
+        bool isCondBranch(InstrumentationPoint* instPt, uint64_t currAddr, 
+          uint32_t numOfInsnsNeeded ) {
+
+            Instruction* toCheck = instPt->getInstrumentedInsn();
+            EPAXWarn << "numOfInsnsNeeded: " << numOfInsnsNeeded << std::endl;
+            EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
+            for (int i = 0; i < numOfInsnsNeeded; i++) {
+                EPAXWarn << "I: " << i << std::endl;
+                EPAXWarn << "toCheck: " << toCheck << std::endl;
+                EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
+                if ( toCheck->isBranch() ) {
+                    EPAXWarn << "RET TRUE" << std::endl;
+                    return true;
+                }
+                uint64_t newAddr = toCheck->getMemoryAddress()+4;
+                toCheck = toCheck->getFunction()->findInstruction(newAddr);
+            }
+            EPAXWarn << "RET false" << std::endl;
+            return false;
+        }
+
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
             // User may have instrumented same point multiple times. Merge
             // the information into one point
@@ -1911,8 +1960,10 @@ namespace EPAX {
                     }
                 }
 
-                uint64_t jumpAddr = instPt->getStartAddr();
+                //uint64_t jumpAddr = instPt->getStartAddr();
+                uint64_t jumpAddr = currInstAddr;
                 uint32_t numInsnsNeeded = 0;
+                EPAXWarn << "jumpAddr: " << jumpAddr << std::endl;
                 if (jumpAddr <= 0xffff) {
                     numInsnsNeeded = 2;
                 } else if (jumpAddr <= 0xffffffff) {
@@ -1931,6 +1982,25 @@ namespace EPAX {
                       << " insns needed), continuing" << std::endl;
                     continue;
                 }
+
+                EPAXWarn << "load Check" << std::endl;
+                if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded)) {
+                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                      << " have a load or a store that attempts to access "
+                      << "memory from more than 12 bits away, can not handle"
+                      << " currently, skipping" << std::endl;
+                    continue;
+                }
+
+                EPAXWarn << "cond branch Check" << std::endl;
+                if (isCondBranch(instPt, jumpAddr, numInsnsNeeded)) {
+                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                      << " have a conditional branch that jumps to nearby "
+                      << "memory from more than we can handle"
+                      << " currently, skipping" << std::endl;
+                    continue;
+                }
+                EPAXWarn << "test" << std::endl;
 
                 // Set the file offset and start address for this
                 // instrumentation section
