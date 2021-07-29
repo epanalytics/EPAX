@@ -219,6 +219,7 @@ namespace EPAX {
         virtual uint64_t functionEndAddress(Function* f, Function* nextf) = 0;
 
         uint32_t countFunctions();
+        uint32_t countRelocationTables() { return reltabs->size(); }
         Function* getFirstFunction();
         Function* getNextFunction(Function* f);
         bool isLastFunction(Function* f);
@@ -235,6 +236,7 @@ namespace EPAX {
         virtual uint64_t getFileSize();
 
         virtual uint32_t getID() { return 0; } // TODO: should be some kind of unique id
+        RelocationTable* getRelocationTable(uint32_t i);
         SymbolTable* getSymbolTable(uint32_t i);
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;

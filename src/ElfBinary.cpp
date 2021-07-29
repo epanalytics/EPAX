@@ -33,6 +33,8 @@
 #include "Instruction.hpp"
 #include "OutputFile.hpp"
 
+#include <algorithm>
+
 namespace EPAX {
 
     namespace Elf {
@@ -50,13 +52,35 @@ namespace EPAX {
 #define RELA32_ENTRY  ((Elf32_Rela*)entry)
 #define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
+        static uint32_t elf_sysv_hash(const char* name) {
+            uint32_t h = 0, g;
+            while (*name) {
+                h = (h << 4) + *name++;
+                if (g = h & 0xf0000000) {
+                    h ^= g >> 24;
+                }
+                h &= ~g;
+            }
+            return h;
+        }
+
+        static uint32_t elf_gnu_hash(const char* name) {
+            uint32_t h = 5381;
+            for (unsigned char c = *name; c != '\0'; c = *++name)
+                h = h * 33 + c;
+            return h & 0xffffffff;
+        }
+
         ElfBinary::ElfBinary(std::string n)
             : BaseBinary(n),
               fileheader(INVALID_PTR),
               foundsections(false), sections(INVALID_PTR),
               foundsegments(false), segments(INVALID_PTR),
               dynamicStringTable(INVALID_PTR), dynamicSymbolTable(INVALID_PTR),
-              dynamicTable(INVALID_PTR), pltTable(INVALID_PTR)
+              dynamicTable(INVALID_PTR), gotPLT(INVALID_PTR), 
+              hashTable(INVALID_PTR), pltTable(INVALID_PTR), 
+              symbolVersionTable(INVALID_PTR), 
+              pltStubFunction(INVALID_PTR)
         {
         }
 
@@ -84,6 +108,16 @@ namespace EPAX {
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;
             }
+
+            if (IS_VALID_PTR(gotPLT)) {
+                delete gotPLT;
+            }
+
+            if (IS_VALID_PTR(hashTable))
+                delete hashTable;
+
+            if (IS_VALID_PTR(symbolVersionTable))
+                delete symbolVersionTable;
         }
 
         bool ElfBinary::insideTextRange(uint64_t a){
@@ -96,6 +130,18 @@ namespace EPAX {
             return false;
         }
 
+        SectionHeader* ElfBinary::getDataSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isData()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
         SectionHeader* ElfBinary::getDynamicSection() {
             for (std::vector<SectionHeader*>::const_iterator it = 
               sections->begin(); it != sections->end(); it++) {
@@ -104,6 +150,17 @@ namespace EPAX {
                 if (shdr->isDynamic()) {
                     return shdr;
                 }
+            }
+            return INVALID_PTR;
+        }
+
+        ProgramHeader* ElfBinary::getDynamicSegment() {
+            for (auto it = segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(phdr), "Segment does not exist");
+                // If this segment is a dynamic segment, then return it
+                if (phdr->getSegmentType() == PT_DYNAMIC)
+                    return phdr;
             }
             return INVALID_PTR;
         }
@@ -138,6 +195,18 @@ namespace EPAX {
                 SectionHeader* shdr = (SectionHeader*)(*it);
                 EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
                 if (shdr->isText()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        SectionHeader* ElfBinary::getGOTPLTSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isGOT()) {
                     return shdr;
                 }
             }
@@ -639,6 +708,14 @@ namespace EPAX {
                 // This is where our function begins:
                 funcStartAddr = currInsn->getMemoryAddress();
                 funcEndAddr = bb->tail()->getMemoryAddress(); 
+                if (funcStartAddr == pltSection->getVirtAddr()) {
+                    ElfSymbol* pltSymbol = new ElfSymbol64(this, 0, 0);
+                    pltStubFunction = new Function(this, 
+                      vaddrToFile(funcStartAddr), funcEndAddr - funcStartAddr, 
+                      funcStartAddr, 0, pltSymbol, fileheader->getBits() == 64);
+
+                    pltStubFunction->disassemble();
+                }
 
                 // plt functions are generally formatted as such:
                 // foo@plt:
@@ -727,6 +804,7 @@ namespace EPAX {
                     EPAXWarn << "plt entry #" << bbi << " corresponded with "
                       "the symbol " << sym->getName() << " but it does not "
                       "appear to be a function. Unsure how to tolerate this. "
+                      //<< ENDL;
                       "Skipping for now." << ENDL;
                     continue;
                 }
@@ -759,6 +837,7 @@ namespace EPAX {
                 currFunction->setMemorySize(funcEndAddr - funcStartAddr + 4);
                 // Also update the symbol's "value"
                 sym->setValue(funcStartAddr);
+
             } // for basic block
 
             delete pltFunction; 
@@ -801,7 +880,7 @@ namespace EPAX {
             findSegments();
 
             // find string tables and dynamic section
-            // Fnd relocations tables here too
+            // Fnd relocations tables and hash tables here too
             uint32_t cur = 0;
             for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
@@ -824,6 +903,30 @@ namespace EPAX {
                       h->getSize(), cur, h->getName());
             //        rt->print();
                     reltabs->push_back(rt);
+                }
+                if (h->isSysvHash()) {
+                    EPAXAssert(!IS_VALID_PTR(hashTable), "Hash Table is "
+                      "already set. Perhaps there are two, or another section "
+                      "is mislabeled.");
+                    hashTable = new ElfSysvHashTable(this,  h->getFOffset(), 
+                      h->getSize(), h->getVirtAddr(), h->getSize(), cur, 
+                      h->getName());
+                }
+                if (h->isGnuHash()) {
+                    EPAXAssert(!IS_VALID_PTR(hashTable), "Hash Table is "
+                      "already set. Perhaps there are two, or another section "
+                      "is mislabeled.");
+                    hashTable = new ElfGnuHashTable(this,  h->getFOffset(), 
+                      h->getSize(), h->getVirtAddr(), h->getSize(), cur, 
+                      h->getName());
+                }
+                if (h->isVersym()) {
+                    EPAXAssert(!IS_VALID_PTR(symbolVersionTable), "Symbol "
+                      "versioning table is already set. Perhaps there are two, "
+                      "or another section is mislabeled.");
+                    symbolVersionTable = new ElfSymbolVersionTable(this,  
+                      h->getFOffset(), h->getSize(), h->getVirtAddr(), 
+                      h->getSize(), cur, h->getName());
                 }
                 cur++;
             }
@@ -880,6 +983,22 @@ namespace EPAX {
                 cur++;
             }
 
+            for (auto it = sections->begin(); it != sections->end(); it++){
+                SectionHeader* h = (SectionHeader*)(*it);
+                if (h->isGOT()) {
+                    EPAXAssert(!IS_VALID_PTR(gotPLT), "GOT.PLT Table is "
+                      "already set. Perhaps there are two, or another section "
+                      "is mislabeled.");
+                    gotPLT = new ElfGlobalOffsetTable(this, h->getFOffset(),
+                      h->getSize(), h->getVirtAddr(), h->getSize(),
+                      h->getIndex(), h->getName());
+                }
+            }
+
+            EPAXAssert(IS_VALID_PTR(pltTable), "Need a plt table");
+            EPAXAssert(IS_VALID_PTR(gotPLT), "Need a got.plt table");
+
+            pltTable->setGOTEntries(gotPLT);
         }
 
         void ElfBinary::findSections(){
@@ -1046,6 +1165,14 @@ namespace EPAX {
                 newFunction->setMemorySize(f->getMemorySize());
                 functions->push_back(newFunction);
             }
+
+            Function* origPltFunction = original->getPLTStubFunction();
+            
+            ElfSymbol* pltSymbol = new ElfSymbol64(this, 0, 0);
+            pltStubFunction = new InstrumentedFunction(this, origPltFunction->
+              getFileOffset(), origPltFunction->getFileSize(), origPltFunction->
+              getMemoryAddress(), origPltFunction->getIndex(), pltSymbol,
+              fileheader->getBits() == 64, origPltFunction);
 
             // Don't need to reset memory size, since we used the original's
             // Don't need to re-disassemble since we're going to just make
@@ -1257,7 +1384,14 @@ namespace EPAX {
                 ElfSymbolTable* symTable = (ElfSymbolTable*)(*it);
                 symTable->emit();
             }
-            
+
+            gotPLT->emit();
+
+            // Emit hash table
+            hashTable->emit();
+
+            // Emit symbol version table
+            symbolVersionTable->emit();
 
             // Emit current functions.
             for (std::vector<Function*>::const_iterator it = 
@@ -1281,6 +1415,8 @@ namespace EPAX {
                 InstrumentationFunction* instFunc = (*it);
                 instFunc->emit();
             }
+ 
+            pltStubFunction->emit();
 
             // Emit Instrumentation Instructions
             for (std::vector<InstrumentationPoint*>::const_iterator it =
@@ -1537,6 +1673,15 @@ namespace EPAX {
                 strTable->setFileOffset(shdr->getFOffset());
             }
 
+            // Modify the offsets for any changed hash table
+            SectionHeader* hashHdr = sections->at(hashTable->getIndex());
+            hashTable->setFileOffset(hashHdr->getFOffset());
+
+            // Modify the offsets for any changed symbol version table
+            SectionHeader* verSymHdr = sections->at(symbolVersionTable->
+              getIndex());
+            symbolVersionTable->setFileOffset(verSymHdr->getFOffset());
+
             // Update moved relocations
             for (auto it = reltabs->begin(); it != reltabs->end(); it++) {
                 ElfRelocationTable* relTable = (ElfRelocationTable*) (*it);
@@ -1624,6 +1769,8 @@ namespace EPAX {
                 Function* f = (*it);
                 f->setFileOffset(f->getFileOffset() + offsetIncrement);
             }
+            pltStubFunction->setFileOffset(pltStubFunction->getFileOffset() +
+              offsetIncrement);
 
         }
 
@@ -1688,18 +1835,20 @@ namespace EPAX {
             ProgramHeader* lastSegment = segments->back();
             uint32_t newIndex = lastSegment->getIndex() + 1;
             // Create empty program header
+            ProgramHeader* newSegment = segments->back();
             if (is32Bit()){
-                segments->push_back(new ProgramHeader32(this, 
+                newSegment = new ProgramHeader32(this, 
                   firstTextSegment->getFileOffset(), 
-                  firstTextSegment->getFileSize(), newIndex));
+                  firstTextSegment->getFileSize(), newIndex);
             } else {
-                segments->push_back(new ProgramHeader64(this, 
+                newSegment = new ProgramHeader64(this, 
                   firstTextSegment->getFileOffset(), 
-                  firstTextSegment->getFileSize(), newIndex));
+                  firstTextSegment->getFileSize(), newIndex);
             }
+            //segments->push_back(newSegment);
+            setInstrumentationSegment(newSegment);
     
             // Reset values to represent new segment
-            ProgramHeader* newSegment = segments->back();
             uint64_t newOffset = lastSegment->getFileOffset() + 
               lastSegment->getFileSize();
             newSegment->setFileOffset(newOffset);
@@ -1709,13 +1858,30 @@ namespace EPAX {
             // We will store data here, so make it writable too
             newSegment->setWrite();
 
+            // Put this new segment before the dynamic segment
+            ProgramHeader* dynamicSegment = getDynamicSegment();
+            auto segmentItr = segments->begin() + dynamicSegment->getIndex();
+            segmentItr = segments->insert(segmentItr, newSegment);
+            newSegment->setIndex(dynamicSegment->getIndex());
+            newSegment->setFileOffset(dynamicSegment->getFileOffset());
+            ProgramHeader* previousSegment = newSegment;
+            for (auto itr = segmentItr + 1; itr != segments->end(); itr++) {
+                (*itr)->setIndex(previousSegment->getIndex() + 1);
+                (*itr)->setFileOffset(previousSegment->getFileOffset() + 
+                  previousSegment->getFileSize());
+                previousSegment = (*itr);
+            }
+
             // We have added a program header so now other structures must be 
             // updated to accomodate this. First, we must increase the number
             // of segments the file header thinks there are
             fileheader->incrementSegmentCount();
 
             // The first section in our new segment is the dynamic section
-            SectionHeader* dynamicSection = original->getDynamicSection();
+            SectionHeader* origDataSection = original->getDataSection();
+            SectionHeader* dynamicSection = getDynamicSection();
+            auto oldDynamicAddress = dynamicSection->getVirtAddr();
+            //dynamicSection->print();
             // Increase size of dynamic section as needed
             uint64_t extraSectionSize = instrumentationLibraries->size() * 
               dynamicTable->getSizeOfDynamic();
@@ -1725,22 +1891,146 @@ namespace EPAX {
             // Create empty section header
             if (is32Bit()){
                 sections->push_back(new SectionHeader32(this, 
-                  dynamicSection->getFileOffset(), 
+                  origDataSection->getFileOffset(), 
                   fileheader->getShdrSize(), newIndex));
             } else {
                 sections->push_back(new SectionHeader64(this, 
-                  dynamicSection->getFileOffset(), 
+                  origDataSection->getFileOffset(), 
                   fileheader->getShdrSize(), newIndex));
             }
 
-            SectionHeader* newSection = sections->back();
+
+            // Set new dynamic section
+            SectionHeader* newDataSection = sections->back();
+            auto dynamicIndex = dynamicSection->getIndex();
+            auto dataIndex = newDataSection->getIndex();
+            auto sectionsItr = sections->begin() + dynamicIndex;
+            sections->erase(sectionsItr);
+            (void)sections->insert(sectionsItr, newDataSection);
+            newDataSection->setIndex(dynamicIndex);
+
+            sectionsItr = sections->begin() + dataIndex;
+            sections->erase(sectionsItr);
+            (void)sections->insert(sectionsItr, dynamicSection);
+            dynamicSection->setIndex(dataIndex);
+
+//            dynamicSection->print();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
-            newSection->setFileOffset(newOffset);
-            newSection->setFOffset(newSegmentOffset);
-            newSection->setVirtAddr(newSegmentAddress);
-            newSection->setSize(dynamicSection->getSize() + extraSectionSize);
+            dynamicSection->setFileOffset(newOffset);
+            dynamicSection->setFOffset(newSegmentOffset);
+            dynamicSection->setVirtAddr(newSegmentAddress);
+            dynamicSection->setSize(dynamicSection->getSize() + 
+              extraSectionSize);
             fileheader->incrementSectionCount();
+//            dynamicSection->print();
+
+            for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
+                SymbolTable* symTable = (*it);
+                for (auto symIdx = 0; symIdx < symTable->countSymbols();
+                  symIdx++) {
+                    ElfSymbol* symbol = (ElfSymbol*)symTable->getSymbol(symIdx);
+                    if (symbol->getValue() == oldDynamicAddress)
+                        symbol->setValue(dynamicSection->getVirtAddr());
+                }
+            }
+
+            // Move dynamic segment and reset metadata
+            dynamicSegment = getDynamicSegment();
+            //ProgramHeader* dynamicSegment = getDynamicSegment();
+            EPAXAssert(IS_VALID_PTR(dynamicSegment), "Could not find the "
+              "dynamic segment.");
+            dynamicSegment->setVaddr(dynamicSection->getVirtAddr());
+            dynamicSegment->setPaddr(dynamicSection->getVirtAddr());
+            dynamicSegment->setFOffset(dynamicSection->getFOffset());
+            dynamicSegment->setFSize(dynamicSection->getSize());
+            dynamicSegment->setMSize(dynamicSection->getSize());
+
+            // Move dynamicTable
+            dynamicTable->setFileOffset(dynamicSection->getFOffset());
+            dynamicTable->setMemoryAddress(dynamicSection->getVirtAddr());
+            dynamicTable->moveDynamicsToFileOffset(dynamicSection->
+              getFOffset());
+
+
+//            // The first section in our new segment is the dynamic section
+            origDataSection = original->getDataSection();
+            SectionHeader* gotSection = getGOTPLTSection();
+            auto oldGOTAddress = gotSection->getVirtAddr();
+            //dynamicSection->print();
+            // Increase size of dynamic section as needed
+            extraSectionSize = instrumentationLibraries->size() * gotPLT->
+              getSizeOfEntry();
+
+            lastSection = sections->back();
+            newIndex = lastSection->getIndex() + 1;
+            // Create empty section header
+            if (is32Bit()){
+                sections->push_back(new SectionHeader32(this, 
+                  origDataSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            } else {
+                sections->push_back(new SectionHeader64(this, 
+                  origDataSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            }
+
+            // Set new got section
+            newDataSection = sections->back();
+            auto gotIndex = gotSection->getIndex();
+            dataIndex = newDataSection->getIndex();
+            sectionsItr = sections->begin() + gotIndex;
+            sections->erase(sectionsItr);
+            (void)sections->insert(sectionsItr, newDataSection);
+            newDataSection->setIndex(gotIndex);
+
+            sectionsItr = sections->begin() + dataIndex;
+            sections->erase(sectionsItr);
+            (void)sections->insert(sectionsItr, gotSection);
+            gotSection->setIndex(dataIndex);
+
+//            dynamicSection->print();
+            uint64_t newSectionOffset = lastSection->getFOffset() + 
+              lastSection->getSize();
+            uint64_t newSectionAddress = lastSection->getVirtAddr() + 
+              lastSection->getSize();
+            newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
+              firstTextSegment->getAlignment());
+            newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
+              firstTextSegment->getAlignment());
+            //newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
+            //  gotSection->getAlignment());
+            //newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
+            //  gotSection->getAlignment());
+
+            newOffset = lastSection->getFileOffset() + 
+              lastSection->getFileSize();
+            gotSection->setFileOffset(newOffset);
+            gotSection->setFOffset(newSectionOffset);
+            gotSection->setVirtAddr(newSectionAddress);
+            gotSection->setSize(gotSection->getSize() + 
+              extraSectionSize);
+            fileheader->incrementSectionCount();
+//            dynamicSection->print();
+
+            for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
+                SymbolTable* symTable = (*it);
+                for (auto symIdx = 0; symIdx < symTable->countSymbols();
+                  symIdx++) {
+                    ElfSymbol* symbol = (ElfSymbol*)symTable->getSymbol(symIdx);
+                    if (symbol->getValue() == oldGOTAddress)
+                        symbol->setValue(gotSection->getVirtAddr());
+                }
+            }
+
+            // Move got
+            gotPLT->setFileOffset(gotSection->getFOffset());
+            gotPLT->setMemoryAddress(gotSection->getVirtAddr());
+            gotPLT->moveEntriesToFileOffset(gotSection->getFOffset());
+            gotPLT->moveEntriesToAddress(gotSection->getVirtAddr());
+
+            // Move GOT in dynamic table
+            dynamicTable->moveGOTToAddress(gotSection->getVirtAddr());
 
             // The second stage is to add a text section. This will be added
             // where the new text/data segment went.
@@ -1766,15 +2056,15 @@ namespace EPAX {
             }
     
             // Reset values to represent new section
-            uint64_t newSectionOffset = lastSection->getFOffset() + 
+            newSectionOffset = lastSection->getFOffset() + 
               lastSection->getSize();
-            uint64_t newSectionAddress = lastSection->getVirtAddr() + 
+            newSectionAddress = lastSection->getVirtAddr() + 
               lastSection->getSize();
             newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
               firstTextSegment->getAlignment());
             newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
               firstTextSegment->getAlignment());
-            newSection = sections->back();
+            SectionHeader* newSection = sections->back();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
             newSection->setFileOffset(newOffset);
@@ -1891,30 +2181,57 @@ namespace EPAX {
             SectionHeader* pltSectionHdr = getPLTSection();
 
             // Allocate space for address for each function
-            for (uint64_t idx = 0; idx < instrumentationFunctions->size(); 
-              idx++) {
-                InstrumentationFunction* instFunction = 
-                  instrumentationFunctions->at(idx);
-                EPAXAssert(IS_VALID_PTR(instFunction), "Could not find "
-                  "instrumentation function.");
+            SectionHeader* gotHeader = sections->at(gotPLT->getIndex());
+            //uint64_t newSize = gotPLT->getFileSize() + 
+            //  (instrumentationFunctions->size() * gotPLT->getSizeOfEntry());
+            
+            //gotHeader->setSize(newSize);
+            //gotPLT->setFileSize(gotHeader->getSize());
+            //pdateSectionOffsets(gotHeader);
 
-                // Set relocation location
-                instFunction->setRelocationAddress(currInstAddr);
-                instFunction->setRelocationValue(pltSectionHdr->getVirtAddr());
-                instFunction->setFileOffset(currInstOffset);
+            ElfGlobalOffsetTable* origGOT = original->getGOTPLT();
+            ElfGlobalOffsetEntry* lastGOTEntry = origGOT->getEntry(origGOT->
+              countEntries() - 1);
 
-                // Find next address
-                currInstAddr = getNextAlignedAddress(currInstAddr +
-                  sizeof(uint64_t), sizeof(uint64_t));
-                currInstOffset = getNextAlignedAddress(currInstOffset + 
-                  sizeof(uint64_t), sizeof(uint64_t));
+            // We use the last entry to create the entry object
+            uint64_t lastEntryOffset = lastGOTEntry->getFileOffset();
+            uint64_t lastEntryAddress = lastGOTEntry->getMemoryAddress();
+
+            std::vector<ElfGlobalOffsetEntry*> newEntries;
+            for (auto it = instrumentationFunctions->begin(); it !=
+                instrumentationFunctions->end(); it++) {
+
+                ElfGlobalOffsetEntry* newEntry;
+                if (is32Bit()){
+                    newEntry = new ElfGlobalOffsetEntry32(this, 
+                      lastEntryOffset, lastEntryAddress, 0);
+                } else {
+                    newEntry = new ElfGlobalOffsetEntry64(this, 
+                      lastEntryOffset, lastEntryAddress, 0);
+                }
+                newEntries.push_back(newEntry);
+                newEntry->setInstrumentationFunction(*it);
+                newEntry->setValue(pltSectionHdr->getVirtAddr());
+                (*it)->setRelocationValue(pltSectionHdr->getVirtAddr());
             }
+            EPAXAssert(instrumentationFunctions->size() == newEntries.size(), 
+              "Adding entries to GOT that doesn't match the number "
+              "of instrumentation functions");
+            gotPLT->addEntriesToTable(newEntries);
+            //gotPLT->setFileSize(gotHeader->getSize());
+            //gotPLT->setFileOffset(gotHeader->getFOffset());
+            //gotPLT->moveEntriesToFileOffset(gotHeader->getFOffset());
+
+                //// Set relocation location
+                //instFunction->setRelocationAddress(currInstAddr);
+                //instFunction->setFileOffset(currInstOffset);
+
   
-            // Set size of data section
-            setInstrumentedDataSize(currInstAddr - 
-              getInstrumentedDataStartAddress());
-            setInstrumentedDataOffsetSize(currInstOffset - 
-              getInstrumentedDataStartOffset());
+            //// Set size of data section
+            //setInstrumentedDataSize(currInstAddr - 
+            //  getInstrumentedDataStartAddress());
+            //setInstrumentedDataOffsetSize(currInstOffset - 
+            //  getInstrumentedDataStartOffset());
 
             // Make room for the new symbols
             SectionHeader* symbolTableHeader = sections->at(
@@ -1927,6 +2244,17 @@ namespace EPAX {
             dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
             updateSectionOffsets(symbolTableHeader);
 
+            // Make room for the new version symbols
+            SectionHeader* verSymTableHeader = sections->at(
+              symbolVersionTable->getIndex());
+            newSize = symbolVersionTable->getFileSize() + 
+              (instrumentationFunctions->size() * symbolVersionTable->
+              getSizeOfSymbol());
+
+            verSymTableHeader->setSize(newSize);
+            symbolVersionTable->setFileSize(verSymTableHeader->getSize());
+            updateSectionOffsets(verSymTableHeader);
+
             // Make room for the new relocation entries
             SectionHeader* pltTableHeader = sections->at(pltTable->getIndex());
             newSize = pltTable->getFileSize() + (instrumentationFunctions->
@@ -1935,6 +2263,7 @@ namespace EPAX {
             pltTableHeader->setSize(newSize);
             pltTable->setFileSize(pltTableHeader->getSize());
             updateSectionOffsets(pltTableHeader);
+
 
             // Create the symbols for the instrumentation functions
             // The symbol will point to an index in the dynamic string 
@@ -1958,7 +2287,7 @@ namespace EPAX {
                     newSymbol->setValue(0);
                     newSymbol->setSection(STN_UNDEF);
                     newSymbol->setSize(0);
-                    newSymbol->setType(STT_NOTYPE);
+                    newSymbol->setType(STT_FUNC);
                     newSymbol->setBinding(STB_GLOBAL);
                     newSymbol->setVisibility(STV_DEFAULT);
                     newSymbol->setName(newFuncName);
@@ -1970,18 +2299,32 @@ namespace EPAX {
                     newSymbol->setValue(0);
                     newSymbol->setSection(STN_UNDEF);
                     newSymbol->setSize(0);
-                    newSymbol->setType(STT_NOTYPE);
+                    newSymbol->setType(STT_FUNC);
                     newSymbol->setBinding(STB_GLOBAL);
                     newSymbol->setVisibility(STV_DEFAULT);
                     newSymbol->setName(newFuncName);
                     newSymbols.push_back(newSymbol);
                 }
+
+                // Add a new symbol version
+                symbolVersionTable->addSymbol(VER_NDX_GLOBAL);
             }
             EPAXAssert(instrumentationFunctions->size() == newSymbols.size(), 
               "Adding symbols to symbol table that doesn't match the number "
               "of instrumentation functions");
             dynamicSymbolTable->addSymbolsToTable(newSymbols);
             dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
+
+            // Rebuild the hash table and update its seize
+            uint64_t newHashTableSize = hashTable->buildTable(
+              dynamicSymbolTable, newSymbols.size());
+            SectionHeader* hashTableHeader = sections->at(hashTable->
+              getIndex());
+
+            hashTableHeader->setSize(newHashTableSize);
+            hashTable->setFileSize(hashTableHeader->getSize());
+            updateSectionOffsets(hashTableHeader);
+
 
             // Create the relocation entries for each function. Use the 
             // first relocation entry to generate them
@@ -1994,6 +2337,7 @@ namespace EPAX {
             std::vector<ElfRelocation*> newRelocations;
             for (auto idx = 0; idx < newSymbols.size(); idx++) {
                 ElfSymbol* newSymbol = newSymbols[idx];
+                ElfGlobalOffsetEntry* newEntry = newEntries[idx];
                 InstrumentationFunction* instFunc = instrumentationFunctions->
                   at(idx);
 
@@ -2003,6 +2347,8 @@ namespace EPAX {
                     newRelocation->setAddress(instFunc->getRelocationAddress());
                     newRelocation->setSymbolIndex(newSymbol->getIndex());
                     newRelocation->setRelType(R_ARM_JUMP_SLOT);
+                    newRelocation->setEntry(newEntry);
+                    newRelocation->setInstrumentationFunction(instFunc);
                     newRelocations.push_back(newRelocation);
                 } else {
                     ElfRelocation64* newRelocation = new ElfRelocation64(this,
@@ -2010,11 +2356,18 @@ namespace EPAX {
                     newRelocation->setAddress(instFunc->getRelocationAddress());
                     newRelocation->setSymbolIndex(newSymbol->getIndex());
                     newRelocation->setRelType(R_AARCH64_JUMP_SLOT);
+                    newRelocation->setEntry(newEntry);
+                    newRelocation->setInstrumentationFunction(instFunc);
                     newRelocations.push_back(newRelocation);
                 }
             }
             pltTable->addRelocationsToTable(newRelocations);
             pltTable->setFileSize(pltTableHeader->getSize());
+
+            // Set symbols for each relocation
+            pltTable->setSymbols(dynamicSymbolTable);
+            pltTable->setPLTFunctions(*functions);
+            pltTable->refreshAddresses();
 
             // We added strings to the string table, so update sizes and 
             // the section headers
@@ -2096,68 +2449,318 @@ namespace EPAX {
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
             uint64_t currInstOffset = getInstrumentedTextStartOffset();
 
-            // First add plt stubs for library functions
-            for (auto idx = 0; idx < instrumentationFunctions->size(); idx++) {
-                InstrumentationFunction* instFunction = 
-                  instrumentationFunctions->at(idx);
-                EPAXAssert(IS_VALID_PTR(instFunction), "Could not find "
-                  "instrumentation function.");
-                InstrumentationPoint* instPt = instFunction->
-                  getInstrumentation();
+            for (auto relocIdx = 0; relocIdx < pltTable->countRelocations(); 
+              relocIdx++) {
+                ElfRelocation* relocation = (ElfRelocation*)pltTable->
+                  getRelocation(relocIdx);
+                uint64_t newAddress = relocation->getAddress();
+                uint32_t newPage = newAddress - (newAddress % 4096);
+                uint32_t newOffset = newAddress - newPage;
+                // Fix PLT stub for library functions already in binary
+                if (relocation->hasPLTFunction()) {
+                    Function* pltFunction = relocation->getPLTFunction();
+                    EPAXAssert(IS_VALID_PTR(pltFunction), "PLT relocation "
+                      "had no function");
+                    // Rewrite plt function
+                    // plt functions are generally formatted as such:
+                    // foo@plt:
+                    //    adrp  x16, 49a000 <GOT + ...>
+                    //    ldr   x17, [x16, #40]
+                    //    add   x16, x16, #0x28 
+                    //    br x17
+                    uint32_t currInsnIndex = 0;
+                    Instruction* currInsn = pltFunction->getInstruction(0);
+                    EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
+                      "in plt function."); 
+                    while (!currInsn->isADRPInsn()) {
+                        currInsnIndex++;
+                        EPAXAssert(currInsnIndex < pltFunction->
+                          countInstructions(),
+                          "Disassembled plt function that does not have an adrp "
+                          "insn...This is probably not correct.");
+                        currInsn = INVALID_PTR;
+                        currInsn = pltFunction->getInstruction(currInsnIndex);
+                        EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                          "an instruction that is returning NULL. Something is "
+                          "corrupted. Aborting.");
+                    } 
+                    
+                    EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+                      "insn for plt function.");
 
-                // Set the file offset and start address for this
-                // instrumentation section
-                instPt->setStartAddr(currInstAddr);
-                currInstOffset = getInstrumentedTextStartOffset() + 
-                  (currInstAddr - getInstrumentedTextStartAddress());
-                instPt->setFileOffset(currInstOffset);
-                instFunction->setStubAddress(currInstAddr);
+                    std::string newInsnString;
+                    Instruction* newInsn;
+                    std::stringstream stream;
+                    std::vector<uint8_t> insnBytes;
 
-                std::string currInsnString;
-                Instruction* currInsn;
-                std::stringstream stream;
+                    // adrp x16, newPage
+                    // ldr  x17, [x16, #newOffset]
+                    // add  x16, x16, #newOffset]
+                    // br   x17
 
-                // adrp x16, <begin our plt addrs>
-                // ldr  x17, [x16, #<func index * 8>]
-                // add  x16, x16, #<func index * 8>]
-                // br   x17
-                stream.str("");
-                int64_t bOffset = currInstAddr >> 12;
-                bOffset = bOffset << 12;
-                bOffset = getInstrumentedDataStartAddress() - bOffset;
+                    // adrp x16, newPage
+                    stream.str("");
+                    int64_t bOffset = currInsn->getMemoryAddress() >> 12;
+                    bOffset = bOffset << 12;
+                    bOffset = newPage - bOffset;
 
-                stream << "adrp x16, " << HEX(bOffset);
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                    stream << "adrp x16, " << HEX(bOffset);
+                    newInsnString = stream.str();
+                    (void) Instruction::assembleFromString(insnBytes,
+                      newInsnString, currInsn->getMemoryAddress());
+                    csh csHandle = getCapstoneHandle();
+                    size_t csCount;
+                    cs_insn* csInsn;
+                    rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+                    uint32_t bytesNum = 0;
+                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+                      it++) {
+                        uint8_t byte = (uint8_t)(*it);
+                        buf[bytesNum] = byte;
+                        bytesNum++;
+                    }
+                    currInsn->replaceInstruction(buf, insnBytes.size());
 
-                uint64_t offset = idx * 8;
-                stream.str("");
-                stream << "ldr x17, [x16, #" << DEC(offset) << "]";
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                    insnBytes.clear();
+                   
+                    // ldr  x17, [x16, #newOffset]
+                    currInsnIndex++;
+                    EPAXAssert(currInsnIndex < pltFunction->
+                      countInstructions(),
+                      "Disassembled plt function does not have enough insns ")
+                    currInsn = INVALID_PTR;
+                    currInsn = pltFunction->getInstruction(currInsnIndex);
+                    EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                      "an instruction that is returning NULL. Something is "
+                      "corrupted. Aborting.");
+                    stream.str("");
+                    stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
+                    newInsnString = stream.str();
+                    (void) Instruction::assembleFromString(insnBytes,
+                      newInsnString, currInsn->getMemoryAddress());
+                    csHandle = getCapstoneHandle();
+                    //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+                    bytesNum = 0;
+                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+                      it++) {
+                        uint8_t byte = (uint8_t)(*it);
+                        buf[bytesNum] = byte;
+                        bytesNum++;
+                    }
+                    currInsn->replaceInstruction(buf, insnBytes.size());
 
-                stream.str("");
-                stream << "add x16, x16, #" << DEC(offset);
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                    insnBytes.clear();
+                   
+                    // add  x16, x16, #newOffset]
+                    currInsnIndex++;
+                    EPAXAssert(currInsnIndex < pltFunction->
+                      countInstructions(),
+                      "Disassembled plt function does not have enough insns ")
+                    currInsn = INVALID_PTR;
+                    currInsn = pltFunction->getInstruction(currInsnIndex);
+                    EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                      "an instruction that is returning NULL. Something is "
+                      "corrupted. Aborting.");
+                    stream.str("");
+                    stream << "add x16, x16, #" << DEC(newOffset);
+                    newInsnString = stream.str();
+                    (void) Instruction::assembleFromString(insnBytes,
+                      newInsnString, currInsn->getMemoryAddress());
+                    csHandle = getCapstoneHandle();
+                    //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+                    bytesNum = 0;
+                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+                      it++) {
+                        uint8_t byte = (uint8_t)(*it);
+                        buf[bytesNum] = byte;
+                        bytesNum++;
+                    }
+                    currInsn->replaceInstruction(buf, insnBytes.size());
 
-                stream.str("");
-                stream << "br x17";
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                    delete[] buf;
+                } else if (relocation->hasInstrumentationFunction()) {
+                    InstrumentationFunction* instFunction = relocation->
+                      getInstrumentationFunction();
+                    EPAXAssert(IS_VALID_PTR(instFunction), "Could not find "
+                      "instrumentation function.");
+                    InstrumentationPoint* instPt = instFunction->
+                      getInstrumentation();
+
+                    // Set the file offset and start address for this
+                    // instrumentation section
+                    instPt->setStartAddr(currInstAddr);
+                    currInstOffset = getInstrumentedTextStartOffset() + 
+                      (currInstAddr - getInstrumentedTextStartAddress());
+                    instPt->setFileOffset(currInstOffset);
+                    instFunction->setStubAddress(currInstAddr);
+
+                    std::string currInsnString;
+                    Instruction* currInsn;
+                    std::stringstream stream;
+
+                    // adrp x16, <begin our plt addrs>
+                    // ldr  x17, [x16, #<func index * 8>]
+                    // add  x16, x16, #<func index * 8>]
+                    // br   x17
+                    stream.str("");
+                    int64_t bOffset = currInstAddr >> 12;
+                    bOffset = bOffset << 12;
+                    bOffset = newPage - bOffset;
+
+                    stream << "adrp x16, " << HEX(bOffset);
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += 4;
+
+                    stream.str("");
+                    stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += 4;
+
+                    stream.str("");
+                    stream << "add x16, x16, #" << DEC(newOffset);
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += 4;
+
+                    stream.str("");
+                    stream << "br x17";
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += 4;
+
+                }
             }
+
+            // fix PLT stub
+            SectionHeader* pltSectionHdr = getPLTSection();
+            //Function* pltStubFunction = findFunctionAt(pltSectionHdr->
+            //  getVirtAddr());
+            SectionHeader* gotSectionHdr = getGOTPLTSection();
+            uint64_t newAddress = gotSectionHdr->getVirtAddr() + 16;
+            uint32_t newPage = newAddress - (newAddress % 4096);
+            uint32_t newOffset = newAddress - newPage;
+            EPAXAssert(IS_VALID_PTR(pltStubFunction), "Could not find PLT stub "
+              "function");
+            uint32_t currInsnIndex = 0;
+            Instruction* currInsn = pltStubFunction->getInstruction(0);
+            EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
+              "in plt function."); 
+            while (!currInsn->isADRPInsn()) {
+                currInsnIndex++;
+                EPAXAssert(currInsnIndex < pltStubFunction->
+                  countInstructions(),
+                  "Disassembled plt function that does not have an adrp "
+                  "insn...This is probably not correct.");
+                currInsn = INVALID_PTR;
+                currInsn = pltStubFunction->getInstruction(currInsnIndex);
+                EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                  "an instruction that is returning NULL. Something is "
+                  "corrupted. Aborting.");
+            } 
+            
+            EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+              "insn for plt function.");
+
+            std::string newInsnString;
+            Instruction* newInsn;
+            std::stringstream stream;
+            std::vector<uint8_t> insnBytes;
+
+            // adrp x16, newPage
+            // ldr  x17, [x16, #newOffset]
+            // add  x16, x16, #newOffset]
+            // br   x17
+
+            // adrp x16, newPage
+            stream.str("");
+            int64_t bOffset = currInsn->getMemoryAddress() >> 12;
+            bOffset = bOffset << 12;
+            bOffset = newPage - bOffset;
+
+            stream << "adrp x16, " << HEX(bOffset);
+            newInsnString = stream.str();
+            (void) Instruction::assembleFromString(insnBytes,
+              newInsnString, currInsn->getMemoryAddress());
+            csh csHandle = getCapstoneHandle();
+            size_t csCount;
+            cs_insn* csInsn;
+            rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+            uint32_t bytesNum = 0;
+            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+              it++) {
+                uint8_t byte = (uint8_t)(*it);
+                buf[bytesNum] = byte;
+                bytesNum++;
+            }
+            currInsn->replaceInstruction(buf, insnBytes.size());
+
+            insnBytes.clear();
+           
+            // ldr  x17, [x16, #newOffset]
+            currInsnIndex++;
+            EPAXAssert(currInsnIndex < pltStubFunction->
+              countInstructions(),
+              "Disassembled plt function does not have enough insns ")
+            currInsn = INVALID_PTR;
+            currInsn = pltStubFunction->getInstruction(currInsnIndex);
+            EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+              "an instruction that is returning NULL. Something is "
+              "corrupted. Aborting.");
+            stream.str("");
+            stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
+            newInsnString = stream.str();
+            (void) Instruction::assembleFromString(insnBytes,
+              newInsnString, currInsn->getMemoryAddress());
+            csHandle = getCapstoneHandle();
+            //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+            bytesNum = 0;
+            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+              it++) {
+                uint8_t byte = (uint8_t)(*it);
+                buf[bytesNum] = byte;
+                bytesNum++;
+            }
+            currInsn->replaceInstruction(buf, insnBytes.size());
+
+            insnBytes.clear();
+           
+            // add  x16, x16, #newOffset]
+            currInsnIndex++;
+            EPAXAssert(currInsnIndex < pltStubFunction->
+              countInstructions(),
+              "Disassembled plt function does not have enough insns ")
+            currInsn = INVALID_PTR;
+            currInsn = pltStubFunction->getInstruction(currInsnIndex);
+            EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+              "an instruction that is returning NULL. Something is "
+              "corrupted. Aborting.");
+            stream.str("");
+            stream << "add x16, x16, #" << DEC(newOffset);
+            newInsnString = stream.str();
+            (void) Instruction::assembleFromString(insnBytes,
+              newInsnString, currInsn->getMemoryAddress());
+            csHandle = getCapstoneHandle();
+            //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+            bytesNum = 0;
+            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
+              it++) {
+                uint8_t byte = (uint8_t)(*it);
+                buf[bytesNum] = byte;
+                bytesNum++;
+            }
+            currInsn->replaceInstruction(buf, insnBytes.size());
+
+            delete[] buf;
 
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
@@ -2349,7 +2952,7 @@ namespace EPAX {
             uint64_t newSize = currInstAddr - instSection->getVirtAddr();
             instSection->setSize(newSize);
             // Reset the size of the text segment:
-            ProgramHeader* instSegment = segments->back();
+            ProgramHeader* instSegment = getInstrumentationSegment();
             EPAXAssert(IS_VALID_PTR(instSegment), "Could not find "
               "instrumentation segment.");
             // TODO: check that this is the segment we're looking for
@@ -2432,6 +3035,22 @@ namespace EPAX {
                 if (dynamicStringTable->getIndex() == i)
                     dynamicStringTable->setFileOffset(sectionToMove->
                       getFOffset());
+
+                // If the section we moved is the hash table, update the offset
+                if (hashTable->getIndex() == i)
+                    hashTable->setFileOffset(sectionToMove->getFOffset());
+
+                // If the section we moved is the symbol versioning table,
+                // update the offset
+                if (symbolVersionTable->getIndex() == i)
+                    symbolVersionTable->setFileOffset(sectionToMove->
+                      getFOffset());
+
+                if (gotPLT->getIndex() == i) {
+                    gotPLT->setFileOffset(sectionToMove->getFOffset());
+                    gotPLT->moveEntriesToFileOffset(sectionToMove->
+                      getFOffset());
+                }
             } 
 
             // If relocation tables moved, then the relocation offsets 
@@ -2440,6 +3059,14 @@ namespace EPAX {
                 ElfRelocationTable* relTable = (ElfRelocationTable*) (*it);
                 SectionHeader* shdr = sections->at(relTable->getIndex());
                 relTable->moveRelocationsToFileOffset(shdr->getFOffset());
+            }
+
+            // If symbol tables moved, then the symbol offsets need to 
+            // be updated too
+            for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
+                ElfSymbolTable* symTable = (ElfSymbolTable*)(*it);
+                SectionHeader* shdr = sections->at(symTable->getIndex());
+                symTable->moveSymbolsToFileOffset(shdr->getFOffset());
             }
 
             // Then potentially move the Section Header Table, which is 
@@ -2926,7 +3553,9 @@ namespace EPAX {
 
         ElfSymbol::ElfSymbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
             : Symbol(b, o, s, i),
-              entry(INVALID_PTR)
+              entry(INVALID_PTR),
+              symbolBucket(0),
+              symbolHash(0)
         {
         }
 
@@ -2960,11 +3589,86 @@ namespace EPAX {
             }
         }
 
+        // Move first symbol in table to the given offset and then 
+        // shift all the other symbols accordingly
+        void ElfSymbolTable::moveSymbolsToFileOffset(uint64_t newOffset) {
+            uint64_t nextOffset = newOffset;
+            for (auto it = symbols->begin(); it != symbols->end();
+              it++) {
+                ElfSymbol* symbol = (ElfSymbol*)(*it);
+                symbol->setFileOffset(nextOffset);
+                nextOffset += symbol->getFileSize();
+            }
+        }
+
         void ElfSymbolTable::print(std::ostream& stream){
             stream << "ElfSymbolTable scn=" << DEC(getIndex()) << " count=" << DEC(countSymbols()) << ENDL;
             for (std::vector<Symbol*>::const_iterator it = symbols->begin(); it != symbols->end(); it++){
                 ElfSymbol* sym = (ElfSymbol*)(*it);
                 sym->print(stream);
+            }
+        }
+
+        void ElfSymbolTable::sortForGnuHash(uint32_t firstSymIndex, uint32_t 
+          numBuckets) {
+            ElfSymbolVersionTable* versionTable = ((ElfBinary*)getBinary())->
+              getSymbolVersionTable();
+            uint64_t startingOffset = symbols->front()->getFileOffset();
+
+            // TODO: remove these checks
+            EPAXAssert(versionTable->getNumberOfSymbols() == symbols->size(), 
+              "symbol version table does not match symbol table");
+            for (auto i = 0; i < symbols->size(); i++) {
+                EPAXAssert(symbols->at(i)->getIndex() == i, "symbol indices "
+                  "out of order");
+            }
+
+            // Set hash and bucket for each symbol
+            for (uint32_t i = firstSymIndex; i < symbols->size(); i++) {
+                ElfSymbol* symbol = (ElfSymbol*)symbols->at(i);
+                symbol->setHash(elf_gnu_hash(symbol->getName().c_str()));
+                symbol->setBucket(symbol->getHash() % numBuckets);
+            }
+
+            // Make a copy of the symbols before sorting. We'll use this
+            // to reset the reolcations in the reolcation table
+            std::vector<Symbol*> copyOfSymbols;
+            copyOfSymbols.insert(copyOfSymbols.begin(), symbols->begin(), 
+              symbols->end());
+
+            // Sort the symbols according to the new buckets
+            std::sort(symbols->begin()+firstSymIndex, symbols->end(), 
+              [](Symbol* a, Symbol* b) { return (*(ElfSymbol*)a) < 
+              (*(ElfSymbol*)b); });
+
+            // Reorder the symbol versions to match the order of the symbols
+            // Reset symbol indices and file offsets while we're at it
+            std::vector<uint32_t> indices;
+            uint32_t currIndex = 0;
+            uint64_t currentOffset = startingOffset;
+            for (auto it = symbols->begin(); it != symbols->end(); it++) {
+                indices.push_back((*it)->getIndex());
+                (*it)->setIndex(currIndex);
+                (*it)->setFileOffset(currentOffset);
+                currIndex++;
+                currentOffset += (*it)->getFileSize();
+            }
+            versionTable->reorderSymbols(indices);
+
+            // Reset the symbol indices of the relocation tables
+            ElfRelocationTable* relocationTable = ((ElfBinary*)getBinary())->
+              getPLTTable();
+            for (auto tableIndex = 0; tableIndex < getBinary()->
+              countRelocationTables(); tableIndex++) {
+                RelocationTable* relocationTable = getBinary()->
+                  getRelocationTable(tableIndex);
+                for (auto i = 0; i < relocationTable->countRelocations(); i++) {
+                    ElfRelocation* relocation = (ElfRelocation*)
+                      relocationTable->getRelocation(i);
+                    uint32_t oldSymbol = relocation->getSymbolIndex();
+                    uint32_t newSymbol = (copyOfSymbols[oldSymbol])->getIndex();
+                    relocation->setSymbolIndex(newSymbol);
+                }
             }
         }
 
@@ -2987,6 +3691,10 @@ namespace EPAX {
                       << TAB "nameIndex=" << DEC(getNameIndex())
                       << TAB "name=" << getName()
                       << ENDL;
+        }
+
+        bool ElfSymbol::operator<(const ElfSymbol &b) {
+            return ((*this).symbolBucket < b.symbolBucket);
         }
 
         ElfSymbol32::ElfSymbol32(BaseBinary* b, uint64_t o, uint32_t i)
@@ -3154,7 +3862,13 @@ namespace EPAX {
         ElfRelocation::ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, 
           uint32_t i)
             : Relocation(b, o, s, i),
-              entry(INVALID_PTR)
+              entry(INVALID_PTR),
+              gotEntry(INVALID_PTR),
+              symbol(INVALID_PTR),
+              withInstFunction(false),
+              withPLTFunction(false),
+              instFunction(INVALID_PTR),
+              pltFunction(INVALID_PTR)
         {
         }
 
@@ -3179,6 +3893,32 @@ namespace EPAX {
             stream << TAB "addr=" << HEX(getAddress())
                       << TAB "SymInd=" << DEC(getSymbolIndex())
                       << ENDL;
+        }
+
+        InstrumentationFunction* ElfRelocation::getInstrumentationFunction() {
+            EPAXAssert(hasInstrumentationFunction(), "Not an instrumentation "
+              "function relocation");
+            return instFunction;
+        }
+
+        Function* ElfRelocation::getPLTFunction() {
+            EPAXAssert(hasPLTFunction(), "Not a PLT function relocation");
+            return pltFunction;
+        }
+
+        void ElfRelocation::setInstrumentationFunction(InstrumentationFunction* 
+          i) {
+            EPAXAssert(!hasPLTFunction(), "Relocation already set with PLT "
+              "function");
+            withInstFunction = true;
+            instFunction = i;
+        }
+
+        void ElfRelocation::setPLTFunction(Function* f) {
+            EPAXAssert(!hasInstrumentationFunction(), "Relocation already set "
+              "with instrumentation function");
+            withPLTFunction = true;
+            pltFunction = f;
         }
 
         ElfRelocation32::ElfRelocation32(BaseBinary* b, uint64_t o, uint32_t i)
@@ -3441,6 +4181,53 @@ namespace EPAX {
             }
         }
 
+        void ElfRelocationTable::refreshAddresses() {
+            for (auto itr = relocations->begin(); itr != relocations->end();
+              itr++) {
+                ElfRelocation* relocation = (ElfRelocation*)(*itr);
+                ElfGlobalOffsetEntry* gotEntry = relocation->getEntry();
+                if (IS_VALID_PTR(gotEntry))
+                    relocation->setAddress(gotEntry->getMemoryAddress());
+            }
+        }
+
+        void ElfRelocationTable::setGOTEntries(ElfGlobalOffsetTable* gotTable) {
+            for (auto it = relocations->begin(); it != relocations->end(); 
+              it++) {
+                ElfRelocation* relocation = (ElfRelocation*)(*it);
+                uint64_t relocAddress = (relocation)->getAddress();
+                ElfGlobalOffsetEntry* gotEntry = gotTable->
+                  getEntryWithAddress(relocAddress);
+                relocation->setEntry(gotEntry);
+            }
+        }
+
+        void ElfRelocationTable::setPLTFunctions(std::vector<Function*>& 
+          functions) {
+            // Do EXTREMELY naive search
+            for (auto fItr = functions.begin(); fItr != functions.end();
+              fItr++) {
+                Function* function = (*fItr);
+                for (auto rItr = relocations->begin(); rItr != relocations->
+                  end(); rItr++) {
+                    ElfRelocation* relocation = (ElfRelocation*)(*rItr);
+                    if (function->getSymbol() == relocation->getSymbol()) {
+                        relocation->setPLTFunction(function);
+                    }
+                }
+            }
+        }
+
+        void ElfRelocationTable::setSymbols(ElfSymbolTable* symTable) {
+            for (auto it = relocations->begin(); it != relocations->end(); 
+              it++) {
+                ElfRelocation* relocation = (ElfRelocation*)(*it);
+                ElfSymbol* symbol = (ElfSymbol*)symTable->getSymbol(relocation->
+                  getSymbolIndex());
+                relocation->setSymbol(symbol);
+            }
+        }
+
         SectionHeader::SectionHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
             : FileBase(b, o, s),
               NameBase(),
@@ -3537,6 +4324,7 @@ namespace EPAX {
         void SectionHeader::print(std::ostream& stream){
             stream << "ELF_SHDR [" << std::setw(2) << DEC(getIndex()) << "]"
                       << TAB << std::setw(18) << getName() 
+                      << TAB << "(" << getNameIndex() << ")" 
                       << TAB << HEX(getVirtAddr())
                       << TAB << HEX(getSize())
                       << TAB << HEX(getFOffset())
@@ -3665,6 +4453,15 @@ namespace EPAX {
             return isName(finiStr);
         }
 
+        bool SectionHeader::isGnuHash(){
+            return (getType() == SHT_GNU_HASH);
+        }
+
+        bool SectionHeader::isGOT() {
+            std::string gotStr (".got.plt");
+            return isName(gotStr);
+        }
+
         bool SectionHeader::isPLT(){
             std::string pltStr (".plt");
             return isName(pltStr);
@@ -3685,8 +4482,16 @@ namespace EPAX {
             return (getType() == SHT_SYMTAB || getType() == SHT_DYNSYM);
         }
 
+        bool SectionHeader::isSysvHash(){
+            return (getType() == SHT_HASH);
+        }
+
         bool SectionHeader::isText(){
             return (getType() == SHT_PROGBITS && isExec());
+        }
+
+        bool SectionHeader::isVersym() {
+            return (getType() == SHT_GNU_versym);
         }
 
         bool SectionHeader::isRead(){
@@ -3794,6 +4599,14 @@ namespace EPAX {
         uint64_t SectionHeader64::getFlags(){
             return SHDR64_ENTRY->sh_flags;
         }        
+
+        void SectionHeader32::setType(uint64_t t){
+            SHDR32_ENTRY->sh_type = t;
+        }
+
+        void SectionHeader64::setType(uint64_t t){
+            SHDR64_ENTRY->sh_type = t;
+        }
 
         void SectionHeader32::setVirtAddr(uint64_t addr){
             SHDR32_ENTRY->sh_addr = addr;
@@ -3909,6 +4722,17 @@ namespace EPAX {
 
         void ProgramHeader::emit() {
             getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
+        void ProgramHeader::print(std::ostream& stream) {
+            stream << "ELF_PHDR [" << std::setw(2) << DEC(getIndex()) << "]"
+//                      << TAB << std::setw(18) << get() 
+                      << TAB << HEX(getVaddr())
+                      << TAB << HEX(getFSize())
+                      << TAB << HEX(getMSize())
+                      << TAB << HEX(getFOffset())
+                      << TAB << std::setw(4) << DEC(getAlignment())
+                      << ENDL;
         }
 
         ProgramHeader32::ProgramHeader32(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
@@ -4065,6 +4889,10 @@ namespace EPAX {
 
         bool ElfDynamic::isJmpRel(){
             return(getTag() == DT_JMPREL);
+        }
+
+        bool ElfDynamic::isPLTGOT() {
+            return(getTag() == DT_PLTGOT);
         }
 
         bool ElfDynamic::isRel(){
@@ -4241,6 +5069,30 @@ namespace EPAX {
             return dynamics->at(i);
         }
 
+        // Move first dynamic in table to the given offset and then 
+        // shift all the other dynamics accordingly
+        void ElfDynamicTable::moveDynamicsToFileOffset(uint64_t newOffset) {
+            uint64_t nextOffset = newOffset;
+            for (auto it = dynamics->begin(); it != dynamics->end();
+              it++) {
+                ElfDynamic* dynamic = (ElfDynamic*)(*it);
+                dynamic->setFileOffset(nextOffset);
+                nextOffset += dynamic->getFileSize();
+            }
+        }
+
+        void ElfDynamicTable::moveGOTToAddress(uint64_t newAddress) {
+            bool foundGOT = false;
+            for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
+                ElfDynamic* dynamic = (*it);
+                if (dynamic->isPLTGOT()) {
+                    foundGOT = true;
+                    dynamic->setAddrValue(newAddress);
+                }
+            }
+            EPAXAssert(foundGOT, "Did not find a dynamic for the GOT");
+        }
+
         void ElfDynamicTable::updateAddress(uint64_t old, uint64_t current) {
             for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
                 ElfDynamic* dynamic = *it;
@@ -4249,6 +5101,436 @@ namespace EPAX {
             }
         }
 
+        ElfHashTable::ElfHashTable(BaseBinary* b, uint64_t o, uint64_t fs, 
+          uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : Section(b, o, fs, ma, ms, i, n)
+        {
+        }
+
+        ElfHashTable::~ElfHashTable() {
+            buckets.clear();
+            entries.clear();
+        }
+
+        void ElfHashTable::print(std::ostream& stream) {
+            stream << "ElfHashTable scn=" << DEC(getIndex()) << " buckets="
+              << numberOfBuckets << " entries=" << numberOfEntries << ENDL; 
+            for (auto i = 0; i < buckets.size(); i++) {
+              stream << TAB <<  "[B" << DEC(i) << "] ";
+              stream << DEC(buckets[i]) << ENDL;
+            }
+            for (auto i = 0; i < entries.size(); i++) {
+              stream << TAB << "[E" << DEC(i) << "] ";
+              stream << HEX(entries[i]) << ENDL;
+            }
+        }
+
+        ElfSysvHashTable::ElfSysvHashTable(BaseBinary* b, uint64_t o, uint64_t 
+          fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : ElfHashTable(b, o, fs, ma, ms, i, n)
+        {
+            // All uint32_t and in this order:
+            // nbuckets
+            // nchain
+            // bucket[0] ... bucket[nbucket - 1]
+            // chain[0] ... chain[nchain - 1]
+            entrySize = sizeof(uint32_t);    
+            uint32_t* table = new uint32_t[getFileSize() / entrySize];
+            getInputFile()->getBytes(o, getFileSize(), (rawbyte_t*)table);
+
+            // Populate object
+            numberOfBuckets = table[0];
+            numberOfEntries = table[1];
+            for (int i = 0; i < numberOfBuckets; i++)
+                buckets.push_back(table[i + 2]);
+            for (int i = 0; i < numberOfEntries; i++)
+                entries.push_back(table[i + 2 + numberOfBuckets]);
+            delete[] table;
+        }
+
+        ElfGnuHashTable::ElfGnuHashTable(BaseBinary* b, uint64_t o, uint64_t 
+          fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : ElfHashTable(b, o, fs, ma, ms, i, n)
+        {
+            // Table looks like
+            // uint32_t nbuckets
+            // uint32_t symndx
+            // uint32_t bloom_size
+            // uint32_t bloom_shift
+            // entrysize bloom[bloom_size]
+            // uint32_t bucket[nbuckets]
+            // uint32_t chain[]
+            uint64_t currentOffset = o;
+            uint32_t metadata[4];
+            getInputFile()->getBytes(currentOffset, sizeof(uint32_t) * 4, 
+              (rawbyte_t*)metadata);
+            numberOfBuckets = metadata[0];
+            firstSymIndex = metadata[1];
+            numberOfBloomFilters = metadata[2];
+            shiftCount = metadata[3];
+            currentOffset += sizeof(uint32_t) * 4;
+
+            if (is32Bit()) {
+                entrySize = sizeof(uint32_t);
+                uint32_t* filters = new uint32_t[numberOfBloomFilters];
+                getInputFile()->getBytes(currentOffset, numberOfBloomFilters * 
+                  entrySize, (rawbyte_t*)filters);
+                for (i = 0; i < numberOfBloomFilters; i++)
+                    bloomFilters.push_back((uint64_t)filters[i]);
+                delete[] filters;
+            } else {
+                entrySize = sizeof(uint64_t);
+                uint64_t* filters = new uint64_t[numberOfBloomFilters];
+                getInputFile()->getBytes(currentOffset, numberOfBloomFilters * 
+                  entrySize, (rawbyte_t*)filters);
+                for (i = 0; i < numberOfBloomFilters; i++)
+                    bloomFilters.push_back(filters[i]);
+                delete[] filters;
+            }
+            currentOffset += numberOfBloomFilters * entrySize;
+
+            uint32_t sizeOfRest = getFileSize() - (currentOffset - o);
+            numberOfEntries = (sizeOfRest / sizeof(uint32_t)) - numberOfBuckets;
+            uint32_t* table = new uint32_t[sizeOfRest / sizeof(uint32_t)];
+            getInputFile()->getBytes(currentOffset, sizeOfRest, 
+              (rawbyte_t*)table);
+
+            for (int i = 0; i < numberOfBuckets; i++)
+                buckets.push_back(table[i]);
+            for (int i = 0; i < numberOfEntries; i++)
+                entries.push_back(table[i + numberOfBuckets]);
+            delete[] table;
+        }
+
+        uint64_t ElfGnuHashTable::buildTable(ElfSymbolTable* symTable, uint64_t 
+          numNewEntries) {
+            // If not adding any entries, then no need to rebuild
+            if (numNewEntries == 0)
+                return getSizeOfTable();
+
+            // Set new values
+            numberOfEntries += numNewEntries;
+            numberOfBuckets = (numberOfEntries / 2) + numberOfBloomFilters - 1;
+
+            // Resort symbol table
+            symTable->sortForGnuHash(firstSymIndex, numberOfBuckets);
+
+            // Build hash table
+            uint32_t previousBucket = numberOfBuckets;
+            buckets.clear();
+
+            // Set first symbol index for each bucket
+            // TODO if bucket is empty, must be set to 0
+            for (uint32_t i = firstSymIndex; i < symTable->countSymbols(); i++){
+                ElfSymbol* currSymbol = (ElfSymbol*)symTable->getSymbol(i);
+                if (previousBucket != currSymbol->getBucket()) {
+                    buckets.push_back(i);
+                    previousBucket = currSymbol->getBucket();
+                }
+            }
+
+            EPAXAssert(numberOfBuckets == buckets.size(), "Issue with bucket "
+              "size.");
+
+            // Set entry - Same as hash except for least sig bit
+            // Set least sig bit to 1 if it is the last entry in the bucket
+            bool isLastInBucket[numberOfEntries];
+            bzero(isLastInBucket, sizeof(bool) * numberOfEntries);
+            for (auto i = 1; i < numberOfBuckets; i++) {
+                isLastInBucket[buckets[i] - firstSymIndex - 1] = true;
+            }
+            isLastInBucket[numberOfEntries - 1] = true;
+            
+            entries.clear();
+            for (uint32_t i = firstSymIndex; i < symTable->countSymbols(); i++){
+                ElfSymbol* currSymbol = (ElfSymbol*)symTable->getSymbol(i);
+                uint32_t newEntry = currSymbol->getHash() & ~1;
+                uint32_t newEntryIndex = entries.size();
+                if(isLastInBucket[newEntryIndex])
+                    newEntry |= 1;
+
+                entries.push_back(newEntry);
+            }
+
+            // Set bloom filter to filter nothing --> therefore it will be 
+            // correct, although there will be a performance cost. This is 
+            // what we do in PEBIL
+            bloomFilters[0] = (uint64_t)(0xffffffffffffffff);
+
+            // Reset size of table
+            uint64_t newTableSize = getSizeOfTable();
+            setFileSize(newTableSize);
+            return newTableSize;
+        }
+
+        void ElfGnuHashTable::emit() {
+            // Table looks like
+            // uint32_t nbuckets
+            // uint32_t symndx
+            // uint32_t bloom_size
+            // uint32_t bloom_shift
+            // entrysize bloom[bloom_size]
+            // uint32_t bucket[nbuckets]
+            // uint32_t chain[]
+            uint64_t currentOffset = getFileOffset();
+            uint32_t metadata[4];
+            metadata[0] = numberOfBuckets;
+            metadata[1] = firstSymIndex;
+            metadata[2] = numberOfBloomFilters;
+            metadata[3] = shiftCount;
+            getOutputFile()->putBytes(currentOffset, sizeof(uint32_t) * 4, 
+              (rawbyte_t*)metadata);
+            currentOffset += sizeof(uint32_t) * 4;
+
+            if (is32Bit()) {
+                entrySize = sizeof(uint32_t);
+                uint32_t* filters = new uint32_t[numberOfBloomFilters];
+                for (int i = 0; i < numberOfBloomFilters; i++)
+                    filters[i] = (uint32_t)bloomFilters[i];
+                getOutputFile()->putBytes(currentOffset, numberOfBloomFilters * 
+                  entrySize, (rawbyte_t*)filters);
+                delete[] filters;
+            } else {
+                entrySize = sizeof(uint64_t);
+                uint64_t* filters = new uint64_t[numberOfBloomFilters];
+                for (int i = 0; i < numberOfBloomFilters; i++)
+                    filters[i] = bloomFilters[i];
+                getOutputFile()->putBytes(currentOffset, numberOfBloomFilters * 
+                  entrySize, (rawbyte_t*)filters);
+                delete[] filters;
+            }
+            currentOffset += numberOfBloomFilters * entrySize;
+
+            uint32_t* table = new uint32_t[numberOfBuckets + numberOfEntries];
+            for (int i = 0; i < numberOfBuckets; i++)
+                table[i] = buckets[i];
+            for (int i = 0; i < numberOfEntries; i++)
+                table[i + numberOfBuckets] = entries[i];
+            getOutputFile()->putBytes(currentOffset, (numberOfBuckets + 
+              numberOfEntries) * sizeof(uint32_t), (rawbyte_t*)table);
+
+            delete[] table;
+        }
+        
+        uint64_t ElfGnuHashTable::getSizeOfTable() { 
+            uint64_t sizeOfTable = 4 * sizeof(uint32_t);
+            sizeOfTable += numberOfBloomFilters * entrySize;
+            sizeOfTable += (numberOfBuckets + numberOfEntries) * 
+              sizeof(uint32_t);
+            return sizeOfTable;
+        }
+
+        ElfSymbolVersionTable::ElfSymbolVersionTable(BaseBinary* b, uint64_t o, 
+          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : Section(b, o, fs, ma, ms, i, n),
+              entrySize(sizeof(uint16_t))
+        {
+            uint32_t numSymbols = getFileSize() / entrySize;
+            uint16_t* table = new uint16_t[numSymbols];
+            getInputFile()->getBytes(o, getFileSize(), (rawbyte_t*)table);
+
+            for (uint32_t i = 0; i < numSymbols; i++)
+                symbols.push_back(table[i]);
+            delete[] table;
+        }
+
+        ElfSymbolVersionTable::~ElfSymbolVersionTable() {
+            symbols.clear();
+        }
+
+        void ElfSymbolVersionTable::addSymbol(uint16_t s) {
+            symbols.push_back(s);
+        }
+
+        void ElfSymbolVersionTable::emit() {
+            uint16_t* table = new uint16_t[symbols.size()];
+            for (uint32_t i = 0; i < symbols.size(); i++)
+                table[i] = symbols[i];
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), 
+              (rawbyte_t*)table);
+            delete[] table;
+        }
+
+        // Rearrange symbols according to given indices
+        // If symbols was originally: A B C D
+        // and newIndices is: 2 3 1 0
+        // The symbols will be: C D B A
+        void ElfSymbolVersionTable::reorderSymbols(std::vector<uint32_t>
+          &newIndices) {
+            std::vector<uint16_t> oldSymbols;
+
+            // Fill oldSymbols with the symbols
+            oldSymbols.insert(oldSymbols.begin(), symbols.begin(), 
+              symbols.end());
+
+            symbols.clear();
+
+            // Fill symbols in the order as given by newIndices
+            for (auto i = 0; i < newIndices.size(); i++)
+                symbols.push_back(oldSymbols[newIndices[i]]);
+        }
+
+        ElfGlobalOffsetEntry::ElfGlobalOffsetEntry(BaseBinary* b, uint64_t o, 
+          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i)
+            : FileBase(b, o, fs),
+            MemoryBase(ma, ms),
+            IndexBase(i),
+            entry(INVALID_PTR),
+            matchingFunction(INVALID_PTR)
+        {
+        }
+
+        ElfGlobalOffsetEntry::~ElfGlobalOffsetEntry(){
+            if (IS_VALID_PTR(entry)){
+                free(entry);
+            }
+        }
+
+        void ElfGlobalOffsetEntry::emit(){
+            getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
+        }
+
+        void ElfGlobalOffsetEntry::print(std::ostream& stream){
+            stream << TAB "[" << DEC(getIndex()) << "]";
+
+            stream << TAB "val=" << HEX(getValue())
+                      << TAB "offset=" << HEX(getFileOffset())
+                      << TAB "addr=" << HEX(getMemoryAddress())
+                      << ENDL;
+        }
+
+        ElfGlobalOffsetEntry32::ElfGlobalOffsetEntry32(BaseBinary* b, 
+          uint64_t o, uint64_t a, uint32_t i)
+            : ElfGlobalOffsetEntry(b, o, sizeof(uint32_t), a, sizeof(uint32_t),
+            i)
+        {
+            entry = (rawbyte_t*)malloc(getFileSize());
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        void ElfGlobalOffsetEntry32::setValue(uint64_t v) {
+            (*(uint32_t*)entry) = v;
+        }
+
+        ElfGlobalOffsetEntry64::ElfGlobalOffsetEntry64(BaseBinary* b, 
+          uint64_t o, uint64_t a, uint32_t i)
+            : ElfGlobalOffsetEntry(b, o, sizeof(uint64_t), a, sizeof(uint64_t),
+            i)
+        {
+            entry = (rawbyte_t*)malloc(getFileSize());
+            getInputFile()->getBytes(o, getFileSize(), entry);
+        }
+
+        void ElfGlobalOffsetEntry64::setValue(uint64_t v) {
+            (*(uint64_t*)entry) = v;
+        }
+
+        ElfGlobalOffsetTable::ElfGlobalOffsetTable(BaseBinary* b, uint64_t o, 
+          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
+            : Section(b, o, fs, ma, ms, i, n)
+        {
+            uint32_t tablesize = 0;
+
+            uint32_t cur = 0;
+            while (tablesize < getFileSize()){
+                ElfGlobalOffsetEntry* e;
+                if (is32Bit()){
+                    e = new ElfGlobalOffsetEntry32(getBinary(), getFileOffset() 
+                      + tablesize, getMemoryAddress() + tablesize, cur);
+                } else {
+                    e = new ElfGlobalOffsetEntry64(getBinary(), getFileOffset() 
+                      + tablesize, getMemoryAddress() + tablesize, cur);
+                }
+                tablesize += e->getFileSize();
+
+                entries.push_back(e);
+                cur++;
+            }
+
+            EPAXAssert(tablesize == getFileSize(), "GOT size (" 
+              << DEC(tablesize) << ") does not match expected size (" 
+              << DEC(getFileSize()) << ")");
+        }
+
+        ElfGlobalOffsetTable::~ElfGlobalOffsetTable() {
+            entries.clear();
+        }
+
+        // Add the given entries and put them in the offset table
+        void ElfGlobalOffsetTable::addEntriesToTable(
+          std::vector<ElfGlobalOffsetEntry*>& newEntries) {
+            uint64_t offsetIncrement = getSizeOfEntry();
+            
+            for (auto it = newEntries.begin(); it != newEntries.end(); it++) {
+                ElfGlobalOffsetEntry* newEntry = *it;
+                ElfGlobalOffsetEntry* lastEntry = entries.back();
+                newEntry->setFileOffset(lastEntry->getFileOffset() + 
+                  offsetIncrement);
+                newEntry->setMemoryAddress(lastEntry->getMemoryAddress() + 
+                  offsetIncrement);
+                newEntry->setIndex(lastEntry->getIndex() + 1);
+                entries.push_back(newEntry);
+                InstrumentationFunction* matchingFunction = newEntry->
+                  getInstrumentationFunction();
+                if (matchingFunction != INVALID_PTR)
+                    matchingFunction->setRelocationAddress(newEntry->
+                      getMemoryAddress());
+            }
+        }
+
+        void ElfGlobalOffsetTable::emit() {
+            for (auto itr = entries.begin(); itr != entries.end(); itr++)
+                (*itr)->emit();
+        }
+
+        ElfGlobalOffsetEntry* ElfGlobalOffsetTable::getEntry(uint32_t i) {
+            EPAXAssert(i < countEntries(), "Index for GOT out of range");
+            return entries[i];
+        }
+
+        ElfGlobalOffsetEntry* ElfGlobalOffsetTable::getEntryWithAddress(
+          uint64_t a) {
+            for (auto it = entries.begin(); it != entries.end(); it++) {
+                if ((*it)->getMemoryAddress() == a)
+                    return (*it);
+            }
+
+            return INVALID_PTR;
+        }
+
+        // Move first entry in table to the given address and then 
+        // shift all the other entries accordingly
+        void ElfGlobalOffsetTable::moveEntriesToAddress(uint64_t newAddress) {
+            uint64_t nextAddress = newAddress;
+            for (auto it = entries.begin(); it != entries.end(); it++) {
+                ElfGlobalOffsetEntry* entry = (*it);
+                entry->setMemoryAddress(nextAddress);
+                nextAddress += entry->getMemorySize();
+                InstrumentationFunction* matchingFunction = entry->
+                  getInstrumentationFunction();
+                if (matchingFunction != INVALID_PTR)
+                    matchingFunction->setRelocationAddress(entry->
+                      getMemoryAddress());
+            }
+        }
+
+        // Move first entry in table to the given offset and then 
+        // shift all the other entries accordingly
+        void ElfGlobalOffsetTable::moveEntriesToFileOffset(uint64_t newOffset) {
+            uint64_t nextOffset = newOffset;
+            for (auto it = entries.begin(); it != entries.end(); it++) {
+                ElfGlobalOffsetEntry* entry = (*it);
+                entry->setFileOffset(nextOffset);
+                nextOffset += entry->getFileSize();
+            }
+        }
+
+        void ElfGlobalOffsetTable::print(std::ostream& stream){
+            stream << "ElfGlobalOffsetTable scn=" << DEC(getIndex()) << " count=" << DEC(countEntries()) << ENDL;
+            for (auto it = entries.begin(); it != entries.end(); it++) {
+                (*it)->print(stream);
+            }
+        }
 
     } // namespace Elf
 

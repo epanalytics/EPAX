@@ -262,9 +262,6 @@ namespace EPAX {
 
     void InstrumentationFunction::emit() {
         instrumentation->emit();
-
-        getOutputFile()->putBytes(getFileOffset(), sizeof(uint64_t), 
-          &relocationValue);
     }
 
 
