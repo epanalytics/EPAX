@@ -173,7 +173,7 @@ namespace EPAX {
             void setTrampolineJump(InstrumentationPoint* instPt, 
               uint64_t jumpAddr);
             void setTrampolineLongJump(InstrumentationPoint* instPt, 
-              uint64_t jumpAddr);
+              uint64_t jumpAddr, bool flag);
             void emit();
             void extendTextSegment();
             uint64_t getNextAlignedAddress(uint64_t address, 

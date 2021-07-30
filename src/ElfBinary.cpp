@@ -1127,8 +1127,8 @@ namespace EPAX {
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
-            std::string str1 = "movz x12, #" + std::to_string(jumpAddr);
-            std::string str2 = "BR x12";
+            std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
+            std::string str2 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
         }
@@ -1136,9 +1136,9 @@ namespace EPAX {
         void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
             uint16_t top = jumpAddr >> 16;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #16";
-            std::string str2 = "movk x12, #" + std::to_string(bottom);
-            std::string str3 = "BR x12";
+            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
+            std::string str2 = "movk x8, #" + std::to_string(bottom);
+            std::string str3 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1148,10 +1148,10 @@ namespace EPAX {
             uint16_t top = jumpAddr >> 32;
             uint16_t middle = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #32";
-            std::string str2 = "movk x12, #" + std::to_string(middle) + ", LSL #16";
-            std::string str3 = "movk x12, #" + std::to_string(bottom);
-            std::string str4 = "BR x12";
+            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
+            std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
+            std::string str3 = "movk x8, #" + std::to_string(bottom);
+            std::string str4 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1163,11 +1163,11 @@ namespace EPAX {
             uint16_t midTop = (jumpAddr >> 32) & 0xffff;
             uint16_t midBot = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x12, #" + std::to_string(top) + ", LSL #48";
-            std::string str2 = "movk x12, #" + std::to_string(midTop) + ", LSL #32";
-            std::string str3 = "movk x12, #" + std::to_string(midBot) + ", LSL #16";
-            std::string str4 = "movk x12, #" + std::to_string(bottom);
-            std::string str5 = "BR x12";
+            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
+            std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
+            std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
+            std::string str4 = "movk x8, #" + std::to_string(bottom);
+            std::string str5 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1176,8 +1176,9 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setTrampolineLongJump(
-          InstrumentationPoint* instPt, uint64_t jumpAddr) {
+          InstrumentationPoint* instPt, uint64_t jumpAddr, bool flag) {
  
+            EPAXWarn << "flag: " << flag << std::endl;
             std::vector< std::vector<uint8_t> > insnBytesVector;
             //decide how many instructions to use
             // every 16 bits requires an additional instruction 
@@ -1213,19 +1214,29 @@ namespace EPAX {
                     exit(1);
             }
 
+            if (flag) {
+                EPAXWarn << "adding str and load instruction to front and back" << std::endl;
+                jumpInsns.insert(jumpInsns.begin(), "str x8, [sp,#-128]!");
+                jumpInsns.push_back("ldr x8, [sp], #128");
+            }
+
             csh csHandle = getCapstoneHandle();
             size_t csCount;
             cs_insn* csInsn;
             // We should have checked that we can instrument this function
             // before calling this function
             Instruction* toReplace = instPt->getInstrumentedInsn();
+            EPAXWarn << "longJump start addr: " << toReplace->getMemoryAddress() << std::endl;
 
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
+            int index = 0;
+            EPAXWarn << "jumpInsns.size: " << jumpInsns.size() << std::endl;
             for (std::vector<std::string>::iterator it = jumpInsns.begin();
               it != jumpInsns.end(); it++) {
 
                 // encode the instructions
                 std::vector<uint8_t> insnBytes;
+                EPAXWarn << "jumpInsn["<< index << "]: " << *it << std::endl;
                 Instruction::assembleFromString(insnBytes, (*it), 
                   instPt->getInstrumentedInsn()->getMemoryAddress());
                 insnBytesVector.push_back(insnBytes);
@@ -1248,12 +1259,17 @@ namespace EPAX {
                 currInstAddr += copyOfToReplace->getNumBytes();
 
                 // replace the instruction 
+                EPAXWarn << "index: " << index++ << std::endl;
+                EPAXWarn << "toReplace->addr: " << toReplace->getMemoryAddress() << std::endl;
                 Instruction* nextInsn = 
                   toReplace->getFunction()->getNextInstructions(toReplace)[0];
                 toReplace->replaceInstruction(buf, insnBytes.size());
-                toReplace = nextInsn;
+                if (index != jumpInsns.size()) {
+                    toReplace = nextInsn;
+                }
                 // TODO add check for last time through loop?
             }
+            EPAXWarn << "jump back address: " << toReplace->getMemoryAddress() << std::endl;
             instPt->setTrampolineBackInsn(toReplace);
         }
 
@@ -1868,19 +1884,11 @@ namespace EPAX {
           uint32_t numOfInsnsNeeded ) {
 
             Instruction* toCheck = instPt->getInstrumentedInsn();
-            EPAXWarn << "numOfInsnsNeeded: " << numOfInsnsNeeded << std::endl;
-            EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
             for (int i = 0; i < numOfInsnsNeeded; i++) {
-                EPAXWarn << "I: " << i << std::endl;
-                EPAXWarn << "toCheck: " << toCheck << std::endl;
-                EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
                 if ( toCheck->isLoad() || toCheck->isStore() ) {
                     if ( toCheck->isLdStImmediate()) {
                         int32_t opImm = toCheck->getLdStImmediate();
                         if (currAddr - opImm >= 0x100000) {
-                            EPAXWarn << "currAddr: " << HEX(currAddr) << std::endl;
-                            EPAXWarn << "opImm: " << HEX(currAddr) << std::endl;
-                            EPAXWarn << "RET TRUE" << std::endl;
                             return true;
                         }
                     }
@@ -1888,7 +1896,6 @@ namespace EPAX {
                 uint64_t newAddr = toCheck->getMemoryAddress()+4;
                 toCheck = toCheck->getFunction()->findInstruction(newAddr);
             }
-            EPAXWarn << "RET false" << std::endl;
             return false;
         }
 
@@ -1897,20 +1904,13 @@ namespace EPAX {
           uint32_t numOfInsnsNeeded ) {
 
             Instruction* toCheck = instPt->getInstrumentedInsn();
-            EPAXWarn << "numOfInsnsNeeded: " << numOfInsnsNeeded << std::endl;
-            EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
             for (int i = 0; i < numOfInsnsNeeded; i++) {
-                EPAXWarn << "I: " << i << std::endl;
-                EPAXWarn << "toCheck: " << toCheck << std::endl;
-                EPAXWarn << "toCheck->addr: " << HEX(toCheck->getMemoryAddress()) << std::endl;
                 if ( toCheck->isBranch() ) {
-                    EPAXWarn << "RET TRUE" << std::endl;
                     return true;
                 }
                 uint64_t newAddr = toCheck->getMemoryAddress()+4;
                 toCheck = toCheck->getFunction()->findInstruction(newAddr);
             }
-            EPAXWarn << "RET false" << std::endl;
             return false;
         }
 
@@ -1975,15 +1975,21 @@ namespace EPAX {
                 }
                 BasicBlock* bbl = 
                   instPt->getInstrumentedInsn()->getBasicBlock();
-                if (bbl->countInstructions() < numInsnsNeeded) {
-                    EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
-                      << " does not have enough space to instrument ("
-                      << numInsnsNeeded << " or more"
-                      << " insns needed), continuing" << std::endl;
-                    continue;
+                bool cont = true;
+                if (bbl->countInstructions() < numInsnsNeeded + 2) {
+                    Function* thisFunc = bbl->getFunction();
+                    if (thisFunc->isName("_fini")) {
+                        cont = false;
+                    }
+                    if (cont) {
+                        EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
+                          << " does not have enough space to instrument ("
+                          << (numInsnsNeeded + 2) << " or more"
+                          << " insns needed), continuing" << std::endl;
+                        continue;
+                    }
                 }
 
-                EPAXWarn << "load Check" << std::endl;
                 if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded)) {
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a load or a store that attempts to access "
@@ -1992,10 +1998,10 @@ namespace EPAX {
                     continue;
                 }
 
-                EPAXWarn << "cond branch Check" << std::endl;
+                EPAXWarn << "branch Check" << std::endl;
                 if (isCondBranch(instPt, jumpAddr, numInsnsNeeded)) {
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
-                      << " have a conditional branch that jumps to nearby "
+                      << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
                       << " currently, skipping" << std::endl;
                     continue;
@@ -2013,10 +2019,21 @@ namespace EPAX {
                 std::string currInsnString;
                 Instruction* currInsn;
                 std::stringstream stream;
+                Instruction* x8Stuff;
+                std::string restX8 = "ldr x8, [sp], #128";
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    setTrampolineLongJump(instPt, instPt->getStartAddr());
+                    EPAXWarn << "cont: " << cont << std::endl;
+                    setTrampolineLongJump(instPt, instPt->getStartAddr(), cont);
+
+                    if (cont) { // for below line EMMET
+                        x8Stuff = Instruction::createInstrumentationInstruction(
+                          restX8, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(x8Stuff);
+                        currInstAddr += x8Stuff->getNumBytes();
+                    }
+
                     //loop through the instrumented instructions and added them
                     //to the instrumentation point and update the currInstAddr
                     for (std::vector<Instruction*>::iterator extraInsnIt =
@@ -2148,7 +2165,15 @@ namespace EPAX {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
                     "a copy of the instrumented instruction!");
 
-                    setTrampolineLongJump(instPt, instPt->getStartAddr());
+                    EPAXWarn << "cont: " << cont << std::endl;
+                    setTrampolineLongJump(instPt, instPt->getStartAddr(), cont);
+
+                    if (cont) { // for below line EMMET
+                        x8Stuff = Instruction::createInstrumentationInstruction(
+                          restX8, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(x8Stuff);
+                        currInstAddr += x8Stuff->getNumBytes();
+                    }
                     //loop through the instrumented instructions and add them
                     //to the instrumentation point and update currInstAddr
                     for (std::vector<Instruction*>::iterator extraInsnIt = 
@@ -2160,7 +2185,6 @@ namespace EPAX {
                         currInstAddr += deRef->getNumBytes();
                     }
                 }
-                //Loop through extra Insns adding to back
                 copyOfInstInsn = instPt->back();
                 EPAXAssert(IS_VALID_PTR(copyOfInstInsn), "Never created a "
                   "copy of the instrumented instruction! Abort!");
@@ -2182,6 +2206,17 @@ namespace EPAX {
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");
                 std::vector<std::string> jumpBackInsns;
+                if (cont) {
+                    restX8 = "str x8, [sp, #-128]!";
+                    jumpBackInsns.push_back(restX8);
+                } else {
+                    trampolineBackAddress = trampolineBackAddress + 4;
+                    trampolineBack = 
+                      trampolineBack->getFunction()->findInstruction(
+                      trampolineBackAddress);
+                    instPt->setTrampolineBackInsn(trampolineBack);
+                    //EPAXWarn << "jumpBackAddress: " << 
+                }
                 if (trampolineBackAddress <= 0xffff) {
                     jump2Insns(&jumpBackInsns, trampolineBackAddress);
                 } else if (trampolineBackAddress <= 0xffffffff) {
