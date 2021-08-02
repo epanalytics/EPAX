@@ -1257,6 +1257,7 @@ namespace EPAX {
                 currInstAddr += copyOfToReplace->getNumBytes();
 
                 // replace the instruction 
+                index++;
                 Instruction* nextInsn = 
                   toReplace->getFunction()->getNextInstructions(toReplace)[0];
                 toReplace->replaceInstruction(buf, insnBytes.size());
@@ -1972,9 +1973,9 @@ namespace EPAX {
                 bool saveRetX8 = true;
                 if (bbl->countInstructions() < numInsnsNeeded + 2) {
                     Function* thisFunc = bbl->getFunction();
+                    // EMMET TODO  Need to check for numInsnsNeeded in below if still
                     if (thisFunc->isName("_fini")) {
                         saveRetX8 = false;
-                        // TODO add chck for just numInsnsNeeded
                     }
                     if (saveRetX8) {
                         EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
