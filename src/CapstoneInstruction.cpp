@@ -90,7 +90,7 @@ namespace EPAX {
                 int32_t opImm = insn->getLdStImmediate();
                 if (insnAddr - opImm >= 0x100000) {
                     // SAVE REGS AND DO IT ALL VIA REGS
-                    // EMMET
+                    // EMMET TODO
                     //get all insns in function
                     //loop through them and keep track of
                     //  each newInsn
@@ -104,14 +104,14 @@ namespace EPAX {
                     // DOES NOT WORK FOR STORE would we ever store in this way
                     // instead of to a register or a memory location/stack?
                     // if this is a load, re create load in instrumentation
-                    if (insn->isLoad() ) {
+                    /*if (insn->isLoad() ) {
                         //grab function
                         Function* func = insn->getFunction();
                         //get both halves of the data stored
                         Instruction* loadPtA = func->getInstruction(insnAddr);
                         Instruction* loadPtB = func->getInstruction(insnAddr+4);
 
-                    }
+                    }*/
 
 
                 EPAXErr << "Loads and stores that "

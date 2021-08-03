@@ -424,7 +424,6 @@ namespace EPAX {
                 else {
                     // Probably a return?
                     //ShouldNotArrive;
-                    // EMMET TODO bug here 
                     EPAXOut << "Couldn't find BB or Function for target "
                       << tgts[i] << ENDL;
                 }

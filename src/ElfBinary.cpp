@@ -1875,7 +1875,6 @@ namespace EPAX {
             }
         }
 
-        //EMMET 
         bool isFarLdSt(InstrumentationPoint* instPt, uint64_t currAddr, 
           uint32_t numOfInsnsNeeded ) {
 
@@ -1895,7 +1894,6 @@ namespace EPAX {
             return false;
         }
 
-        //EMMET
         bool isCondBranch(InstrumentationPoint* instPt, uint64_t currAddr, 
           uint32_t numOfInsnsNeeded ) {
 
