@@ -137,7 +137,6 @@ namespace EPAX {
           "here");
         newInsn->function = insn->getFunction();
         newInsn->basicblock = insn->getBasicBlock();
-        //newInsn->branchtarget = insn->getBranchTarget();
         return newInsn;
     }
 

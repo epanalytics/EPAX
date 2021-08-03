@@ -1224,8 +1224,8 @@ namespace EPAX {
             csh csHandle = getCapstoneHandle();
             size_t csCount;
             cs_insn* csInsn;
-            // We should have checked that we can instrument this function
-            // before calling this function
+            // We should have already checked that we can instrument this 
+            // function before calling this function
             Instruction* toReplace = instPt->getInstrumentedInsn();
 
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
@@ -1264,7 +1264,6 @@ namespace EPAX {
                 if (index != jumpInsns.size()) {
                     toReplace = nextInsn;
                 }
-                // TODO add check for last time through loop?
             }
             instPt->setTrampolineBackInsn(toReplace);
         }
@@ -1894,7 +1893,7 @@ namespace EPAX {
             return false;
         }
 
-        bool isCondBranch(InstrumentationPoint* instPt, uint64_t currAddr, 
+        bool isBranch(InstrumentationPoint* instPt, uint64_t currAddr, 
           uint32_t numOfInsnsNeeded ) {
 
             Instruction* toCheck = instPt->getInstrumentedInsn();
@@ -1992,7 +1991,7 @@ namespace EPAX {
                     continue;
                 }
 
-                if (isCondBranch(instPt, jumpAddr, numInsnsNeeded)) {
+                if (isBranch(instPt, jumpAddr, numInsnsNeeded)) {
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
