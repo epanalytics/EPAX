@@ -3009,6 +3009,7 @@ namespace EPAX {
             // Move all sections after the given section and before the 
             // text section
             SectionHeader* textSection = getFirstTextSection();
+            std::map<uint64_t, uint64_t> changedAddresses;
             for (auto i = increasedSectionHeader->getIndex() + 1; i < 
               textSection->getIndex(); i++) {
                 SectionHeader* sectionToMove = sections->at(i);
@@ -3024,11 +3025,9 @@ namespace EPAX {
                 uint64_t originalAddress = sectionToMove->getVirtAddr();
                 uint64_t nextAddress = (originalAddress -
                   sectionToMove->getFOffset()) + nextOffset;
+                changedAddresses[originalAddress] = nextAddress;
                 sectionToMove->setFOffset(nextOffset);
                 sectionToMove->setVirtAddr(nextAddress);
-
-                // If a dynamic points to this section, update it
-                dynamicTable->updateAddress(originalAddress, nextAddress);
 
                 // If the section we moved is the dynamic string table,
                 // update the offset
@@ -3052,6 +3051,9 @@ namespace EPAX {
                       getFOffset());
                 }
             } 
+
+            // If a dynamic points to a changed section, update it
+            dynamicTable->updateAddresses(changedAddresses);
 
             // If relocation tables moved, then the relocation offsets 
             // need to be updated too
@@ -5100,6 +5102,16 @@ namespace EPAX {
                     dynamic->setAddrValue(current);
             }
         }
+
+        void ElfDynamicTable::updateAddresses(std::map<uint64_t, uint64_t>& 
+          changedAddresses) {
+            for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
+                ElfDynamic* dynamic = *it;
+                if (changedAddresses.count(dynamic->getAddrValue()) > 0)
+                    dynamic->setAddrValue(changedAddresses[dynamic->getAddrValue()]);
+            }
+        }
+        
 
         ElfHashTable::ElfHashTable(BaseBinary* b, uint64_t o, uint64_t fs, 
           uint64_t ma, uint64_t ms, uint32_t i, std::string n)

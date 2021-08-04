@@ -885,6 +885,8 @@ namespace EPAX {
             void moveDynamicsToFileOffset(uint64_t newOffset);
             void moveGOTToAddress(uint64_t newAddress);
             void updateAddress(uint64_t old, uint64_t current);
+            void updateAddresses(std::map<uint64_t, uint64_t>& 
+              changedAddresses);
 
         }; // class ElfDynamicTable
 

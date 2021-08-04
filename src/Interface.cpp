@@ -626,6 +626,20 @@ namespace EPAX {
         ShouldNotArrive; // TODO
     }
 
+    void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
+      VAR v, int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, v);
+        ((InstrumentedFunction*)func)->assignArgumentWithVariableAddress(arg, 
+          v);
+    }
+
+    void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, VAR v) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, v);
+        ((InstrumentedFunction*)func)->assignArgumentWithVariableValue(arg, v);
+    }
+
     void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(INSTFUNC, ifunc);
@@ -676,6 +690,23 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->openHWCFD(perfAttr, hwcFd);
     }
 
+    void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+      VAR ptr, int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, var);
+        EPAXVerifyType(VAR, ptr);
+        ((InstrumentedFunction*)func)->initializeVariableAtOffsetWithAddress(
+          var, ptr, offset);
+    }
+
+    void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+      int64_t initValue, int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, var);
+        ((InstrumentedFunction*)func)->initializeVariableAtOffsetWithInt(var, 
+          initValue, offset);
+    }
+
     void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
@@ -683,10 +714,12 @@ namespace EPAX {
           initValue);
     }
 
-    void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar) {
+    void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar, int64_t 
+      offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithCounter(counterVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithCounter(counterVar, 
+          offset);
     }
 
     void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar) {

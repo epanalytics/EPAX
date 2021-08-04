@@ -567,6 +567,12 @@ namespace EPAX {
      */
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
+    extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
+      VAR v, int64_t offet = 0);
+
+    extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, 
+      VAR v);
+
     /**
      * Instruments a function's (FUNC) entry with a call to a given 
      * instrumentation library function
@@ -631,6 +637,11 @@ namespace EPAX {
     extern void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, 
       VAR hwcFd);
 
+    extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+      VAR ptr, int64_t offset);
+
+    extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+      int64_t initValue, int64_t offset);
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -648,7 +659,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param counterVar VAR object that will store count
      */
-    extern void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar);
+    extern void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar, 
+      int64_t offset = 0);
 
     /**
      * Instruments a function (FUNC) entry with a counter
