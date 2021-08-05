@@ -1971,7 +1971,7 @@ namespace EPAX {
                 if (bbl->countInstructions() < numInsnsNeeded + 2) {
                     Function* thisFunc = bbl->getFunction();
                     // EMMET TODO  Need to check for numInsnsNeeded in below if still
-                    if (thisFunc->isName("_fini")) {
+                    if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
                         saveRetX8 = false;
                     }
                     if (saveRetX8) {
