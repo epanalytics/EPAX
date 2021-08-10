@@ -1175,8 +1175,9 @@ namespace EPAX {
             retVect->push_back(str5);
         }
 
-        void InstrumentedElfBinary::setTrampolineLongJump(
-          InstrumentationPoint* instPt, uint64_t jumpAddr, bool flag) {
+        uint64_t InstrumentedElfBinary::setTrampolineLongJump(
+          InstrumentationPoint* instPt, uint64_t jumpAddr, bool flag, uint64_t
+          replacedInsnStartAddress) {
  
             std::vector< std::vector<uint8_t> > insnBytesVector;
             //decide how many instructions to use
@@ -1228,7 +1229,7 @@ namespace EPAX {
             // function before calling this function
             Instruction* toReplace = instPt->getInstrumentedInsn();
 
-            uint64_t currInstAddr = getInstrumentedTextStartAddress();
+            uint64_t currInstAddr = replacedInsnStartAddress;
             int index = 0;
             for (std::vector<std::string>::iterator it = jumpInsns.begin();
               it != jumpInsns.end(); it++) {
@@ -1236,7 +1237,7 @@ namespace EPAX {
                 // encode the instructions
                 std::vector<uint8_t> insnBytes;
                 Instruction::assembleFromString(insnBytes, (*it), 
-                  instPt->getInstrumentedInsn()->getMemoryAddress());
+                  toReplace->getMemoryAddress());
                 insnBytesVector.push_back(insnBytes);
 
                 // converte uint8_t to rawbyte_t
@@ -1266,6 +1267,8 @@ namespace EPAX {
                 }
             }
             instPt->setTrampolineBackInsn(toReplace);
+
+            return currInstAddr;
         }
 
         void InstrumentedElfBinary::emit(){
@@ -2015,8 +2018,6 @@ namespace EPAX {
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    setTrampolineLongJump(instPt, instPt->getStartAddr(), 
-                      saveRetX8);
 
                     if (saveRetX8) { 
                         x8Stuff = Instruction::createInstrumentationInstruction(
@@ -2024,6 +2025,9 @@ namespace EPAX {
                         instPt->addInstrumentationInsn(x8Stuff);
                         currInstAddr += x8Stuff->getNumBytes();
                     }
+
+                    currInstAddr = setTrampolineLongJump(instPt, 
+                      instPt->getStartAddr(), saveRetX8, currInstAddr);
 
                     //loop through the instrumented instructions and added them
                     //to the instrumentation point and update the currInstAddr
@@ -2156,15 +2160,15 @@ namespace EPAX {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
                     "a copy of the instrumented instruction!");
 
-                    setTrampolineLongJump(instPt, instPt->getStartAddr(), 
-                      saveRetX8);
-
                     if (saveRetX8) { 
                         x8Stuff = Instruction::createInstrumentationInstruction(
                           restX8, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(x8Stuff);
                         currInstAddr += x8Stuff->getNumBytes();
                     }
+
+                    currInstAddr = setTrampolineLongJump(instPt, 
+                      instPt->getStartAddr(), saveRetX8, currInstAddr);
                     //loop through the instrumented instructions and add them
                     //to the instrumentation point and update currInstAddr
                     for (std::vector<Instruction*>::iterator extraInsnIt = 
