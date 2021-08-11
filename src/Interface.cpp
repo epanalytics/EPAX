@@ -52,7 +52,7 @@ namespace EPAX {
 
     uint32_t BIN_getSVELength(BIN bin){
         EPAXVerifyType(BIN, bin);
-        bin->getSVELength();
+        return bin->getSVELength();
     }
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
