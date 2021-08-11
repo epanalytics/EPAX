@@ -1259,8 +1259,11 @@ namespace EPAX {
 
                 // replace the instruction 
                 index++;
-                Instruction* nextInsn = 
-                  toReplace->getFunction()->getNextInstructions(toReplace)[0];
+                Instruction* nextInsn;
+                if (index != jumpInsns.size()) {
+                    nextInsn = 
+                      toReplace->getFunction()->getNextInstructions(toReplace)[0];
+                }
                 toReplace->replaceInstruction(buf, insnBytes.size());
                 if (index != jumpInsns.size()) {
                     toReplace = nextInsn;
