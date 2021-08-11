@@ -78,8 +78,7 @@ namespace EPAX {
               foundsegments(false), segments(INVALID_PTR),
               dynamicStringTable(INVALID_PTR), dynamicSymbolTable(INVALID_PTR),
               dynamicTable(INVALID_PTR), gotPLT(INVALID_PTR), 
-              hashTable(INVALID_PTR), pltTable(INVALID_PTR), 
-              symbolVersionTable(INVALID_PTR), 
+              pltTable(INVALID_PTR), symbolVersionTable(INVALID_PTR), 
               pltStubFunction(INVALID_PTR)
         {
         }
@@ -113,8 +112,9 @@ namespace EPAX {
                 delete gotPLT;
             }
 
-            if (IS_VALID_PTR(hashTable))
-                delete hashTable;
+            for (auto it = hashTables.begin(); it != hashTables.end(); it++)
+                delete (*it);
+            hashTables.clear();
 
             if (IS_VALID_PTR(symbolVersionTable))
                 delete symbolVersionTable;
@@ -905,20 +905,18 @@ namespace EPAX {
                     reltabs->push_back(rt);
                 }
                 if (h->isSysvHash()) {
-                    EPAXAssert(!IS_VALID_PTR(hashTable), "Hash Table is "
-                      "already set. Perhaps there are two, or another section "
-                      "is mislabeled.");
-                    hashTable = new ElfSysvHashTable(this,  h->getFOffset(), 
-                      h->getSize(), h->getVirtAddr(), h->getSize(), cur, 
-                      h->getName());
+                    ElfHashTable* t = new ElfSysvHashTable(this, 
+                      h->getFOffset(), h->getSize(), h->getVirtAddr(), 
+                      h->getSize(), cur, h->getName());
+                    hashTables.push_back(t);
                 }
+                // Want to build gnu table first since it will reorder symbol
+                // table
                 if (h->isGnuHash()) {
-                    EPAXAssert(!IS_VALID_PTR(hashTable), "Hash Table is "
-                      "already set. Perhaps there are two, or another section "
-                      "is mislabeled.");
-                    hashTable = new ElfGnuHashTable(this,  h->getFOffset(), 
-                      h->getSize(), h->getVirtAddr(), h->getSize(), cur, 
-                      h->getName());
+                    ElfHashTable* t = new ElfGnuHashTable(this, 
+                      h->getFOffset(), h->getSize(), h->getVirtAddr(), 
+                      h->getSize(), cur, h->getName());
+                    hashTables.insert(hashTables.begin(), t);
                 }
                 if (h->isVersym()) {
                     EPAXAssert(!IS_VALID_PTR(symbolVersionTable), "Symbol "
@@ -1387,8 +1385,10 @@ namespace EPAX {
 
             gotPLT->emit();
 
-            // Emit hash table
-            hashTable->emit();
+            // Emit hash tables
+            for (auto it = hashTables.begin(); it != hashTables.end(); it++) {
+                (*it)->emit();
+            }
 
             // Emit symbol version table
             symbolVersionTable->emit();
@@ -1674,8 +1674,11 @@ namespace EPAX {
             }
 
             // Modify the offsets for any changed hash table
-            SectionHeader* hashHdr = sections->at(hashTable->getIndex());
-            hashTable->setFileOffset(hashHdr->getFOffset());
+            for (auto it = hashTables.begin(); it != hashTables.end(); it++) {
+                ElfHashTable* hashTable = (*it);
+                SectionHeader* hashHdr = sections->at(hashTable->getIndex());
+                hashTable->setFileOffset(hashHdr->getFOffset());
+            }
 
             // Modify the offsets for any changed symbol version table
             SectionHeader* verSymHdr = sections->at(symbolVersionTable->
@@ -2315,15 +2318,19 @@ namespace EPAX {
             dynamicSymbolTable->addSymbolsToTable(newSymbols);
             dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
 
-            // Rebuild the hash table and update its seize
-            uint64_t newHashTableSize = hashTable->buildTable(
-              dynamicSymbolTable, newSymbols.size());
-            SectionHeader* hashTableHeader = sections->at(hashTable->
-              getIndex());
+            // Rebuild the hash tables and update their size
+            for (auto hitr = hashTables.begin(); hitr != hashTables.end(); 
+              hitr++) {
+                ElfHashTable* hashTable = (*hitr);
+                uint64_t newHashTableSize = hashTable->buildTable(
+                  dynamicSymbolTable, newSymbols.size());
+                SectionHeader* hashTableHeader = sections->at(hashTable->
+                  getIndex());
 
-            hashTableHeader->setSize(newHashTableSize);
-            hashTable->setFileSize(hashTableHeader->getSize());
-            updateSectionOffsets(hashTableHeader);
+                hashTableHeader->setSize(newHashTableSize);
+                hashTable->setFileSize(hashTableHeader->getSize());
+                updateSectionOffsets(hashTableHeader);
+            }
 
 
             // Create the relocation entries for each function. Use the 
@@ -3036,8 +3043,12 @@ namespace EPAX {
                       getFOffset());
 
                 // If the section we moved is the hash table, update the offset
-                if (hashTable->getIndex() == i)
-                    hashTable->setFileOffset(sectionToMove->getFOffset());
+                for (auto it = hashTables.begin(); it != hashTables.end(); 
+                  it++) {
+                    ElfHashTable* hashTable = (*it);
+                    if (hashTable->getIndex() == i)
+                        hashTable->setFileOffset(sectionToMove->getFOffset());
+                }
 
                 // If the section we moved is the symbol versioning table,
                 // update the offset
@@ -3556,8 +3567,8 @@ namespace EPAX {
         ElfSymbol::ElfSymbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
             : Symbol(b, o, s, i),
               entry(INVALID_PTR),
-              symbolBucket(0),
-              symbolHash(0)
+              gnuBucket(0),
+              gnuHash(0)
         {
         }
 
@@ -3696,7 +3707,7 @@ namespace EPAX {
         }
 
         bool ElfSymbol::operator<(const ElfSymbol &b) {
-            return ((*this).symbolBucket < b.symbolBucket);
+            return ((*this).gnuBucket < b.gnuBucket);
         }
 
         ElfSymbol32::ElfSymbol32(BaseBinary* b, uint64_t o, uint32_t i)
@@ -5158,6 +5169,70 @@ namespace EPAX {
             for (int i = 0; i < numberOfEntries; i++)
                 entries.push_back(table[i + 2 + numberOfBuckets]);
             delete[] table;
+        }
+
+        uint64_t ElfSysvHashTable::buildTable(ElfSymbolTable* symTable, 
+          uint64_t numNewEntries) {
+            // If not adding any entries, then no need to rebuild
+            if (numNewEntries == 0)
+                return getSizeOfTable();
+
+            // Set new values
+            numberOfEntries += numNewEntries;
+            numberOfBuckets = numberOfEntries / 2;
+
+            // Initialize buckets to 0 (0th index is UNDEF)
+            buckets.clear();
+            buckets.insert(buckets.begin(), numberOfBuckets, 0);
+
+            // Set entry - Initialize to bucket
+            entries.clear();
+            for (uint32_t i = 0; i < symTable->countSymbols(); i++){
+                ElfSymbol* currSymbol = (ElfSymbol*)symTable->getSymbol(i);
+                uint32_t sysvBucket = elf_sysv_hash(currSymbol->getName().
+                  c_str()) % numberOfBuckets;
+                entries.push_back(sysvBucket);
+            }
+
+            for (uint32_t i = 1; i < entries.size(); i++) {
+                uint32_t bucket = entries[i];
+                entries[i] = buckets[bucket];
+                buckets[bucket] = i;
+            }
+
+            // Reset size of table
+            uint64_t newTableSize = getSizeOfTable();
+            setFileSize(newTableSize);
+            return newTableSize;
+        }
+
+        void ElfSysvHashTable::emit() {
+            // Table looks like
+            // uint32_t nbuckets
+            // uint32_t nchain
+            // uint32_t bucket[nbuckets]
+            // uint32_t chain[nchain]
+            uint64_t currentOffset = getFileOffset();
+            uint64_t tableSize = getSizeOfTable();
+            uint32_t* table = new uint32_t[getSizeOfTable() / sizeof(uint32_t)];
+            table[0] = numberOfBuckets;
+            table[1] = numberOfEntries;
+
+            for (int i = 0; i < numberOfBuckets; i++)
+                table[i + 2] = buckets[i];
+            for (int i = 0; i < numberOfEntries; i++)
+                table[i + 2 + numberOfBuckets] = entries[i];
+
+            getOutputFile()->putBytes(currentOffset, tableSize, 
+              (rawbyte_t*)table);
+
+            delete[] table;
+        }
+        
+        uint64_t ElfSysvHashTable::getSizeOfTable() { 
+            uint64_t sizeOfTable = 2 + numberOfBuckets + numberOfEntries;
+            sizeOfTable *= sizeof(uint32_t);
+            return sizeOfTable;
         }
 
         ElfGnuHashTable::ElfGnuHashTable(BaseBinary* b, uint64_t o, uint64_t 
