@@ -1974,19 +1974,32 @@ namespace EPAX {
                 BasicBlock* bbl = 
                   instPt->getInstrumentedInsn()->getBasicBlock();
                 bool saveRetX8 = true;
-                if (bbl->countInstructions() < numInsnsNeeded + 2) {
-                    Function* thisFunc = bbl->getFunction();
+                uint32_t indexInBBL = 
+                  bbl->getInstructionIndex(instPt->getInstrumentedInsn());
+                uint32_t numInsnsLeft = bbl->countInstructions() - indexInBBL - 1;
+                Function* thisFunc = bbl->getFunction();
+                if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
+                    saveRetX8 = false;
+                } else {
+                    numInsnsNeeded += 2;
+                }
+                //if (numInsnsLeft < numInsnsNeeded + 2) {
+                if (numInsnsLeft < numInsnsNeeded) {
                     // EMMET TODO  Need to check for numInsnsNeeded in below if still
-                    if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
-                        saveRetX8 = false;
-                    }
-                    if (saveRetX8) {
+                    /*if (saveRetX8) {
                         EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
                           << " does not have enough space to instrument ("
                           << (numInsnsNeeded + 2) << " or more"
                           << " insns needed), continuing" << std::endl;
                         continue;
-                    }
+                    }*/
+                    EPAXErr << "Instruction @ " << HEX(instPt->getMemoryAddress())
+                      << " does not have enough space to instrument ("
+                      << (numInsnsNeeded) << " or more"
+                      << " insns needed), bbl only has " 
+                      << DEC(numInsnsLeft) << ", continuing" 
+                      << std::endl;
+                    continue;
                 }
 
                 if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded)) {
