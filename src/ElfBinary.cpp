@@ -1100,6 +1100,11 @@ namespace EPAX {
               EPAXOut << "Trampoline jump too large. Block has " << 
                 DEC(instPt->getInstrumentedInsn()->getBasicBlock()->countInstructions())
                 << " instructions" << ENDL;
+              EPAXOut << "Can choose to instrument with long jumps, \nless points"
+                << " will be instrumentable but it should be possible to "
+                << "instrument larger binaries." << std::endl;
+              EPAXOut << "To use multi instruction jumps, export USELONGJUMP=1"
+                << std::endl;
           }
           //errStream << "Cannot branch from address " << 
           //  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) <<
