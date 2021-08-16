@@ -193,6 +193,8 @@ namespace EPAX {
         std::vector<SymbolTable*>* symtabs;
         std::vector<StringTable*>* strtabs;
 
+        bool useLongJump;
+
     public:
         BaseBinary(std::string n);
         virtual ~BaseBinary();
@@ -237,6 +239,9 @@ namespace EPAX {
         SymbolTable* getSymbolTable(uint32_t i);
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
+
+        void setUseLongJump(bool useLongJump) 
+          { this->useLongJump = useLongJump; }
 
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;

@@ -102,13 +102,23 @@ namespace EPAX {
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
-      *  the given file name
+     *  the given file name
      * 
      * @param bin a BIN object
      * @param fileName The name of the instrumented binary file. 
      * @return none
      */
     extern void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName);
+
+    /*
+     * Set wether or not instrumentation will happen with a single instruction
+     * or over multiple instructions for a long jump
+     *
+     * @param bin a BIN object
+     * @param useLongJump a boolean stating if we are using long jump
+     * @return none
+     */
+    extern void BIN_setUseLongJump(BIN bin, bool useLongJump);
 
     /**
      * Makes instrumentation changes binary bin

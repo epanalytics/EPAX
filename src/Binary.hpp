@@ -56,6 +56,7 @@ namespace EPAX {
         BinaryFormat format;
         BaseBinary* binary;
         LineInformation* lineinfo;
+        bool useLongJump;
 
         void construct(std::string n, BinaryFormat f);
 
@@ -96,6 +97,15 @@ namespace EPAX {
          *
          */
         void createInstrumentedBinary(std::string fname);
+
+        /*
+         * Sets wether or not instrumentation will use long jump or regular
+         * instrumentation
+         *
+         * @param useLongJump bool containing wether or not long jump will
+         * be used
+         */
+        void setUseLongJump(bool useLongJump);
 
         void runBasic(int argc, char* argv[]);
 
