@@ -106,6 +106,7 @@ namespace EPAX {
          * be used
          */
         void setUseLongJump(bool useLongJump);
+        bool getUseLongJump() { return useLongJump; }
 
         void runBasic(int argc, char* argv[]);
 

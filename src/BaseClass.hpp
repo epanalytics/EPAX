@@ -242,6 +242,7 @@ namespace EPAX {
 
         void setUseLongJump(bool useLongJump) 
           { this->useLongJump = useLongJump; }
+        bool getUseLongJump() { return useLongJump; }
 
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;

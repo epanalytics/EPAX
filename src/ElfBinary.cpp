@@ -1269,6 +1269,7 @@ namespace EPAX {
                     toReplace = nextInsn;
                 }
             }
+
             instPt->setTrampolineBackInsn(toReplace);
 
             return currInstAddr;
@@ -1959,7 +1960,6 @@ namespace EPAX {
                     }
                 }
 
-                //uint64_t jumpAddr = instPt->getStartAddr();
                 uint64_t jumpAddr = currInstAddr;
                 uint32_t numInsnsNeeded = 0;
                 if (jumpAddr <= 0xffff) {
@@ -1983,16 +1983,8 @@ namespace EPAX {
                 } else {
                     numInsnsNeeded += 2;
                 }
-                //if (numInsnsLeft < numInsnsNeeded + 2) {
                 if (numInsnsLeft < numInsnsNeeded) {
                     // EMMET TODO  Need to check for numInsnsNeeded in below if still
-                    /*if (saveRetX8) {
-                        EPAXErr << "Instruction @ " << instPt->getMemoryAddress()
-                          << " does not have enough space to instrument ("
-                          << (numInsnsNeeded + 2) << " or more"
-                          << " insns needed), continuing" << std::endl;
-                        continue;
-                    }*/
                     EPAXErr << "Instruction @ " << HEX(instPt->getMemoryAddress())
                       << " does not have enough space to instrument ("
                       << (numInsnsNeeded) << " or more"
@@ -2035,25 +2027,32 @@ namespace EPAX {
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
 
-                    if (saveRetX8) { 
-                        x8Stuff = Instruction::createInstrumentationInstruction(
-                          restX8, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(x8Stuff);
-                        currInstAddr += x8Stuff->getNumBytes();
-                    }
+                    if (getUseLongJump()) {
+                        if (saveRetX8) { 
+                            x8Stuff = Instruction::createInstrumentationInstruction(
+                              restX8, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(x8Stuff);
+                            currInstAddr += x8Stuff->getNumBytes();
+                        }
+                        currInstAddr = setTrampolineLongJump(instPt, 
+                          instPt->getStartAddr(), saveRetX8, currInstAddr);
+                        //loop through the instrumented instructions and added them
+                        //to the instrumentation point and update the currInstAddr
+                        for (std::vector<Instruction*>::iterator extraInsnIt =
+                          instPt->begin(); extraInsnIt != instPt->end();
+                          extraInsnIt++) {
 
-                    currInstAddr = setTrampolineLongJump(instPt, 
-                      instPt->getStartAddr(), saveRetX8, currInstAddr);
-
-                    //loop through the instrumented instructions and added them
-                    //to the instrumentation point and update the currInstAddr
-                    for (std::vector<Instruction*>::iterator extraInsnIt =
-                      instPt->begin(); extraInsnIt != instPt->end();
-                      extraInsnIt++) {
-
-                        Instruction* deRef = *extraInsnIt;
-                        instPt->addInstrumentationInsn(deRef);
-                        currInstAddr += deRef->getNumBytes();
+                            Instruction* deRef = *extraInsnIt;
+                            instPt->addInstrumentationInsn(deRef);
+                            currInstAddr += deRef->getNumBytes();
+                        }
+                    } else {
+                        copyOfInstInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                        setTrampolineJump(instPt, instPt->getStartAddr());
+                        instPt->addInstrumentationInsn(copyOfInstInsn);
+                        currInstAddr += copyOfInstInsn->getNumBytes();
                     }
                 }
 
@@ -2176,27 +2175,37 @@ namespace EPAX {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
                     "a copy of the instrumented instruction!");
 
-                    if (saveRetX8) { 
-                        x8Stuff = Instruction::createInstrumentationInstruction(
-                          restX8, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(x8Stuff);
-                        currInstAddr += x8Stuff->getNumBytes();
-                    }
-
-                    currInstAddr = setTrampolineLongJump(instPt, 
-                      instPt->getStartAddr(), saveRetX8, currInstAddr);
-                    //loop through the instrumented instructions and add them
-                    //to the instrumentation point and update currInstAddr
-                    for (std::vector<Instruction*>::iterator extraInsnIt = 
-                      instPt->begin(); extraInsnIt != instPt->end();
-                      extraInsnIt++) {
-                        
-                        Instruction* deRef = *extraInsnIt;
-                        instPt->addInstrumentationInsn(deRef);
-                        currInstAddr += deRef->getNumBytes();
+                    if (getUseLongJump()) {
+                        if (saveRetX8) { 
+                            x8Stuff = Instruction::createInstrumentationInstruction(
+                              restX8, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(x8Stuff);
+                            currInstAddr += x8Stuff->getNumBytes();
+                        }
+                        currInstAddr = setTrampolineLongJump(instPt, 
+                          instPt->getStartAddr(), saveRetX8, currInstAddr);
+                        //loop through the instrumented instructions and add them
+                        //to the instrumentation point and update currInstAddr
+                        for (std::vector<Instruction*>::iterator extraInsnIt = 
+                          instPt->begin(); extraInsnIt != instPt->end();
+                          extraInsnIt++) {
+                            
+                            Instruction* deRef = *extraInsnIt;
+                            instPt->addInstrumentationInsn(deRef);
+                            currInstAddr += deRef->getNumBytes();
+                        }
+                    } else {
+                        copyOfInstInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                        setTrampolineJump(instPt, instPt->getStartAddr());
+                        instPt->addInstrumentationInsn(copyOfInstInsn);
+                        currInstAddr += copyOfInstInsn->getNumBytes();
                     }
                 }
-                copyOfInstInsn = instPt->back();
+                if (getUseLongJump()) {
+                    copyOfInstInsn = instPt->back();
+                }
                 EPAXAssert(IS_VALID_PTR(copyOfInstInsn), "Never created a "
                   "copy of the instrumented instruction! Abort!");
 
@@ -2211,39 +2220,51 @@ namespace EPAX {
                 //get trampolineBack address and create instrumentation insn
                 //strings for jumping back
                 Instruction* trampolineBack = instPt->getTrampolineBackInsn();
-                uint64_t trampolineBackAddress = 
-                  trampolineBack->getMemoryAddress();
                 EPAXAssert(IS_VALID_PTR(trampolineBack), 
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");
-                std::vector<std::string> jumpBackInsns;
-                if (saveRetX8) {
-                    restX8 = "str x8, [sp, #-128]!";
-                    jumpBackInsns.push_back(restX8);
-                } else {
-                    trampolineBackAddress = trampolineBackAddress + 4;
-                    trampolineBack = 
-                      trampolineBack->getFunction()->findInstruction(
-                      trampolineBackAddress);
-                    instPt->setTrampolineBackInsn(trampolineBack);
-                }
-                if (trampolineBackAddress <= 0xffff) {
-                    jump2Insns(&jumpBackInsns, trampolineBackAddress);
-                } else if (trampolineBackAddress <= 0xffffffff) {
-                    jump3Insns(&jumpBackInsns, trampolineBackAddress);
-                } else if (trampolineBackAddress <= 0xffffffffffff){
-                    jump4Insns(&jumpBackInsns, trampolineBackAddress);
-                } else {
-                    jump5Insns(&jumpBackInsns, trampolineBackAddress);
-                }
+                uint64_t trampolineBackAddress = 
+                  trampolineBack->getMemoryAddress();
 
-                //loop through the instructions needed for a jump back
-                for (std::vector<std::string>::iterator jbIT = 
-                  jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
+                if (getUseLongJump()) {
+                    std::vector<std::string> jumpBackInsns;
+                    if (saveRetX8) {
+                        restX8 = "str x8, [sp, #-128]!";
+                        jumpBackInsns.push_back(restX8);
+                    } else {
+                        trampolineBackAddress = trampolineBackAddress + 4;
+                        trampolineBack = 
+                          trampolineBack->getFunction()->findInstruction(
+                          trampolineBackAddress);
+                        instPt->setTrampolineBackInsn(trampolineBack);
+                    }
+                    if (trampolineBackAddress <= 0xffff) {
+                        jump2Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else if (trampolineBackAddress <= 0xffffffff) {
+                        jump3Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else if (trampolineBackAddress <= 0xffffffffffff){
+                        jump4Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else {
+                        jump5Insns(&jumpBackInsns, trampolineBackAddress);
+                    }
 
-                    std::string toAdd = (*jbIT);
+                    //loop through the instructions needed for a jump back
+                    for (std::vector<std::string>::iterator jbIT = 
+                      jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
+
+                        std::string toAdd = (*jbIT);
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          toAdd, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);
+                        currInstAddr += 4;
+                    }
+                } else {
+                    stream.str("");
+                    stream << "B "
+                      << HEX(trampolineBackAddress);
+                    currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      toAdd, currInstAddr, instPt, this);
+                      currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);
                     currInstAddr += 4;
                 }
