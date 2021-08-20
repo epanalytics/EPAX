@@ -1988,7 +1988,8 @@ namespace EPAX {
                 } else {
                     numInsnsNeeded += 2;
                 }
-                if (numInsnsLeft < numInsnsNeeded) {
+                bool useLongJump = getUseLongJump();
+                if (numInsnsLeft < numInsnsNeeded && useLongJump) {
                     // EMMET TODO  Need to check for numInsnsNeeded in below if still
                     EPAXErr << "Instruction @ " << HEX(instPt->getMemoryAddress())
                       << " does not have enough space to instrument ("
@@ -1999,7 +2000,7 @@ namespace EPAX {
                     continue;
                 }
 
-                if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded)) {
+                if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded && useLongJump)){
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a load or a store that attempts to access "
                       << "memory from more than 12 bits away, can not handle"
@@ -2007,7 +2008,7 @@ namespace EPAX {
                     continue;
                 }
 
-                if (isBranch(instPt, jumpAddr, numInsnsNeeded)) {
+                if (isBranch(instPt, jumpAddr, numInsnsNeeded && useLongJump)){
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
