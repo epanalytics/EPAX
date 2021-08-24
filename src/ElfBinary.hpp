@@ -653,6 +653,8 @@ namespace EPAX {
             bool inRange(uint64_t a);
             bool verify();
 
+            rawbyte_t* getEntry() { return entry; }
+
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getType() = 0;
             virtual uint64_t getVirtAddr() = 0;
@@ -668,7 +670,7 @@ namespace EPAX {
             virtual void setVirtAddr(uint64_t) = 0;
             virtual void setFOffset(uint64_t) = 0;
             //virtual void setSectionLink(uint64_t) = 0;
-            //virtual void setAlignment(uint64_t) = 0;
+            virtual void setAlignment(uint64_t) = 0;
             //virtual void setEntrySize(uint64_t) = 0;
             //virtual void setFlags(uint64_t) = 0;
             virtual void setSize(uint64_t) = 0;
@@ -693,6 +695,7 @@ namespace EPAX {
             void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader32
@@ -715,6 +718,7 @@ namespace EPAX {
             void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader64

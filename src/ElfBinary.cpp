@@ -1884,6 +1884,9 @@ namespace EPAX {
             SectionHeader* origDataSection = original->getDataSection();
             SectionHeader* dynamicSection = getDynamicSection();
             auto oldDynamicAddress = dynamicSection->getVirtAddr();
+            auto oldDynamicOffset = dynamicSection->getFOffset();
+            auto oldDynamicSize = dynamicSection->getSize();
+            auto oldDynamicAlignment = dynamicSection->getAlignment();
             //dynamicSection->print();
             // Increase size of dynamic section as needed
             uint64_t extraSectionSize = instrumentationLibraries->size() * 
@@ -1891,17 +1894,27 @@ namespace EPAX {
 
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
+            SectionHeader* newSection = INVALID_PTR;
             // Create empty section header
             if (is32Bit()){
-                sections->push_back(new SectionHeader32(this, 
-                  origDataSection->getFileOffset(), 
-                  fileheader->getShdrSize(), newIndex));
+                newSection = new SectionHeader32(this, origDataSection->
+                  getFileOffset(), fileheader->getShdrSize(), newIndex);
             } else {
-                sections->push_back(new SectionHeader64(this, 
-                  origDataSection->getFileOffset(), 
-                  fileheader->getShdrSize(), newIndex));
+                newSection = new SectionHeader64(this, origDataSection->
+                  getFileOffset(), fileheader->getShdrSize(), newIndex);
             }
+            sections->push_back(newSection);
 
+            // Set metadata for the section
+            // TODO may need to update section offsets
+            // TODO may need to change address based on alignment
+            // Hack for now - just set alignment to old dynamic alignment
+            newSection->setAlignment(oldDynamicAlignment);
+            newSection->setVirtAddr(oldDynamicAddress);
+            newSection->setFOffset(oldDynamicOffset);
+            // TODO  do we need to change the actual section?
+            if (newSection->getSize() > oldDynamicSize)
+                newSection->setSize(oldDynamicSize);
 
             // Set new dynamic section
             SectionHeader* newDataSection = sections->back();
@@ -1960,6 +1973,9 @@ namespace EPAX {
             origDataSection = original->getDataSection();
             SectionHeader* gotSection = getGOTPLTSection();
             auto oldGOTAddress = gotSection->getVirtAddr();
+            auto oldGOTOffset = gotSection->getFOffset();
+            auto oldGOTSize = gotSection->getSize();
+            auto oldGOTAlignment = gotSection->getAlignment();
             //dynamicSection->print();
             // Increase size of dynamic section as needed
             extraSectionSize = instrumentationLibraries->size() * gotPLT->
@@ -1967,16 +1983,24 @@ namespace EPAX {
 
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
+            newSection = INVALID_PTR;
             // Create empty section header
             if (is32Bit()){
-                sections->push_back(new SectionHeader32(this, 
-                  origDataSection->getFileOffset(), 
-                  fileheader->getShdrSize(), newIndex));
+                newSection = new SectionHeader32(this, origDataSection->
+                  getFileOffset(), fileheader->getShdrSize(), newIndex);
             } else {
-                sections->push_back(new SectionHeader64(this, 
-                  origDataSection->getFileOffset(), 
-                  fileheader->getShdrSize(), newIndex));
+                newSection = new SectionHeader64(this, origDataSection->
+                  getFileOffset(), fileheader->getShdrSize(), newIndex);
             }
+            sections->push_back(newSection);
+
+            // Set metadata for the section
+            // TODO same todos as dynamic section switch
+            newSection->setAlignment(oldGOTAlignment);
+            newSection->setVirtAddr(oldGOTAddress);
+            newSection->setFOffset(oldGOTOffset);
+            if (newSection->getSize() > oldGOTSize)
+                newSection->setSize(oldGOTSize);
 
             // Set new got section
             newDataSection = sections->back();
@@ -2067,7 +2091,7 @@ namespace EPAX {
               firstTextSegment->getAlignment());
             newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
               firstTextSegment->getAlignment());
-            SectionHeader* newSection = sections->back();
+            newSection = sections->back();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
             newSection->setFileOffset(newOffset);
@@ -3210,6 +3234,7 @@ namespace EPAX {
             // Add Section header table
             addrRanges[fileheader->getSecTableOffset()] = 
               fileheader->getShdrSize() * fileheader->getSectionCount();
+            uint64_t sectionNum = 0;
             for (std::vector<SectionHeader*>::const_iterator it =
               sections->begin(); it != sections->end(); it++) {
                 SectionHeader* shdr = (SectionHeader*)(*it);
@@ -3217,6 +3242,7 @@ namespace EPAX {
                 if (it == sections->begin()) {
                     EPAXAssert(shdr->getSize() == 0, "First section should be "
                       "NULL section with size 0");
+                    sectionNum++;
                     continue;
                 }
                 EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
@@ -3229,8 +3255,9 @@ namespace EPAX {
                 // address of 0. Also, if the section type is SHT_NOBITS then it
                 // occupies no space in the file. So do not add to the map.
                 if (shdr->getType() != SHT_NOBITS) {
-                  addrRanges[shdr->getFOffset()] = shdr->getSize();
+                    addrRanges[shdr->getFOffset()] = shdr->getSize();
                 }
+                sectionNum++;
             }
 
             uint64_t prevAddr = 0; 
@@ -3703,6 +3730,9 @@ namespace EPAX {
                       << TAB "size=" << DEC(getSize())
                       << TAB "nameIndex=" << DEC(getNameIndex())
                       << TAB "name=" << getName()
+                      << TAB "hash=" << HEX(elf_gnu_hash(getName().c_str()))
+                      << TAB "b131=" << DEC(elf_gnu_hash(getName().c_str()) % 131)
+                      << TAB "b95=" << DEC(elf_gnu_hash(getName().c_str()) % 95)
                       << ENDL;
         }
 
@@ -4635,6 +4665,14 @@ namespace EPAX {
 
         void SectionHeader64::setFOffset(uint64_t offset){
             SHDR64_ENTRY->sh_offset = offset;
+          }
+
+        void SectionHeader32::setAlignment(uint64_t alignment) {
+            SHDR32_ENTRY->sh_addralign = alignment;
+        }
+
+        void SectionHeader64::setAlignment(uint64_t alignment) {
+            SHDR64_ENTRY->sh_addralign = alignment;
         }
 
         void SectionHeader32::setSize(uint64_t sz){
@@ -5298,23 +5336,49 @@ namespace EPAX {
             // Set new values
             numberOfEntries += numNewEntries;
             numberOfBuckets = (numberOfEntries / 2) + numberOfBloomFilters - 1;
+            EPAXAssert(numberOfBuckets > 0, "Issue calculating number of "
+              "buckets.");
 
             // Resort symbol table
             symTable->sortForGnuHash(firstSymIndex, numberOfBuckets);
 
             // Build hash table
-            uint32_t previousBucket = numberOfBuckets;
             buckets.clear();
+            uint32_t firstBucket = ((ElfSymbol*)symTable->getSymbol(
+              firstSymIndex))->getBucket();
+            if (firstBucket > 0)
+                buckets.insert(buckets.begin(), firstBucket, 0);
+            buckets.push_back(firstSymIndex);
+            uint32_t previousBucket = firstBucket;
 
             // Set first symbol index for each bucket
-            // TODO if bucket is empty, must be set to 0
-            for (uint32_t i = firstSymIndex; i < symTable->countSymbols(); i++){
+            // If bucket is empty, must be set to 0
+            for (uint32_t i = firstSymIndex + 1; i < symTable->countSymbols(); 
+              i++){
                 ElfSymbol* currSymbol = (ElfSymbol*)symTable->getSymbol(i);
-                if (previousBucket != currSymbol->getBucket()) {
+                uint32_t newBucket = currSymbol->getBucket();
+                EPAXAssert(previousBucket <= newBucket, "Symbols not sorted "
+                  "by gnu bucket!");
+                // Use + 1 in check (instead of newBucket - 1) in case 
+                // newBucket is 0
+                if (previousBucket + 1 < newBucket) {
+                    buckets.insert(buckets.end(), newBucket - previousBucket
+                      - 1, 0);
+                    previousBucket = newBucket - 1;
+                } 
+
+                if (previousBucket + 1 == newBucket) {
                     buckets.push_back(i);
-                    previousBucket = currSymbol->getBucket();
+                    previousBucket = newBucket;
                 }
+                EPAXAssert(previousBucket == newBucket, "Symbols not sorted "
+                  "by gnu bucket!");
             }
+
+            // buckets indexed by 0, so last bucket is numBuckets - 1
+            if (previousBucket < numberOfBuckets - 1)
+                buckets.insert(buckets.end(), (numberOfBuckets - 1) -
+                  previousBucket , 0);
 
             EPAXAssert(numberOfBuckets == buckets.size(), "Issue with bucket "
               "size.");
@@ -5324,7 +5388,8 @@ namespace EPAX {
             bool isLastInBucket[numberOfEntries];
             bzero(isLastInBucket, sizeof(bool) * numberOfEntries);
             for (auto i = 1; i < numberOfBuckets; i++) {
-                isLastInBucket[buckets[i] - firstSymIndex - 1] = true;
+                if (buckets[i])
+                    isLastInBucket[buckets[i] - firstSymIndex - 1] = true;
             }
             isLastInBucket[numberOfEntries - 1] = true;
             
