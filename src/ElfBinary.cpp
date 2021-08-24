@@ -3234,7 +3234,6 @@ namespace EPAX {
             // Add Section header table
             addrRanges[fileheader->getSecTableOffset()] = 
               fileheader->getShdrSize() * fileheader->getSectionCount();
-            uint64_t sectionNum = 0;
             for (std::vector<SectionHeader*>::const_iterator it =
               sections->begin(); it != sections->end(); it++) {
                 SectionHeader* shdr = (SectionHeader*)(*it);
@@ -3242,7 +3241,6 @@ namespace EPAX {
                 if (it == sections->begin()) {
                     EPAXAssert(shdr->getSize() == 0, "First section should be "
                       "NULL section with size 0");
-                    sectionNum++;
                     continue;
                 }
                 EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
@@ -3257,7 +3255,6 @@ namespace EPAX {
                 if (shdr->getType() != SHT_NOBITS) {
                     addrRanges[shdr->getFOffset()] = shdr->getSize();
                 }
-                sectionNum++;
             }
 
             uint64_t prevAddr = 0; 
@@ -3731,8 +3728,6 @@ namespace EPAX {
                       << TAB "nameIndex=" << DEC(getNameIndex())
                       << TAB "name=" << getName()
                       << TAB "hash=" << HEX(elf_gnu_hash(getName().c_str()))
-                      << TAB "b131=" << DEC(elf_gnu_hash(getName().c_str()) % 131)
-                      << TAB "b95=" << DEC(elf_gnu_hash(getName().c_str()) % 95)
                       << ENDL;
         }
 

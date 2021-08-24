@@ -456,20 +456,6 @@ namespace EPAX {
 
         }; // class ElfSymbol64
 
-        //class ElfRelocationFunction {
-        //protected:
-        //};
-
-        //class ElfPLTRelocationFunction : public ElfRelocationFunction {
-        //protected:
-        //    Function* pltFunction;
-        //};
-
-        //class ElfInstRelocationFunction : public ElfRelocationFunction {
-        //protected:
-        //    InstrumentationFunction* instFunction;
-        //};
-
         class ElfRelocation : public Relocation {
         protected:
             rawbyte_t* entry;
@@ -665,14 +651,10 @@ namespace EPAX {
             virtual uint64_t getFlags() = 0;
             virtual uint64_t getSize() = 0;
 
-            //virtual void setNameIndex(uint64_t) = 0;
             virtual void setType(uint64_t) = 0;
             virtual void setVirtAddr(uint64_t) = 0;
             virtual void setFOffset(uint64_t) = 0;
-            //virtual void setSectionLink(uint64_t) = 0;
             virtual void setAlignment(uint64_t) = 0;
-            //virtual void setEntrySize(uint64_t) = 0;
-            //virtual void setFlags(uint64_t) = 0;
             virtual void setSize(uint64_t) = 0;
 
         }; // class SectionHeader
