@@ -138,6 +138,7 @@ namespace EPAX {
         0, &csInsn);
       EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
         "from one string, there must be exactly one instruction");
+      delete[] buf;
 
       if (binary->is64Bit()) {
           InstrumentationCapstoneInsnV8* newInsn = 
@@ -151,6 +152,7 @@ namespace EPAX {
       else {
           ShouldNotArrive;
       }
+
 
         return INVALID_PTR;
     }
@@ -298,6 +300,8 @@ namespace EPAX {
     }
 
     CapstoneInstruction::~CapstoneInstruction(){
+        //if (IS_VALID_PTR(info))
+        //    free(info);
     }
 
     CapstoneInstructionV7::~CapstoneInstructionV7(){

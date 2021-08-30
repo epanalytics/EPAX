@@ -46,7 +46,7 @@ namespace EPAX {
                                           // be jumping back to
         std::vector<Instruction*>* instrumentationInsns;
                                           // IstrumentationInsns to emit
-        std::vector<std::vector<std::string>>* assemblyStrings; // The assembly
+        //std::vector<std::vector<std::string>>* assemblyStrings; // The assembly
                                           // the user wants to execute at the
                                           // inst point. Currently have a 
                                           // vector of strings to handle data
@@ -68,11 +68,12 @@ namespace EPAX {
         void addCallCommand(InstrumentationFunction* instFunc);
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
-        uint32_t getNumAssembly() { return assemblyStrings->size(); }
+//        uint32_t getNumAssembly() { return assemblyStrings->size(); }
 
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var);
         void addSimpleCommand(std::string simpleAssembly);
+        void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
         void emit();

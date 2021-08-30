@@ -579,7 +579,7 @@ namespace EPAX {
         class ElfRelocationTable : public RelocationTable {
         public:
             ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
-            ~ElfRelocationTable() {}
+            ~ElfRelocationTable();
 
             void addRelocationsToTable(std::vector<ElfRelocation*>& 
               newRelocations);
