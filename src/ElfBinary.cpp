@@ -1132,7 +1132,12 @@ namespace EPAX {
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
-            std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
+            //std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
+            std::stringbuf buffer1;
+            std::ostream os1 (&buffer1);
+            buffer1.sputn("movz x8, #0x",12);
+            os1 << std::hex << jumpAddr;
+            std::string str1 = buffer1.str();
             std::string str2 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
@@ -1141,8 +1146,20 @@ namespace EPAX {
         void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
             uint16_t top = jumpAddr >> 16;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
-            std::string str2 = "movk x8, #" + std::to_string(bottom);
+            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
+            std::stringbuf buffer1;
+            std::ostream os1 (&buffer1);
+            buffer1.sputn("movz x8, #0x",12);
+            os1 << std::hex << top << ", LSL #16";
+            std::string str1 = buffer1.str();
+
+            //std::string str2 = "movk x8, #" + std::to_string(bottom);
+            std::stringbuf buffer2;
+            std::ostream os2 (&buffer2);
+            buffer2.sputn("movk x8, #0x",12);
+            os2 << std::hex << bottom;
+            std::string str2 = buffer2.str();
+
             std::string str3 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
@@ -1153,9 +1170,28 @@ namespace EPAX {
             uint16_t top = jumpAddr >> 32;
             uint16_t middle = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
-            std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
-            std::string str3 = "movk x8, #" + std::to_string(bottom);
+
+            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
+            std::stringbuf buffer1;
+            std::ostream os1 (&buffer1);
+            buffer1.sputn("movz x8, #0x",12);
+            os1 << std::hex << top << ", LSL #16";
+            std::string str1 = buffer1.str();
+
+            //std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
+            std::stringbuf buffer2;
+            std::ostream os2 (&buffer2);
+            buffer2.sputn("movk x8, #0x",12);
+            os2 << std::hex << middle << ", LSL #16";
+            std::string str2 = buffer2.str();
+
+            //std::string str3 = "movk x8, #" + std::to_string(bottom);
+            std::stringbuf buffer3;
+            std::ostream os3 (&buffer3);
+            buffer3.sputn("movk x8, #0x",12);
+            os3 << std::hex << bottom;
+            std::string str3 = buffer3.str();
+
             std::string str4 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
@@ -1168,10 +1204,35 @@ namespace EPAX {
             uint16_t midTop = (jumpAddr >> 32) & 0xffff;
             uint16_t midBot = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
-            std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
-            std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
-            std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
-            std::string str4 = "movk x8, #" + std::to_string(bottom);
+
+            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
+            std::stringbuf buffer1;
+            std::ostream os1 (&buffer1);
+            buffer1.sputn("movz x8, #0x", 12);
+            os1 << std::hex << top << ", LSL #16";
+            std::string str1 = buffer1.str();
+
+            //std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
+            std::stringbuf buffer2;
+            std::ostream os2 (&buffer2);
+            buffer2.sputn("movk x8, #0x", 12);
+            os2 << std::hex << midTop << ", LSL #16";
+            std::string str2 = buffer2.str();
+
+            //std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
+            std::stringbuf buffer3;
+            std::ostream os3 (&buffer3);
+            buffer3.sputn("movk x8, #0x", 12);
+            os3 << std::hex << midBot << ", LSL #16";
+            std::string str3 = buffer3.str();
+
+            //std::string str4 = "movk x8, #" + std::to_string(bottom);
+            std::stringbuf buffer4;
+            std::ostream os4 (&buffer4);
+            buffer4.sputn("movk x8, #0x", 12);
+            os4 << std::hex << bottom;
+            std::string str4 = buffer4.str();
+
             std::string str5 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
@@ -1995,7 +2056,7 @@ namespace EPAX {
                       << " does not have enough space to instrument ("
                       << (numInsnsNeeded) << " or more"
                       << " insns needed), bbl only has " 
-                      << DEC(numInsnsLeft) << ", continuing" 
+                      << DEC(numInsnsLeft+1) << ", continuing" 
                       << std::endl;
                     continue;
                 }
