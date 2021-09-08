@@ -1825,15 +1825,15 @@ namespace EPAX {
                           currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
-                        // And d0-d31
-                        stream.str("");
-                        stream << "stp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp,#-16]!" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
+                        //// And d0-d31
+                        //stream.str("");
+                        //stream << "stp d" << regNum << ", d" << (regNum + 1)
+                        //  << ", [sp, #-16]!" << ENDL;
+                        //currInsnString = stream.str();
+                        //currInsn = Instruction::createInstrumentationInstruction(
+                        //  currInsnString, currInstAddr, instPt, this);
+                        //instPt->addInstrumentationInsn(currInsn);  
+                        //currInstAddr += currInsn->getNumBytes();
                     }
                     currInsnString = "str x30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
@@ -1890,13 +1890,13 @@ namespace EPAX {
                     for (int32_t regNum = 28; regNum >= 0; 
                       regNum = regNum - 2) {
                         stream.str("");
-                        stream << "ldp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp],#16" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
+                        //stream << "ldp d" << regNum << ", d" << (regNum + 1)
+                        //  << ", [sp], #16" << ENDL;
+                        //currInsnString = stream.str();
+                        //currInsn = Instruction::createInstrumentationInstruction(
+                        //  currInsnString, currInstAddr, instPt, this);
+                        //instPt->addInstrumentationInsn(currInsn);  
+                        //currInstAddr += currInsn->getNumBytes();
 
                         stream.str("");
                         stream << "ldp x" << regNum << ", x" << (regNum + 1)
