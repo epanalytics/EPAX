@@ -1244,7 +1244,7 @@ namespace EPAX {
         }
         uint32_t datatypeBits = getDatatypeBitsV8(op);
         if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-            return datatypeBits/sveLength;
+            return sveLength/datatypeBits;
         }
         switch (op->vas) {
             case ARM64_VAS_16B:
