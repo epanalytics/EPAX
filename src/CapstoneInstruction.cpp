@@ -1170,11 +1170,15 @@ namespace EPAX {
                 EPAXDie("Unknown vector arrangement specifier used");
             }
         }
+        //EMMET REALLY UGLY HACK
+        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+            return 256;
+        }
+        //EMMET
         return getRegisterBitsV8(op);
     }
 
     uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(){
-
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
@@ -1190,7 +1194,12 @@ namespace EPAX {
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
                     // TODO is this right? make sure this gets tested
-                    return getDatatypeBitsV8(op);
+                    uint32_t datatypeBits = getDatatypeBitsV8(op);
+                    if (datatypeBits == 256) {
+                        return this->getFunction()->getBinary()->getSVELength();
+                    } else {
+                        return datatypeBits;
+                    }
                 }
                 return getDatatypeBitsV8(op);
             }
