@@ -72,8 +72,9 @@ namespace EPAX {
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
+
         std::string insnString;
-        //if (insn->isOffsetFromPage()) {
+        //if (insn->isOffsetFromPage()) 
         if (insn->generatesPCRelativeOffset()) {
             insnString = insn->stringForAssembly(insnAddr);
         } else {
@@ -107,31 +108,46 @@ namespace EPAX {
             EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
-          insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+          insn, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
+        newInsn->function = insn->getFunction();
+        newInsn->basicblock = insn->getBasicBlock();
         return newInsn;
     }
 
     // create an instrumentation insn from assembly
-    Instruction* Instruction::createInstrumentationInstruction(
+    Instruction* Instruction::createInstrumentationInstruction(Instruction* insn,
       std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt,
       BaseBinary* binary) {
-      std::vector<uint8_t> insnBytes;
 
-      // TODO: check what kind of assembly to do
-      Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        std::vector<uint8_t> insnBytes;
+        // TODO: check what kind of assembly to do
+        //if sve skip below 
+        if (insn && insn->isSveOp()) {
+            //do stuff
+            //EPAXWarn << "sveOp" << std::endl;
+            if (insn->generatesPCRelativeOffset()) {
+                EPAXWarn << "PCR OFFSET" << std::endl;
+                EPAXWarn << "insnString: " << insnString << std::endl;
+                EPAXDie("Dieing");
+            }
+            insn->getBytes(insnBytes);
+        } else {
+            Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        }
 
-      csh csHandle = binary->getCapstoneHandle();
-      size_t csCount;
-      cs_insn* csInsn;
-      rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-      uint32_t bytesNum = 0;
-      for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-        it != insnBytes.end(); it++) {
-          uint8_t byte = (uint8_t)(*it);
-          buf[bytesNum] = byte;
-          bytesNum++;
+        csh csHandle = binary->getCapstoneHandle();
+        size_t csCount;
+        cs_insn* csInsn;
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t bytesNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+          it != insnBytes.end(); it++) {
+
+            uint8_t byte = (uint8_t)(*it);
+            buf[bytesNum] = byte;
+            bytesNum++;
       }
 
       csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
@@ -143,6 +159,7 @@ namespace EPAX {
           InstrumentationCapstoneInsnV8* newInsn = 
             new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
             csInsn[0].address, INVALID_PTR, csHandle, instPt);
+
           EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
             "here");
           // TODO add capstone info to a handler that we can delete!
@@ -779,6 +796,10 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::isAlias(){
         return isAliasHelper();
+    }
+
+    bool CapstoneInstructionV8::isSveOp(){
+        return isSveTypeHelper();
     }
 
     bool CapstoneInstructionV7::isFpOp(){

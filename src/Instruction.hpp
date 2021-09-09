@@ -171,6 +171,7 @@ namespace EPAX {
         // More specific insns
         virtual bool isADRPInsn() = 0;
         virtual bool isLdStImmediate() = 0;
+        virtual bool isSveOp() = 0;
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -189,8 +190,9 @@ namespace EPAX {
         virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
         static Instruction* createInstrumentationInstruction(Instruction* insn,
           uint64_t insnAddr, InstrumentationPoint* instPt);
-        static Instruction* createInstrumentationInstruction(std::string insnString, 
-          uint64_t insnAddr, InstrumentationPoint* instPt, BaseBinary* binary);
+        static Instruction* createInstrumentationInstruction(Instruction* insn,
+          std::string insnString, uint64_t insnAddr, 
+          InstrumentationPoint* instPt, BaseBinary* binary);
         //void createInstrumentationInstructions(Function* func);
     }; // class Instruction
 
