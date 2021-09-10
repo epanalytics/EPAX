@@ -1133,12 +1133,11 @@ namespace EPAX {
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
             //std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
-            std::stringbuf buffer1;
-            std::ostream os1 (&buffer1);
-            buffer1.sputn("movz x8, #0x",12);
-            os1 << std::hex << jumpAddr;
-            std::string str1 = buffer1.str();
-            std::string str2 = "BR x8";
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x16, #0x" << std::hex << jumpAddr << ENDL;
+            std::string str1 = stream.str();
+            std::string str2 = "BR x16";
             retVect->push_back(str1);
             retVect->push_back(str2);
         }
@@ -1147,20 +1146,17 @@ namespace EPAX {
             uint16_t top = jumpAddr >> 16;
             uint16_t bottom = jumpAddr & 0xffff;
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
-            std::stringbuf buffer1;
-            std::ostream os1 (&buffer1);
-            buffer1.sputn("movz x8, #0x",12);
-            os1 << std::hex << top << ", LSL #16";
-            std::string str1 = buffer1.str();
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(bottom);
-            std::stringbuf buffer2;
-            std::ostream os2 (&buffer2);
-            buffer2.sputn("movk x8, #0x",12);
-            os2 << std::hex << bottom;
-            std::string str2 = buffer2.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            std::string str2 = stream.str();
 
-            std::string str3 = "BR x8";
+            std::string str3 = "BR x16";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1172,27 +1168,23 @@ namespace EPAX {
             uint16_t bottom = jumpAddr & 0xffff;
 
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
-            std::stringbuf buffer1;
-            std::ostream os1 (&buffer1);
-            buffer1.sputn("movz x8, #0x",12);
-            os1 << std::hex << top << ", LSL #16";
-            std::string str1 = buffer1.str();
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
-            std::stringbuf buffer2;
-            std::ostream os2 (&buffer2);
-            buffer2.sputn("movk x8, #0x",12);
-            os2 << std::hex << middle << ", LSL #16";
-            std::string str2 = buffer2.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << middle << ", LSL #16" 
+              << ENDL;
+            std::string str2 = stream.str();
 
             //std::string str3 = "movk x8, #" + std::to_string(bottom);
-            std::stringbuf buffer3;
-            std::ostream os3 (&buffer3);
-            buffer3.sputn("movk x8, #0x",12);
-            os3 << std::hex << bottom;
-            std::string str3 = buffer3.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            std::string str3 = stream.str();
 
-            std::string str4 = "BR x8";
+            std::string str4 = "BR x16";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1206,34 +1198,29 @@ namespace EPAX {
             uint16_t bottom = jumpAddr & 0xffff;
 
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
-            std::stringbuf buffer1;
-            std::ostream os1 (&buffer1);
-            buffer1.sputn("movz x8, #0x", 12);
-            os1 << std::hex << top << ", LSL #16";
-            std::string str1 = buffer1.str();
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
-            std::stringbuf buffer2;
-            std::ostream os2 (&buffer2);
-            buffer2.sputn("movk x8, #0x", 12);
-            os2 << std::hex << midTop << ", LSL #16";
-            std::string str2 = buffer2.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << midTop << ", LSL #16" 
+              << ENDL;
+            std::string str2 = stream.str();
 
             //std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
-            std::stringbuf buffer3;
-            std::ostream os3 (&buffer3);
-            buffer3.sputn("movk x8, #0x", 12);
-            os3 << std::hex << midBot << ", LSL #16";
-            std::string str3 = buffer3.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << midBot << ", LSL #16"
+              << ENDL;
+            std::string str3 = stream.str();
 
             //std::string str4 = "movk x8, #" + std::to_string(bottom);
-            std::stringbuf buffer4;
-            std::ostream os4 (&buffer4);
-            buffer4.sputn("movk x8, #0x", 12);
-            os4 << std::hex << bottom;
-            std::string str4 = buffer4.str();
+            stream.str("");
+            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            std::string str4 = stream.str();
 
-            std::string str5 = "BR x8";
+            std::string str5 = "BR x16";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1284,8 +1271,8 @@ namespace EPAX {
 
             if (flag) {
                 //add to front
-                jumpInsns.insert(jumpInsns.begin(), "str x8, [sp,#-128]!");
-                jumpInsns.push_back("ldr x8, [sp], #128");// add to back
+                jumpInsns.insert(jumpInsns.begin(), "str x16, [sp,#-128]!");
+                jumpInsns.push_back("ldr x16, [sp], #128");// add to back
             }
 
             csh csHandle = getCapstoneHandle();
@@ -1297,12 +1284,12 @@ namespace EPAX {
 
             uint64_t currInstAddr = replacedInsnStartAddress;
             int index = 0;
-            for (std::vector<std::string>::iterator it = jumpInsns.begin();
-              it != jumpInsns.end(); it++) {
+            for (std::vector<std::string>::iterator jit = jumpInsns.begin();
+              jit != jumpInsns.end(); jit++) {
 
                 // encode the instructions
                 std::vector<uint8_t> insnBytes;
-                Instruction::assembleFromString(insnBytes, (*it), 
+                Instruction::assembleFromString(insnBytes, (*jit), 
                   toReplace->getMemoryAddress());
                 insnBytesVector.push_back(insnBytes);
 
@@ -2046,6 +2033,8 @@ namespace EPAX {
                 Function* thisFunc = bbl->getFunction();
                 if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
                     saveRetX8 = false;
+                } else if (thisFunc->isName("MPI_Finalize")) {
+                    saveRetX8 = false;
                 } else {
                     numInsnsNeeded += 2;
                 }
@@ -2089,7 +2078,7 @@ namespace EPAX {
                 Instruction* currInsn;
                 std::stringstream stream;
                 Instruction* x8Stuff;
-                std::string restX8 = "ldr x8, [sp], #128";
+                std::string restX8 = "ldr x16, [sp], #128";
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
@@ -2296,7 +2285,7 @@ namespace EPAX {
                 if (getUseLongJump()) {
                     std::vector<std::string> jumpBackInsns;
                     if (saveRetX8) {
-                        restX8 = "str x8, [sp, #-128]!";
+                        restX8 = "str x16, [sp, #-128]!";
                         jumpBackInsns.push_back(restX8);
                     } else {
                         trampolineBackAddress = trampolineBackAddress + 4;
