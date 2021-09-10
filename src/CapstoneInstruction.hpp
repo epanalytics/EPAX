@@ -297,7 +297,7 @@ namespace EPAX {
         bool isSveOp();
 
         // Classification helper functions
-        bool isSveTypeHelper();
+        //bool isSveTypeHelper();
         bool isFPTypeHelper();
         bool isPolyTypeHelper();
 
