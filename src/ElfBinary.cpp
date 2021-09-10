@@ -2033,7 +2033,8 @@ namespace EPAX {
                 Function* thisFunc = bbl->getFunction();
                 if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
                     saveRetX8 = false;
-                } else if (thisFunc->isName("MPI_Finalize")) {
+                } else if (thisFunc->isName("MPI_Finalize")|| thisFunc->isName(
+                  "mpi_finalize_")) {
                     saveRetX8 = false;
                 } else {
                     numInsnsNeeded += 2;
