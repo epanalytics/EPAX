@@ -1135,9 +1135,9 @@ namespace EPAX {
             //std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
             std::stringstream stream;
             stream.str("");
-            stream << "movz x16, #0x" << std::hex << jumpAddr << ENDL;
+            stream << "movz x8, #0x" << std::hex << jumpAddr << ENDL;
             std::string str1 = stream.str();
-            std::string str2 = "BR x16";
+            std::string str2 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
         }
@@ -1148,15 +1148,15 @@ namespace EPAX {
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
             std::stringstream stream;
             stream.str("");
-            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str2 = stream.str();
 
-            std::string str3 = "BR x16";
+            std::string str3 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1170,21 +1170,21 @@ namespace EPAX {
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
             std::stringstream stream;
             stream.str("");
-            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << middle << ", LSL #16" 
+            stream << "movk x8, #0x" << std::hex << middle << ", LSL #16" 
               << ENDL;
             std::string str2 = stream.str();
 
             //std::string str3 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str3 = stream.str();
 
-            std::string str4 = "BR x16";
+            std::string str4 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1200,27 +1200,27 @@ namespace EPAX {
             //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
             std::stringstream stream;
             stream.str("");
-            stream << "movz x16, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
             //std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << midTop << ", LSL #16" 
+            stream << "movk x8, #0x" << std::hex << midTop << ", LSL #16" 
               << ENDL;
             std::string str2 = stream.str();
 
             //std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << midBot << ", LSL #16"
+            stream << "movk x8, #0x" << std::hex << midBot << ", LSL #16"
               << ENDL;
             std::string str3 = stream.str();
 
             //std::string str4 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
-            stream << "movk x16, #0x" << std::hex << bottom << ENDL;
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str4 = stream.str();
 
-            std::string str5 = "BR x16";
+            std::string str5 = "BR x8";
             retVect->push_back(str1);
             retVect->push_back(str2);
             retVect->push_back(str3);
@@ -1271,8 +1271,8 @@ namespace EPAX {
 
             if (flag) {
                 //add to front
-                jumpInsns.insert(jumpInsns.begin(), "str x16, [sp, #-128]!");
-                jumpInsns.push_back("ldr x16, [sp], #128");// add to back
+                jumpInsns.insert(jumpInsns.begin(), "str x8, [sp, #-128]!");
+                jumpInsns.push_back("ldr x8, [sp], #128");// add to back
             }
 
             csh csHandle = getCapstoneHandle();
@@ -2079,7 +2079,7 @@ namespace EPAX {
                 Instruction* currInsn;
                 std::stringstream stream;
                 Instruction* x8Stuff;
-                std::string restX8 = "ldr x16, [sp], #128";
+                std::string restX8 = "ldr x8, [sp], #128";
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
@@ -2286,7 +2286,7 @@ namespace EPAX {
                 if (getUseLongJump()) {
                     std::vector<std::string> jumpBackInsns;
                     if (saveRetX8) {
-                        restX8 = "str x16, [sp, #-128]!";
+                        restX8 = "str x8, [sp, #-128]!";
                         jumpBackInsns.push_back(restX8);
                     } else {
                         trampolineBackAddress = trampolineBackAddress + 4;
