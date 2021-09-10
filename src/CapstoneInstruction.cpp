@@ -799,7 +799,10 @@ namespace EPAX {
     }
 
     bool CapstoneInstructionV8::isSveOp(){
-        return isSveTypeHelper();
+        if (info->detail->arm64.group == ARM64_GRP_SVE) {
+            return true;
+        }
+        return false;
     }
 
     bool CapstoneInstructionV7::isFpOp(){
