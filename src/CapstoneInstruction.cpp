@@ -73,6 +73,30 @@ namespace EPAX {
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
 
+        uint64_t tempAddr = insn->getMemoryAddress();
+        if (insn && insn->isSveOp()) {
+            //Maybe check for relative loads and stores too?
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting"
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            } else {
+                EPAXWarn << "Recreating SVE instruction, copying the raw bytes" 
+                  << std::endl;
+                Instruction* newInsn = Instruction::createInstrumentationInstruction(
+                  insn, "", insnAddr, instPt, insn->getFunction()->getBinary());
+                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+                  "here");
+                newInsn->function = insn->getFunction();
+                newInsn->basicblock = insn->getBasicBlock();
+                return newInsn;
+            }
+        }
         std::string insnString;
         //if (insn->isOffsetFromPage()) 
         if (insn->generatesPCRelativeOffset()) {
@@ -127,10 +151,14 @@ namespace EPAX {
         if (insn && insn->isSveOp()) {
             //do stuff
             //EPAXWarn << "sveOp" << std::endl;
-            if (insn->generatesPCRelativeOffset()) {
-                EPAXWarn << "PCR OFFSET" << std::endl;
-                EPAXWarn << "insnString: " << insnString << std::endl;
-                EPAXDie("Dieing");
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting"
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
             }
             insn->getBytes(insnBytes);
         } else {
@@ -620,6 +648,16 @@ namespace EPAX {
             } else {
                   return true;
             }
+            break;
+        }
+        return false;
+    }
+
+    bool CapstoneInstructionV8::generatesPCRelativeOffsetEscape(){
+        unsigned int id = info->id;
+        switch (id){
+        case ARM64_INS_ADR:
+            return true;
             break;
         }
         return false;
