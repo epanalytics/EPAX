@@ -82,7 +82,7 @@ namespace EPAX {
                 EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
                 EPAXWarn << "Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "
-                  << "handle this at the moment, exiting"
+                  << "handle this at the moment, exiting";
                 EPAXDie("createInstrumentationInstruction, sveop generates"
                   " PCRelative offset, dieing");
             } else {
@@ -148,6 +148,7 @@ namespace EPAX {
         std::vector<uint8_t> insnBytes;
         // TODO: check what kind of assembly to do
         //if sve skip below 
+        uint64_t tempAddr = insn->getMemoryAddress();
         if (insn && insn->isSveOp()) {
             //do stuff
             //EPAXWarn << "sveOp" << std::endl;
@@ -156,7 +157,7 @@ namespace EPAX {
                 EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
                 EPAXWarn << "Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "
-                  << "handle this at the moment, exiting"
+                  << "handle this at the moment, exiting";
                 EPAXDie("createInstrumentationInstruction, sveop generates"
                   " PCRelative offset, dieing");
             }
