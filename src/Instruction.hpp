@@ -105,6 +105,7 @@ namespace EPAX {
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool generatesPCRelativeOffsetEscape() = 0;
         virtual bool isOffsetFromPage() = 0;
         virtual bool hasFallthrough() = 0;
         virtual bool touchesPC() = 0;

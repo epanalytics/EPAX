@@ -55,6 +55,7 @@ namespace EPAX {
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool generatesPCRelativeOffsetEscape() = 0;
         virtual bool isOffsetFromPage() = 0;
         bool hasFallthrough();
         virtual bool touchesPC() = 0;
@@ -146,6 +147,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
         bool isOffsetFromPage() { ShouldNotArrive; };
         bool touchesPC();
         bool isCall();
@@ -235,6 +237,7 @@ namespace EPAX {
         void printOperandTypes();
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape();
         bool isOffsetFromPage();
         bool touchesPC();
         bool isCall();
