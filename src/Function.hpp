@@ -116,7 +116,8 @@ namespace EPAX {
           int64_t initValue);
         void instrumentEntryWithCounter(InstrumentationVariable* counterVar, 
           int64_t offset);
-      void instrumentEntryWithCounterBB(BasicBlock* bbl, InstrumentationVariable* counterVar);
+        void instrumentEntryWithCounterBB(BasicBlock* bbl, 
+          InstrumentationVariable* counterVar, int64_t offset);
         void instrumentEntryWithHWCRead(InstrumentationVariable* hwcVar,
           InstrumentationVariable* fdVar);
         void instrumentReturnsWithHWCRead(InstrumentationVariable* hwcVar,

@@ -722,12 +722,13 @@ namespace EPAX {
           offset);
     }
 
-    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar) {
+    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar,
+      int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
         ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
-          counterVar);
+          counterVar, offset);
     }
 
     void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR hwcFdVar) {

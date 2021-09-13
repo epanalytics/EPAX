@@ -633,7 +633,7 @@ namespace EPAX {
     }
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
-      InstrumentationVariable* counterVar) {
+      InstrumentationVariable* counterVar, int64_t offset) {
         if (countInstructions() <= 0  or bbl->countInstructions() <= 0) {
             return; 
         }
@@ -654,11 +654,16 @@ namespace EPAX {
          *    x1 <-- increment by one
          *    store x1 at x2 (counterVar)
          */
-    
+
+        std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
-        instPt->addSimpleCommand("ldr x1, [x2]");
+        memStream.str("");
+        memStream << "ldr x1, [x2 " << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
-        instPt->addSimpleCommand("str x1, [x2]");
+        memStream.str("");
+        memStream << "str x1, [x2 " << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
         
         // Debug
         //instPt->addLoadAddrCommand(EPAXRegister_x3, counterVar);

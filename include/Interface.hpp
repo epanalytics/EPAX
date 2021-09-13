@@ -668,7 +668,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param counterVar VAR object that will store count
      */
-    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar);
+    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR 
+      counterVar, int64_t offset = 0);
 
 
     /**
