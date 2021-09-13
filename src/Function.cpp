@@ -658,11 +658,11 @@ namespace EPAX {
         std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
         memStream.str("");
-        memStream << "ldr x1, [x2 " << offset << "]";
+        memStream << "ldr x1, [x2, " << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
         memStream.str("");
-        memStream << "str x1, [x2 " << offset << "]";
+        memStream << "str x1, [x2, " << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         
         // Debug
