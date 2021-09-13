@@ -73,8 +73,8 @@ namespace EPAX {
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
 
-        uint64_t tempAddr = insn->getMemoryAddress();
         if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
             //Maybe check for relative loads and stores too?
             if ( insn->generatesPCRelativeOffset() 
               && !insn->generatesPCRelativeOffsetEscape()) {
@@ -148,8 +148,8 @@ namespace EPAX {
         std::vector<uint8_t> insnBytes;
         // TODO: check what kind of assembly to do
         //if sve skip below 
-        uint64_t tempAddr = insn->getMemoryAddress();
         if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
             //do stuff
             //EPAXWarn << "sveOp" << std::endl;
             if ( insn->generatesPCRelativeOffset() 
@@ -330,6 +330,19 @@ namespace EPAX {
     CapstoneInstructionV8::CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : CapstoneInstruction(insn, a, r, func, h)
     {
+        // HACK: Set some SVE insns to the SVE group
+        switch(insn->id) {
+            case ARM64_INS_ADDPL:
+            case ARM64_INS_ADDVL:
+            case ARM64_INS_CNTB:
+            case ARM64_INS_CNTD:
+            case ARM64_INS_CNTH:
+            case ARM64_INS_CNTW:
+                insn->detail->arm64.group = ARM64_GRP_SVE;
+                break;
+            // default is empty
+        }
+        //fprintf(stdout, "Insn %s has id %llu\n", insn->mnemonic, insn->id);
     }
 
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
@@ -841,6 +854,8 @@ namespace EPAX {
         if (info->detail->arm64.group == ARM64_GRP_SVE) {
             return true;
         }
+
+    //    switch(info->
         return false;
     }
 
