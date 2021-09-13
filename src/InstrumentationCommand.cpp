@@ -150,7 +150,7 @@ namespace EPAX {
         movStringStream << "mov " << EPAXRegisterString[loadReg] << ", "
           << startOfAllVars;
         Instruction* movInsn = Instruction::createInstrumentationInstruction(
-          movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(movInsn);
         startAddr = startAddr + movInsn->getNumBytes();
 
