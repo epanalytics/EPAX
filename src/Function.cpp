@@ -561,12 +561,26 @@ namespace EPAX {
         // First create string to store initial value
         // mov x1, initValue
         std::stringstream initStream;
-        initStream << "mov x1, " << initValue;
-
-        instPt->addSimpleCommand(initStream.str());
+        if (initValue <= 0xffff) {
+            initStream << "mov x1, " << initValue;
+            instPt->addSimpleCommand(initStream.str());
+        } else if (initValue <= 0xffffffff) {
+            // FIXME
+            // Much better to use ADRP here, but don't have insn PC yet
+            uint16_t top = initValue >> 16;
+            uint16_t bottom = initValue & 0xffff;
+            initStream << "movz x1, #0x" << std::hex << top << ", LSL #16";
+            instPt->addSimpleCommand(initStream.str());
+            initStream.str("");
+            initStream << "movk x1, #0x" << std::hex << bottom;
+            instPt->addSimpleCommand(initStream.str());
+        } else {
+            EPAXAssert(false, "Need to implement value 0x" << std::hex 
+              << initValue);
+        }
         instPt->addLoadAddrCommand(EPAXRegister_x2, var);
         initStream.str("");
-        initStream << "str x1, [x2, " << offset << "]";
+        initStream << "str x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(initStream.str());
     }
 
@@ -624,11 +638,11 @@ namespace EPAX {
         std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
         memStream.str("");
-        memStream << "ldr x1, [x2, " << offset << "]";
+        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
         memStream.str("");
-        memStream << "str x1, [x2, " << offset << "]";
+        memStream << "str x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
     }
 
@@ -647,6 +661,9 @@ namespace EPAX {
 	            << ". Returning." << ENDL;
         return;
         }
+
+        EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
+        EPAXAssert(offset <= 32760, "Instrumenting too many BBs");
     
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
@@ -658,11 +675,11 @@ namespace EPAX {
         std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
         memStream.str("");
-        memStream << "ldr x1, [x2, " << offset << "]";
+        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
         memStream.str("");
-        memStream << "str x1, [x2, " << offset << "]";
+        memStream << "str x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         
         // Debug
