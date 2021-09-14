@@ -338,6 +338,11 @@ namespace EPAX {
             case ARM64_INS_CNTD:
             case ARM64_INS_CNTH:
             case ARM64_INS_CNTW:
+            case ARM64_INS_INCB:
+            case ARM64_INS_INCD:
+            case ARM64_INS_INCH:
+            case ARM64_INS_INCP:
+            case ARM64_INS_INCW:
                 insn->detail->arm64.group = ARM64_GRP_SVE;
                 break;
             // default is empty
