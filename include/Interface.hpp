@@ -812,7 +812,7 @@ namespace EPAX {
      * @param diff VAR object that accumulates the total time between start and end
      */
     extern void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, 
-      VAR end, VAR diff);
+      VAR end, VAR diff, int64_t diffOffset = 0);
     
     /**
      * Instruments a function's (FUNC) entry to open a file for 

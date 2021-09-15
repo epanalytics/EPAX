@@ -139,7 +139,8 @@ namespace EPAX {
         void instrumentEntryWithTimeDiff(InstrumentationVariable* startVar,
           InstrumentationVariable* endVar, InstrumentationVariable* diffVar);
         void instrumentReturnsWithTimeDiff(InstrumentationVariable* startVar,
-          InstrumentationVariable* endVar, InstrumentationVariable* diffVar);
+          InstrumentationVariable* endVar, InstrumentationVariable* diffVar,
+          int64_t diffOffset);
         InstrumentationPoint* instrumentInstruction(Instruction* insn, 
           InsnPosition pos);
         void openHWCFD(InstrumentationVariable* perfAttrVar, 

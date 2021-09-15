@@ -829,13 +829,13 @@ namespace EPAX {
     }
 
     void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
+      VAR diff, int64_t diffOffset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
         ((InstrumentedFunction*)func)->instrumentReturnsWithTimeDiff(start,
-          end, diff);
+          end, diff, diffOffset);
     }
 
     void FUNC_openFileTrunc(FUNC func, VAR fileName, VAR fd) {

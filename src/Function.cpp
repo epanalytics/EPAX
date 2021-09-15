@@ -1185,7 +1185,7 @@ namespace EPAX {
 
     void InstrumentedFunction::instrumentReturnsWithTimeDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
-      InstrumentationVariable* diffVar) {
+      InstrumentationVariable* diffVar, int64_t diffOffset) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -1236,6 +1236,7 @@ namespace EPAX {
              *    store d9 in at x0 (diffVar)
              */
   
+            std::stringstream commandStream;
             instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
             instPt->addSimpleCommand("ldr x9, [x0,#8]");
             instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
@@ -1258,9 +1259,14 @@ namespace EPAX {
   
             instPt->addSimpleCommand("fadd d9, d9, d10");
             instPt->addLoadAddrCommand(EPAXRegister_x0, diffVar);
-            instPt->addSimpleCommand("ldr d10, [x0]");
+            commandStream << "ldr d10, [x0, #" << std::dec << diffOffset
+              << "]";
+            instPt->addSimpleCommand(commandStream.str());
             instPt->addSimpleCommand("fadd d9, d9, d10");
-            instPt->addSimpleCommand("str d9, [x0]");
+            commandStream.str("");
+            commandStream << "str d9, [x0, #" << std::dec << diffOffset
+              << "]";
+            instPt->addSimpleCommand(commandStream.str());
   
         }
 
