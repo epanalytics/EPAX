@@ -1840,6 +1840,16 @@ namespace EPAX {
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d9, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d10, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str d30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       currInsnString, currInstAddr, instPt, this);
@@ -1877,6 +1887,16 @@ namespace EPAX {
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr d30, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d10, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d9, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
