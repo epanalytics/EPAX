@@ -55,6 +55,7 @@ namespace EPAX {
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool generatesPCRelativeOffsetEscape() = 0;
         virtual bool isOffsetFromPage() = 0;
         bool hasFallthrough();
         virtual bool touchesPC() = 0;
@@ -115,6 +116,7 @@ namespace EPAX {
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
+        virtual bool isSveOp() = 0;
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -145,6 +147,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
         bool isOffsetFromPage() { ShouldNotArrive; };
         bool touchesPC();
         bool isCall();
@@ -205,6 +208,9 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate() { ShouldNotArrive; };
+        //TODO which of the bottom is more correct?
+        //bool isSveOp() { ShouldNotArrive; };
+        bool isSveOp() { return false; };
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -231,6 +237,7 @@ namespace EPAX {
         void printOperandTypes();
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape();
         bool isOffsetFromPage();
         bool touchesPC();
         bool isCall();
@@ -290,8 +297,10 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate();
+        bool isSveOp();
 
         // Classification helper functions
+        //bool isSveTypeHelper();
         bool isFPTypeHelper();
         bool isPolyTypeHelper();
 

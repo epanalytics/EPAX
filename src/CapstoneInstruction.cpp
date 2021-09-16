@@ -72,8 +72,33 @@ namespace EPAX {
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
+
+        if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
+            //Maybe check for relative loads and stores too?
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting";
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            } else {
+                EPAXWarn << "Recreating SVE instruction, copying the raw bytes" 
+                  << std::endl;
+                Instruction* newInsn = Instruction::createInstrumentationInstruction(
+                  insn, "", insnAddr, instPt, insn->getFunction()->getBinary());
+                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+                  "here");
+                newInsn->function = insn->getFunction();
+                newInsn->basicblock = insn->getBasicBlock();
+                return newInsn;
+            }
+        }
         std::string insnString;
-        //if (insn->isOffsetFromPage()) {
+        //if (insn->isOffsetFromPage()) 
         if (insn->generatesPCRelativeOffset()) {
             insnString = insn->stringForAssembly(insnAddr);
         } else {
@@ -107,31 +132,51 @@ namespace EPAX {
             EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
-          insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+          insn, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
+        newInsn->function = insn->getFunction();
+        newInsn->basicblock = insn->getBasicBlock();
         return newInsn;
     }
 
     // create an instrumentation insn from assembly
-    Instruction* Instruction::createInstrumentationInstruction(
+    Instruction* Instruction::createInstrumentationInstruction(Instruction* insn,
       std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt,
       BaseBinary* binary) {
-      std::vector<uint8_t> insnBytes;
 
-      // TODO: check what kind of assembly to do
-      Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        std::vector<uint8_t> insnBytes;
+        // TODO: check what kind of assembly to do
+        //if sve skip below 
+        if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
+            //do stuff
+            //EPAXWarn << "sveOp" << std::endl;
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting";
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            }
+            insn->getBytes(insnBytes);
+        } else {
+            Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        }
 
-      csh csHandle = binary->getCapstoneHandle();
-      size_t csCount;
-      cs_insn* csInsn;
-      rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-      uint32_t bytesNum = 0;
-      for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-        it != insnBytes.end(); it++) {
-          uint8_t byte = (uint8_t)(*it);
-          buf[bytesNum] = byte;
-          bytesNum++;
+        csh csHandle = binary->getCapstoneHandle();
+        size_t csCount;
+        cs_insn* csInsn;
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t bytesNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+          it != insnBytes.end(); it++) {
+
+            uint8_t byte = (uint8_t)(*it);
+            buf[bytesNum] = byte;
+            bytesNum++;
       }
 
       csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
@@ -143,6 +188,7 @@ namespace EPAX {
           InstrumentationCapstoneInsnV8* newInsn = 
             new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
             csInsn[0].address, INVALID_PTR, csHandle, instPt);
+
           EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
             "here");
           // TODO add capstone info to a handler that we can delete!
@@ -284,6 +330,24 @@ namespace EPAX {
     CapstoneInstructionV8::CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : CapstoneInstruction(insn, a, r, func, h)
     {
+        // HACK: Set some SVE insns to the SVE group
+        switch(insn->id) {
+            case ARM64_INS_ADDPL:
+            case ARM64_INS_ADDVL:
+            case ARM64_INS_CNTB:
+            case ARM64_INS_CNTD:
+            case ARM64_INS_CNTH:
+            case ARM64_INS_CNTW:
+            case ARM64_INS_INCB:
+            case ARM64_INS_INCD:
+            case ARM64_INS_INCH:
+            case ARM64_INS_INCP:
+            case ARM64_INS_INCW:
+                insn->detail->arm64.group = ARM64_GRP_SVE;
+                break;
+            // default is empty
+        }
+        //fprintf(stdout, "Insn %s has id %llu\n", insn->mnemonic, insn->id);
     }
 
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
@@ -608,6 +672,16 @@ namespace EPAX {
         return false;
     }
 
+    bool CapstoneInstructionV8::generatesPCRelativeOffsetEscape(){
+        unsigned int id = info->id;
+        switch (id){
+        case ARM64_INS_ADR:
+            return true;
+            break;
+        }
+        return false;
+    }
+
     bool CapstoneInstructionV7::touchesPC(){
         unsigned int id = info->id;
         switch (id){
@@ -779,6 +853,15 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::isAlias(){
         return isAliasHelper();
+    }
+
+    bool CapstoneInstructionV8::isSveOp(){
+        if (info->detail->arm64.group == ARM64_GRP_SVE) {
+            return true;
+        }
+
+    //    switch(info->
+        return false;
     }
 
     bool CapstoneInstructionV7::isFpOp(){
@@ -1170,11 +1253,15 @@ namespace EPAX {
                 EPAXDie("Unknown vector arrangement specifier used");
             }
         }
+        //EMMET REALLY UGLY HACK
+        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+            return 256;
+        }
+        //EMMET
         return getRegisterBitsV8(op);
     }
 
     uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(){
-
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
@@ -1190,7 +1277,12 @@ namespace EPAX {
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
                     // TODO is this right? make sure this gets tested
-                    return getDatatypeBitsV8(op);
+                    uint32_t datatypeBits = getDatatypeBitsV8(op);
+                    if (datatypeBits == 256) {
+                        return this->getFunction()->getBinary()->getSVELength();
+                    } else {
+                        return datatypeBits;
+                    }
                 }
                 return getDatatypeBitsV8(op);
             }
@@ -1235,7 +1327,7 @@ namespace EPAX {
         }
         uint32_t datatypeBits = getDatatypeBitsV8(op);
         if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-            return datatypeBits/sveLength;
+            return sveLength/datatypeBits;
         }
         switch (op->vas) {
             case ARM64_VAS_16B:
