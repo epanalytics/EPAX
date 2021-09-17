@@ -137,7 +137,8 @@ namespace EPAX {
         void instrumentEntryWithTimer(InstrumentationVariable* timerVar);
         void instrumentReturnsWithTimer(InstrumentationVariable* timerVar);
         void instrumentEntryWithTimeDiff(InstrumentationVariable* startVar,
-          InstrumentationVariable* endVar, InstrumentationVariable* diffVar);
+          InstrumentationVariable* endVar, InstrumentationVariable* diffVar,
+          int64_t diffOffset);
         void instrumentReturnsWithTimeDiff(InstrumentationVariable* startVar,
           InstrumentationVariable* endVar, InstrumentationVariable* diffVar,
           int64_t diffOffset);

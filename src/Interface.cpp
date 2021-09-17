@@ -819,13 +819,13 @@ namespace EPAX {
     }
 
     void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
+      VAR diff, int64_t diffOffset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
         ((InstrumentedFunction*)func)->instrumentEntryWithTimeDiff(start,
-          end, diff);
+          end, diff, diffOffset);
     }
 
     void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, VAR end, 
