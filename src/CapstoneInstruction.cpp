@@ -1192,6 +1192,8 @@ namespace EPAX {
                     return 0;
                 }
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    uint32_t sveLength = this->getFunction()->getBinary()->
+                      getSVELength();
                     return sveLength; 
                 }
                 return getRegisterBitsV8(op);
