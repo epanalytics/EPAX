@@ -1188,6 +1188,12 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 0);
             if (op->type == ARM64_OP_REG){
+                if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    return 0;
+                }
+                if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    return sveLength; 
+                }
                 return getRegisterBitsV8(op);
             }
         }
