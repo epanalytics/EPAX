@@ -65,7 +65,7 @@ namespace EPAX {
             ElfSymbolTable* dynamicSymbolTable;
             ElfDynamicTable* dynamicTable;
             ElfGlobalOffsetTable* gotPLT;
-            ElfHashTable* hashTable;
+            std::vector<ElfHashTable*> hashTables;
             ProgramHeader* instrumentationSegment;
             ElfRelocationTable* pltTable;
             ElfSymbolVersionTable* symbolVersionTable;
@@ -368,8 +368,8 @@ namespace EPAX {
         protected:
             rawbyte_t* entry;
 
-            uint32_t symbolBucket;
-            uint32_t symbolHash;
+            uint32_t gnuBucket;
+            uint32_t gnuHash;
 
         public:
             ElfSymbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
@@ -390,9 +390,9 @@ namespace EPAX {
             bool isFunction();
             bool isSection();
             bool isThumbFunction();
-            uint32_t getBucket() { return symbolBucket; }
+            uint32_t getBucket() { return gnuBucket; }
             uint64_t getFunctionAddress();
-            uint32_t getHash() { return symbolHash; }
+            uint32_t getHash() { return gnuHash; }
 
             virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;
@@ -402,8 +402,8 @@ namespace EPAX {
             virtual void setBinding(uint32_t) = 0;
             virtual void setVisibility(uint64_t) = 0;
 
-            void setBucket(uint32_t b) { symbolBucket = b; }
-            void setHash(uint32_t h) { symbolHash = h; }
+            void setBucket(uint32_t b) { gnuBucket = b; }
+            void setHash(uint32_t h) { gnuHash = h; }
 
             bool operator<(const ElfSymbol &b);
 
@@ -455,20 +455,6 @@ namespace EPAX {
             void setVisibility(uint64_t);
 
         }; // class ElfSymbol64
-
-        //class ElfRelocationFunction {
-        //protected:
-        //};
-
-        //class ElfPLTRelocationFunction : public ElfRelocationFunction {
-        //protected:
-        //    Function* pltFunction;
-        //};
-
-        //class ElfInstRelocationFunction : public ElfRelocationFunction {
-        //protected:
-        //    InstrumentationFunction* instFunction;
-        //};
 
         class ElfRelocation : public Relocation {
         protected:
@@ -653,6 +639,8 @@ namespace EPAX {
             bool inRange(uint64_t a);
             bool verify();
 
+            rawbyte_t* getEntry() { return entry; }
+
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getType() = 0;
             virtual uint64_t getVirtAddr() = 0;
@@ -663,14 +651,10 @@ namespace EPAX {
             virtual uint64_t getFlags() = 0;
             virtual uint64_t getSize() = 0;
 
-            //virtual void setNameIndex(uint64_t) = 0;
             virtual void setType(uint64_t) = 0;
             virtual void setVirtAddr(uint64_t) = 0;
             virtual void setFOffset(uint64_t) = 0;
-            //virtual void setSectionLink(uint64_t) = 0;
-            //virtual void setAlignment(uint64_t) = 0;
-            //virtual void setEntrySize(uint64_t) = 0;
-            //virtual void setFlags(uint64_t) = 0;
+            virtual void setAlignment(uint64_t) = 0;
             virtual void setSize(uint64_t) = 0;
 
         }; // class SectionHeader
@@ -693,6 +677,7 @@ namespace EPAX {
             void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader32
@@ -715,6 +700,7 @@ namespace EPAX {
             void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader64
@@ -926,9 +912,9 @@ namespace EPAX {
 
             // TODO: Still need to implement
             uint64_t buildTable(ElfSymbolTable* symTable, uint64_t 
-              numNewEntries) { ShouldNotArrive; }
-            void emit() { ShouldNotArrive; }
-            uint64_t getSizeOfTable() { ShouldNotArrive; }
+              numNewEntries);
+            void emit();
+            uint64_t getSizeOfTable();
         }; // ElfSysvHashTable
 
         class ElfGnuHashTable : public ElfHashTable {
