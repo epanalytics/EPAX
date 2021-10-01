@@ -55,7 +55,8 @@ namespace EPAX {
               fileheader(INVALID_PTR),
               foundsections(false), sections(INVALID_PTR),
               foundsegments(false), segments(INVALID_PTR),
-              dynamicTable(INVALID_PTR)
+              dynamicStringTable(INVALID_PTR), dynamicSymbolTable(INVALID_PTR),
+              dynamicTable(INVALID_PTR), pltTable(INVALID_PTR)
         {
         }
 
@@ -93,6 +94,18 @@ namespace EPAX {
                 }
             }
             return false;
+        }
+
+        SectionHeader* ElfBinary::getDynamicSection() {
+            for (std::vector<SectionHeader*>::const_iterator it = 
+              sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                EPAXAssert(IS_VALID_PTR(shdr), "Section does not exist");
+                if (shdr->isDynamic()) {
+                    return shdr;
+                }
+            }
+            return INVALID_PTR;
         }
 
         ProgramHeader* ElfBinary::getFirstTextSegment() {
@@ -761,7 +774,7 @@ namespace EPAX {
             }
         }
 
-        ElfStringTable* ElfBinary::findStringtable(uint32_t i){
+        ElfStringTable* ElfBinary::findStringTable(uint32_t i){
             for (std::vector<StringTable*>::const_iterator it = strtabs->begin(); it != strtabs->end(); it++){
                 ElfStringTable* s = (ElfStringTable*)(*it);
                 if (s->getIndex() == i){
@@ -815,11 +828,36 @@ namespace EPAX {
                 cur++;
             }
 
-            ElfStringTable* shdrtab = findStringtable(fileheader->getShdrStringIndex());
+            // Set section names
+            ElfStringTable* shdrtab = findStringTable(fileheader->getShdrStringIndex());
             if (IS_VALID_PTR(shdrtab)){
                 for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                     SectionHeader* h = (SectionHeader*)(*it);
                     h->setName(shdrtab->getStringAt(h->getNameIndex()));
+                }
+            }
+            // String tables and relocation tables didn't get named so name 
+            // them now
+            for (auto tit = strtabs->begin(); tit != strtabs->end(); tit++) {
+                ElfStringTable* strtab = (ElfStringTable*)(*tit);
+                SectionHeader* h = sections->at(strtab->getIndex());
+                strtab->setName(h->getName());
+                if (!(h->getName().compare(".dynstr"))) {
+                    EPAXAssert(!IS_VALID_PTR(dynamicStringTable), 
+                      "Dynamic String Table is already set. Perhaps there "
+                      "are two, or another section is mislabeled.");
+                    dynamicStringTable = strtab;
+                }
+            }
+            for (auto tit = reltabs->begin(); tit != reltabs->end(); tit++) {
+                ElfRelocationTable* reltab = (ElfRelocationTable*)(*tit);
+                SectionHeader* h = sections->at(reltab->getIndex());
+                reltab->setName(h->getName());
+                if (!(h->getName().compare(".rela.plt"))) {
+                    EPAXAssert(!IS_VALID_PTR(pltTable), 
+                      "PLT Relocation Table is already set. Perhaps there "
+                      "are two, or another section is mislabeled.");
+                    pltTable = reltab;
                 }
             }
             //printSections();
@@ -829,10 +867,15 @@ namespace EPAX {
             for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
                 if (h->isSymbol()){
-                    ElfStringTable* st = findStringtable(h->getSectionLink());
+                    ElfStringTable* st = findStringTable(h->getSectionLink());
 
                     symtabs->push_back(new ElfSymbolTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName(), st));
-                    //symtabs->back()->print();
+                    if (!(symtabs->back()->getName().compare(".dynsym"))) {
+                        EPAXAssert(!IS_VALID_PTR(dynamicSymbolTable), 
+                          "Dynamic Symbol Table is already set. Perhaps there "
+                          "are two, or another section is mislabeled.");
+                        dynamicSymbolTable = (ElfSymbolTable*)symtabs->back();
+                    }
                 }
                 cur++;
             }
@@ -907,6 +950,8 @@ namespace EPAX {
 
         InstrumentedElfBinary::InstrumentedElfBinary(std::string n)
             : ElfBinary(n),
+              instrumentationFunctions(INVALID_PTR),
+              instrumentationLibraries(INVALID_PTR),
               instrumentationVars(INVALID_PTR),
               instrumentationPoints(INVALID_PTR),
               instrumentationInsns(INVALID_PTR),
@@ -914,6 +959,8 @@ namespace EPAX {
               instDataSize(0),
               instTextStartAddr(0)
         {
+            instrumentationFunctions = new std::vector<NameBase*>();
+            instrumentationLibraries = new std::vector<NameBase*>();
             instrumentationVars = new std::vector<InstrumentationVariable*>();
             instrumentationPoints = new std::vector<InstrumentationPoint*>();
         }
@@ -1011,6 +1058,15 @@ namespace EPAX {
         }
 
         // Instrumentation Functions for InstrumentedElfBinary
+        void InstrumentedElfBinary::addInstrumentationFunction(std::string 
+          funcName) {
+            instrumentationFunctions->push_back(new NameBase(funcName));
+        }
+
+        void InstrumentedElfBinary::addInstrumentationLibrary(std::string
+          libName) {
+            instrumentationLibraries->push_back(new NameBase(libName));
+        }
 
         void InstrumentedElfBinary::addInstrumentationPoint(
           InstrumentationPoint* instPt) {
@@ -1169,13 +1225,18 @@ namespace EPAX {
                 }
             }
 
-            /* TODO: Do these sections change?
             // Emit string tables
             for (std::vector<StringTable*>::const_iterator it = 
               strtabs->begin(); it != strtabs->end(); it++){
                 StringTable* strTable = (StringTable*)(*it);
                 strTable->emit();
-            }*/
+            }
+
+            // Emit relocation tables
+            for (auto it = reltabs->begin(); it != reltabs->end(); it++){
+                auto relTable = (*it);
+                relTable->emit();
+            }
 
             // Emit dynamics in dynamic table
             if (IS_VALID_PTR(dynamicTable)) {
@@ -1453,6 +1514,20 @@ namespace EPAX {
                 }
             }
 
+            // Modify the offsets for any changed string tables
+            for (auto it = strtabs->begin(); it != strtabs->end(); it++) {
+                StringTable* strTable = (StringTable*)(*it);
+                SectionHeader* shdr = sections->at(strTable->getIndex());
+                strTable->setFileOffset(shdr->getFOffset());
+            }
+
+            // Update moved relocations
+            for (auto it = reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* relTable = (ElfRelocationTable*) (*it);
+                SectionHeader* shdr = sections->at(relTable->getIndex());
+                relTable->moveRelocationsToFileOffset(shdr->getFOffset());
+            }
+
             // For consistency (and debugging purposes) we will update the
             // symbols for the sections that moved, since they currently
             // refer to the old address
@@ -1623,6 +1698,34 @@ namespace EPAX {
             // of segments the file header thinks there are
             fileheader->incrementSegmentCount();
 
+            // The first section in our new segment is the dynamic section
+            SectionHeader* dynamicSection = original->getDynamicSection();
+            // Increase size of dynamic section as needed
+            uint64_t extraSectionSize = instrumentationLibraries->size() * 
+              dynamicTable->getSizeOfDynamic();
+
+            lastSection = sections->back();
+            newIndex = lastSection->getIndex() + 1;
+            // Create empty section header
+            if (is32Bit()){
+                sections->push_back(new SectionHeader32(this, 
+                  dynamicSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            } else {
+                sections->push_back(new SectionHeader64(this, 
+                  dynamicSection->getFileOffset(), 
+                  fileheader->getShdrSize(), newIndex));
+            }
+
+            SectionHeader* newSection = sections->back();
+            newOffset = lastSection->getFileOffset() + 
+              lastSection->getFileSize();
+            newSection->setFileOffset(newOffset);
+            newSection->setFOffset(newSegmentOffset);
+            newSection->setVirtAddr(newSegmentAddress);
+            newSection->setSize(dynamicSection->getSize() + extraSectionSize);
+            fileheader->incrementSectionCount();
+
             // The second stage is to add a text section. This will be added
             // where the new text/data segment went.
             // To create the new section, we need a new SectionHeader with all
@@ -1647,12 +1750,20 @@ namespace EPAX {
             }
     
             // Reset values to represent new section
-            SectionHeader* newSection = sections->back();
+            uint64_t newSectionOffset = lastSection->getFOffset() + 
+              lastSection->getSize();
+            uint64_t newSectionAddress = lastSection->getVirtAddr() + 
+              lastSection->getSize();
+            newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
+              firstTextSegment->getAlignment());
+            newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
+              firstTextSegment->getAlignment());
+            newSection = sections->back();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
             newSection->setFileOffset(newOffset);
-            newSection->setFOffset(newSegmentOffset);
-            newSection->setVirtAddr(newSegmentAddress);
+            newSection->setFOffset(newSectionOffset);
+            newSection->setVirtAddr(newSectionAddress);
             // TODO: May want to make section writable
 
             // We have added a section header so now other structures must be 
@@ -1731,6 +1842,151 @@ namespace EPAX {
                   
                 }
             }
+        }
+
+        // Add the declared instrumentation functions to the binary
+        void InstrumentedElfBinary::setUpInstrumentationFunctions() {
+            // Make room for the new symbols
+            SectionHeader* symbolTableHeader = sections->at(
+              dynamicSymbolTable->getIndex());
+            uint64_t newSize = dynamicSymbolTable->getFileSize() + 
+              (instrumentationFunctions->size() * dynamicSymbolTable->
+              getSizeOfSymbol());
+
+            symbolTableHeader->setSize(newSize);
+            dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
+            updateSectionOffsets(symbolTableHeader);
+
+            // Make room for the new relocation entries
+            SectionHeader* pltTableHeader = sections->at(pltTable->getIndex());
+            newSize = pltTable->getFileSize() + (instrumentationFunctions->
+              size() * pltTable->getSizeOfRelocation());
+
+            pltTableHeader->setSize(newSize);
+            pltTable->setFileSize(pltTableHeader->getSize());
+            updateSectionOffsets(pltTableHeader);
+
+            // Create the symbols for the instrumentation functions
+            // The symbol will point to an index in the dynamic string 
+            // table, so first add the function name to the dynamic string 
+            // table
+            // We use the first symbol to create the symbol object
+            uint64_t firstSymbolOffset = original->getDynamicSymbolTable()->
+              getSymbol(0)->getFileOffset();
+
+            std::vector<ElfSymbol*> newSymbols;
+            for (auto it = instrumentationFunctions->begin(); it !=
+                instrumentationFunctions->end(); it++) {
+                std::string newFuncName = (*it)->getName();
+                uint64_t newOffset = dynamicStringTable->addStringToTable(
+                  newFuncName);
+
+                if (is32Bit()){
+                    ElfSymbol32* newSymbol = new ElfSymbol32(this, 
+                      firstSymbolOffset, 0);
+                    newSymbol->setNameIndex(newOffset);
+                    newSymbol->setValue(0);
+                    newSymbol->setSection(STN_UNDEF);
+                    newSymbol->setSize(0);
+                    newSymbol->setType(STT_NOTYPE);
+                    newSymbol->setBinding(STB_GLOBAL);
+                    newSymbol->setVisibility(STV_DEFAULT);
+                    newSymbol->setName(newFuncName);
+                    newSymbols.push_back(newSymbol);
+                } else {
+                    ElfSymbol64* newSymbol = new ElfSymbol64(this, 
+                      firstSymbolOffset, 0);
+                    newSymbol->setNameIndex(newOffset);
+                    newSymbol->setValue(0);
+                    newSymbol->setSection(STN_UNDEF);
+                    newSymbol->setSize(0);
+                    newSymbol->setType(STT_NOTYPE);
+                    newSymbol->setBinding(STB_GLOBAL);
+                    newSymbol->setVisibility(STV_DEFAULT);
+                    newSymbol->setName(newFuncName);
+                    newSymbols.push_back(newSymbol);
+                }
+            }
+            dynamicSymbolTable->addSymbolsToTable(newSymbols);
+            dynamicSymbolTable->setFileSize(symbolTableHeader->getSize());
+
+            // Create the relocation entries for each function. Use the 
+            // first relocation entry to generate them
+            uint64_t firstRelocationOffset = original->getPLTTable()->
+              getRelocation(0)->getFileOffset();
+
+            // Note: We do not have the relocation address yet. We will 
+            // generate this when we set up the instrumentation variables 
+            // since the address needs to be added to the data section
+            std::vector<ElfRelocation*> newRelocations;
+            for (auto it = newSymbols.begin(); it != newSymbols.end(); it++) {
+                ElfSymbol* newSymbol = (*it);
+
+                if (is32Bit()) {
+                    ElfRelocation32* newRelocation = new ElfRelocation32(this,
+                      firstRelocationOffset, 0);
+                    newRelocation->setSymbolIndex(newSymbol->getIndex());
+                    newRelocation->setRelType(R_ARM_JUMP_SLOT);
+                    newRelocations.push_back(newRelocation);
+                } else {
+                    ElfRelocation64* newRelocation = new ElfRelocation64(this,
+                      firstRelocationOffset, 0);
+                    newRelocation->setSymbolIndex(newSymbol->getIndex());
+                    newRelocation->setRelType(R_AARCH64_JUMP_SLOT);
+                    newRelocations.push_back(newRelocation);
+                }
+            }
+            pltTable->addRelocationsToTable(newRelocations);
+            pltTable->setFileSize(pltTableHeader->getSize());
+
+            // We added strings to the string table, so update sizes and 
+            // the section headers
+            SectionHeader* stringTableHeader = sections->at(
+              dynamicStringTable->getIndex());
+            stringTableHeader->setSize(dynamicStringTable->getFileSize());
+            updateSectionOffsets(stringTableHeader);
+        }
+
+        // Add the declared instrumentation libraries to the binary
+        void InstrumentedElfBinary::setUpInstrumentationLibraries() {
+
+            // For each library, create a dynamic and put it at the 
+            // top of the list. We will create the dynamic from the 
+            // first dynamic. The name of the library needs to be 
+            // added to the dynamic string table, and then that 
+            // index gets added as the dynamic's value.
+            uint64_t firstDynamicOffset = original->getDynamicTable()->
+              getDynamic(0)->getFileOffset();
+            SectionHeader* stringTableHeader = sections->at(
+              dynamicStringTable->getIndex());
+
+            std::vector<ElfDynamic*> newDynamics;
+            for (auto it = instrumentationLibraries->begin(); it !=
+                instrumentationLibraries->end(); it++) {
+                std::string newLibName = (*it)->getName();
+                uint64_t newOffset = dynamicStringTable->addStringToTable(
+                  newLibName);
+
+                if (is32Bit()){
+                    ElfDynamic32* newDynamic = new ElfDynamic32(this, 
+                      firstDynamicOffset, 0);
+                    newDynamic->setTag(DT_NEEDED);
+                    newDynamic->setIntValue(newOffset);
+                    newDynamics.push_back(newDynamic);
+                } else {
+                    ElfDynamic64* newDynamic = new ElfDynamic64(this, 
+                      firstDynamicOffset, 0);
+                    newDynamic->setTag(DT_NEEDED);
+                    newDynamic->setIntValue(newOffset);
+                    newDynamics.push_back(newDynamic);
+                }
+            }
+
+            dynamicTable->addDynamicsToFront(newDynamics);
+
+            // Update the section headers
+            stringTableHeader->setSize(dynamicStringTable->getFileSize());
+            updateSectionOffsets(stringTableHeader);
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
@@ -1959,6 +2215,7 @@ namespace EPAX {
             // TODO: check that this is the segment we're looking for
             //EPAXAssert(instSegment->isText(), "Instrumentation segment should "
             //  "be a text segment.");
+            newSize = currInstAddr - instSegment->getVaddr();
             instSegment->setFSize(newSize);
             instSegment->setMSize(newSize);
 
@@ -1987,6 +2244,8 @@ namespace EPAX {
             setInstrumentedDataStartAddress(currInstAddr);
             setInstrumentedDataStartOffset(currInstOffset);
 
+            // TODO: Allocate relocation addresses and set them
+
             // Allocate each variable
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
                 InstrumentationVariable* instVar = 
@@ -2014,6 +2273,68 @@ namespace EPAX {
             setInstrumentedTextStartAddress(currInstAddr);
             setInstrumentedTextStartOffset(currInstOffset);
 
+        }
+
+        // When we add data to a section, the sections following it need to 
+        // be moved. Push the sections back by updating their offsets
+        void InstrumentedElfBinary::updateSectionOffsets(SectionHeader* 
+          increasedSectionHeader) {
+            // Move all sections after the given section and before the 
+            // text section
+            SectionHeader* textSection = getFirstTextSection();
+            for (auto i = increasedSectionHeader->getIndex() + 1; i < 
+              textSection->getIndex(); i++) {
+                SectionHeader* sectionToMove = sections->at(i);
+                SectionHeader* previousSection = sections->at(i - 1);
+                uint64_t moveBy = previousSection->getFOffset() +
+                  previousSection->getSize();
+                uint64_t nextOffset = getNextAlignedAddress(moveBy,
+                  sectionToMove->getAlignment());
+                // If we no longer would be overwriting a section, then
+                // we are done
+                if (nextOffset <= sectionToMove->getFOffset())
+                    break;
+                uint64_t originalAddress = sectionToMove->getVirtAddr();
+                uint64_t nextAddress = (originalAddress -
+                  sectionToMove->getFOffset()) + nextOffset;
+                sectionToMove->setFOffset(nextOffset);
+                sectionToMove->setVirtAddr(nextAddress);
+
+                // If a dynamic points to this section, update it
+                dynamicTable->updateAddress(originalAddress, nextAddress);
+
+                // If the section we moved is the dynamic string table,
+                // update the offset
+                if (dynamicStringTable->getIndex() == i)
+                    dynamicStringTable->setFileOffset(sectionToMove->
+                      getFOffset());
+            } 
+
+            // If relocation tables moved, then the relocation offsets 
+            // need to be updated too
+            for (auto it = reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* relTable = (ElfRelocationTable*) (*it);
+                SectionHeader* shdr = sections->at(relTable->getIndex());
+                relTable->moveRelocationsToFileOffset(shdr->getFOffset());
+            }
+
+            // Then potentially move the Section Header Table, which is 
+            // located before the first text section
+            SectionHeader* previousSection = sections->at(textSection->
+              getIndex() - 1);
+            uint64_t moveBy = previousSection->getFOffset() +
+              previousSection->getSize();
+            uint64_t nextOffset = getNextAlignedAddress(moveBy,
+              previousSection->getAlignment());
+            if (nextOffset > fileheader->getSecTableOffset()) {
+                fileheader->setSecTableOffset(nextOffset);
+                for (auto itr = sections->begin(); itr != sections->end();
+                  itr++) {
+                    SectionHeader* currHeader = (*itr);
+                    currHeader->setFileOffset(nextOffset);
+                    nextOffset += fileheader->getShdrSize();
+                }
+            }
         }
 
         // An instrumented elf binary doesn't necessarily make the same 
@@ -2491,22 +2812,27 @@ namespace EPAX {
             }
         }
 
+        // Add the given symbols and put them in the symbol table
+        void ElfSymbolTable::addSymbolsToTable(std::vector<ElfSymbol*>&
+          newSymbols) {
+            uint64_t offsetIncrement = getSizeOfSymbol();
+            
+            for (auto it = newSymbols.begin(); it != newSymbols.end(); it++) {
+                ElfSymbol* newSymbol = *it;
+                ElfSymbol* lastSymbol = (ElfSymbol*)symbols->back();
+                newSymbol->setFileOffset(lastSymbol->getFileOffset() + 
+                  offsetIncrement);
+                newSymbol->setIndex(lastSymbol->getIndex() + 1);
+                symbols->push_back(newSymbol);
+            }
+        }
+
         void ElfSymbolTable::emit() {
             // Emit each symbol in the symbol table
             for (std::vector<Symbol*>::const_iterator it = symbols->begin(); 
               it != symbols->end(); it++){
                 ElfSymbol* symbol = (ElfSymbol*)(*it);
                 symbol->emit();
-            }
-        }
-
-        void ElfStringTable::print(std::ostream& stream){
-            stream << "ElfStringTable scn=" << DEC(getIndex()) << ENDL;
-            uint32_t cur = 1;
-            while (cur < getFileSize()){
-                char* t = getStringAt(cur);
-                stream << TAB << "[" << DEC(cur) << "]" << TAB << t << ENDL;
-                cur += strlen(t) + 1;
             }
         }
 
@@ -2534,6 +2860,7 @@ namespace EPAX {
             }
             stream << TAB "val=" << HEX(getValue())
                       << TAB "size=" << DEC(getSize())
+                      << TAB "nameIndex=" << DEC(getNameIndex())
                       << TAB "name=" << getName()
                       << ENDL;
         }
@@ -2608,12 +2935,60 @@ namespace EPAX {
             return SYM64_ENTRY->st_other;
         }
 
+        void ElfSymbol32::setNameIndex(uint64_t i){
+            SYM32_ENTRY->st_name = i;
+        }
+
+        void ElfSymbol64::setNameIndex(uint64_t i){
+            SYM64_ENTRY->st_name = i;
+        }
+
         void ElfSymbol32::setValue(uint64_t val){
             SYM32_ENTRY->st_value = val;
         }
 
         void ElfSymbol64::setValue(uint64_t val){
             SYM64_ENTRY->st_value = val;
+        }
+
+        void ElfSymbol32::setSection(uint32_t i){
+            SYM32_ENTRY->st_shndx = i;
+        }
+
+        void ElfSymbol64::setSection(uint32_t i){
+            SYM64_ENTRY->st_shndx = i;
+        }
+
+        void ElfSymbol32::setSize(uint32_t s){
+            SYM32_ENTRY->st_size = s;
+        }
+
+        void ElfSymbol64::setSize(uint32_t s){
+            SYM64_ENTRY->st_size = s;
+        }
+
+        void ElfSymbol32::setType(uint32_t t){
+            SYM32_ENTRY->st_info = ELF32_ST_INFO(getBinding(), t);
+        }
+
+        void ElfSymbol64::setType(uint32_t t){
+            SYM64_ENTRY->st_info = ELF64_ST_INFO(getBinding(), t);
+        }
+
+        void ElfSymbol32::setBinding(uint32_t b){
+            SYM32_ENTRY->st_info = ELF32_ST_INFO(b, getType());
+        }
+
+        void ElfSymbol64::setBinding(uint32_t b){
+            SYM64_ENTRY->st_info = ELF64_ST_INFO(b, getType());
+        }
+
+        void ElfSymbol32::setVisibility(uint64_t v){
+            SYM32_ENTRY->st_other = v;
+        }
+
+        void ElfSymbol64::setVisibility(uint64_t v){
+            SYM64_ENTRY->st_other = v;
         }
 
         SectionHeader* ElfSymbol::inSection(){
@@ -2665,7 +3040,7 @@ namespace EPAX {
             }
         }
 
-        void ElfRelocation::emit(){
+        void ElfRelocation::emit(){ 
             getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
         }
 
@@ -2713,19 +3088,19 @@ namespace EPAX {
         }
 
         uint64_t ElfRelocation32::getSymbolIndex() {
-            return ((RELA32_ENTRY->r_info) >> 8);
+            return ELF32_R_SYM(RELA32_ENTRY->r_info);
         }
 
         uint64_t ElfRelocation64::getSymbolIndex() {
-            return ((RELA64_ENTRY->r_info) >> 32);
+            return ELF64_R_SYM(RELA64_ENTRY->r_info);
         }
 
         uint64_t ElfRelocation32::getRelType() {
-            return ((RELA32_ENTRY->r_info) & 0xff);
+            return ELF32_R_TYPE(RELA32_ENTRY->r_info);
         }
 
         uint64_t ElfRelocation64::getRelType() {
-            return ((RELA64_ENTRY->r_info) & 0xffffffff);
+            return ELF64_R_TYPE(RELA64_ENTRY->r_info);
         }
 
         bool ElfRelocation32::isPLTRelocation() {
@@ -2744,6 +3119,30 @@ namespace EPAX {
             return false;
         }
 
+        void ElfRelocation32::setAddress(uint64_t a) {
+            RELA32_ENTRY->r_offset = a;
+        }
+
+        void ElfRelocation64::setAddress(uint64_t a) {
+            RELA64_ENTRY->r_offset = a;
+        }
+
+        void ElfRelocation32::setSymbolIndex(uint64_t i) {
+            RELA32_ENTRY->r_info = ELF32_R_INFO(i, getRelType());
+        }
+
+        void ElfRelocation64::setSymbolIndex(uint64_t i) {
+            RELA64_ENTRY->r_info = ELF64_R_INFO(i, getRelType());
+        }
+
+        void ElfRelocation32::setRelType(uint64_t t) {
+            RELA32_ENTRY->r_info = ELF32_R_INFO(getSymbolIndex(), t);
+        }
+
+        void ElfRelocation64::setRelType(uint64_t t) {
+            RELA64_ENTRY->r_info = ELF64_R_INFO(getSymbolIndex(), t);
+        }
+
         ElfStringTable::ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
             : StringTable(b, o, fs, ma, ms, i, n),
               entry(INVALID_PTR)
@@ -2759,6 +3158,22 @@ namespace EPAX {
             }
         }
 
+        // Returns offset of the new string
+        uint64_t ElfStringTable::addStringToTable(std::string newString) {
+            uint64_t newOffset = getFileSize();
+            uint64_t strLength = newString.length();
+            setFileSize(newOffset + strLength + 1);
+
+            rawbyte_t* newEntry = new rawbyte_t[getFileSize()];
+            memcpy(newEntry, entry, newOffset);
+            memcpy(newEntry + newOffset, newString.c_str(), strLength);
+            newEntry[newOffset + strLength] = '\0';
+            delete[] entry;
+            entry = newEntry;
+
+            return newOffset;            
+        }
+
         void ElfStringTable::emit() {
             getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
         }
@@ -2767,6 +3182,16 @@ namespace EPAX {
             EPAXAssert(i < getFileSize(), "StringTable index (" << DEC(i) 
               << ") out of bounds (" << DEC(getFileSize()) << ")");
             return (char*)&(entry[i]);
+        }
+
+        void ElfStringTable::print(std::ostream& stream){
+            stream << "ElfStringTable scn=" << DEC(getIndex()) << ENDL;
+            uint32_t cur = 1;
+            while (cur < getFileSize()){
+                char* t = getStringAt(cur);
+                stream << TAB << "[" << DEC(cur) << "]" << TAB << t << ENDL;
+                cur += strlen(t) + 1;
+            }
         }
 
         ElfSymbolTable::ElfSymbolTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n, ElfStringTable* st)
@@ -2827,13 +3252,19 @@ namespace EPAX {
               << DEC(getFileSize()) << ")");
         }
 
-        void ElfRelocationTable::print(std::ostream& stream){
-            stream << "ElfRelocationTable scn=" << DEC(getIndex()) << " count="
-              << DEC(countRelocations()) << ENDL;
-            for (std::vector<Relocation*>::const_iterator it = 
-              relocations->begin(); it != relocations->end(); it++){
-                ElfRelocation* rela = (ElfRelocation*)(*it);
-                rela->print(stream);
+        void ElfRelocationTable::addRelocationsToTable(
+          std::vector<ElfRelocation*>& newRelocations) {
+            uint64_t offsetIncrement = getSizeOfRelocation();
+            
+            for (auto it = newRelocations.begin(); it != newRelocations.end(); 
+              it++) {
+                ElfRelocation* newRelocation = *it;
+                ElfRelocation* lastRelocation = (ElfRelocation*)relocations->
+                  back();
+                newRelocation->setFileOffset(lastRelocation->getFileOffset() + 
+                  offsetIncrement);
+                newRelocation->setIndex(lastRelocation->getIndex() + 1);
+                relocations->push_back(newRelocation);
             }
         }
 
@@ -2848,6 +3279,42 @@ namespace EPAX {
                 }
             }
             return INVALID_PTR;
+        }
+
+        uint64_t ElfRelocationTable::getSizeOfRelocation() {
+            return relocations->front()->getFileSize();
+        }
+
+        void ElfRelocationTable::emit() {
+            // Emit each relocation in the table
+            for (auto it = relocations->begin(); it != relocations->end(); 
+              it++){
+                ElfRelocation* relocation = (ElfRelocation*)(*it);
+                relocation->emit();
+            }
+        }
+
+        // Move first relocation in table to the given offset and then 
+        // shift all the other relocations accordingly
+        void ElfRelocationTable::moveRelocationsToFileOffset(uint64_t 
+          newOffset) {
+            uint64_t nextOffset = newOffset;
+            for (auto it = relocations->begin(); it != relocations->end();
+              it++) {
+                ElfRelocation* relocation = (ElfRelocation*)(*it);
+                relocation->setFileOffset(nextOffset);
+                nextOffset += relocation->getFileSize();
+            }
+        }
+
+        void ElfRelocationTable::print(std::ostream& stream){
+            stream << "ElfRelocationTable scn=" << DEC(getIndex()) << " count="
+              << DEC(countRelocations()) << ENDL;
+            for (std::vector<Relocation*>::const_iterator it = 
+              relocations->begin(); it != relocations->end(); it++){
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                rela->print(stream);
+            }
         }
 
         SectionHeader::SectionHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i)
@@ -2937,7 +3404,8 @@ namespace EPAX {
               origSection->getInputFile()->getBytes(origSection->getFOffset(), 
                 origSection->getSize(), sectionContents);
               // And put them in our current binary
-              getOutputFile()->putBytes(getFOffset(), getSize(), sectionContents);
+              getOutputFile()->putBytes(getFOffset(), origSection->getSize(), 
+                sectionContents);
               delete[] sectionContents;
             }
         }
@@ -3531,6 +3999,22 @@ namespace EPAX {
             DYN64_ENTRY->d_un.d_ptr = addr;
         }
 
+        void ElfDynamic32::setIntValue(uint64_t val){
+            DYN32_ENTRY->d_un.d_val = val;
+        }
+
+        void ElfDynamic64::setIntValue(uint64_t val){
+            DYN64_ENTRY->d_un.d_val = val;
+        }
+
+        void ElfDynamic32::setTag(uint64_t tag){
+            DYN32_ENTRY->d_tag = tag;
+        }
+
+        void ElfDynamic64::setTag(uint64_t tag){
+            DYN64_ENTRY->d_tag = tag;
+        }
+
         ElfDynamic32::ElfDynamic32(BaseBinary* b, uint64_t o, uint32_t i)
             : ElfDynamic(b, o, sizeof(Elf32_Dyn), i)
         {
@@ -3582,6 +4066,42 @@ namespace EPAX {
             }
         }
 
+        // Add the given dynamics and put them at the top of the dynamic 
+        // table. The first dynamic in the given vector will be at the 
+        // top of the table
+        void ElfDynamicTable::addDynamicsToFront(std::vector<ElfDynamic*>&
+          newDynamics) {
+            // First, set the offset and index for the new dynamics. 
+            // The first dynamic in the given vector will go first
+            uint64_t offsetIncrement = getSizeOfDynamic();
+            uint64_t beginFileOffset = getDynamic(0)->getFileOffset();
+            uint64_t newDynamicNumber = 0;
+            
+            for (auto it = newDynamics.begin(); it != newDynamics.end(); it++) {
+                ElfDynamic* newDynamic = *it;
+                newDynamic->setFileOffset(beginFileOffset + (newDynamicNumber *
+                  offsetIncrement));
+                newDynamic->setIndex(newDynamicNumber);
+                newDynamicNumber++;
+            }
+
+            // Next, modify each of the dynamics currently in the table 
+            // to reflect the additional dynamics
+            offsetIncrement = newDynamics.size() * getSizeOfDynamic();
+            uint64_t indexIncrement = newDynamics.size();
+            for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
+                ElfDynamic* oldDynamic = *it;
+                uint64_t oldOffset = oldDynamic->getFileOffset();
+                uint64_t oldIndex = oldDynamic->getIndex();
+                oldDynamic->setFileOffset(oldOffset + offsetIncrement);
+                oldDynamic->setIndex(oldIndex + indexIncrement);
+            }
+
+            // Finally, add the new dynamics to the front of the table
+            dynamics->insert(dynamics->begin(), newDynamics.begin(), 
+              newDynamics.end());
+        }
+
         void ElfDynamicTable::emit() {
             // Emit each dynamic in the dynamic table
             for (std::vector<ElfDynamic*>::const_iterator it = 
@@ -3595,6 +4115,14 @@ namespace EPAX {
             EPAXAssert(i < countDynamics(), "Index for dynamic table out of "
               "range");
             return dynamics->at(i);
+        }
+
+        void ElfDynamicTable::updateAddress(uint64_t old, uint64_t current) {
+            for (auto it = dynamics->begin(); it != dynamics->end(); it++) {
+                ElfDynamic* dynamic = *it;
+                if (dynamic->getAddrValue() == old)
+                    dynamic->setAddrValue(current);
+            }
         }
 
 
