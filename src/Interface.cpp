@@ -722,12 +722,13 @@ namespace EPAX {
           offset);
     }
 
-    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar) {
+    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar,
+      int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
         ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
-          counterVar);
+          counterVar, offset);
     }
 
     void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR hwcFdVar) {
@@ -818,23 +819,23 @@ namespace EPAX {
     }
 
     void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
+      VAR diff, int64_t diffOffset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
         ((InstrumentedFunction*)func)->instrumentEntryWithTimeDiff(start,
-          end, diff);
+          end, diff, diffOffset);
     }
 
     void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
+      VAR diff, int64_t diffOffset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
         ((InstrumentedFunction*)func)->instrumentReturnsWithTimeDiff(start,
-          end, diff);
+          end, diff, diffOffset);
     }
 
     void FUNC_openFileTrunc(FUNC func, VAR fileName, VAR fd) {

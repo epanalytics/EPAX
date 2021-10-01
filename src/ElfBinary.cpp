@@ -2818,7 +2818,7 @@ namespace EPAX {
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d30, [sp,#-16]!";
+                    currInsnString = "str d30, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -2859,7 +2859,7 @@ namespace EPAX {
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr x30, [sp],#16";
+                    currInsnString = "ldr x30, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
