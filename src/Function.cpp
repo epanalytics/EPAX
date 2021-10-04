@@ -320,6 +320,43 @@ namespace EPAX {
     }
 
     // first argument of function == argNum 1
+    void InstrumentedFunction::assignArgumentWithVariableAddressReturn(uint64_t 
+      argNum, InstrumentationVariable* var) {
+        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
+          << argNum);
+        EPAXAssert(argNum < 3, "Have not tested other arguments");
+        if (countInstructions() <= 0) {
+            return;
+        }
+        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::stringstream sstream;
+            
+        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
+          it != exitInsns.end(); it++) {
+            
+            Instruction* exitInsn = (*it);
+            // Only instrument returns
+            if (!(exitInsn->isReturn())) {
+                continue;
+            }
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+              InsnPosition_after);
+            if (!IS_VALID_PTR(instPt)) {
+                EPAXOut << "Didn't find inst point for " << getName() 
+                  << ". Returning." << ENDL;
+                return;
+            }
+            // reg <-- address of var
+            EPAXRegister reg = EPAXRegister_x0;
+            if (argNum == 1)
+                reg = EPAXRegister_x0;
+
+            instPt->addLoadAddrCommand(reg, var);
+
+        }
+    }
+
+    // first argument of function == argNum 1
     void InstrumentedFunction::assignArgumentWithVariableValue(uint64_t argNum,
       InstrumentationVariable* var) {
         EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
@@ -346,6 +383,46 @@ namespace EPAX {
         instPt->addSimpleCommand(sstream.str());
     }
 
+    // first argument of function == argNum 1
+    void InstrumentedFunction::assignArgumentWithVariableValueReturn(uint64_t 
+      argNum, InstrumentationVariable* var) {
+        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
+          << argNum);
+        EPAXAssert(argNum < 3, "Have not tested other arguments");
+        if (countInstructions() <= 0) {
+            return;
+        }
+        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::stringstream sstream;
+            
+        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
+          it != exitInsns.end(); it++) {
+            
+            Instruction* exitInsn = (*it);
+            // Only instrument returns
+            if (!(exitInsn->isReturn())) {
+                continue;
+            }
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+              InsnPosition_after);
+            if (!IS_VALID_PTR(instPt)) {
+                EPAXOut << "Didn't find inst point for " << getName() 
+                  << ". Returning." << ENDL;
+                return;
+            }
+
+            // x16 <-- address of var
+            // regNum <-- value at var
+            std::stringstream sstream;
+            instPt->addLoadAddrCommand(EPAXRegister_x16, var);
+
+            uint32_t regNum = argNum - 1;
+            sstream.str("");
+            sstream << "ldr x" << regNum << ", [x16]" << ENDL;
+            instPt->addSimpleCommand(sstream.str());
+        }
+    }
+
     void InstrumentedFunction::callLibraryFunction(InstrumentationFunction* 
       instFunc) {
 
@@ -362,6 +439,37 @@ namespace EPAX {
          *    bl instFunc's stub address
          */
         instPt->addCallCommand(instFunc);
+    }
+
+    void InstrumentedFunction::callLibraryFunctionReturn(
+      InstrumentationFunction* instFunc) {
+        if (countInstructions() <= 0) {
+            return;
+        }
+        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::stringstream sstream;
+            
+        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
+          it != exitInsns.end(); it++) {
+            
+            Instruction* exitInsn = (*it);
+            // Only instrument returns
+            if (!(exitInsn->isReturn())) {
+                continue;
+            }
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+              InsnPosition_after);
+            if (!IS_VALID_PTR(instPt)) {
+                EPAXOut << "Didn't find inst point for " << getName() 
+                  << ". Returning." << ENDL;
+                return;
+            }
+
+            /* call instFunc()
+             *    bl instFunc's stub address
+             */
+            instPt->addCallCommand(instFunc);
+        }
     }
 
     void InstrumentedFunction::closeFile(InstrumentationVariable* fileDescVar) {

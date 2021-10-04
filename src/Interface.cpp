@@ -634,16 +634,38 @@ namespace EPAX {
           v);
     }
 
+    void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, uint64_t arg, 
+      VAR v, int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, v);
+        ((InstrumentedFunction*)func)->assignArgumentWithVariableAddressReturn(
+          arg, v);
+    }
+
     void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, VAR v) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
         ((InstrumentedFunction*)func)->assignArgumentWithVariableValue(arg, v);
     }
 
+    void FUNC_assignArgumentWithVariableValueReturn(FUNC func, uint64_t arg, 
+      VAR v) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, v);
+        ((InstrumentedFunction*)func)->assignArgumentWithVariableValueReturn(
+          arg, v);
+    }
+
     void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(INSTFUNC, ifunc);
         ((InstrumentedFunction*)func)->callLibraryFunction(ifunc);
+    }
+
+    void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(INSTFUNC, ifunc);
+        ((InstrumentedFunction*)func)->callLibraryFunctionReturn(ifunc);
     }
 
     void FUNC_closeFile(FUNC func, VAR fd) {
