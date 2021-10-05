@@ -1385,6 +1385,14 @@ namespace EPAX {
     /**** ALU OPS ****/
 
     /**
+     * Is an INSN an SVE op
+     *
+     * @param insn an INSN object
+     * @return true if insn is an sve op
+     */
+    extern bool INSN_isSveOp(INSN insn);
+
+    /**
      * Is an INSN an arithmetic op
      *
      * @param insn an INSN object
