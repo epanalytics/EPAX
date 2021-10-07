@@ -121,6 +121,7 @@ namespace EPAX {
             SectionHeader* getPLTSection();
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            ElfRelocation* getRelocationWithSymbol(uint64_t symIndex);
             SectionHeader* getSectionWithAddr(uint64_t addr);
 
             void printSections(std::ostream& stream = std::cout);
@@ -585,6 +586,7 @@ namespace EPAX {
               newRelocations);
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            ElfRelocation* getRelocationWithSymbol(uint64_t symIndex);
             uint64_t getSizeOfRelocation();
 
             void emit();

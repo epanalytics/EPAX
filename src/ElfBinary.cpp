@@ -240,6 +240,21 @@ namespace EPAX {
             return INVALID_PTR;
         }
 
+        ElfRelocation* ElfBinary::getRelocationWithSymbol(uint64_t symIndex) {
+            for (std::vector<RelocationTable*>::const_iterator it =
+              reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* rt = (ElfRelocationTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(rt), "Relocation table does not "
+                  "exist");
+                ElfRelocation* rela = INVALID_PTR;
+                rela = rt->getRelocationWithSymbol(symIndex);
+                if (IS_VALID_PTR(rela)) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+        }
+
         SectionHeader* ElfBinary::getSectionWithAddr(uint64_t addr) {
             for (std::vector<SectionHeader*>::const_iterator it =
               sections->begin(); it != sections->end(); it++) {
@@ -547,11 +562,10 @@ namespace EPAX {
                 }
             }
             functions->erase(functions->begin(), functions->begin() + lastIdx);
-            // Going to use logic similar to "mergeSameInstrumentationPoints"
-            // For each index:
-            //    while the next function has the same address:
-            //        delete the next element
-            for (uint64_t idx = 0; idx < functions->size() - 1; idx++) {
+
+            std::vector<Function*> functionsToKeep;
+
+            for (uint64_t idx = 0; idx < functions->size() - 1; ) {
                 if (idx >= functions->size()) {
                     break;
                 }
@@ -561,13 +575,14 @@ namespace EPAX {
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
+                auto nIdx = idx + 1;
 
                 // Protect from going out of bounds
-                while (idx + 1 < functions->size()) {
-                    if (idx + 1 >= functions->size()) {
+                while (nIdx < functions->size()) {
+                    if (nIdx >= functions->size()) {
                         break;
                     } 
-                    Function* nextFunc = functions->at(idx + 1);
+                    Function* nextFunc = functions->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextFunc), "Iterating through "
                       "new functions and found one that doesn't exist!");
 
@@ -581,9 +596,30 @@ namespace EPAX {
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
                       << nextFunc->getName() << ENDL;
-                    functions->erase(functions->begin() + (idx + 1));
+
+                    // Keep the function that is associated with a relocation
+                    ElfRelocation* relocToKeep = getRelocationWithSymbol(
+                      funcToKeep->getSymbol()->getIndex());
+                    if (!IS_VALID_PTR(relocToKeep)) {
+                        ElfRelocation* nextReloc = getRelocationWithSymbol(
+                          nextFunc->getSymbol()->getIndex());
+                        if (IS_VALID_PTR(nextReloc)) {
+                            Function* tempFunction = funcToKeep;
+                            funcToKeep = nextFunc;
+                            nextFunc = tempFunction;
+                        }
+                    }
+                   
+                    delete nextFunc;
+                    nIdx++;
                 }
+                functionsToKeep.push_back(funcToKeep);
+                idx = nIdx;
             }
+
+            functions->clear();
+            functions->insert(functions->begin(), functionsToKeep.begin(),
+              functionsToKeep.end());
 
             cur = 0;
             std::vector<Function*>::const_iterator pIt = functions->begin();
@@ -616,7 +652,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() < 
+                    EPAXAssert(prev->getMemoryAddress() <= 
                       f->getMemoryAddress(), "Functions should be sorted");
                 }
                 prev = f;
@@ -815,16 +851,15 @@ namespace EPAX {
                     Function* func = (*it);
                     if (func->getSymbol() == sym) {
                         currFunction = func;
-                        break;
                     }
                 }
                 EPAXAssert(IS_VALID_PTR(currFunction), "Could not find the "
                   "function corresponding to the plt symbol. It should have "
                   "been added already, so something must have gone wrong.");
 
-                // Found the function. Now replace the current data with the
-                // correct data: function memory address, function size, 
-                // function's section (?), function file offset
+                //// Found the function. Now replace the current data with the
+                //// correct data: function memory address, function size, 
+                //// function's section (?), function file offset
                 currFunction->setFileOffset(vaddrToFile(funcStartAddr));
                 // TODO: Generalize size...have to add one more insn
                 currFunction->setFileSize(funcEndAddr - funcStartAddr + 4);
@@ -4128,6 +4163,21 @@ namespace EPAX {
                 }
             }
             return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfRelocationTable::getRelocationWithSymbol(uint64_t 
+          symIndex) {
+            for (std::vector<Relocation*>::const_iterator it =
+              relocations->begin(); it != relocations->end(); it++) {
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                EPAXAssert(IS_VALID_PTR(rela), "Relocation entry does not "
+                  "exist");
+                if (rela->getSymbolIndex() == symIndex) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+
         }
 
         uint64_t ElfRelocationTable::getSizeOfRelocation() {
