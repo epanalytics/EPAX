@@ -1776,6 +1776,8 @@ namespace EPAX {
 
         // In order to add instrumentation code, we need a place to put it.
         // This function creates a new segment and adds a text section to it.
+        // Additionally, we move the dynamic section and global offset table 
+        // to the bottom of the file so that they can be extended.
         // The code here is similar to that found in PEBIL's 
         // ElfFileInst::buildInstrumentationSections()
         void InstrumentedElfBinary::makeRoomForInstrumentation() {
@@ -1877,6 +1879,9 @@ namespace EPAX {
             fileheader->incrementSegmentCount();
 
             // The first section in our new segment is the dynamic section
+            // We will move it down, and to make our lives a little easier, 
+            // we will replace it with a placeholder section. The easiest 
+            // way to do that is to make a copy of a data section
             SectionHeader* origDataSection = original->getDataSection();
             SectionHeader* dynamicSection = getDynamicSection();
             auto oldDynamicAddress = dynamicSection->getVirtAddr();
@@ -1890,7 +1895,7 @@ namespace EPAX {
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             SectionHeader* newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1900,15 +1905,17 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
+            // Set metadata for the placeholder section
             // Hack for now - just set alignment to old dynamic alignment
             newSection->setAlignment(oldDynamicAlignment);
             newSection->setVirtAddr(oldDynamicAddress);
             newSection->setFOffset(oldDynamicOffset);
+            // If the placeholder section is bigger than the dynamic section
+            // reset the size so that it doesn't overwrite anything below it
             if (newSection->getSize() > oldDynamicSize)
                 newSection->setSize(oldDynamicSize);
 
-            // Set new dynamic section
+            // Switch the dynamic section and our placeholder section
             SectionHeader* newDataSection = sections->back();
             auto dynamicIndex = dynamicSection->getIndex();
             auto dataIndex = newDataSection->getIndex();
@@ -1943,7 +1950,6 @@ namespace EPAX {
 
             // Move dynamic segment and reset metadata
             dynamicSegment = getDynamicSegment();
-            //ProgramHeader* dynamicSegment = getDynamicSegment();
             EPAXAssert(IS_VALID_PTR(dynamicSegment), "Could not find the "
               "dynamic segment.");
             dynamicSegment->setVaddr(dynamicSection->getVirtAddr());
@@ -1959,7 +1965,9 @@ namespace EPAX {
               getFOffset());
 
 
-            // Now move the .got.plt section
+            // Now move the global offset table (the .got.plt section)
+            // Like with the dynamic section, we will replace it with a 
+            // placeholder section (another data section)
             origDataSection = original->getDataSection();
             SectionHeader* gotSection = getGOTPLTSection();
             auto oldGOTAddress = gotSection->getVirtAddr();
@@ -1972,7 +1980,7 @@ namespace EPAX {
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1982,14 +1990,14 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
+            // Set metadata for the placeholder section
             newSection->setAlignment(oldGOTAlignment);
             newSection->setVirtAddr(oldGOTAddress);
             newSection->setFOffset(oldGOTOffset);
             if (newSection->getSize() > oldGOTSize)
                 newSection->setSize(oldGOTSize);
 
-            // Set new got section
+            // Switch the sections
             newDataSection = sections->back();
             auto gotIndex = gotSection->getIndex();
             dataIndex = newDataSection->getIndex();
@@ -3615,7 +3623,7 @@ namespace EPAX {
             }
 
             // Make a copy of the symbols before sorting. We'll use this
-            // to reset the reolcations in the reolcation table
+            // to reset the relocations in the relocation table
             std::vector<Symbol*> copyOfSymbols;
             copyOfSymbols.insert(copyOfSymbols.begin(), symbols->begin(), 
               symbols->end());
@@ -5465,8 +5473,8 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetEntry::ElfGlobalOffsetEntry(BaseBinary* b, uint64_t o, 
-          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i)
-            : FileBase(b, o, fs),
+          uint64_t s, uint64_t ma, uint64_t ms, uint32_t i)
+            : FileBase(b, o, s),
             MemoryBase(ma, ms),
             IndexBase(i),
             entry(INVALID_PTR),
