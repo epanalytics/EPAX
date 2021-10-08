@@ -679,6 +679,12 @@ namespace EPAX {
         return false;
     }
 
+    // there is a non sve instruction version of the ADR instruction
+    // that generates a PCRO, however the SVE version does not generate a 
+    // PCRO, in the case of this instruction, and any others that might crop up
+    // in the future, if the non sve version generates a PCRO but the SVE
+    // version does not, we put them in here as a return true, everything else
+    // is return false
     bool CapstoneInstructionV8::generatesPCRelativeOffsetEscape(){
         unsigned int id = info->id;
         switch (id){
@@ -1271,7 +1277,8 @@ namespace EPAX {
                 EPAXDie("Unknown vector arrangement specifier used");
             }
         }
-        //EMMET REALLY UGLY HACK
+        // if this is a z reg, return 256 as a value to catch when this is
+        // called to return the sve register length
         if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
             return 256;
         }
@@ -1295,6 +1302,9 @@ namespace EPAX {
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
                     // TODO is this right? make sure this gets tested
+                    // if this returns 256, we are signifying that we want to 
+                    // return the sve register length, anything else is assumed
+                    // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
                         return this->getFunction()->getBinary()->getSVELength();

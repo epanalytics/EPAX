@@ -208,9 +208,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate() { ShouldNotArrive; };
-        //TODO which of the bottom is more correct?
-        //bool isSveOp() { ShouldNotArrive; };
-        bool isSveOp() { return false; };
+        bool isSveOp() { ShouldNotArrive; };
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
