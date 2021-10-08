@@ -63,6 +63,21 @@ namespace EPAX {
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
+
+	/**
+	 * Sets the length of the SVE Register
+	 * @param the bin that we are setting the sveLength register on
+	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	 */
+    extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
+
+	/**
+	 * Returns the length of the SVE Register
+	 * 
+	 * @param the bin that we are retrieving the sve length for
+	 * @return the sve length that was set or the default of 512
+	 */
+    extern uint32_t BIN_getSVELength(BIN bin);
     
     /**
      * Declares a global string variable to be used in instrumentation,
@@ -1370,6 +1385,14 @@ namespace EPAX {
     /**** ALU OPS ****/
 
     /**
+     * Is an INSN an SVE op
+     *
+     * @param insn an INSN object
+     * @return true if insn is an sve op
+     */
+    extern bool INSN_isSveOp(INSN insn);
+
+    /**
      * Is an INSN an arithmetic op
      *
      * @param insn an INSN object
@@ -1679,6 +1702,14 @@ namespace EPAX {
      * @return the number of bits in a source operand
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
+
+	/**
+	 * Number of elements in source registers
+	 *
+	 * @param insn an INSN object
+	 * @return the number of elements found in the source operand
+	 */
+    extern uint32_t INSN_sourceNumberOfElements(INSN insn);
 
     /**
      * Names of the groups this instruction belongs to

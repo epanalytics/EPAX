@@ -514,8 +514,8 @@ namespace EPAX {
           InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut << "Didn't find inst point for " << getName()
-	            << " and block: " << HEX(entryInsn->getMemoryAddress())
-	            << ". Returning." << ENDL;
+                << " and block: " << HEX(entryInsn->getMemoryAddress())
+                << ". Returning." << ENDL;
         return;
         }
     
@@ -836,7 +836,7 @@ namespace EPAX {
 
         /* Passing string vary to tau_print_entry:
          *    x0 <-- address of string variable
-	 *    x1 <-- length of string variable
+     *    x1 <-- length of string variable
          *    b tau_print_entry_
          */
         instPt->addLoadAddrCommand(EPAXRegister_x0, funcNameVar);
@@ -881,7 +881,7 @@ namespace EPAX {
 
             /* Passing string vary to tau_print_exit:
              *    x0 <-- address of string variable
-	     *    x1 <-- length of string variable
+         *    x1 <-- length of string variable
              *    b tau_print_exit_
              */
             instPt->addLoadAddrCommand(EPAXRegister_x0, funcNameVar);

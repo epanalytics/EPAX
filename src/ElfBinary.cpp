@@ -72,13 +72,13 @@ namespace EPAX {
                 delete sections;
             }
 
-	          if (IS_VALID_PTR(segments)){
+              if (IS_VALID_PTR(segments)){
                 while (segments->size()){
                     delete segments->back();
                     segments->pop_back();
                 }
                 delete segments;
-	          }
+              }
 
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;
@@ -1811,7 +1811,7 @@ namespace EPAX {
                     // 128 bytes
                     currInsnString = "sub sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
  
@@ -1822,39 +1822,40 @@ namespace EPAX {
                           << ", [sp,#-16]!" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-                        // And d0-d31
-                        stream.str("");
-                        stream << "stp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp,#-16]!" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
                     currInsnString = "str x30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d9, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d10, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str d30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Save NZCV register (negative, zero, carry, overflow)
                     // to a register and then push to stack
                     currInsnString = "mrs x0, NZCV";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str x0, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
@@ -1868,48 +1869,49 @@ namespace EPAX {
                     // First restore flags to x0, and then write them
                     currInsnString = "ldr x0, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "msr NZCV, x0";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr d30, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d10, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d9, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr x30, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Restore the first 30 registers
                     for (int32_t regNum = 28; regNum >= 0; 
                       regNum = regNum - 2) {
                         stream.str("");
-                        stream << "ldp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp],#16" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-
-                        stream.str("");
                         stream << "ldp x" << regNum << ", x" << (regNum + 1)
                           << ", [sp],#16" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     } 
                     currInsnString = "add sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
@@ -1944,7 +1946,7 @@ namespace EPAX {
                   << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
                 currInsnString = stream.str();
                 currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
+                  nullptr, currInsnString, currInstAddr, instPt, this);
                 instPt->addInstrumentationInsn(currInsn);  
                 currInstAddr += 4;
             }

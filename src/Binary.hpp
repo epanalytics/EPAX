@@ -97,6 +97,21 @@ namespace EPAX {
          */
         void createInstrumentedBinary(std::string fname);
 
+        /*
+         * Sets the SVE Register length for BaseBinary
+         *
+         * @param the length to use for the SVE Register
+         */
+        void setSVERegisterLength(int sveLength);
+
+        /*
+         * Gets the SVE Register length from BaseBinary
+         *
+         * @return the sve register length in bits
+         */
+        uint32_t getSVELength();
+    
+
         void runBasic(int argc, char* argv[]);
 
         /**
