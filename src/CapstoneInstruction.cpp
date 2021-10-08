@@ -1213,6 +1213,8 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
+                // normally we check the second operand, but in the case that
+                // it is a p register we check the first operand
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
                     op = getOperandV8(info, 0);
                     if (op->type != ARM64_OP_REG) {
@@ -1222,9 +1224,12 @@ namespace EPAX {
                         return 0;
                     }
                 }
+                // now that we have the operand we are checking, check if it is
+                // a z register and if so, return the sve register length
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
                     return sveLength; 
                 }
+                // otherwise get the register size in bits
                 return getRegisterBitsV8(op);
             }
         }
