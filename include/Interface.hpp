@@ -1691,8 +1691,6 @@ namespace EPAX {
      * Size of a source register in bits
      *
      * @param insn an INSN object
-     * @param sveLength the assumed length of the sve registers needed for
-     * determing the register size of sve registers
      * @return the number of bits in a source register
      */
     extern uint32_t INSN_sourceRegisterSizeInBits(INSN insn);
@@ -1701,8 +1699,6 @@ namespace EPAX {
      * Size of source datatype in bits
      *
      * @param insn an INSN object
-     * @param sveLength the assumed length of the sve registers needed for
-     * determing the register size of sve registers
      * @return the number of bits in a source operand
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
@@ -1711,7 +1707,6 @@ namespace EPAX {
 	 * Number of elements in source registers
 	 *
 	 * @param insn an INSN object
-	 * @param sveLength the assumed length of the sve registers
 	 * @return the number of elements found in the source operand
 	 */
     extern uint32_t INSN_sourceNumberOfElements(INSN insn);
