@@ -1106,14 +1106,7 @@ namespace EPAX {
               EPAXOut << "To use multi instruction jumps, export USELONGJUMP=1"
                 << std::endl;
           }
-          //errStream << "Cannot branch from address " << 
-          //  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) <<
-          //  " to " << HEX(jumpAddr) << ". The difference is " << HEX(addrDiff) 
-          //  << " which is not within +/- 128 MB";
-          //EPAXAssert((addrDiff < 134217728) && (addrDiff > -134217728), 
-          //  errStream.str());
           stream << "B " << HEX(jumpAddr);
-          //stream << "nop";
           Instruction::assembleFromString(insnBytes, stream.str(), 
             instPt->getInstrumentedInsn()->getMemoryAddress());
           csh csHandle = getCapstoneHandle();
@@ -1132,7 +1125,6 @@ namespace EPAX {
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
-            //std::string str1 = "movz x8, #" + std::to_string(jumpAddr);
             std::stringstream stream;
             stream.str("");
             stream << "movz x8, #0x" << std::hex << jumpAddr << ENDL;
@@ -1145,13 +1137,11 @@ namespace EPAX {
         void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
             uint16_t top = jumpAddr >> 16;
             uint16_t bottom = jumpAddr & 0xffff;
-            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #16";
             std::stringstream stream;
             stream.str("");
             stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
-            //std::string str2 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
             stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str2 = stream.str();
@@ -1167,19 +1157,16 @@ namespace EPAX {
             uint16_t middle = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
 
-            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #32";
             std::stringstream stream;
             stream.str("");
             stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
-            //std::string str2 = "movk x8, #" + std::to_string(middle) + ", LSL #16";
             stream.str("");
             stream << "movk x8, #0x" << std::hex << middle << ", LSL #16" 
               << ENDL;
             std::string str2 = stream.str();
 
-            //std::string str3 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
             stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str3 = stream.str();
@@ -1197,25 +1184,21 @@ namespace EPAX {
             uint16_t midBot = (jumpAddr >> 16) & 0xffff;
             uint16_t bottom = jumpAddr & 0xffff;
 
-            //std::string str1 = "movz x8, #" + std::to_string(top) + ", LSL #48";
             std::stringstream stream;
             stream.str("");
             stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
             std::string str1 = stream.str();
 
-            //std::string str2 = "movk x8, #" + std::to_string(midTop) + ", LSL #32";
             stream.str("");
             stream << "movk x8, #0x" << std::hex << midTop << ", LSL #16" 
               << ENDL;
             std::string str2 = stream.str();
 
-            //std::string str3 = "movk x8, #" + std::to_string(midBot) + ", LSL #16";
             stream.str("");
             stream << "movk x8, #0x" << std::hex << midBot << ", LSL #16"
               << ENDL;
             std::string str3 = stream.str();
 
-            //std::string str4 = "movk x8, #" + std::to_string(bottom);
             stream.str("");
             stream << "movk x8, #0x" << std::hex << bottom << ENDL;
             std::string str4 = stream.str();
@@ -2084,18 +2067,26 @@ namespace EPAX {
                 std::string currInsnString;
                 Instruction* currInsn;
                 std::stringstream stream;
-                Instruction* x8Stuff;
-                std::string restX8 = "ldr x8, [sp], #128";
+                Instruction* restX8insn;
+                std::string restX8string = "ldr x8, [sp], #128";
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
 
+                    // We don't always use long jump but when we do
                     if (getUseLongJump()) {
+                        // we usually save and restore the x8 register for 
+                        // jumping to and from instrumentation code, at the 
+                        // begining and end we don't save the x8 register
+                        // because the functions that we use for the rest of 
+                        // instrumentation aren't long enough and we can save a
+                        // few instructions for making sure we can jump at the
+                        // begining and end
                         if (saveRetX8) { 
-                            x8Stuff = Instruction::createInstrumentationInstruction(
-                              restX8, currInstAddr, instPt, this);
-                            instPt->addInstrumentationInsn(x8Stuff);
-                            currInstAddr += x8Stuff->getNumBytes();
+                            restX8insn = Instruction::createInstrumentationInstruction(
+                              restX8string, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(restX8insn);
+                            currInstAddr += restX8insn->getNumBytes();
                         }
                         currInstAddr = setTrampolineLongJump(instPt, 
                           instPt->getStartAddr(), saveRetX8, currInstAddr);
@@ -2109,6 +2100,7 @@ namespace EPAX {
                             instPt->addInstrumentationInsn(deRef);
                             currInstAddr += deRef->getNumBytes();
                         }
+                    // if we aren't doing long jump, use old code
                     } else {
                         copyOfInstInsn = 
                           Instruction::createInstrumentationInstruction(
@@ -2240,10 +2232,10 @@ namespace EPAX {
 
                     if (getUseLongJump()) {
                         if (saveRetX8) { 
-                            x8Stuff = Instruction::createInstrumentationInstruction(
-                              restX8, currInstAddr, instPt, this);
-                            instPt->addInstrumentationInsn(x8Stuff);
-                            currInstAddr += x8Stuff->getNumBytes();
+                            restX8insn = Instruction::createInstrumentationInstruction(
+                              restX8string, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(restX8insn);
+                            currInstAddr += restX8insn->getNumBytes();
                         }
                         currInstAddr = setTrampolineLongJump(instPt, 
                           instPt->getStartAddr(), saveRetX8, currInstAddr);
@@ -2292,8 +2284,8 @@ namespace EPAX {
                 if (getUseLongJump()) {
                     std::vector<std::string> jumpBackInsns;
                     if (saveRetX8) {
-                        restX8 = "str x8, [sp, #-128]!";
-                        jumpBackInsns.push_back(restX8);
+                        restX8string = "str x8, [sp, #-128]!";
+                        jumpBackInsns.push_back(restX8string);
                     } else {
                         trampolineBackAddress = trampolineBackAddress + 4;
                         trampolineBack = 

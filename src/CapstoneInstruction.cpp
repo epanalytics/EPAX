@@ -89,47 +89,18 @@ namespace EPAX {
             if (insn->isLdStImmediate()) {
                 int32_t opImm = insn->getLdStImmediate();
                 if (insnAddr - opImm >= 0x100000) {
-                    // SAVE REGS AND DO IT ALL VIA REGS
-                    // EMMET TODO
-                    //get all insns in function
-                    //loop through them and keep track of
-                    //  each newInsn
-                    //  their index in func
-                    //  newInsn->getMemoryAddress()
-                    //compare newInsn->getMemoryAddress to insn->getMemoryAddres
-                    //calculate index of where we are loading from 
-                    //opImm-insnAdd/4 + current index
-                    //copy that data to instrumented code
-                    //
-                    // DOES NOT WORK FOR STORE would we ever store in this way
-                    // instead of to a register or a memory location/stack?
-                    // if this is a load, re create load in instrumentation
-                    /*if (insn->isLoad() ) {
-                        //grab function
-                        Function* func = insn->getFunction();
-                        //get both halves of the data stored
-                        Instruction* loadPtA = func->getInstruction(insnAddr);
-                        Instruction* loadPtB = func->getInstruction(insnAddr+4);
-
-                    }*/
-
-
-                EPAXErr << "Loads and stores that "
-                  " use a label can only access immediates within 12 bits "
-                  " (4095). Trying to create an inst insn from a load/store " 
-                  " immediate but the new location is greater than 12 bits "
-                  " away. Need to implement a way around this?" << ENDL; 
-                EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
-                EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
-                EPAXErr << "Original instruction:" << ENDL;
-                insn->print();
-                EPAXDie("Can't create equivalent insn. Aborting.")
+                    EPAXErr << "Loads and stores that "
+                      " use a label can only access immediates within 12 bits "
+                      " (4095). Trying to create an inst insn from a load/store " 
+                      " immediate but the new location is greater than 12 bits "
+                      " away. Need to implement a way around this?" << ENDL; 
+                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+                    EPAXErr << "Original instruction:" << ENDL;
+                    insn->print();
+                    EPAXDie("Can't create equivalent insn. Aborting.")
+                }
             }
-          }
-        }
-        if (insnAddr == 0x5c0594) {
-            EPAXOut << "ACC: creating insn @ 0x5c0594" << ENDL;
-            EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
           insnString, insnAddr, instPt, insn->getFunction()->getBinary());

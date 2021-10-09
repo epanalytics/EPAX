@@ -158,10 +158,7 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    // TODO make signed and return -1 on not included?
-    // prereq before call is it must be in bbl
     uint32_t BasicBlock::getInstructionIndex(Instruction* insn) {
-        uint32_t index = 0;
         auto it = find(instructions.begin(), instructions.end(), insn);
         if (it != instructions.end()) {
             return it - instructions.begin();
