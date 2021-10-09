@@ -90,22 +90,18 @@ namespace EPAX {
             if (insn->isLdStImmediate()) {
                 int32_t opImm = insn->getLdStImmediate();
                 if (insnAddr - opImm >= 0x100000) {
-                EPAXErr << "Loads and stores that "
-                  " use a label can only access immediates within 12 bits "
-                  " (4095). Trying to create an inst insn from a load/store " 
-                  " immediate but the new location is greater than 12 bits "
-                  " away. Need to implement a way around this?" << ENDL; 
-                EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
-                EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
-                EPAXErr << "Original instruction:" << ENDL;
-                insn->print();
-                EPAXDie("Can't create equivalent insn. Aborting.")
+                    EPAXErr << "Loads and stores that "
+                      " use a label can only access immediates within 12 bits "
+                      " (4095). Trying to create an inst insn from a load/store " 
+                      " immediate but the new location is greater than 12 bits "
+                      " away. Need to implement a way around this?" << ENDL; 
+                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+                    EPAXErr << "Original instruction:" << ENDL;
+                    insn->print();
+                    EPAXDie("Can't create equivalent insn. Aborting.")
+                }
             }
-          }
-        }
-        if (insnAddr == 0x5c0594) {
-            EPAXOut << "ACC: creating insn @ 0x5c0594" << ENDL;
-            EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
           insnString, insnAddr, instPt, insn->getFunction()->getBinary());
@@ -137,10 +133,10 @@ namespace EPAX {
 
       csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
         0, &csInsn);
-	  if (csCount != 1) {
-		EPAXWarn << " About to fail csCount: " << std::to_string(csCount) 
-		  << std::endl;
-	  }
+      if (csCount != 1) {
+        EPAXWarn << " About to fail csCount: " << std::to_string(csCount) 
+          << std::endl;
+      }
       EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
         "from one string, there must be exactly one instruction");
 
@@ -214,10 +210,6 @@ namespace EPAX {
 
     cs_arm64_op* getOperandV8(cs_insn* info, uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
-		if (! op_cnt > num) {
-			EPAXErr << "op_cnt: " << op_cnt << std::endl;
-			EPAXErr << "num: " << num << std::endl;
-		}
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
     }
@@ -529,7 +521,7 @@ namespace EPAX {
 
     void writeSPToFile(InstrumentationPoint* instPt, 
       InstrumentationVariable* fileDescVar, uint32_t numBytesToWrite) {
-		/* Writing a variable to a file with "write()":
+        /* Writing a variable to a file with "write()":
          *    x1 <-- address of file descriptor variable
          *    x0 <-- value of x1 (fileDescVar)
          *    x1 <-- address of variable to write
@@ -547,148 +539,148 @@ namespace EPAX {
         instPt->addSimpleCommand("svc #0");
     }
 
-	void instrumentMemOpMem(arm64_reg base, int32_t disp, 
-	  InstrumentationPoint* instPt) {
-		uint32_t baseInt = (int)base;
-		std::string addOp = "";
-		if (baseInt == ARM64_REG_SP) {
-			//EPAXErr << "MEM SP OP, DISP: " << std::to_string(disp) << std::endl;
-			//addOp = "add x4, sp, #" + std::to_string(disp); 
-			addOp = "mov x4, sp";
-			instPt->addSimpleCommand(addOp);
-			addOp = "add x4, x4, #" + std::to_string(disp);
-			instPt->addSimpleCommand(addOp);
-			return;
-		}
-		uint32_t scaledDown = baseInt;
-		if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
-			scaledDown = baseInt - ARM64_REG_X0;
-		}
+    void instrumentMemOpMem(arm64_reg base, int32_t disp, 
+      InstrumentationPoint* instPt) {
+        uint32_t baseInt = (int)base;
+        std::string addOp = "";
+        if (baseInt == ARM64_REG_SP) {
+            //EPAXErr << "MEM SP OP, DISP: " << std::to_string(disp) << std::endl;
+            //addOp = "add x4, sp, #" + std::to_string(disp); 
+            addOp = "mov x4, sp";
+            instPt->addSimpleCommand(addOp);
+            addOp = "add x4, x4, #" + std::to_string(disp);
+            instPt->addSimpleCommand(addOp);
+            return;
+        }
+        uint32_t scaledDown = baseInt;
+        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
+            scaledDown = baseInt - ARM64_REG_X0;
+        }
         if (baseInt == ARM64_REG_FP) {
             scaledDown = 29;
         }
         if (baseInt == ARM64_REG_LR) {
             scaledDown = 30;
         }
-		/*EPAXErr << "MEM REG OP, REG: X" << scaledDown << std::endl;
-		EPAXErr << "MEM REG OP, REGRAW: " << baseInt << std::endl;
-		EPAXErr << "MEM REG OP, DISP: " << disp << std::endl;*/
-		// add x4 x0 #32 example
-		addOp = "add x4, x" + std::to_string(scaledDown) 
-		  + ", #" + std::to_string(disp);
-		instPt->addSimpleCommand(addOp);
-	}
+        /*EPAXErr << "MEM REG OP, REG: X" << scaledDown << std::endl;
+        EPAXErr << "MEM REG OP, REGRAW: " << baseInt << std::endl;
+        EPAXErr << "MEM REG OP, DISP: " << disp << std::endl;*/
+        // add x4 x0 #32 example
+        addOp = "add x4, x" + std::to_string(scaledDown) 
+          + ", #" + std::to_string(disp);
+        instPt->addSimpleCommand(addOp);
+    }
 
-	void instrumentMemOpImm(int64_t dispSigned, InstrumentationPoint* instPt) {
-		uint64_t disp = static_cast<uint64_t>(dispSigned);
-		//EPAXErr << "dispSigned: " << dispSigned << std::endl;
-		//EPAXErr << "HEX(disp): " << HEX(disp) << std::endl;
-		//EPAXErr << "disp: " << disp << std::endl;
-		// zero x4
-		// disp >> 48 into x5
-		// and x5 x5 0xffff
-		// orr x4 x4 x5
-		// lsl x4 16
-		// disp >> 32 into x5
-		// and x5 x5 0xffff
-		// orr x4 x4 x5
-		// lsl x4 16
-		// disp >> 16 into x5
-		// and x5 x5 0xffff
-		// orr x4 x4 x5
-		// lsl x4 16
-		// disp into x5
-		// and x5 x5 0xffff
-		// orr x4 x4 x5
-		
-		/*std::string op = "mov x4, #" + std::to_string(dispSigned);
-		instPt->addSimpleCommand(op);*/
+    void instrumentMemOpImm(int64_t dispSigned, InstrumentationPoint* instPt) {
+        uint64_t disp = static_cast<uint64_t>(dispSigned);
+        //EPAXErr << "dispSigned: " << dispSigned << std::endl;
+        //EPAXErr << "HEX(disp): " << HEX(disp) << std::endl;
+        //EPAXErr << "disp: " << disp << std::endl;
+        // zero x4
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        
+        /*std::string op = "mov x4, #" + std::to_string(dispSigned);
+        instPt->addSimpleCommand(op);*/
 
-		// zero x4
-		std::string op = "mov x4, xzr";
-		instPt->addSimpleCommand(op);
-		// disp >> 48 into x5
-		// and x5 x5 0xffff
-		uint64_t top16 = disp >> 48;
-		top16 = top16 & 0xffff;
-		//EPAXErr << "top16: " << HEX(top16) << std::endl;
-		op = "movz x5, #" + std::to_string(top16);
-		instPt->addSimpleCommand(op);
-		// orr x4 x4 x5
-		// lsl x4 16
-		op = "orr x4, x4, x5, lsl #16";
-		instPt->addSimpleCommand(op);
-		// disp >> 32 into x5
-		// and x5 x5 0xffff
-		uint64_t second16 = disp >> 32;
-		second16 = second16 & 0xffff;
-		//EPAXErr << "second16: " << HEX(second16) << std::endl;
-		op = "movz x5, #" + std::to_string(second16);
-		instPt->addSimpleCommand(op);
-		// orr x4 x4 x5
-		// lsl x4 16
-		op = "orr x4, x4, x5, lsl #16";
-		instPt->addSimpleCommand(op);
-		// disp >> 16 into x5
-		// and x5 x5 0xffff
-		uint64_t third16 = disp >> 16;
-		third16 = third16 & 0xffff;
-		//EPAXErr << "third16: " << HEX(third16) << std::endl;
-		op = "movz x5, #" + std::to_string(third16);
-		instPt->addSimpleCommand(op);
-		// orr x4 x4 x5
-		// lsl x4 16
-		op = "orr x4, x4, x5, lsl #16";
-		instPt->addSimpleCommand(op);
-		// disp into x5
-		// and x5 x5 0xffff
-		uint64_t bottom16 = disp & 0xffff;
-		//EPAXErr << "bottom16: " << HEX(bottom16) << std::endl;
-		op = "movz x5, #" + std::to_string(bottom16);
-		instPt->addSimpleCommand(op);
-		// orr x4 x4 x5
-		op = "orr x4, x4, x5";
-		instPt->addSimpleCommand(op);
-	}
+        // zero x4
+        std::string op = "mov x4, xzr";
+        instPt->addSimpleCommand(op);
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        uint64_t top16 = disp >> 48;
+        top16 = top16 & 0xffff;
+        //EPAXErr << "top16: " << HEX(top16) << std::endl;
+        op = "movz x5, #" + std::to_string(top16);
+        instPt->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        instPt->addSimpleCommand(op);
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        uint64_t second16 = disp >> 32;
+        second16 = second16 & 0xffff;
+        //EPAXErr << "second16: " << HEX(second16) << std::endl;
+        op = "movz x5, #" + std::to_string(second16);
+        instPt->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        instPt->addSimpleCommand(op);
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        uint64_t third16 = disp >> 16;
+        third16 = third16 & 0xffff;
+        //EPAXErr << "third16: " << HEX(third16) << std::endl;
+        op = "movz x5, #" + std::to_string(third16);
+        instPt->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        instPt->addSimpleCommand(op);
+        // disp into x5
+        // and x5 x5 0xffff
+        uint64_t bottom16 = disp & 0xffff;
+        //EPAXErr << "bottom16: " << HEX(bottom16) << std::endl;
+        op = "movz x5, #" + std::to_string(bottom16);
+        instPt->addSimpleCommand(op);
+        // orr x4 x4 x5
+        op = "orr x4, x4, x5";
+        instPt->addSimpleCommand(op);
+    }
 
-	void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
-	  InstrumentationVariable* fileDescVar) {
-		//basic checks
-		EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
+    void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
+      InstrumentationVariable* fileDescVar) {
+        //basic checks
+        EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
 
-		BaseBinary* baseBinary = binary->getBaseBinary();
+        BaseBinary* baseBinary = binary->getBaseBinary();
 
-		//create instPt
-		InstrumentationPoint* instPt = new InstrumentationPoint(
-		  baseBinary, this, InsnPosition_after);
+        //create instPt
+        InstrumentationPoint* instPt = new InstrumentationPoint(
+          baseBinary, this, InsnPosition_after);
 
-		// set bounce back point
-		Function* func = getFunction();
-		std::vector<Instruction*> nextIns = func->getNextInstructions(this);
-		Instruction* nextInsn;
-		if (nextIns.size() == 0) {
-			EPAXWarn << "Instrumented last instruction of a function that "
-			  << "doesn't have a ret, insn in question: " 
+        // set bounce back point
+        Function* func = getFunction();
+        std::vector<Instruction*> nextIns = func->getNextInstructions(this);
+        Instruction* nextInsn;
+        if (nextIns.size() == 0) {
+            EPAXWarn << "Instrumented last instruction of a function that "
+              << "doesn't have a ret, insn in question: " 
               << HEX(getMemoryAddress()) << std::endl;
-			EPAXWarn << "EXITING" << std::endl;
-			exit(1);
-		} else {
-			nextInsn = nextIns.at(0);
-		}
-		//EPAXWarn << "Setting nextInsn: " << HEX(nextInsn->getMemoryAddress()) 
-		  //<< " for insn located at: " << HEX(getMemoryAddress()) << std::endl;
-		instPt->setTrampolineBackInsn(nextInsn);
+            EPAXWarn << "EXITING" << std::endl;
+            exit(1);
+        } else {
+            nextInsn = nextIns.at(0);
+        }
+        //EPAXWarn << "Setting nextInsn: " << HEX(nextInsn->getMemoryAddress()) 
+          //<< " for insn located at: " << HEX(getMemoryAddress()) << std::endl;
+        instPt->setTrampolineBackInsn(nextInsn);
 
-		//add to binary
-		baseBinary->addInstrumentationPoint(instPt);
+        //add to binary
+        baseBinary->addInstrumentationPoint(instPt);
 
-		//figure out where we are grabbing the address from
-		uint64_t op = 0;
+        //figure out where we are grabbing the address from
+        uint64_t op = 0;
         uint8_t amount = 0; 
-		cs_arm64_op rightReg;
-		bool rightRegW = false;
-		std::string mnemonic(info->mnemonic);
-		std::string op_str(info->op_str);
+        cs_arm64_op rightReg;
+        bool rightRegW = false;
+        std::string mnemonic(info->mnemonic);
+        std::string op_str(info->op_str);
 
         op = getOperand(this, info->id);
         amount = getWriteSize();
@@ -704,45 +696,45 @@ namespace EPAX {
             loadFlag = 0xff;
         }
         
-		if (op == 1) {
-			//ops are reg and memory address for ldr and str
-			rightReg = info->detail->arm64.operands[1];
-		} else if (op == 2) {
-			//ops are reg1, reg2, and mem address for ldp and stp
-			// probably not a reg but sp and offset
-			rightReg = info->detail->arm64.operands[2];
-		} else {
-			EPAXErr << "InsnAddr: " << HEX(info->address) 
-			  << std::endl;
-			EPAXErr << "Insn: " << mnemonic << " " << op_str 
-			  << std::endl;
-			EPAXDie("Insn was not a single or double memory access operation");
-		}
+        if (op == 1) {
+            //ops are reg and memory address for ldr and str
+            rightReg = info->detail->arm64.operands[1];
+        } else if (op == 2) {
+            //ops are reg1, reg2, and mem address for ldp and stp
+            // probably not a reg but sp and offset
+            rightReg = info->detail->arm64.operands[2];
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXErr << "Insn: " << mnemonic << " " << op_str 
+              << std::endl;
+            EPAXDie("Insn was not a single or double memory access operation");
+        }
 
         //EPAXErr << "instrumenting memop for address: " 
           //<< HEX(this->getMemoryAddress()) << std::endl;
-		if (rightReg.type == ARM64_OP_MEM) {
-			//EPAXErr << "MemType" << std::endl;
-			//EPAXErr << "rightReg.mem.base: " << rightReg.mem.base << std::endl;
-			//EPAXErr << "rightReg.mem.index: " << rightReg.mem.index << std::endl;
-			//EPAXErr << "rightReg.mem.disp: " << rightReg.mem.disp << std::endl;
-			instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
-		} else if (rightReg.type == ARM64_OP_IMM) {
-			//EPAXErr << "ImmType" << std::endl;
-			instrumentMemOpImm(rightReg.imm, instPt);
-		} else {
-			EPAXErr << "InsnAddr: " << HEX(info->address) 
-			  << std::endl;
-			EPAXDie("Undefined operand type at above address");
-		}
-		
+        if (rightReg.type == ARM64_OP_MEM) {
+            //EPAXErr << "MemType" << std::endl;
+            //EPAXErr << "rightReg.mem.base: " << rightReg.mem.base << std::endl;
+            //EPAXErr << "rightReg.mem.index: " << rightReg.mem.index << std::endl;
+            //EPAXErr << "rightReg.mem.disp: " << rightReg.mem.disp << std::endl;
+            instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
+        } else if (rightReg.type == ARM64_OP_IMM) {
+            //EPAXErr << "ImmType" << std::endl;
+            instrumentMemOpImm(rightReg.imm, instPt);
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXDie("Undefined operand type at above address");
+        }
+        
         //we should now have our memory address in x4
-		//store x4 on the stack so we can take address of it
-		instPt->addSimpleCommand("str x4, [sp, #-16]");
+        //store x4 on the stack so we can take address of it
+        instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
         writeSPToFile(instPt, fileDescVar, 8);
-		//restore sp
+        //restore sp
         instPt->addSimpleCommand("add sp, sp, 16");
 
 
@@ -751,7 +743,7 @@ namespace EPAX {
         //store address into x4
         instrumentMemOpImm(address, instPt);
         //store x4 into sp
-		instPt->addSimpleCommand("str x4, [sp, #-16]");
+        instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
         writeSPToFile(instPt, fileDescVar, 8);
@@ -772,7 +764,7 @@ namespace EPAX {
         instPt->addSimpleCommand("strb w4, [sp, #-16]!");
         writeSPToFile(instPt, fileDescVar, 1);
         instPt->addSimpleCommand("add sp, sp, 16");
-	}
+    }
 
     void CapstoneInstructionV7::print(std::ostream& stream){
         cs_detail* detail = info->detail;
