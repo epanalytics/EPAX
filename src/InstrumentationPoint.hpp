@@ -29,6 +29,7 @@
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
 #include "Instruction.hpp"
+#include "Function.hpp"
 //#include "InstrumentationCommand.hpp"
 
 namespace EPAX {
@@ -85,6 +86,8 @@ namespace EPAX {
         Instruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
+        bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
+        bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
 

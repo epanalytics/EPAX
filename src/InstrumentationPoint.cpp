@@ -171,6 +171,35 @@ namespace EPAX {
         return trampolineBack;
     }
 
+    bool InstrumentationPoint::isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isBranch() ) {
+                return true;
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
+    }
+
+    bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isLoad() || toCheck->isStore() ) {
+                if ( toCheck->isLdStImmediate()) {
+                    int32_t opImm = toCheck->getLdStImmediate();
+                    if (currAddr - opImm >= 0x100000) {
+                        return true;
+                    }
+                }
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
+    }
+
     void InstrumentationPoint::setStartAddr(uint64_t addr) {
         instrumentationAddr = addr;
     }

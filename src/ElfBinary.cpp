@@ -1917,39 +1917,6 @@ namespace EPAX {
             }
         }
 
-        bool isFarLdSt(InstrumentationPoint* instPt, uint64_t currAddr, 
-          uint32_t numOfInsnsNeeded ) {
-
-            Instruction* toCheck = instPt->getInstrumentedInsn();
-            for (int i = 0; i < numOfInsnsNeeded; i++) {
-                if ( toCheck->isLoad() || toCheck->isStore() ) {
-                    if ( toCheck->isLdStImmediate()) {
-                        int32_t opImm = toCheck->getLdStImmediate();
-                        if (currAddr - opImm >= 0x100000) {
-                            return true;
-                        }
-                    }
-                }
-                uint64_t newAddr = toCheck->getMemoryAddress()+4;
-                toCheck = toCheck->getFunction()->findInstruction(newAddr);
-            }
-            return false;
-        }
-
-        bool isBranch(InstrumentationPoint* instPt, uint64_t currAddr, 
-          uint32_t numOfInsnsNeeded ) {
-
-            Instruction* toCheck = instPt->getInstrumentedInsn();
-            for (int i = 0; i < numOfInsnsNeeded; i++) {
-                if ( toCheck->isBranch() ) {
-                    return true;
-                }
-                uint64_t newAddr = toCheck->getMemoryAddress()+4;
-                toCheck = toCheck->getFunction()->findInstruction(newAddr);
-            }
-            return false;
-        }
-
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
             // User may have instrumented same point multiple times. Merge
             // the information into one point
@@ -2040,7 +2007,7 @@ namespace EPAX {
                     continue;
                 }
 
-                if (isFarLdSt(instPt, jumpAddr, numInsnsNeeded && useLongJump)){
+                if (instPt->isFarLdSt(jumpAddr, numInsnsNeeded && useLongJump)){
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a load or a store that attempts to access "
                       << "memory from more than 12 bits away, can not handle"
@@ -2048,7 +2015,7 @@ namespace EPAX {
                     continue;
                 }
 
-                if (isBranch(instPt, jumpAddr, numInsnsNeeded && useLongJump)){
+                if (instPt->isBranch(jumpAddr, numInsnsNeeded && useLongJump)){
                     EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
@@ -2268,7 +2235,6 @@ namespace EPAX {
                 // If our instrumented insn is a return then we don't need to
                 // add anymore code
                 if (copyOfInstInsn->isReturn()) {
-                    EPAXWarn << "Last instrumented insn is a ret" << std::endl;
                     continue;
                 }
                 
@@ -2281,18 +2247,29 @@ namespace EPAX {
                 uint64_t trampolineBackAddress = 
                   trampolineBack->getMemoryAddress();
 
+                // check if we are using long jump
                 if (getUseLongJump()) {
+                    // container of strings with the instructions needed to 
+                    // jump pack to where we came from
                     std::vector<std::string> jumpBackInsns;
+                    // if we are save and restoring x8 add this string
+                    // We almost always do this with the exception of
+                    // initialization and finalization where we do not have
+                    // the instruction space for it
                     if (saveRetX8) {
                         restX8string = "str x8, [sp, #-128]!";
                         jumpBackInsns.push_back(restX8string);
                     } else {
+                        // if we are restoring, our jump back address will be
+                        // one instruction down, our 4 bytes
                         trampolineBackAddress = trampolineBackAddress + 4;
                         trampolineBack = 
                           trampolineBack->getFunction()->findInstruction(
                           trampolineBackAddress);
                         instPt->setTrampolineBackInsn(trampolineBack);
                     }
+                    // calculate and call function to fill in the instructions
+                    // to jump to an address of the indicated size
                     if (trampolineBackAddress <= 0xffff) {
                         jump2Insns(&jumpBackInsns, trampolineBackAddress);
                     } else if (trampolineBackAddress <= 0xffffffff) {
@@ -2303,7 +2280,9 @@ namespace EPAX {
                         jump5Insns(&jumpBackInsns, trampolineBackAddress);
                     }
 
-                    //loop through the instructions needed for a jump back
+                    // loop through the str instructions needed for a jump back
+                    // and create the actual instructions and add them to the
+                    // instPt
                     for (std::vector<std::string>::iterator jbIT = 
                       jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
 
@@ -2313,6 +2292,7 @@ namespace EPAX {
                         instPt->addInstrumentationInsn(currInsn);
                         currInstAddr += 4;
                     }
+                // if not run old code
                 } else {
                     stream.str("");
                     stream << "B "
