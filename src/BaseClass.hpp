@@ -77,8 +77,9 @@ namespace EPAX {
     }; // class FileBase
     
     class MemoryBase {
-    private:
+    protected:
         uint64_t addr;
+    private:
         uint64_t size;
 
     public:
@@ -192,6 +193,7 @@ namespace EPAX {
         std::vector<RelocationTable*>* reltabs; // relocation tables
         std::vector<SymbolTable*>* symtabs;
         std::vector<StringTable*>* strtabs;
+        int sveRegLength;
 
     public:
         BaseBinary(std::string n);
@@ -202,6 +204,8 @@ namespace EPAX {
         void closeCapstoneHandle();
 #endif
 
+        void setSVELength(int sveLength);
+        uint32_t getSVELength();
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;

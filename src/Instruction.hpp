@@ -96,6 +96,7 @@ namespace EPAX {
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
+        uint64_t getAddr() { return addr; }
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
@@ -104,6 +105,7 @@ namespace EPAX {
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool generatesPCRelativeOffsetEscape() = 0;
         virtual bool isOffsetFromPage() = 0;
         virtual bool hasFallthrough() = 0;
         virtual bool touchesPC() = 0;
@@ -161,6 +163,7 @@ namespace EPAX {
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+        virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getADRPImmediate() = 0;
         virtual int32_t getLdStImmediate() = 0;
@@ -169,6 +172,7 @@ namespace EPAX {
         // More specific insns
         virtual bool isADRPInsn() = 0;
         virtual bool isLdStImmediate() = 0;
+        virtual bool isSveOp() = 0;
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -187,8 +191,9 @@ namespace EPAX {
         virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
         static Instruction* createInstrumentationInstruction(Instruction* insn,
           uint64_t insnAddr, InstrumentationPoint* instPt);
-        static Instruction* createInstrumentationInstruction(std::string insnString, 
-          uint64_t insnAddr, InstrumentationPoint* instPt, BaseBinary* binary);
+        static Instruction* createInstrumentationInstruction(Instruction* insn,
+          std::string insnString, uint64_t insnAddr, 
+          InstrumentationPoint* instPt, BaseBinary* binary);
         //void createInstrumentationInstructions(Function* func);
     }; // class Instruction
 
