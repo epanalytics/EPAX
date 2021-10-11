@@ -312,9 +312,18 @@ namespace EPAX {
         }
 
         // reg <-- address of var
+        // TODO there is probably a better way to implement this
         EPAXRegister reg = EPAXRegister_x0;
-        if (argNum == 1)
-            reg = EPAXRegister_x0;
+        switch(argNum) {
+            case 1:
+                reg = EPAXRegister_x0;
+                break;
+            case 2:
+                reg = EPAXRegister_x1;
+                break;
+            default:
+                ShouldNotArrive;
+        }
 
         instPt->addLoadAddrCommand(reg, var);
     }
