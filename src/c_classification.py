@@ -43,6 +43,7 @@ def main():
     reg_scalar = []
     reg_element = []
     reg_vector = []
+    reg_predicate = []
     branch_conditional = []
     branch_unconditional = []
     branch_functionCall = []
@@ -74,7 +75,7 @@ def main():
     for line in inp:
         line = line.strip()
         toks = line.split(',')
-        if len(toks) != 35:
+        if len(toks) != 36:
             error_die("Code gen assumes that there are 35 columns in the "
               "classification.csv file. If you have added/removed columns "
               "you need to update the code generator.")
@@ -97,58 +98,60 @@ def main():
         if toks[7] != '':
             reg_vector.append(toks[0])
         if toks[8] != '':
-            branch_conditional.append(toks[0])
+            reg_predicate.append(toks[0])
         if toks[9] != '':
-            branch_unconditional.append(toks[0])
+            branch_conditional.append(toks[0])
         if toks[10] != '':
-            branch_functionCall.append(toks[0])
+            branch_unconditional.append(toks[0])
         if toks[11] != '':
-            mem_load.append(toks[0])
+            branch_functionCall.append(toks[0])
         if toks[12] != '':
-            mem_store.append(toks[0])
+            mem_load.append(toks[0])
         if toks[13] != '':
-            mem_prefetch.append(toks[0])
+            mem_store.append(toks[0])
         if toks[14] != '':
-            mem_single.append(toks[0])
+            mem_prefetch.append(toks[0])
         if toks[15] != '':
-            mem_pair.append(toks[0])
+            mem_single.append(toks[0])
         if toks[16] != '':
-            mem_multiple.append(toks[0])
+            mem_pair.append(toks[0])
         if toks[17] != '':
-            mem_hint.append(toks[0])
+            mem_multiple.append(toks[0])
         if toks[18] != '':
-            mem_atomic.append(toks[0])
+            mem_hint.append(toks[0])
         if toks[19] != '':
-            alu_addSub.append(toks[0])
+            mem_atomic.append(toks[0])
         if toks[20] != '':
-            alu_multiply.append(toks[0])
+            alu_addSub.append(toks[0])
         if toks[21] != '':
-            alu_divide.append(toks[0])
+            alu_multiply.append(toks[0])
         if toks[22] != '':
-            alu_compare.append(toks[0])
+            alu_divide.append(toks[0])
         if toks[23] != '':
-            alu_logic.append(toks[0])
+            alu_compare.append(toks[0])
         if toks[24] != '':
-            alu_minMax.append(toks[0])
+            alu_logic.append(toks[0])
         if toks[25] != '':
-            alu_sqrt.append(toks[0])
+            alu_minMax.append(toks[0])
         if toks[26] != '':
-            alu_permute.append(toks[0])
+            alu_sqrt.append(toks[0])
         if toks[27] != '':
-            alu_reduction.append(toks[0])
+            alu_permute.append(toks[0])
         if toks[28] != '':
-            alu_other.append(toks[0])
+            alu_reduction.append(toks[0])
         if toks[29] != '':
-            help_move.append(toks[0])
+            alu_other.append(toks[0])
         if toks[30] != '':
-            help_bitLogic.append(toks[0])
+            help_move.append(toks[0])
         if toks[31] != '':
-            help_convert.append(toks[0])
+            help_bitLogic.append(toks[0])
         if toks[32] != '':
-            help_addrGen.append(toks[0])
+            help_convert.append(toks[0])
         if toks[33] != '':
-            help_other.append(toks[0])
+            help_addrGen.append(toks[0])
         if toks[34] != '':
+            help_other.append(toks[0])
+        if toks[35] != '':
             aliases.append(toks[0])
         
     inp.close()
