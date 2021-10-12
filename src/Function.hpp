@@ -94,6 +94,11 @@ namespace EPAX {
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
 
+        void assignArgumentWithVariableAddress(uint64_t argNum, 
+          InstrumentationVariable* var);
+        void assignArgumentWithVariableValue(uint64_t argNum, 
+          InstrumentationVariable* var);
+        void callLibraryFunction(InstrumentationFunction* instFunc);
         void closeFile(InstrumentationVariable* fileDescVar);
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);
@@ -102,9 +107,15 @@ namespace EPAX {
           InstrumentationVariable* rank,
           InstrumentationVariable* errVar);
         bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
+
+        void initializeVariableAtOffsetWithAddress(InstrumentationVariable* var,
+          InstrumentationVariable* ptr, int64_t offset);
+        void initializeVariableAtOffsetWithInt(InstrumentationVariable* var, 
+          int64_t initValue, int64_t offset);
         void initializeVariableWithInt(InstrumentationVariable* var, 
           int64_t initValue);
-        void instrumentEntryWithCounter(InstrumentationVariable* counterVar);
+        void instrumentEntryWithCounter(InstrumentationVariable* counterVar, 
+          int64_t offset);
       void instrumentEntryWithCounterBB(BasicBlock* bbl, InstrumentationVariable* counterVar);
         void instrumentEntryWithHWCRead(InstrumentationVariable* hwcVar,
           InstrumentationVariable* fdVar);

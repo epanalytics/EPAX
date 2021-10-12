@@ -347,8 +347,9 @@ namespace EPAX {
     }
 
     // Instrumentation Functions
-    void Binary::addInstrumentationFunction(std::string funcName) {
-        binary->addInstrumentationFunction(funcName);
+    InstrumentationFunction* Binary::addInstrumentationFunction(std::string 
+      funcName) {
+        return binary->addInstrumentationFunction(funcName);
     }
 
     void Binary::addInstrumentationLibrary(std::string libName) {

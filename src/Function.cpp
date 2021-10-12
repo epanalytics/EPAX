@@ -295,6 +295,84 @@ namespace EPAX {
         setControlFlow(newFlow);
     }
 
+    // first argument of function == argNum 1
+    void InstrumentedFunction::assignArgumentWithVariableAddress(uint64_t 
+      argNum, InstrumentationVariable* var) {
+        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
+          << argNum);
+        EPAXAssert(argNum < 3, "Have not tested other arguments");
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        // reg <-- address of var
+        // TODO there is probably a better way to implement this
+        EPAXRegister reg = EPAXRegister_x0;
+        switch(argNum) {
+            case 1:
+                reg = EPAXRegister_x0;
+                break;
+            case 2:
+                reg = EPAXRegister_x1;
+                break;
+            default:
+                ShouldNotArrive;
+        }
+
+        instPt->addLoadAddrCommand(reg, var);
+    }
+
+    // first argument of function == argNum 1
+    void InstrumentedFunction::assignArgumentWithVariableValue(uint64_t argNum,
+      InstrumentationVariable* var) {
+        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
+          << argNum);
+        EPAXAssert(argNum < 3, "Have not tested other arguments");
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        // x16 <-- address of var
+        // regNum <-- value at var
+        std::stringstream sstream;
+        instPt->addLoadAddrCommand(EPAXRegister_x16, var);
+
+        uint32_t regNum = argNum - 1;
+        sstream.str("");
+        sstream << "ldr x" << regNum << ", [x16]" << ENDL;
+        instPt->addSimpleCommand(sstream.str());
+    }
+
+    void InstrumentedFunction::callLibraryFunction(InstrumentationFunction* 
+      instFunc) {
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        /* call instFunc()
+         *    bl instFunc's stub address
+         */
+        instPt->addCallCommand(instFunc);
+    }
+
     void InstrumentedFunction::closeFile(InstrumentationVariable* fileDescVar) {
         EPAXAssert(countInstructions() > 0, "functions that close files "
           "must have instructions.");
@@ -439,6 +517,68 @@ namespace EPAX {
         return true;
     }
 
+    void InstrumentedFunction::initializeVariableAtOffsetWithAddress(
+      InstrumentationVariable* var, InstrumentationVariable* ptr, int64_t 
+      offset) {
+        EPAXAssert(countInstructions() > 0, "functions that initialize "
+          "variables must have instructions.");
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        /* Initializing a variable:
+         *    x1 <-- address of ptr
+         *    x2 <-- address of variable
+         *    store x1 at x2 (var + offset)
+         */
+       
+
+        instPt->addLoadAddrCommand(EPAXRegister_x1, ptr);
+        instPt->addLoadAddrCommand(EPAXRegister_x2, var);
+        std::stringstream initStream;
+        initStream.str("");
+        initStream << "str x1, [x2, " << offset << "]";
+        instPt->addSimpleCommand(initStream.str());
+    }
+
+    void InstrumentedFunction::initializeVariableAtOffsetWithInt(
+      InstrumentationVariable* var, int64_t initValue, int64_t offset) {
+        EPAXAssert(countInstructions() > 0, "functions that initialize "
+          "variables must have instructions.");
+
+        Instruction* entryInsn = getFunctionEntryInsn();
+        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for " << getName() 
+              << ". Returning." << ENDL;
+            return;
+        }
+
+        /* Initializing a variable:
+         *    x1 <-- initial value
+         *    x2 <-- address of variable
+         *    store x1 at x2 (var + offset)
+         */
+       
+        // First create string to store initial value
+        // mov x1, initValue
+        std::stringstream initStream;
+        initStream << "mov x1, " << initValue;
+
+        instPt->addSimpleCommand(initStream.str());
+        instPt->addLoadAddrCommand(EPAXRegister_x2, var);
+        initStream.str("");
+        initStream << "str x1, [x2, " << offset << "]";
+        instPt->addSimpleCommand(initStream.str());
+    }
+
     void InstrumentedFunction::initializeVariableWithInt(
       InstrumentationVariable* var, int64_t initValue) {
         EPAXAssert(countInstructions() > 0, "functions that initialize "
@@ -470,7 +610,7 @@ namespace EPAX {
     }
 
     void InstrumentedFunction::instrumentEntryWithCounter(
-      InstrumentationVariable* counterVar) {
+      InstrumentationVariable* counterVar, int64_t offset) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -490,17 +630,15 @@ namespace EPAX {
          *    store x1 at x2 (counterVar)
          */
 
+        std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
-        instPt->addSimpleCommand("ldr x1, [x2]");
+        memStream.str("");
+        memStream << "ldr x1, [x2, " << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
-        instPt->addSimpleCommand("str x1, [x2]");
-
-        // Debug
-        //instPt->addLoadAddrCommand(EPAXRegister_x3, counterVar);
-        //instPt->addSimpleCommand("ldr x2, [x3]");
-        //instPt->addSimpleCommand("mov x1, 0x420000");
-        //instPt->addSimpleCommand("bl 0x400490");
-
+        memStream.str("");
+        memStream << "str x1, [x2, " << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
     }
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,

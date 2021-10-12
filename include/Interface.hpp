@@ -43,6 +43,7 @@ namespace EPAX {
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
     // TODO: "const" for input params, label all params as in/out?
+    class InstrumentationFunction;
     class InstrumentationVariable;
 
     typedef Binary*                   BIN;
@@ -54,6 +55,7 @@ namespace EPAX {
     typedef Instruction*              INSN;
     typedef Symbol*                   SYM;
     typedef FlowEquation*             FLOW;
+    typedef InstrumentationFunction*  IFUNC;
     typedef InstrumentationVariable*  VAR;
 
     /**
@@ -96,9 +98,9 @@ namespace EPAX {
      *
      * @param bin a BIN
      * @param funcName string representation of the library function
-     * @return none
+     * @return an IFUNC object created using the input parameters
      */
-    extern void BIN_declareLibraryFunction(BIN bin, std::string funcName);
+    extern IFUNC BIN_declareLibraryFunction(BIN bin, std::string funcName);
     
     /**
      * Declares a global string variable to be used in instrumentation
@@ -580,6 +582,21 @@ namespace EPAX {
      */
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
+    extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
+      VAR v, int64_t offet = 0);
+
+    extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, 
+      VAR v);
+
+    /**
+     * Instruments a function's (FUNC) entry with a call to a given 
+     * instrumentation library function
+     *
+     * @param func a FUNC object to instrument
+     * @param ifunc the IFUNC to call
+     */
+    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
+
     /**
      * Instruments a function's (FUNC) entry to close a file for a
      * given file descriptor
@@ -635,6 +652,11 @@ namespace EPAX {
     extern void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, 
       VAR hwcFd);
 
+    extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+      VAR ptr, int64_t offset);
+
+    extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+      int64_t initValue, int64_t offset);
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -652,7 +674,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param counterVar VAR object that will store count
      */
-    extern void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar);
+    extern void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar, 
+      int64_t offset = 0);
 
     /**
      * Instruments a function (FUNC) entry with a counter

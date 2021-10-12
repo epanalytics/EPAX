@@ -69,7 +69,8 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
-            void addInstrumentationFunction(std::string funcName)
+            InstrumentationFunction* addInstrumentationFunction(std::string 
+              funcName)
               { ShouldNotArrive; }
             void addInstrumentationLibrary(std::string libName) 
               { ShouldNotArrive; }
