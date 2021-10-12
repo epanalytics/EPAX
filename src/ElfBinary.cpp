@@ -2597,7 +2597,7 @@ namespace EPAX {
                     stream << "adrp x16, " << HEX(bOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2605,7 +2605,7 @@ namespace EPAX {
                     stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2613,7 +2613,7 @@ namespace EPAX {
                     stream << "add x16, x16, #" << DEC(newOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2621,7 +2621,7 @@ namespace EPAX {
                     stream << "br x17";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
