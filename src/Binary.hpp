@@ -43,6 +43,7 @@ namespace EPAX {
 
     class BaseBinary;
     class Function;
+    class InstrumentationFunction;
     class InstrumentationVariable;
     class LineInformation;
 
@@ -200,6 +201,10 @@ namespace EPAX {
          * Instrumentation Functions
          *
          */
+
+        InstrumentationFunction* addInstrumentationFunction(std::string 
+          funcName);
+        void addInstrumentationLibrary(std::string libName);
   
         InstrumentationVariable* createInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t numElements);
