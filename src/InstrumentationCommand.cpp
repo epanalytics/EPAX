@@ -96,11 +96,10 @@ namespace EPAX {
           "were already submitted.");
         instructionsSubmitted = true;
         Instruction* insn = Instruction::createInstrumentationInstruction(
-          insnString, startAddr, instPoint, instPoint->getBinary());
+          nullptr, insnString, startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(insn);
         return (startAddr + insn->getNumBytes());
     }
-
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
       InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var)
@@ -151,16 +150,7 @@ namespace EPAX {
         movStringStream << "mov " << EPAXRegisterString[loadReg] << ", "
           << startOfAllVars;
         Instruction* movInsn = Instruction::createInstrumentationInstruction(
-          movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
-		std::vector<uint8_t> myBytes;
-		movInsn->getBytes(myBytes);
-		/*EPAXErr << "movStringStream: " << movStringStream.str() << std::endl;
-		EPAXErr << "myBytes.size(): " << std::to_string(myBytes.size()) << std::endl;
-		EPAXErr << "movInsn->getBytes: " << std::endl;
-		for (int i=0;i<4;i++) {
-			EPAXErr << std::to_string(myBytes.at(i)) << std::endl;
-		}
-		EPAXErr << std::endl;*/
+          nullptr, movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(movInsn);
         startAddr = startAddr + movInsn->getNumBytes();
 
@@ -172,7 +162,7 @@ namespace EPAX {
               << EPAXRegisterString[loadReg] << ", " 
               << 4095;
             Instruction* addInsn = Instruction::createInstrumentationInstruction(
-              addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+              nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
             instPoint->addInstrumentationInsn(addInsn);
             startAddr = startAddr + addInsn->getNumBytes();
             offset = offset - 4095;
@@ -182,7 +172,7 @@ namespace EPAX {
           << EPAXRegisterString[loadReg] << ", " 
           << offset;
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
-          addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
 
         return (startAddr + addInsn->getNumBytes());
