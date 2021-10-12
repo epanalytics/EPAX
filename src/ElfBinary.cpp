@@ -3037,7 +3037,7 @@ namespace EPAX {
                         // begining and end
                         if (saveRetX8) { 
                             restX8insn = Instruction::createInstrumentationInstruction(
-                              restX8string, currInstAddr, instPt, this);
+                              nullptr, restX8string, currInstAddr, instPt, this);
                             instPt->addInstrumentationInsn(restX8insn);
                             currInstAddr += restX8insn->getNumBytes();
                         }
@@ -3188,7 +3188,7 @@ namespace EPAX {
                     if (getUseLongJump()) {
                         if (saveRetX8) { 
                             restX8insn = Instruction::createInstrumentationInstruction(
-                              restX8string, currInstAddr, instPt, this);
+                              nullptr, restX8string, currInstAddr, instPt, this);
                             instPt->addInstrumentationInsn(restX8insn);
                             currInstAddr += restX8insn->getNumBytes();
                         }
@@ -3276,7 +3276,7 @@ namespace EPAX {
 
                         std::string toAdd = (*jbIT);
                         currInsn = Instruction::createInstrumentationInstruction(
-                          toAdd, currInstAddr, instPt, this);
+                          nullptr, toAdd, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);
                         currInstAddr += 4;
                     }
@@ -3287,7 +3287,7 @@ namespace EPAX {
                       << HEX(trampolineBackAddress);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);
                     currInstAddr += 4;
                 }
