@@ -122,6 +122,7 @@ typedef enum {
     EPAXExportClass_FUNC,
     EPAXExportClass_INSN,
     EPAXExportClass_INSTPT,
+    EPAXExportClass_INSTFUNC,
     EPAXExportClass_LOOP,
     EPAXExportClass_REL,
     EPAXExportClass_SECT,

@@ -38,13 +38,40 @@ namespace EPAX {
 
     namespace Elf {
 
+        class ElfDynamicTable;
+        class ElfGlobalOffsetEntry;
+        class ElfGlobalOffsetTable;
+        class ElfHashTable;
+        class ElfRelocation;
+        class ElfRelocationTable;
         class ElfStringTable;
+        class ElfSymbolTable;
+        class ElfSymbolVersionTable;
         class FileHeader;
         class SectionHeader;
         class ProgramHeader;
-        class ElfDynamicTable;
-        class ElfRelocation;
-//        class Instruction;
+
+/*
+ *  Note: Most ELF structures are based off of the same base components:
+ *      - BaseBinary
+ *      - FileBase
+ *      - MemoryBase
+ *      - SymbolBase
+ *      - IndexBase
+ *      - NameBase
+ *
+ *  These are located in the BaseClass files. See them for more information.
+ *
+ *  Constructors in this file then use the following naming conventions:
+ *      - b:   The BaseBinary
+ *      - o:   The FileBase offset
+ *      - s:   The FileBase size
+ *      - ma:  The MemoryBase address
+ *      - ms:  The MemoryBase size
+ *      - i:   The IndexBase index
+ *      - n:   The NameBase name
+*/
+        
 
         class ElfBinary : public BaseBinary {
         protected:
@@ -55,7 +82,16 @@ namespace EPAX {
             bool foundsegments;
             std::vector<ProgramHeader*>* segments;
 
+            ElfStringTable* dynamicStringTable;
+            ElfSymbolTable* dynamicSymbolTable;
             ElfDynamicTable* dynamicTable;
+            ElfGlobalOffsetTable* gotPLT;
+            std::vector<ElfHashTable*> hashTables;
+            ProgramHeader* instrumentationSegment;
+            ElfRelocationTable* pltTable;
+            ElfSymbolVersionTable* symbolVersionTable;
+
+            Function* pltStubFunction;
         
         public:
             ElfBinary(std::string n);
@@ -75,18 +111,34 @@ namespace EPAX {
             void findSegments();
             void findPLTFunctions();
 
+            ElfStringTable* getDynamicStringTable() {
+              return dynamicStringTable; }
+            ElfSymbolTable* getDynamicSymbolTable() {
+              return dynamicSymbolTable; }
+            ElfDynamicTable* getDynamicTable() { return dynamicTable; }
+            ElfGlobalOffsetTable* getGOTPLT() { return gotPLT; }
+            ProgramHeader* getInstrumentationSegment() { return 
+              instrumentationSegment; }
+            ElfRelocationTable* getPLTTable() { return pltTable; }
             SectionHeader* getSection(uint64_t index);
+            ElfSymbolVersionTable* getSymbolVersionTable() { return 
+              symbolVersionTable; }
+            Function* getPLTStubFunction() { return pltStubFunction; } 
 
             bool is32Bit();
             bool is64Bit();
 
             bool isExecutable();
 
-            ElfStringTable* findStringtable(uint32_t i);
+            ElfStringTable* findStringTable(uint32_t i);
             bool insideTextRange(uint64_t a);
 
+            SectionHeader* getDataSection();
+            SectionHeader* getDynamicSection();
+            ProgramHeader* getDynamicSegment();
             ProgramHeader* getFirstTextSegment();
             SectionHeader* getFirstTextSection();
+            SectionHeader* getGOTPLTSection();
             SectionHeader* getPLTSection();
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
@@ -97,6 +149,9 @@ namespace EPAX {
             void printProgramEntry(std::ostream& stream = std::cout);
             void printProgramExit(std::ostream& stream = std::cout);
 
+            void setInstrumentationSegment(ProgramHeader* h) { 
+              instrumentationSegment = h; }
+
             uint64_t vaddrToFile(uint64_t v);
             uint64_t functionEndAddress(Function* f, Function* nextf);
             struct addrRangeCompare {
@@ -106,6 +161,11 @@ namespace EPAX {
 
             // Instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            InstrumentationFunction* addInstrumentationFunction(std::string 
+              funcName)
+              { ShouldNotArrive; }
+            void addInstrumentationLibrary(std::string libName)
+              { ShouldNotArrive; }
             void addInstrumentationPoint(InstrumentationPoint* instPt) 
               { ShouldNotArrive; }
             InstrumentationVariable* addInstrumentationVariable(
@@ -116,8 +176,10 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
-            bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
+            bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void setUpInstrumentationFunctions() { ShouldNotArrive; }
+            void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 
@@ -132,6 +194,8 @@ namespace EPAX {
         class InstrumentedElfBinary : public ElfBinary {
         protected:
             ElfBinary* original;
+            std::vector<InstrumentationFunction*>* instrumentationFunctions;
+            std::vector<NameBase*>* instrumentationLibraries;
             std::vector<InstrumentationVariable*>* instrumentationVars;
             std::vector<InstrumentationPoint*>* instrumentationPoints;
             // TODO verify that each instruction here is an instrumentation
@@ -139,11 +203,12 @@ namespace EPAX {
             std::vector<Instruction*>* instrumentationInsns;
 
             // Variables to marks certain sections
-            uint64_t instDataStartAddr; // Where variables start
-            uint64_t instDataStartOffset; // Where variables start
+            uint64_t instDataStartAddr; // Where plt addrs + variables start
+            uint64_t instDataStartOffset; // ''
             uint64_t instDataSize;      // Total size of data section
+            uint64_t instDataOffsetSize; // ''
             uint64_t instTextStartAddr; // Where code starts
-            uint64_t instTextStartOffset; // Where code starts
+            uint64_t instTextStartOffset; // ''
 
         public:
             InstrumentedElfBinary(std::string n);
@@ -155,6 +220,9 @@ namespace EPAX {
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
+            InstrumentationFunction* addInstrumentationFunction(std::string 
+              funcName);
+            void addInstrumentationLibrary(std::string libName);
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
@@ -162,12 +230,16 @@ namespace EPAX {
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();
             uint64_t getInstrumentedDataSize() { return instDataSize; }
+            uint64_t getInstrumentedDataOffsetSize() { 
+              return instDataOffsetSize; }
             uint64_t getInstrumentedTextStartAddress();
             uint64_t getInstrumentedTextStartOffset();
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
             void setInstrumentedDataSize(uint64_t sz) { instDataSize = sz; }
+            void setInstrumentedDataOffsetSize(uint64_t sz) { 
+              instDataOffsetSize = sz; }
             void setInstrumentedTextStartAddress(uint64_t addr);
             void setInstrumentedTextStartOffset(uint64_t o);
             void setTrampolineJump(InstrumentationPoint* instPt, 
@@ -178,9 +250,11 @@ namespace EPAX {
               uint64_t alignment);
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
+            void setUpInstrumentationFunctions();
+            void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
             void setUpInstrumentationVariables();
-
+            void updateSectionOffsets(SectionHeader* increasedSectionHeader);
 
         }; // class InstrumentedElfBinary
 
@@ -315,6 +389,9 @@ namespace EPAX {
         protected:
             rawbyte_t* entry;
 
+            uint32_t gnuBucket;
+            uint32_t gnuHash;
+
         public:
             ElfSymbol(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~ElfSymbol();
@@ -334,10 +411,24 @@ namespace EPAX {
             bool isFunction();
             bool isSection();
             bool isThumbFunction();
+            uint32_t getBucket() { return gnuBucket; }
             uint64_t getFunctionAddress();
+            uint32_t getHash() { return gnuHash; }
             uint64_t getOffset();
 
+            virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;
+            virtual void setSection(uint32_t) = 0;
+            virtual void setSize(uint32_t) = 0;
+            virtual void setType(uint32_t) = 0;
+            virtual void setBinding(uint32_t) = 0;
+            virtual void setVisibility(uint64_t) = 0;
+
+            void setBucket(uint32_t b) { gnuBucket = b; }
+            void setHash(uint32_t h) { gnuHash = h; }
+
+            bool operator<(const ElfSymbol &b);
+
 
         }; // class ElfSymbol
 
@@ -354,7 +445,13 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setNameIndex(uint64_t);
             void setValue(uint64_t);
+            void setSection(uint32_t);
+            void setSize(uint32_t);
+            void setType(uint32_t);
+            void setBinding(uint32_t);
+            void setVisibility(uint64_t);
   
         }; // class ElfSymbol32
 
@@ -371,13 +468,27 @@ namespace EPAX {
             uint32_t getBinding();
             uint64_t getVisibility();
 
+            void setNameIndex(uint64_t);
             void setValue(uint64_t);
+            void setSection(uint32_t);
+            void setSize(uint32_t);
+            void setType(uint32_t);
+            void setBinding(uint32_t);
+            void setVisibility(uint64_t);
 
         }; // class ElfSymbol64
 
         class ElfRelocation : public Relocation {
         protected:
             rawbyte_t* entry;
+
+            ElfGlobalOffsetEntry* gotEntry;
+            ElfSymbol* symbol;
+
+            bool withInstFunction;
+            bool withPLTFunction;
+            InstrumentationFunction* instFunction;
+            Function* pltFunction;
 
         public:
             ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
@@ -391,7 +502,24 @@ namespace EPAX {
             virtual uint64_t getSymbolIndex() = 0;
             virtual uint64_t getRelType() = 0;
 
+            ElfGlobalOffsetEntry* getEntry() { return gotEntry; }
+            InstrumentationFunction* getInstrumentationFunction();
+            Function* getPLTFunction();
+            ElfSymbol* getSymbol() { return symbol; }
+
+            bool hasInstrumentationFunction() { return withInstFunction; }
+            bool hasPLTFunction() { return withPLTFunction; }
+
             virtual bool isPLTRelocation() = 0;
+
+            virtual void setAddress(uint64_t) = 0;
+            virtual void setSymbolIndex(uint64_t) = 0;
+            virtual void setRelType(uint64_t) = 0;
+
+            void setEntry(ElfGlobalOffsetEntry* e) { gotEntry = e; }
+            void setInstrumentationFunction(InstrumentationFunction* i);
+            void setPLTFunction(Function* f);
+            void setSymbol(ElfSymbol* sym) { symbol = sym; }
   
         }; // class ElfRelocation
 
@@ -407,6 +535,10 @@ namespace EPAX {
 
             bool isPLTRelocation();
   
+            void setAddress(uint64_t);
+            void setSymbolIndex(uint64_t);
+            void setRelType(uint64_t);
+
         }; // class ElfRelocation32
 
         class ElfRelocation64 : public ElfRelocation {
@@ -420,6 +552,10 @@ namespace EPAX {
             uint64_t getRelType();
 
             bool isPLTRelocation();
+  
+            void setAddress(uint64_t);
+            void setSymbolIndex(uint64_t);
+            void setRelType(uint64_t);
 
         }; // class ElfRelocation64
 
@@ -430,6 +566,8 @@ namespace EPAX {
         public:
             ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfStringTable();
+
+            uint64_t addStringToTable(std::string newString);
 
             void emit();
 
@@ -446,9 +584,17 @@ namespace EPAX {
             ElfSymbolTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n, ElfStringTable* st);
             ~ElfSymbolTable() {}
 
+            void addSymbolsToTable(std::vector<ElfSymbol*>& newSymbols);
+
             void emit();
+            uint32_t getSizeOfSymbol() { return 
+              symbols->front()->getFileSize(); }
+
+            void moveSymbolsToFileOffset(uint64_t newOffset);
 
             void print(std::ostream& stream = std::cout);
+
+            void sortForGnuHash(uint32_t firstSymIndex, uint32_t numBuckets);
             
         }; // class ElfSymbolTable
 
@@ -457,10 +603,22 @@ namespace EPAX {
             ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfRelocationTable() {}
 
-            void print(std::ostream& stream = std::cout);
-            void emit() {};
+            void addRelocationsToTable(std::vector<ElfRelocation*>& 
+              newRelocations);
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            uint64_t getSizeOfRelocation();
+
+            void emit();
+            void moveRelocationsToFileOffset(uint64_t newOffset);
+            void print(std::ostream& stream = std::cout);
+
+            void refreshAddresses();
+
+            void setGOTEntries(ElfGlobalOffsetTable* gotTable);
+            void setPLTFunctions(std::vector<Function*>& functions);
+            void setSymbols(ElfSymbolTable* symTable);
+
 
         }; // class ElfRelocationTable
 
@@ -484,11 +642,15 @@ namespace EPAX {
             bool isDebug();
             bool isDynamic();
             bool isFini();
+            bool isGnuHash();
+            bool isGOT();
             bool isPLT();
             bool isRelocation();
             bool isString();
             bool isSymbol();
+            bool isSysvHash();
             bool isText();
+            bool isVersym();
 
             bool isRead();
             bool isWrite();
@@ -498,6 +660,8 @@ namespace EPAX {
 
             bool inRange(uint64_t a);
             bool verify();
+
+            rawbyte_t* getEntry() { return entry; }
 
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getType() = 0;
@@ -509,8 +673,10 @@ namespace EPAX {
             virtual uint64_t getFlags() = 0;
             virtual uint64_t getSize() = 0;
 
+            virtual void setType(uint64_t) = 0;
             virtual void setVirtAddr(uint64_t) = 0;
             virtual void setFOffset(uint64_t) = 0;
+            virtual void setAlignment(uint64_t) = 0;
             virtual void setSize(uint64_t) = 0;
 
         }; // class SectionHeader
@@ -530,8 +696,10 @@ namespace EPAX {
             uint64_t getFlags();
             uint64_t getSize();
 
+            void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader32
@@ -551,8 +719,10 @@ namespace EPAX {
             uint64_t getFlags();
             uint64_t getSize();
 
+            void setType(uint64_t);
             void setVirtAddr(uint64_t);
             void setFOffset(uint64_t);
+            void setAlignment(uint64_t);
             void setSize(uint64_t);
 
         }; // class SectionHeader64
@@ -578,6 +748,7 @@ namespace EPAX {
             bool verify();
 
             void emit();
+            virtual void print(std::ostream& stream = std::cout);
 
             virtual uint64_t getVaddr() = 0;
             virtual uint64_t getPaddr() = 0;
@@ -659,6 +830,7 @@ namespace EPAX {
             bool isGNUHash();
             bool isHash();
             bool isJmpRel();
+            bool isPLTGOT();
             bool isRel();
             bool isRela();
             bool isStrTab();
@@ -667,6 +839,8 @@ namespace EPAX {
             bool isVerSym();
 
             virtual void setAddrValue(uint64_t) = 0;
+            virtual void setIntValue(uint64_t) = 0;
+            virtual void setTag(uint64_t) = 0;
 
         }; // class ElfDynamic
 
@@ -680,6 +854,8 @@ namespace EPAX {
             uint64_t getTag();
 
             void setAddrValue(uint64_t);
+            void setIntValue(uint64_t);
+            void setTag(uint64_t);
 
         }; // class ElfDynamic32
 
@@ -693,6 +869,8 @@ namespace EPAX {
             uint64_t getTag();
 
             void setAddrValue(uint64_t);
+            void setIntValue(uint64_t);
+            void setTag(uint64_t);
 
         }; // class ElfDynamic64
 
@@ -706,13 +884,160 @@ namespace EPAX {
             ElfDynamicTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
             ~ElfDynamicTable();
 
+            void addDynamicsToFront(std::vector<ElfDynamic*>& newDynamics);
             uint32_t countDynamics() { return dynamics->size(); }
             void emit();
             ElfDynamic* getDynamic(uint32_t i);
+            uint32_t getSizeOfDynamic() { return 
+              dynamics->front()->getFileSize(); }
+            void moveDynamicsToFileOffset(uint64_t newOffset);
+            void moveGOTToAddress(uint64_t newAddress);
+            void updateAddress(uint64_t old, uint64_t current);
+            void updateAddresses(std::map<uint64_t, uint64_t>& 
+              changedAddresses);
 
         }; // class ElfDynamicTable
 
+        // ELF hash tables. Currently there are two kinds: one that uses
+        // a chain (this is the SYSV Hash) and one that uses a bloom filter 
+        // (this is the GNU Hash). For more information on the former:
+        //   https://flapenguin.me/elf-dt-hash
+        //   https://docs.oracle.com/cd/E23824_01/html/819-0690/chapter6-48031.
+        //     html
+        // For more information on the GNU hash:
+        //   https://blogs.oracle.com/solaris/post/gnu-hash-elf-sections
+        class ElfHashTable : public Section {
+        protected:
+            uint32_t entrySize;
+            uint32_t numberOfBuckets;
+            uint32_t numberOfEntries;
 
+            std::vector<uint32_t> buckets;
+            std::vector<uint32_t> entries;
+        public:
+            ElfHashTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma,
+              uint64_t ms, uint32_t i, std::string n);
+            virtual ~ElfHashTable();
+
+            // Return size of table
+            virtual uint64_t buildTable(ElfSymbolTable* symTable, uint64_t 
+              numNewEntries) = 0;
+            virtual uint64_t getSizeOfTable() = 0;
+            virtual void print(std::ostream& stream = std::cout);
+        }; // ElfHashTable
+
+        class ElfSysvHashTable : public ElfHashTable {
+        public:
+            ElfSysvHashTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t 
+              ma, uint64_t ms, uint32_t i, std::string n);
+            virtual ~ElfSysvHashTable() {}
+
+            // TODO: Still need to implement
+            uint64_t buildTable(ElfSymbolTable* symTable, uint64_t 
+              numNewEntries);
+            void emit();
+            uint64_t getSizeOfTable();
+        }; // ElfSysvHashTable
+
+        class ElfGnuHashTable : public ElfHashTable {
+        protected:
+            uint32_t firstSymIndex;
+            uint32_t numberOfBloomFilters;
+            uint32_t shiftCount;
+
+            std::vector<uint64_t> bloomFilters;
+        public:
+            ElfGnuHashTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t 
+              ma, uint64_t ms, uint32_t i, std::string n);
+            virtual ~ElfGnuHashTable() {}
+
+            uint64_t buildTable(ElfSymbolTable* symTable, uint64_t 
+              numNewEntries);
+            void emit();
+            uint64_t getSizeOfTable();
+
+        }; // ElfGnuHashTable
+
+        class ElfSymbolVersionTable : public Section {
+        protected:
+            uint32_t entrySize;
+            std::vector<uint16_t> symbols;
+        public:
+            ElfSymbolVersionTable(BaseBinary* b, uint64_t o, uint64_t fs, 
+              uint64_t ma, uint64_t ms, uint32_t i, std::string n);
+            virtual ~ElfSymbolVersionTable();
+
+            void addSymbol(uint16_t s);
+
+            void emit();
+            uint64_t getNumberOfSymbols() { return symbols.size(); }
+            uint32_t getSizeOfSymbol() { return entrySize; }
+
+            void reorderSymbols(std::vector<uint32_t> &newIndices);
+        }; // ElfSymbolVersionTable
+
+        class ElfGlobalOffsetEntry : public FileBase, public MemoryBase, 
+          public IndexBase {
+        protected:
+            rawbyte_t* entry;
+
+            InstrumentationFunction* matchingFunction;
+        public:
+            ElfGlobalOffsetEntry(BaseBinary* b, uint64_t o, uint64_t fs, 
+              uint64_t ma, uint64_t ms, uint32_t i);
+            virtual ~ElfGlobalOffsetEntry();
+            
+            void emit();
+            InstrumentationFunction* getInstrumentationFunction() {
+              return matchingFunction; }
+            uint64_t getValue() { return *((uint64_t*)(entry)); }
+            void print(std::ostream& stream = std::cout);
+            void setInstrumentationFunction(InstrumentationFunction* f) {
+              matchingFunction = f; }
+            virtual void setValue(uint64_t v) = 0;
+        }; // ElfGlobalOffsetEntry
+
+        class ElfGlobalOffsetEntry32 : public ElfGlobalOffsetEntry {
+        public:
+            ElfGlobalOffsetEntry32(BaseBinary* b, uint64_t o, uint64_t ma, 
+              uint32_t i);
+            virtual ~ElfGlobalOffsetEntry32() {}
+
+            void setValue(uint64_t v);
+        }; // class ElfGlobalOffsetEntry32
+
+        class ElfGlobalOffsetEntry64 : public ElfGlobalOffsetEntry {
+        public:
+            ElfGlobalOffsetEntry64(BaseBinary* b, uint64_t o, uint64_t ma, 
+              uint32_t i);
+            virtual ~ElfGlobalOffsetEntry64() {}
+
+            void setValue(uint64_t v);
+        }; // class ElfGlobalOffsetEntry64
+
+        class ElfGlobalOffsetTable : public Section {
+        protected:
+            uint32_t numberOfEntries;
+            uint32_t entrySize;
+
+            std::vector<ElfGlobalOffsetEntry*> entries;
+        public:
+            ElfGlobalOffsetTable(BaseBinary* b, uint64_t o, uint64_t fs,
+              uint64_t ma, uint64_t ms, uint32_t i, std::string n);
+            virtual ~ElfGlobalOffsetTable();
+
+            void addEntriesToTable(std::vector<ElfGlobalOffsetEntry*>& 
+              newEntries);
+            uint32_t countEntries() { return entries.size(); }
+            void emit();
+            ElfGlobalOffsetEntry* getEntry(uint32_t i);
+            ElfGlobalOffsetEntry* getEntryWithAddress(uint64_t a);
+            uint32_t getSizeOfEntry() { return entries.front()->getFileSize(); }
+            void moveEntriesToAddress(uint64_t newAddress);
+            void moveEntriesToFileOffset(uint64_t newOffset);
+            void print(std::ostream& stream = std::cout);
+        };
+            
     } // namespace Elf    
 
 } // namespace EPAX
