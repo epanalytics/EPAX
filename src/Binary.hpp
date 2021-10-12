@@ -43,6 +43,7 @@ namespace EPAX {
 
     class BaseBinary;
     class Function;
+    class InstrumentationFunction;
     class InstrumentationVariable;
     class LineInformation;
 
@@ -99,6 +100,20 @@ namespace EPAX {
         void createInstrumentedBinary(std::string fname);
 
         /*
+         * Sets the SVE Register length for BaseBinary
+         *
+         * @param the length to use for the SVE Register
+         */
+        void setSVERegisterLength(int sveLength);
+
+        /*
+         * Gets the SVE Register length from BaseBinary
+         *
+         * @return the sve register length in bits
+         */
+        uint32_t getSVELength();
+    
+        /*
          * Sets wether or not instrumentation will use long jump or regular
          * instrumentation
          *
@@ -106,6 +121,7 @@ namespace EPAX {
          * be used
          */
         void setUseLongJump(bool useLongJump);
+
         bool getUseLongJump() { return useLongJump; }
 
         void runBasic(int argc, char* argv[]);
@@ -113,7 +129,8 @@ namespace EPAX {
         /**
          * Attempts to guess the format of an binary file
          *
-         * @return the format of the binary file, or BinaryFormat_undefined(0) if the format cannot be found
+         * @return the format of the binary file, or BinaryFormat_undefined(0) 
+         * if the format cannot be found
          */
         static BinaryFormat detectFormat(std::string n);
 
@@ -194,6 +211,10 @@ namespace EPAX {
          * Instrumentation Functions
          *
          */
+
+        InstrumentationFunction* addInstrumentationFunction(std::string 
+          funcName);
+        void addInstrumentationLibrary(std::string libName);
   
         InstrumentationVariable* createInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t numElements);

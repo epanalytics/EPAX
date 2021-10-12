@@ -69,6 +69,7 @@ namespace EPAX {
         virtual ~InstrumentationPoint();
 
         void addAssembly(std::vector<std::string> str);
+        void addCallCommand(InstrumentationFunction* instFunc);
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
         uint32_t getNumAssembly() { return assemblyStrings->size(); }
@@ -129,7 +130,34 @@ namespace EPAX {
 
     }; // class InstrumentationVariable
 
+    // TODO: Move to a better location
+    class InstrumentationFunction : public FileBase, public IndexBase, 
+      public NameBase, public EPAXExport {
+
+    protected:
+        // Function name a part of NameBase
+        InstrumentationPoint* instrumentation;
+        uint64_t relocationAddress; // Place to store dynamic location
+        uint64_t relocationValue;   // Initial value at relocationAddress
+        uint64_t stubAddress; // Where the function call to dynamic lib is
+
+    public:
+        InstrumentationFunction(BaseBinary* b, std::string funcName);
+        virtual ~InstrumentationFunction();
+
+        void emit();
+
+        InstrumentationPoint* getInstrumentation() { return instrumentation; }
+        uint64_t getRelocationAddress() { return relocationAddress; }
+        uint64_t getRelocationValue() { return relocationValue; }
+        uint64_t getStubAddress() { return stubAddress; }
+        void setRelocationAddress(uint64_t addr) { relocationAddress = addr; }
+        void setRelocationValue(uint64_t val) { relocationValue = val; }
+        void setStubAddress(uint64_t addr) { stubAddress = addr; }
+
+    }; // class InstrumentationFunction
+
 } // namespace EPAX
 
-#endif // __EPAX_InstrumnetationPoint_hpp__
+#endif // __EPAX_InstrumentationPoint_hpp__
 

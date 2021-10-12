@@ -171,7 +171,7 @@ namespace EPAX {
                 }
             }
 
-	    if(disasm_res == 0 || insn2 != 0) {
+        if(disasm_res == 0 || insn2 != 0) {
                 break;
             }
 
@@ -463,7 +463,7 @@ namespace EPAX {
             case D_64:
             case D_S64:
             case D_U64:
-	        return 64;
+            return 64;
             case D_F32:
             case D_S32:
             case D_U32:

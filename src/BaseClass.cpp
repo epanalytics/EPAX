@@ -90,7 +90,7 @@ namespace EPAX {
           foundfunctions(false), functions(INVALID_PTR),
           foundsymbols(false), reltabs(INVALID_PTR), 
           symtabs(INVALID_PTR), strtabs(INVALID_PTR),
-          useLongJump(false)
+          sveRegLength(512), useLongJump(false)
     {
         inputfile = new InputFile(getName());
     }
@@ -157,6 +157,14 @@ namespace EPAX {
     }
 #endif
 
+    void BaseBinary::setSVELength(int sveLength){
+        sveRegLength = sveLength;
+    }
+
+    uint32_t BaseBinary::getSVELength(){
+        return (uint32_t)sveRegLength;
+    }
+
     const char* BaseBinary::getFormatName(BinaryFormat f){
         EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, 
           "Invalid BinaryFormat (" << DEC(f) << ").");
@@ -220,6 +228,12 @@ namespace EPAX {
 
     uint64_t BaseBinary::getFileSize(){
         return inputfile->getFileSize();
+    }
+
+    RelocationTable* BaseBinary::getRelocationTable(uint32_t i) {
+        EPAXAssert(i < reltabs->size(), "Index (" << i << ") for rela table "
+          "is out of range (" << reltabs->size() << ")");
+        return reltabs->at(i);
     }
 
     SymbolTable* BaseBinary::getSymbolTable(uint32_t i) {

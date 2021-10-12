@@ -96,11 +96,43 @@ namespace EPAX {
           "were already submitted.");
         instructionsSubmitted = true;
         Instruction* insn = Instruction::createInstrumentationInstruction(
-          insnString, startAddr, instPoint, instPoint->getBinary());
+          nullptr, insnString, startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(insn);
         return (startAddr + insn->getNumBytes());
     }
 
+    CallCommand::CallCommand(InstrumentationPoint* pt, InstrumentationFunction*
+      func)
+      : InstrumentationCommand(pt),
+        function(func)
+    {
+    }
+
+    void CallCommand::print() {
+        EPAXOut << "COMMAND: Call library function " << function->getName() 
+          << ENDL;
+    }
+
+    uint64_t CallCommand::submitInstructions(uint64_t startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
+
+        // To call the function, we need the stub address:
+        uint64_t target = function->getStubAddress();
+        EPAXAssert(target > 0, "Address not set. Must set address before "
+          "submitting command instructions. (This is done with the finalize "
+          "instrumentation function");
+        
+        // bl addr
+        std::stringstream callStringStream;
+        callStringStream << "bl " << HEX(target);
+        Instruction* callInsn = Instruction::createInstrumentationInstruction(
+          nullptr, callStringStream.str(), startAddr, instPoint, 
+          instPoint->getBinary());
+        instPoint->addInstrumentationInsn(callInsn);
+        return (startAddr + callInsn->getNumBytes());
+    }
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
       InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var)
@@ -151,7 +183,7 @@ namespace EPAX {
         movStringStream << "mov " << EPAXRegisterString[loadReg] << ", "
           << startOfAllVars;
         Instruction* movInsn = Instruction::createInstrumentationInstruction(
-          movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(movInsn);
         startAddr = startAddr + movInsn->getNumBytes();
 
@@ -163,7 +195,7 @@ namespace EPAX {
               << EPAXRegisterString[loadReg] << ", " 
               << 4095;
             Instruction* addInsn = Instruction::createInstrumentationInstruction(
-              addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+              nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
             instPoint->addInstrumentationInsn(addInsn);
             startAddr = startAddr + addInsn->getNumBytes();
             offset = offset - 4095;
@@ -173,7 +205,7 @@ namespace EPAX {
           << EPAXRegisterString[loadReg] << ", " 
           << offset;
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
-          addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
 
         return (startAddr + addInsn->getNumBytes());
