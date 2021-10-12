@@ -616,6 +616,14 @@ namespace EPAX {
       InstrumentationPoint* instPt) {
         uint32_t baseInt = (int)base;
         std::string addOp = "";
+        // begin x0 fix
+        // incase we are using x0 lets restore x0 from the stack without
+        // modifying the stack 320 
+        // TODO need to double check so im not modifying sp
+        //addOp = "ldr x0, [sp, #312]";
+        addOp = "ldr x0, [sp, #304]";
+        instPt->addSimpleCommand(addOp);
+        // end x0 fix
         if (baseInt == ARM64_REG_SP) {
             //EPAXErr << "MEM SP OP, DISP: " << std::to_string(disp) << std::endl;
             //addOp = "add x4, sp, #" + std::to_string(disp); 
@@ -623,6 +631,10 @@ namespace EPAX {
             instPt->addSimpleCommand(addOp);
             addOp = "add x4, x4, #" + std::to_string(disp);
             instPt->addSimpleCommand(addOp);
+            // begin sp fix 
+            addOp = "add x4, x4, #448";
+            instPt->addSimpleCommand(addOp);
+            // end sp fix
             return;
         }
         uint32_t scaledDown = baseInt;
