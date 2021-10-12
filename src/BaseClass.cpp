@@ -230,6 +230,12 @@ namespace EPAX {
         return inputfile->getFileSize();
     }
 
+    RelocationTable* BaseBinary::getRelocationTable(uint32_t i) {
+        EPAXAssert(i < reltabs->size(), "Index (" << i << ") for rela table "
+          "is out of range (" << reltabs->size() << ")");
+        return reltabs->at(i);
+    }
+
     SymbolTable* BaseBinary::getSymbolTable(uint32_t i) {
         EPAXAssert(i < symtabs->size(), "Index (" << i << ") for symbol table "
           "is out of range (" << symtabs->size() << ")");

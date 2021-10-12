@@ -41,6 +41,7 @@ namespace EPAX {
     class BaseBinary;
     class Function;
     class InputFile;
+    class InstrumentationFunction;
     class InstrumentationPoint;
     class InstrumentationVariable;
 //    class Instruction;
@@ -52,6 +53,8 @@ namespace EPAX {
     class SymbolTable;
 
 
+    // Information regarding a binary file
+    // (e.g. "offset" refers to the number of bytes into a given file)
     class FileBase {
     private:
         BaseBinary* binary;
@@ -75,7 +78,9 @@ namespace EPAX {
         void setFileOffset(uint64_t o) { offset = o; }
         void setFileSize(uint64_t s) { size = s; }
     }; // class FileBase
-    
+  
+    // Information for when the binary is loaded into memory
+    // (e.g. "addr" refers to the virtual address of a structure)  
     class MemoryBase {
     protected:
         uint64_t addr;
@@ -222,6 +227,7 @@ namespace EPAX {
         virtual uint64_t functionEndAddress(Function* f, Function* nextf) = 0;
 
         uint32_t countFunctions();
+        uint32_t countRelocationTables() { return reltabs->size(); }
         Function* getFirstFunction();
         Function* getNextFunction(Function* f);
         bool isLastFunction(Function* f);
@@ -238,6 +244,7 @@ namespace EPAX {
         virtual uint64_t getFileSize();
 
         virtual uint32_t getID() { return 0; } // TODO: should be some kind of unique id
+        RelocationTable* getRelocationTable(uint32_t i);
         SymbolTable* getSymbolTable(uint32_t i);
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
@@ -249,6 +256,9 @@ namespace EPAX {
 
         // Virtual instrumentation functions
         // Should only be executed by InstrumentedXBinary objects
+        virtual InstrumentationFunction* addInstrumentationFunction(std::string
+          funcName) = 0;
+        virtual void addInstrumentationLibrary(std::string libName) = 0;
         virtual void addInstrumentationPoint(InstrumentationPoint* instPt) = 0;
         virtual InstrumentationVariable* addInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t num) = 0;
@@ -258,6 +268,8 @@ namespace EPAX {
         virtual uint64_t getInstrumentedDataStartAddress() = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
+        virtual void setUpInstrumentationFunctions() = 0;
+        virtual void setUpInstrumentationLibraries() = 0;
         virtual void setUpInstrumentationPoints() = 0;
         virtual void setUpInstrumentationVariables() = 0;
 

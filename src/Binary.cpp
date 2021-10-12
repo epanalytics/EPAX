@@ -347,6 +347,15 @@ namespace EPAX {
     }
 
     // Instrumentation Functions
+    InstrumentationFunction* Binary::addInstrumentationFunction(std::string 
+      funcName) {
+        return binary->addInstrumentationFunction(funcName);
+    }
+
+    void Binary::addInstrumentationLibrary(std::string libName) {
+        binary->addInstrumentationLibrary(libName);
+    }
+
     InstrumentationVariable* Binary::createInstrumentationVariable(
       std::string varName, uint64_t eSize, uint64_t numElements) {
         return binary->addInstrumentationVariable(varName, eSize, numElements);
@@ -356,6 +365,9 @@ namespace EPAX {
         EPAXOut << "Finalizing Instrumentation" << ENDL;
         // First, make room in the binary for the instrumented code
         binary->makeRoomForInstrumentation();
+
+        binary->setUpInstrumentationLibraries();
+        binary->setUpInstrumentationFunctions();
 
         // Next, set up instrumentation variables and points
         // Variables must come first!

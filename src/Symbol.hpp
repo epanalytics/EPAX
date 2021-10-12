@@ -93,7 +93,7 @@ namespace EPAX {
         virtual void print(std::ostream& stream = std::cout) = 0;
 
         bool isRelocation() { return true; }
-    }; // class StringTable
+    }; // class RelocationTable
 
 } // namespace EPAX
 
