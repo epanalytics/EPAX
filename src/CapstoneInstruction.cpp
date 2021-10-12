@@ -488,6 +488,8 @@ namespace EPAX {
                 } else if ( (op0->reg >= ARM64_REG_W0 && op0->reg <= ARM64_REG_W28) // w reg
                   || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 4;
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D28) {
+                    amount = 16;
                 } else {
                     EPAXWarn << "2: Uknown register: " << op0->reg << std::endl;
                     exit(1);
