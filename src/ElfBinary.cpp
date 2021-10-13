@@ -653,7 +653,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() <= 
+                    EPAXAssert(prev->getMemoryAddress() <
                       f->getMemoryAddress(), "Functions should be sorted");
                 }
                 prev = f;
@@ -858,9 +858,9 @@ namespace EPAX {
                   "function corresponding to the plt symbol. It should have "
                   "been added already, so something must have gone wrong.");
 
-                //// Found the function. Now replace the current data with the
-                //// correct data: function memory address, function size, 
-                //// function's section (?), function file offset
+                // Found the function. Now replace the current data with the
+                // correct data: function memory address, function size, 
+                // function's section (?), function file offset
                 currFunction->setFileOffset(vaddrToFile(funcStartAddr));
                 // TODO: Generalize size...have to add one more insn
                 currFunction->setFileSize(funcEndAddr - funcStartAddr + 4);
