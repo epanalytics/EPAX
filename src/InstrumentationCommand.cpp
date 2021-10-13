@@ -128,7 +128,8 @@ namespace EPAX {
         std::stringstream callStringStream;
         callStringStream << "bl " << HEX(target);
         Instruction* callInsn = Instruction::createInstrumentationInstruction(
-          callStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, callStringStream.str(), startAddr, instPoint, 
+          instPoint->getBinary());
         instPoint->addInstrumentationInsn(callInsn);
         return (startAddr + callInsn->getNumBytes());
     }
