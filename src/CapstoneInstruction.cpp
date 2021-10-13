@@ -148,9 +148,9 @@ namespace EPAX {
     }
 
     // create an instrumentation insn from assembly
-    Instruction* Instruction::createInstrumentationInstruction(Instruction* insn,
-      std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt,
-      BaseBinary* binary) {
+    Instruction* Instruction::createInstrumentationInstruction(Instruction* 
+      insn, std::string insnString, uint64_t insnAddr, InstrumentationPoint* 
+      instPt, BaseBinary* binary) {
 
         std::vector<uint8_t> insnBytes;
         // TODO: check what kind of assembly to do
@@ -184,28 +184,27 @@ namespace EPAX {
             uint8_t byte = (uint8_t)(*it);
             buf[bytesNum] = byte;
             bytesNum++;
-      }
+        }
 
-      csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
-        0, &csInsn);
-      EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
-        "from one string, there must be exactly one instruction");
-      delete[] buf;
+        csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
+          0, &csInsn);
+        EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
+          "from one string, there must be exactly one instruction");
+        delete[] buf;
 
-      if (binary->is64Bit()) {
-          InstrumentationCapstoneInsnV8* newInsn = 
-            new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
-            csInsn[0].address, INVALID_PTR, csHandle, instPt);
+        if (binary->is64Bit()) {
+            InstrumentationCapstoneInsnV8* newInsn = 
+              new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
+              csInsn[0].address, INVALID_PTR, csHandle, instPt);
 
-          EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-            "here");
-          // TODO add capstone info to a handler that we can delete!
-          return newInsn;
-      }
-      else {
-          ShouldNotArrive;
-      }
-
+            EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+              "here");
+            // TODO add capstone info to a handler that we can delete!
+            return newInsn;
+        }
+        else {
+            ShouldNotArrive;
+        }
 
         return INVALID_PTR;
     }
@@ -371,8 +370,6 @@ namespace EPAX {
     }
 
     CapstoneInstruction::~CapstoneInstruction(){
-        //if (IS_VALID_PTR(info))
-        //    free(info);
     }
 
     CapstoneInstructionV7::~CapstoneInstructionV7(){

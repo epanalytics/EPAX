@@ -45,7 +45,6 @@ namespace EPAX {
           trampolineTo(INVALID_PTR),
           trampolineBack(INVALID_PTR),
           instrumentationInsns(INVALID_PTR),
-          //assemblyStrings(INVALID_PTR),
           instCommands(INVALID_PTR),
           insnPosition(pos),
           trampolineCreated(false),
@@ -53,7 +52,6 @@ namespace EPAX {
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
-        //assemblyStrings = new std::vector<std::vector<std::string>>();
         instrumentationInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
@@ -66,13 +64,6 @@ namespace EPAX {
             }
             delete instrumentationInsns;
         }
-        //if (IS_VALID_PTR(assemblyStrings)) {
-        //    while (assemblyStrings->size()) {
-        //        //delete assemblyStrings->back();
-        //        assemblyStrings->pop_back();
-        //    }
-        //    delete assemblyStrings;
-        //}
         if (IS_VALID_PTR(instCommands)) {
             while (instCommands->size()) {
                 delete instCommands->back();
@@ -80,10 +71,6 @@ namespace EPAX {
             }
             delete instCommands;
         }
-    }
-
-    void InstrumentationPoint::addAssembly(std::vector<std::string> str) {
-        //assemblyStrings->push_back(str);
     }
 
     void InstrumentationPoint::addCallCommand(InstrumentationFunction* 
@@ -102,12 +89,6 @@ namespace EPAX {
               instCommands->push_back(newCommand);
         }
     }
-        
-    //std::vector<std::string> InstrumentationPoint::getAssemblyAt(uint32_t idx) {
-    //    EPAXAssert(idx < assemblyStrings->size(), "Index out of bounds.");
-    //    return assemblyStrings->at(idx);
-    //}
-
 
     void InstrumentationPoint::addInstrumentationInsn(Instruction* insn) {
         instrumentationInsns->push_back(insn);
@@ -134,10 +115,7 @@ namespace EPAX {
         instrumentedInsn = INVALID_PTR;
         trampolineBack = INVALID_PTR;
         instrumentationInsns->clear();
-        //instrumentationInsns = INVALID_PTR;
-        //EPAXAssert(assemblyStrings->empty(), "Need to clear assembly");
         instCommands->clear();
-        //instCommands = INVALID_PTR;
     }
 
     // Returns next address

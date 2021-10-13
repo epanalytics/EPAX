@@ -2109,19 +2109,14 @@ namespace EPAX {
         //        restore registers
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
-            // Use stable_stor to preserve order defined by user
+            // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
             std::vector<InstrumentationPoint*> pointsToKeep;
             std::vector<InstrumentationPoint*> pointsToDelete;
 
-            // Need to be a little careful here since we are modifying the 
-            // vector of points as we iterate through it.
-            // For each index:
-            //    while the next element has the same address:
-            //        merge next element into current element
-            //        erase next element
+            // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
               idx++) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2138,8 +2133,6 @@ namespace EPAX {
 
                 for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
                   size(); nIdx++) {
-                //// So we don't go out of bounds
-                //while (idx + 1 < instrumentationPoints->size()) {
                     // Add check just in case the for loop gets optimized poorly
                     if (nIdx >= instrumentationPoints->size()) {
                         break;
@@ -2160,18 +2153,13 @@ namespace EPAX {
                     // If we are still in the loop, then we need to merge the
                     // next point into the point we are keeping.
                     pointToKeep->addCommandsToBack(nextPoint->getCommands());
-
-                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
                     Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
                     idx = nIdx;
-                    
-                    // Erase the element
-                    //instrumentationPoints->erase(instrumentationPoints->begin()
-                    // + (idx + 1));
-                    //delete nextPoint;
                 }
             }
 
