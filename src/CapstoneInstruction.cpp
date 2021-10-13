@@ -95,10 +95,11 @@ namespace EPAX {
             } else {
                 // Call the createInstrumentationInstruction that will do the
                 // actually copying of bytes
-                Instruction* newInsn = Instruction::createInstrumentationInstruction(
-                  insn, "", insnAddr, instPt, insn->getFunction()->getBinary());
-                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-                  "here");
+                Instruction* newInsn = 
+                  Instruction::createInstrumentationInstruction(insn, "", 
+                    insnAddr, instPt, insn->getFunction()->getBinary());
+                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be "
+                  "null here");
                 // copy over other information
                 newInsn->function = insn->getFunction();
                 newInsn->basicblock = insn->getBasicBlock();
@@ -133,10 +134,6 @@ namespace EPAX {
                 EPAXDie("Can't create equivalent insn. Aborting.")
             }
           }
-        }
-        if (insnAddr == 0x5c0594) {
-            EPAXOut << "ACC: creating insn @ 0x5c0594" << ENDL;
-            EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
           insn, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
