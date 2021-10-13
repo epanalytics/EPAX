@@ -581,6 +581,7 @@ namespace EPAX {
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
                       << nextFunc->getName() << ENDL;
+                    delete nextFunc;
                     functions->erase(functions->begin() + (idx + 1));
                 }
             }
@@ -1311,6 +1312,7 @@ namespace EPAX {
           }
           instPt->getInstrumentedInsn()->replaceInstruction(buf, 
             insnBytes.size());
+          delete[] buf;
         }
 
         void InstrumentedElfBinary::emit(){
@@ -2107,16 +2109,14 @@ namespace EPAX {
         //        restore registers
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
-            // Use stable_stor to preserve order defined by user
+            // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-            // Need to be a little careful here since we are modifying the 
-            // vector of points as we iterate through it.
-            // For each index:
-            //    while the next element has the same address:
-            //        merge next element into current element
-            //        erase next element
+            std::vector<InstrumentationPoint*> pointsToKeep;
+            std::vector<InstrumentationPoint*> pointsToDelete;
+
+            // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
               idx++) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2128,16 +2128,17 @@ namespace EPAX {
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
+                pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
 
-                // So we don't go out of bounds
-                while (idx + 1 < instrumentationPoints->size()) {
+                for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
+                  size(); nIdx++) {
                     // Add check just in case the for loop gets optimized poorly
-                    if (idx + 1 >= instrumentationPoints->size()) {
+                    if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
                     InstrumentationPoint* nextPoint = 
-                      instrumentationPoints->at(idx + 1);
+                      instrumentationPoints->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
@@ -2147,22 +2148,29 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
+                    pointsToDelete.push_back(nextPoint);
 
                     // If we are still in the loop, then we need to merge the
                     // next point into the point we are keeping.
                     pointToKeep->addCommandsToBack(nextPoint->getCommands());
-
-                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
                     Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
-                    
-                    // Erase the element
-                    instrumentationPoints->erase(instrumentationPoints->begin()
-                      + (idx + 1));
-                  
+                    idx = nIdx;
                 }
+            }
+
+            instrumentationPoints->clear();
+            instrumentationPoints->insert(instrumentationPoints->begin(), 
+              pointsToKeep.begin(), pointsToKeep.end());
+
+            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
+              itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
         }
 
@@ -3289,6 +3297,20 @@ namespace EPAX {
             if (IS_VALID_PTR(original)) {
                 delete original;
             }
+            if (IS_VALID_PTR(instrumentationFunctions)) {
+                while (instrumentationFunctions->size()) {
+                    delete instrumentationFunctions->back();
+                    instrumentationFunctions->pop_back();
+                }
+                delete instrumentationFunctions;
+            }
+            if (IS_VALID_PTR(instrumentationLibraries)) {
+                while (instrumentationLibraries->size()) {
+                    delete instrumentationLibraries->back();
+                    instrumentationLibraries->pop_back();
+                }
+                delete instrumentationLibraries;
+            }
             if (IS_VALID_PTR(instrumentationPoints)) {
                 while (instrumentationPoints->size()) {
                     delete instrumentationPoints->back();
@@ -4109,6 +4131,16 @@ namespace EPAX {
             EPAXAssert(tablesize == getFileSize(), "Relocation table size (" 
               << DEC(tablesize) << ") does not match expected size (" 
               << DEC(getFileSize()) << ")");
+        }
+
+        ElfRelocationTable::~ElfRelocationTable() {
+            if (IS_VALID_PTR(relocations)) {
+                while (relocations->size() > 0) {
+                    delete relocations->back();
+                    relocations->pop_back();
+                }
+                delete relocations;
+            }
         }
 
         void ElfRelocationTable::addRelocationsToTable(
@@ -5557,7 +5589,10 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetTable::~ElfGlobalOffsetTable() {
-            entries.clear();
+            while (entries.size() > 0) {
+                delete entries.back();
+                entries.pop_back();
+            }
         }
 
         // Add the given entries and put them in the offset table
