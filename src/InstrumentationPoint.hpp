@@ -29,6 +29,7 @@
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
 #include "Instruction.hpp"
+#include "Function.hpp"
 //#include "InstrumentationCommand.hpp"
 
 namespace EPAX {
@@ -41,6 +42,9 @@ namespace EPAX {
     protected:
         Instruction* instrumentedInsn;    // The InstrumentedInsn that we will
                                           // replace with a trampoline
+
+        // other insns overwritten by setTrampolineLongJump
+        std::vector<Instruction*>* extraInsns;
         Instruction* trampolineTo;        // Unused
         Instruction* trampolineBack;      // The InstrumentedInsn that we will
                                           // be jumping back to
@@ -83,8 +87,19 @@ namespace EPAX {
         Instruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
+        bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
+        bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
+
+        // quick methods for accessing extraInsns
+        void pushBack(Instruction* toPush) { extraInsns->push_back(toPush); }
+        std::vector<Instruction*>::iterator begin() { return extraInsns->begin(); }
+        std::vector<Instruction*>::iterator end() { return extraInsns->end(); }
+        Instruction* front() { return extraInsns->front(); }
+        Instruction* back() { return extraInsns->back(); }
+        uint64_t size() { return extraInsns->size(); }
+        std::vector<Instruction*>* getExtraInsns() { return extraInsns; }
 
     }; // class InstrumentationPoint
 

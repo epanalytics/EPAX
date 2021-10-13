@@ -158,6 +158,17 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    uint32_t BasicBlock::getInstructionIndex(Instruction* insn) {
+        auto it = find(instructions.begin(), instructions.end(), insn);
+        if (it != instructions.end()) {
+            return it - instructions.begin();
+        } else { //not in bbl error out
+            EPAXErr << "instruction " << HEX(insn->getMemoryAddress())
+              << " not in basic block, exiting" << std::endl;
+            exit(1);
+        }
+    }
+
     ControlFlow* BasicBlock::getControlFlow(){
         if (IS_VALID_PTR(function)){
             return function->getControlFlow();
