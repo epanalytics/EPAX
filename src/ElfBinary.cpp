@@ -96,13 +96,13 @@ namespace EPAX {
                 delete sections;
             }
 
-	          if (IS_VALID_PTR(segments)){
+              if (IS_VALID_PTR(segments)){
                 while (segments->size()){
                     delete segments->back();
                     segments->pop_back();
                 }
                 delete segments;
-	          }
+              }
 
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;
@@ -233,6 +233,21 @@ namespace EPAX {
                   "exist");
                 ElfRelocation* rela = INVALID_PTR;
                 rela = rt->getRelocationWithAddr(addr);
+                if (IS_VALID_PTR(rela)) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfBinary::getRelocationWithSymbol(uint64_t symIndex) {
+            for (std::vector<RelocationTable*>::const_iterator it =
+              reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* rt = (ElfRelocationTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(rt), "Relocation table does not "
+                  "exist");
+                ElfRelocation* rela = INVALID_PTR;
+                rela = rt->getRelocationWithSymbol(symIndex);
                 if (IS_VALID_PTR(rela)) {
                     return rela;
                 }
@@ -547,27 +562,24 @@ namespace EPAX {
                 }
             }
             functions->erase(functions->begin(), functions->begin() + lastIdx);
-            // Going to use logic similar to "mergeSameInstrumentationPoints"
-            // For each index:
-            //    while the next function has the same address:
-            //        delete the next element
-            for (uint64_t idx = 0; idx < functions->size() - 1; idx++) {
-                if (idx >= functions->size()) {
-                    break;
-                }
+
+            std::vector<Function*> functionsToKeep;
+
+            for (uint64_t idx = 0; idx < functions->size(); ) {
                 Function* funcToKeep = functions->at(idx);
                 EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
                   "new functions and found one that doesn't exist!");
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
+                auto nIdx = idx + 1;
 
                 // Protect from going out of bounds
-                while (idx + 1 < functions->size()) {
-                    if (idx + 1 >= functions->size()) {
+                while (nIdx < functions->size()) {
+                    if (nIdx >= functions->size()) {
                         break;
                     } 
-                    Function* nextFunc = functions->at(idx + 1);
+                    Function* nextFunc = functions->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextFunc), "Iterating through "
                       "new functions and found one that doesn't exist!");
 
@@ -581,13 +593,35 @@ namespace EPAX {
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
                       << nextFunc->getName() << ENDL;
-                    functions->erase(functions->begin() + (idx + 1));
+
+                    // Keep the function that is associated with a relocation
+                    ElfRelocation* relocToKeep = getRelocationWithSymbol(
+                      funcToKeep->getSymbol()->getIndex());
+                    if (!IS_VALID_PTR(relocToKeep)) {
+                        ElfRelocation* nextReloc = getRelocationWithSymbol(
+                          nextFunc->getSymbol()->getIndex());
+                        if (IS_VALID_PTR(nextReloc)) {
+                            Function* tempFunction = funcToKeep;
+                            funcToKeep = nextFunc;
+                            nextFunc = tempFunction;
+                        }
+                    }
+                   
+                    delete nextFunc;
+                    nIdx++;
                 }
+                functionsToKeep.push_back(funcToKeep);
+                idx = nIdx;
             }
+
+            functions->clear();
+            functions->insert(functions->begin(), functionsToKeep.begin(),
+              functionsToKeep.end());
 
             cur = 0;
             std::vector<Function*>::const_iterator pIt = functions->begin();
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
                 Function* f = (*it);
                 f->setIndex(cur++);
                 
@@ -616,7 +650,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() < 
+                    EPAXAssert(prev->getMemoryAddress() <
                       f->getMemoryAddress(), "Functions should be sorted");
                 }
                 prev = f;
@@ -804,23 +838,17 @@ namespace EPAX {
                     EPAXWarn << "plt entry #" << bbi << " corresponded with "
                       "the symbol " << sym->getName() << " but it does not "
                       "appear to be a function. Unsure how to tolerate this. "
-                      //<< ENDL;
                       "Skipping for now." << ENDL;
                     continue;
                 }
 
                 funcName = sym->getName(); 
-                //EPAXOut << "ALLYSONC: Found plt function " << funcName 
-                //  << " starting at " << HEX(funcStartAddr) << " and ending at "
-                //  << HEX(funcEndAddr) << ENDL;
-
                 Function* currFunction = INVALID_PTR;
                 for (std::vector<Function*>::const_iterator it = 
                   functions->begin(); it != functions->end(); it++) {
                     Function* func = (*it);
                     if (func->getSymbol() == sym) {
                         currFunction = func;
-                        break;
                     }
                 }
                 EPAXAssert(IS_VALID_PTR(currFunction), "Could not find the "
@@ -882,11 +910,12 @@ namespace EPAX {
             // find string tables and dynamic section
             // Fnd relocations tables and hash tables here too
             uint32_t cur = 0;
-            for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
+            for (auto it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
                 if (h->isString()){
-                    ElfStringTable* st = new ElfStringTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName());
-                    //st->print();
+                    ElfStringTable* st = new ElfStringTable(this, 
+                      h->getFOffset(), h->getSize(), h->getVirtAddr(), 
+                      h->getSize(), cur, h->getName());
                     strtabs->push_back(st);
                 }
                 if (h->isDynamic()){
@@ -901,7 +930,6 @@ namespace EPAX {
                     ElfRelocationTable* rt = new ElfRelocationTable(this, 
                       h->getFOffset(), h->getSize(), h->getVirtAddr(), 
                       h->getSize(), cur, h->getName());
-            //        rt->print();
                     reltabs->push_back(rt);
                 }
                 if (h->isSysvHash()) {
@@ -930,9 +958,10 @@ namespace EPAX {
             }
 
             // Set section names
-            ElfStringTable* shdrtab = findStringTable(fileheader->getShdrStringIndex());
+            ElfStringTable* shdrtab = findStringTable(
+              fileheader->getShdrStringIndex());
             if (IS_VALID_PTR(shdrtab)){
-                for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
+                for (auto it = sections->begin(); it != sections->end(); it++){
                     SectionHeader* h = (SectionHeader*)(*it);
                     h->setName(shdrtab->getStringAt(h->getNameIndex()));
                 }
@@ -961,16 +990,17 @@ namespace EPAX {
                     pltTable = reltab;
                 }
             }
-            //printSections();
 
             // find symbol tables
             cur = 0;
-            for (std::vector<SectionHeader*>::const_iterator it = sections->begin(); it != sections->end(); it++){
+            for (auto it = sections->begin(); it != sections->end(); it++){
                 SectionHeader* h = (SectionHeader*)(*it);
                 if (h->isSymbol()){
                     ElfStringTable* st = findStringTable(h->getSectionLink());
 
-                    symtabs->push_back(new ElfSymbolTable(this, h->getFOffset(), h->getSize(), h->getVirtAddr(), h->getSize(), cur, h->getName(), st));
+                    symtabs->push_back(new ElfSymbolTable(this, h->getFOffset(),
+                      h->getSize(), h->getVirtAddr(), h->getSize(), cur, 
+                      h->getName(), st));
                     if (!(symtabs->back()->getName().compare(".dynsym"))) {
                         EPAXAssert(!IS_VALID_PTR(dynamicSymbolTable), 
                           "Dynamic Symbol Table is already set. Perhaps there "
@@ -1314,6 +1344,7 @@ namespace EPAX {
           }
           instPt->getInstrumentedInsn()->replaceInstruction(buf, 
             insnBytes.size());
+          delete[] buf;
         }
 
         void InstrumentedElfBinary::emit(){
@@ -1779,6 +1810,8 @@ namespace EPAX {
 
         // In order to add instrumentation code, we need a place to put it.
         // This function creates a new segment and adds a text section to it.
+        // Additionally, we move the dynamic section and global offset table 
+        // to the bottom of the file so that they can be extended.
         // The code here is similar to that found in PEBIL's 
         // ElfFileInst::buildInstrumentationSections()
         void InstrumentedElfBinary::makeRoomForInstrumentation() {
@@ -1848,7 +1881,6 @@ namespace EPAX {
                   firstTextSegment->getFileOffset(), 
                   firstTextSegment->getFileSize(), newIndex);
             }
-            //segments->push_back(newSegment);
             setInstrumentationSegment(newSegment);
     
             // Reset values to represent new segment
@@ -1881,13 +1913,15 @@ namespace EPAX {
             fileheader->incrementSegmentCount();
 
             // The first section in our new segment is the dynamic section
+            // We will move it down, and to make our lives a little easier, 
+            // we will replace it with a placeholder section. The easiest 
+            // way to do that is to make a copy of a data section
             SectionHeader* origDataSection = original->getDataSection();
             SectionHeader* dynamicSection = getDynamicSection();
             auto oldDynamicAddress = dynamicSection->getVirtAddr();
             auto oldDynamicOffset = dynamicSection->getFOffset();
             auto oldDynamicSize = dynamicSection->getSize();
             auto oldDynamicAlignment = dynamicSection->getAlignment();
-            //dynamicSection->print();
             // Increase size of dynamic section as needed
             uint64_t extraSectionSize = instrumentationLibraries->size() * 
               dynamicTable->getSizeOfDynamic();
@@ -1895,7 +1929,7 @@ namespace EPAX {
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             SectionHeader* newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1905,18 +1939,17 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
-            // TODO may need to update section offsets
-            // TODO may need to change address based on alignment
+            // Set metadata for the placeholder section
             // Hack for now - just set alignment to old dynamic alignment
             newSection->setAlignment(oldDynamicAlignment);
             newSection->setVirtAddr(oldDynamicAddress);
             newSection->setFOffset(oldDynamicOffset);
-            // TODO  do we need to change the actual section?
+            // If the placeholder section is bigger than the dynamic section
+            // reset the size so that it doesn't overwrite anything below it
             if (newSection->getSize() > oldDynamicSize)
                 newSection->setSize(oldDynamicSize);
 
-            // Set new dynamic section
+            // Switch the dynamic section and our placeholder section
             SectionHeader* newDataSection = sections->back();
             auto dynamicIndex = dynamicSection->getIndex();
             auto dataIndex = newDataSection->getIndex();
@@ -1930,7 +1963,6 @@ namespace EPAX {
             (void)sections->insert(sectionsItr, dynamicSection);
             dynamicSection->setIndex(dataIndex);
 
-//            dynamicSection->print();
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
             dynamicSection->setFileOffset(newOffset);
@@ -1939,7 +1971,6 @@ namespace EPAX {
             dynamicSection->setSize(dynamicSection->getSize() + 
               extraSectionSize);
             fileheader->incrementSectionCount();
-//            dynamicSection->print();
 
             for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
                 SymbolTable* symTable = (*it);
@@ -1953,7 +1984,6 @@ namespace EPAX {
 
             // Move dynamic segment and reset metadata
             dynamicSegment = getDynamicSegment();
-            //ProgramHeader* dynamicSegment = getDynamicSegment();
             EPAXAssert(IS_VALID_PTR(dynamicSegment), "Could not find the "
               "dynamic segment.");
             dynamicSegment->setVaddr(dynamicSection->getVirtAddr());
@@ -1969,22 +1999,22 @@ namespace EPAX {
               getFOffset());
 
 
-//            // The first section in our new segment is the dynamic section
+            // Now move the global offset table (the .got.plt section)
+            // Like with the dynamic section, we will replace it with a 
+            // placeholder section (another data section)
             origDataSection = original->getDataSection();
             SectionHeader* gotSection = getGOTPLTSection();
             auto oldGOTAddress = gotSection->getVirtAddr();
             auto oldGOTOffset = gotSection->getFOffset();
             auto oldGOTSize = gotSection->getSize();
             auto oldGOTAlignment = gotSection->getAlignment();
-            //dynamicSection->print();
-            // Increase size of dynamic section as needed
             extraSectionSize = instrumentationLibraries->size() * gotPLT->
               getSizeOfEntry();
 
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1994,15 +2024,14 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
-            // TODO same todos as dynamic section switch
+            // Set metadata for the placeholder section
             newSection->setAlignment(oldGOTAlignment);
             newSection->setVirtAddr(oldGOTAddress);
             newSection->setFOffset(oldGOTOffset);
             if (newSection->getSize() > oldGOTSize)
                 newSection->setSize(oldGOTSize);
 
-            // Set new got section
+            // Switch the sections
             newDataSection = sections->back();
             auto gotIndex = gotSection->getIndex();
             dataIndex = newDataSection->getIndex();
@@ -2016,7 +2045,6 @@ namespace EPAX {
             (void)sections->insert(sectionsItr, gotSection);
             gotSection->setIndex(dataIndex);
 
-//            dynamicSection->print();
             uint64_t newSectionOffset = lastSection->getFOffset() + 
               lastSection->getSize();
             uint64_t newSectionAddress = lastSection->getVirtAddr() + 
@@ -2025,10 +2053,6 @@ namespace EPAX {
               firstTextSegment->getAlignment());
             newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
               firstTextSegment->getAlignment());
-            //newSectionOffset = this->getNextAlignedAddress(newSectionOffset, 
-            //  gotSection->getAlignment());
-            //newSectionAddress = this->getNextAlignedAddress(newSectionAddress, 
-            //  gotSection->getAlignment());
 
             newOffset = lastSection->getFileOffset() + 
               lastSection->getFileSize();
@@ -2038,7 +2062,6 @@ namespace EPAX {
             gotSection->setSize(gotSection->getSize() + 
               extraSectionSize);
             fileheader->incrementSectionCount();
-//            dynamicSection->print();
 
             for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
                 SymbolTable* symTable = (*it);
@@ -2118,16 +2141,14 @@ namespace EPAX {
         //        restore registers
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
-            // Use stable_stor to preserve order defined by user
+            // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-            // Need to be a little careful here since we are modifying the 
-            // vector of points as we iterate through it.
-            // For each index:
-            //    while the next element has the same address:
-            //        merge next element into current element
-            //        erase next element
+            std::vector<InstrumentationPoint*> pointsToKeep;
+            std::vector<InstrumentationPoint*> pointsToDelete;
+
+            // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
               idx++) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2139,16 +2160,17 @@ namespace EPAX {
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
+                pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
 
-                // So we don't go out of bounds
-                while (idx + 1 < instrumentationPoints->size()) {
+                for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
+                  size(); nIdx++) {
                     // Add check just in case the for loop gets optimized poorly
-                    if (idx + 1 >= instrumentationPoints->size()) {
+                    if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
                     InstrumentationPoint* nextPoint = 
-                      instrumentationPoints->at(idx + 1);
+                      instrumentationPoints->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
@@ -2158,34 +2180,34 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
+                    pointsToDelete.push_back(nextPoint);
 
                     // If we are still in the loop, then we need to merge the
                     // next point into the point we are keeping.
                     pointToKeep->addCommandsToBack(nextPoint->getCommands());
-
-                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
                     Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
-                    
-                    // Erase the element
-                    instrumentationPoints->erase(instrumentationPoints->begin()
-                      + (idx + 1));
-                  
+                    idx = nIdx;
                 }
+            }
+
+            instrumentationPoints->clear();
+            instrumentationPoints->insert(instrumentationPoints->begin(), 
+              pointsToKeep.begin(), pointsToKeep.end());
+
+            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
+              itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
         }
 
         // Add the declared instrumentation functions to the binary
         void InstrumentedElfBinary::setUpInstrumentationFunctions() {
-            // Our Instrumentation Section is going to be made up of two parts:
-            // First, the data section for all library function addresses 
-            // and global variables will be declared. Then, we will add the 
-            // instrumentation code.
-  
-            // First we add the library function addresses
-
             // Find address where we can start adding instrumentation data
             // TODO there is probably a better way to find it but for now
             // we'll just pick that last section
@@ -2204,17 +2226,9 @@ namespace EPAX {
             setInstrumentedDataStartAddress(currInstAddr);
             setInstrumentedDataStartOffset(currInstOffset);
 
-            // Find the PLT Section
+            // Create a new entry for the GOT
             SectionHeader* pltSectionHdr = getPLTSection();
-
-            // Allocate space for address for each function
             SectionHeader* gotHeader = sections->at(gotPLT->getIndex());
-            //uint64_t newSize = gotPLT->getFileSize() + 
-            //  (instrumentationFunctions->size() * gotPLT->getSizeOfEntry());
-            
-            //gotHeader->setSize(newSize);
-            //gotPLT->setFileSize(gotHeader->getSize());
-            //pdateSectionOffsets(gotHeader);
 
             ElfGlobalOffsetTable* origGOT = original->getGOTPLT();
             ElfGlobalOffsetEntry* lastGOTEntry = origGOT->getEntry(origGOT->
@@ -2245,20 +2259,6 @@ namespace EPAX {
               "Adding entries to GOT that doesn't match the number "
               "of instrumentation functions");
             gotPLT->addEntriesToTable(newEntries);
-            //gotPLT->setFileSize(gotHeader->getSize());
-            //gotPLT->setFileOffset(gotHeader->getFOffset());
-            //gotPLT->moveEntriesToFileOffset(gotHeader->getFOffset());
-
-                //// Set relocation location
-                //instFunction->setRelocationAddress(currInstAddr);
-                //instFunction->setFileOffset(currInstOffset);
-
-  
-            //// Set size of data section
-            //setInstrumentedDataSize(currInstAddr - 
-            //  getInstrumentedDataStartAddress());
-            //setInstrumentedDataOffsetSize(currInstOffset - 
-            //  getInstrumentedDataStartOffset());
 
             // Make room for the new symbols
             SectionHeader* symbolTableHeader = sections->at(
@@ -2290,7 +2290,6 @@ namespace EPAX {
             pltTableHeader->setSize(newSize);
             pltTable->setFileSize(pltTableHeader->getSize());
             updateSectionOffsets(pltTableHeader);
-
 
             // Create the symbols for the instrumentation functions
             // The symbol will point to an index in the dynamic string 
@@ -2362,9 +2361,6 @@ namespace EPAX {
             uint64_t firstRelocationOffset = original->getPLTTable()->
               getRelocation(0)->getFileOffset();
 
-            // Note: We do not have the relocation address yet. We will 
-            // generate this when we set up the instrumentation variables 
-            // since the address needs to be added to the data section
             std::vector<ElfRelocation*> newRelocations;
             for (auto idx = 0; idx < newSymbols.size(); idx++) {
                 ElfSymbol* newSymbol = newSymbols[idx];
@@ -2641,7 +2637,7 @@ namespace EPAX {
                     stream << "adrp x16, " << HEX(bOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2649,7 +2645,7 @@ namespace EPAX {
                     stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2657,7 +2653,7 @@ namespace EPAX {
                     stream << "add x16, x16, #" << DEC(newOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2665,7 +2661,7 @@ namespace EPAX {
                     stream << "br x17";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2841,7 +2837,7 @@ namespace EPAX {
                     // 128 bytes
                     currInsnString = "sub sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
  
@@ -2852,39 +2848,40 @@ namespace EPAX {
                           << ", [sp,#-16]!" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-                        // And d0-d31
-                        stream.str("");
-                        stream << "stp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp,#-16]!" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
                     currInsnString = "str x30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d9, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d10, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str d30, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Save NZCV register (negative, zero, carry, overflow)
                     // to a register and then push to stack
                     currInsnString = "mrs x0, NZCV";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str x0, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
@@ -2898,48 +2895,49 @@ namespace EPAX {
                     // First restore flags to x0, and then write them
                     currInsnString = "ldr x0, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "msr NZCV, x0";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr d30, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d10, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d9, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr x30, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Restore the first 30 registers
                     for (int32_t regNum = 28; regNum >= 0; 
                       regNum = regNum - 2) {
                         stream.str("");
-                        stream << "ldp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp],#16" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-
-                        stream.str("");
                         stream << "ldp x" << regNum << ", x" << (regNum + 1)
                           << ", [sp],#16" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     } 
                     currInsnString = "add sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
@@ -2974,7 +2972,7 @@ namespace EPAX {
                   << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
                 currInsnString = stream.str();
                 currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
+                  nullptr, currInsnString, currInstAddr, instPt, this);
                 instPt->addInstrumentationInsn(currInsn);  
                 currInstAddr += 4;
             }
@@ -3331,6 +3329,20 @@ namespace EPAX {
             if (IS_VALID_PTR(original)) {
                 delete original;
             }
+            if (IS_VALID_PTR(instrumentationFunctions)) {
+                while (instrumentationFunctions->size()) {
+                    delete instrumentationFunctions->back();
+                    instrumentationFunctions->pop_back();
+                }
+                delete instrumentationFunctions;
+            }
+            if (IS_VALID_PTR(instrumentationLibraries)) {
+                while (instrumentationLibraries->size()) {
+                    delete instrumentationLibraries->back();
+                    instrumentationLibraries->pop_back();
+                }
+                delete instrumentationLibraries;
+            }
             if (IS_VALID_PTR(instrumentationPoints)) {
                 while (instrumentationPoints->size()) {
                     delete instrumentationPoints->back();
@@ -3652,7 +3664,6 @@ namespace EPAX {
               getSymbolVersionTable();
             uint64_t startingOffset = symbols->front()->getFileOffset();
 
-            // TODO: remove these checks
             EPAXAssert(versionTable->getNumberOfSymbols() == symbols->size(), 
               "symbol version table does not match symbol table");
             for (auto i = 0; i < symbols->size(); i++) {
@@ -3668,7 +3679,7 @@ namespace EPAX {
             }
 
             // Make a copy of the symbols before sorting. We'll use this
-            // to reset the reolcations in the reolcation table
+            // to reset the relocations in the relocation table
             std::vector<Symbol*> copyOfSymbols;
             copyOfSymbols.insert(copyOfSymbols.begin(), symbols->begin(), 
               symbols->end());
@@ -4154,6 +4165,16 @@ namespace EPAX {
               << DEC(getFileSize()) << ")");
         }
 
+        ElfRelocationTable::~ElfRelocationTable() {
+            if (IS_VALID_PTR(relocations)) {
+                while (relocations->size() > 0) {
+                    delete relocations->back();
+                    relocations->pop_back();
+                }
+                delete relocations;
+            }
+        }
+
         void ElfRelocationTable::addRelocationsToTable(
           std::vector<ElfRelocation*>& newRelocations) {
             uint64_t offsetIncrement = getSizeOfRelocation();
@@ -4181,6 +4202,21 @@ namespace EPAX {
                 }
             }
             return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfRelocationTable::getRelocationWithSymbol(uint64_t 
+          symIndex) {
+            for (std::vector<Relocation*>::const_iterator it =
+              relocations->begin(); it != relocations->end(); it++) {
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                EPAXAssert(IS_VALID_PTR(rela), "Relocation entry does not "
+                  "exist");
+                if (rela->getSymbolIndex() == symIndex) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+
         }
 
         uint64_t ElfRelocationTable::getSizeOfRelocation() {
@@ -5518,8 +5554,8 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetEntry::ElfGlobalOffsetEntry(BaseBinary* b, uint64_t o, 
-          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i)
-            : FileBase(b, o, fs),
+          uint64_t s, uint64_t ma, uint64_t ms, uint32_t i)
+            : FileBase(b, o, s),
             MemoryBase(ma, ms),
             IndexBase(i),
             entry(INVALID_PTR),
@@ -5600,7 +5636,10 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetTable::~ElfGlobalOffsetTable() {
-            entries.clear();
+            while (entries.size() > 0) {
+                delete entries.back();
+                entries.pop_back();
+            }
         }
 
         // Add the given entries and put them in the offset table

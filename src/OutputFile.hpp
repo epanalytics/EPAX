@@ -38,7 +38,6 @@ namespace EPAX {
         virtual ~OutputFile();
 
         void putBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer);
-        void putBytes(uint64_t offset, uint64_t size, uint64_t* uint);
         void makeExecutable();
 
     }; // class BinaryOutputFile

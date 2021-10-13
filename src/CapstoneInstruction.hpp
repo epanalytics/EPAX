@@ -55,6 +55,7 @@ namespace EPAX {
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
+        virtual bool generatesPCRelativeOffsetEscape() = 0;
         virtual bool isOffsetFromPage() = 0;
         bool hasFallthrough();
         virtual bool touchesPC() = 0;
@@ -108,12 +109,14 @@ namespace EPAX {
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+        virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getLdStImmediate() = 0;
         virtual bool isLdStImmediate() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
+        virtual bool isSveOp() = 0;
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -144,6 +147,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
         bool isOffsetFromPage() { ShouldNotArrive; };
         bool touchesPC();
         bool isCall();
@@ -194,6 +198,7 @@ namespace EPAX {
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
+        uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate() { ShouldNotArrive; };
         int32_t getLdStImmediate() { ShouldNotArrive; };
@@ -203,6 +208,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate() { ShouldNotArrive; };
+        bool isSveOp() { ShouldNotArrive; };
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -229,6 +235,7 @@ namespace EPAX {
         void printOperandTypes();
 
         bool generatesPCRelativeOffset();
+        bool generatesPCRelativeOffsetEscape();
         bool isOffsetFromPage();
         bool touchesPC();
         bool isCall();
@@ -279,6 +286,7 @@ namespace EPAX {
         uint32_t getDestinationRegisterSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
+        uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
         int32_t getLdStImmediate();
@@ -287,6 +295,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate();
+        bool isSveOp();
 
         // Classification helper functions
         bool isFPTypeHelper();

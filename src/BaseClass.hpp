@@ -53,6 +53,8 @@ namespace EPAX {
     class SymbolTable;
 
 
+    // Information regarding a binary file
+    // (e.g. "offset" refers to the number of bytes into a given file)
     class FileBase {
     private:
         BaseBinary* binary;
@@ -76,10 +78,13 @@ namespace EPAX {
         void setFileOffset(uint64_t o) { offset = o; }
         void setFileSize(uint64_t s) { size = s; }
     }; // class FileBase
-    
+  
+    // Information for when the binary is loaded into memory
+    // (e.g. "addr" refers to the virtual address of a structure)  
     class MemoryBase {
-    private:
+    protected:
         uint64_t addr;
+    private:
         uint64_t size;
 
     public:
@@ -193,6 +198,7 @@ namespace EPAX {
         std::vector<RelocationTable*>* reltabs; // relocation tables
         std::vector<SymbolTable*>* symtabs;
         std::vector<StringTable*>* strtabs;
+        int sveRegLength;
 
     public:
         BaseBinary(std::string n);
@@ -203,6 +209,8 @@ namespace EPAX {
         void closeCapstoneHandle();
 #endif
 
+        void setSVELength(int sveLength);
+        uint32_t getSVELength();
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;

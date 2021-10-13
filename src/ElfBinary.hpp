@@ -50,7 +50,28 @@ namespace EPAX {
         class FileHeader;
         class SectionHeader;
         class ProgramHeader;
-//        class Instruction;
+
+/*
+ *  Note: Most ELF structures are based off of the same base components:
+ *      - BaseBinary
+ *      - FileBase
+ *      - MemoryBase
+ *      - SymbolBase
+ *      - IndexBase
+ *      - NameBase
+ *
+ *  These are located in the BaseClass files. See them for more information.
+ *
+ *  Constructors in this file then use the following naming conventions:
+ *      - b:   The BaseBinary
+ *      - o:   The FileBase offset
+ *      - s:   The FileBase size
+ *      - ma:  The MemoryBase address
+ *      - ms:  The MemoryBase size
+ *      - i:   The IndexBase index
+ *      - n:   The NameBase name
+*/
+        
 
         class ElfBinary : public BaseBinary {
         protected:
@@ -121,6 +142,7 @@ namespace EPAX {
             SectionHeader* getPLTSection();
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            ElfRelocation* getRelocationWithSymbol(uint64_t symIndex);
             SectionHeader* getSectionWithAddr(uint64_t addr);
 
             void printSections(std::ostream& stream = std::cout);
@@ -579,12 +601,13 @@ namespace EPAX {
         class ElfRelocationTable : public RelocationTable {
         public:
             ElfRelocationTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n);
-            ~ElfRelocationTable() {}
+            ~ElfRelocationTable();
 
             void addRelocationsToTable(std::vector<ElfRelocation*>& 
               newRelocations);
 
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
+            ElfRelocation* getRelocationWithSymbol(uint64_t symIndex);
             uint64_t getSizeOfRelocation();
 
             void emit();

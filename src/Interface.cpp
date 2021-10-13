@@ -45,6 +45,16 @@ namespace EPAX {
         return new Binary(fileName, BinaryFormat_undefined);
     }
 
+    void BIN_setSVERegisterLength(BIN bin, int sveLength){
+        EPAXVerifyType(BIN, bin);
+        bin->setSVERegisterLength(sveLength);
+    }
+
+    uint32_t BIN_getSVELength(BIN bin){
+        EPAXVerifyType(BIN, bin);
+        return bin->getSVELength();
+    }
+
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
         EPAXVerifyType(BIN, bin);
@@ -144,7 +154,7 @@ namespace EPAX {
 
         EPAXAssert(BIN_isExecutable(bin), "This function only operates on "
           "executable binaries");
-	      bin->runBasic(argc, argv);
+          bin->runBasic(argc, argv);
 
         ShouldNotArrive;
     }
@@ -283,15 +293,15 @@ namespace EPAX {
 
                     std::vector<uint64_t> tlist;
                     INSN_targets(insn, tlist);
-		    if (tlist.size() > 0){
-		        staticfile << TAB << "+flw";
-		        for (std::vector<uint64_t>::const_iterator it = tlist.begin(); it != tlist.end(); it++){
-			    uint64_t addr = *it;
-			    if (INVALID_ADDRESS == addr) continue;
-			    staticfile << TAB << HEX(*it);
-			}
-			staticfile << ENDL;
-		    }
+            if (tlist.size() > 0){
+                staticfile << TAB << "+flw";
+                for (std::vector<uint64_t>::const_iterator it = tlist.begin(); it != tlist.end(); it++){
+                uint64_t addr = *it;
+                if (INVALID_ADDRESS == addr) continue;
+                staticfile << TAB << HEX(*it);
+            }
+            staticfile << ENDL;
+            }
 
                     CFG cfg = FUNC_cfg(func);
                     LOOP loop = CFG_findLoop(cfg, INSN_addr(insn));
@@ -323,11 +333,27 @@ namespace EPAX {
                     uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
                     uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
 
-                    if(bitsInReg != 0 && bitsInElem != 0) {
+                    if(bitsInReg != 0 && bitsInElem != 0 && !INSN_isSveOp(insn)) {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
                         staticfile << TAB << elemInReg << "x" << bitsInElem << ":" << isFp << ":" << !isFp;
+                        staticfile << ENDL;
+                    }
+
+                    //+sve
+                    // TODO for another time
+                    // make sure this is only printing when we want it to
+                    uint32_t sveLength = BIN_getSVELength(bin);
+                    uint32_t numOfElems = INSN_sourceNumberOfElements(insn);
+                    
+                    if (bitsInReg != 0 && bitsInElem != 0 && numOfElems != 0
+                      && INSN_isALUOp(insn) && INSN_isSveOp(insn)) {
+
+                        staticfile << TAB << "+sve";
+                        uint32_t isFp = INSN_isFpOp(insn);
+                        staticfile << TAB << numOfElems << "x" << bitsInElem 
+                          << ":" << isFp << ":" << !isFp;
                         staticfile << ENDL;
                     }
 
@@ -1331,6 +1357,11 @@ namespace EPAX {
     }
 
     // ALU ops
+    bool INSN_isSveOp(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isSveOp();
+    }
+
     bool INSN_isALUOp(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isALUOp();
@@ -1530,6 +1561,11 @@ namespace EPAX {
         return insn->getSourceDatatypeSizeInBits();
     }
 
+    uint32_t INSN_sourceNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getSourceNumberOfElements();
+    }
+
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
         return insn->getGroupNames(groups);
@@ -1550,6 +1586,14 @@ extern "C" {
     EPAX_bin EPAX_bin_create(const char* fileName){
         std::string s(fileName);
         return (EPAX_bin)EPAX::BIN_create(s);
+    }
+
+    void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
+        EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
+    }
+
+    uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
+        return EPAX::BIN_getSVELength((EPAX::BIN)bin);
     }
 
     const char* EPAX_bin_getName(EPAX_bin bin){
@@ -1994,6 +2038,10 @@ extern "C" {
 
     uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn){
         return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
+    }
+
+    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
+        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
     }
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
