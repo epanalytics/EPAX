@@ -378,6 +378,7 @@ namespace EPAX {
     // Find the next insn(s)
     std::vector<Instruction*> ControlFlow::getNextInstructions(
       Instruction* insn) {
+
         EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
           "Instruction");
         std::vector<Instruction*> nextInsns;

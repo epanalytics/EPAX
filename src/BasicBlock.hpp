@@ -56,6 +56,8 @@ namespace EPAX {
         // to false
         void addInstruction(Instruction* insn, bool incMem = true);
         Instruction* getInstruction(uint32_t idx);
+        // TODO make signed and return -1 on not included?
+        uint32_t getInstructionIndex(Instruction* insn);
 
         Instruction* head();
         Instruction* tail();

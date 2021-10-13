@@ -90,7 +90,7 @@ namespace EPAX {
           foundfunctions(false), functions(INVALID_PTR),
           foundsymbols(false), reltabs(INVALID_PTR), 
           symtabs(INVALID_PTR), strtabs(INVALID_PTR),
-          sveRegLength(512)
+          sveRegLength(512), useLongJump(false)
     {
         inputfile = new InputFile(getName());
     }
