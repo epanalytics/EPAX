@@ -570,12 +570,26 @@ namespace EPAX {
         // First create string to store initial value
         // mov x1, initValue
         std::stringstream initStream;
-        initStream << "mov x1, " << initValue;
-
-        instPt->addSimpleCommand(initStream.str());
+        if (initValue <= 0xffff) {
+            initStream << "mov x1, " << initValue;
+            instPt->addSimpleCommand(initStream.str());
+        } else if (initValue <= 0xffffffff) {
+            // FIXME
+            // Much better to use ADRP here, but don't have insn PC yet
+            uint16_t top = initValue >> 16;
+            uint16_t bottom = initValue & 0xffff;
+            initStream << "movz x1, #0x" << std::hex << top << ", LSL #16";
+            instPt->addSimpleCommand(initStream.str());
+            initStream.str("");
+            initStream << "movk x1, #0x" << std::hex << bottom;
+            instPt->addSimpleCommand(initStream.str());
+        } else {
+            EPAXAssert(false, "Need to implement value 0x" << std::hex 
+              << initValue);
+        }
         instPt->addLoadAddrCommand(EPAXRegister_x2, var);
         initStream.str("");
-        initStream << "str x1, [x2, " << offset << "]";
+        initStream << "str x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(initStream.str());
     }
 
@@ -633,16 +647,16 @@ namespace EPAX {
         std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
         memStream.str("");
-        memStream << "ldr x1, [x2, " << offset << "]";
+        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
         memStream.str("");
-        memStream << "str x1, [x2, " << offset << "]";
+        memStream << "str x1, [x2, " << std::dec << offset << "]";
         instPt->addSimpleCommand(memStream.str());
     }
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
-      InstrumentationVariable* counterVar) {
+      InstrumentationVariable* counterVar, int64_t offset) {
         if (countInstructions() <= 0  or bbl->countInstructions() <= 0) {
             return; 
         }
@@ -656,6 +670,9 @@ namespace EPAX {
                 << ". Returning." << ENDL;
         return;
         }
+
+        EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
+        EPAXAssert(offset <= 32760, "Instrumenting too many BBs");
     
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
@@ -663,11 +680,16 @@ namespace EPAX {
          *    x1 <-- increment by one
          *    store x1 at x2 (counterVar)
          */
-    
+
+        std::stringstream memStream;
         instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
-        instPt->addSimpleCommand("ldr x1, [x2]");
+        memStream.str("");
+        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
         instPt->addSimpleCommand("add x1, x1, 1");
-        instPt->addSimpleCommand("str x1, [x2]");
+        memStream.str("");
+        memStream << "str x1, [x2, " << std::dec << offset << "]";
+        instPt->addSimpleCommand(memStream.str());
         
         // Debug
         //instPt->addLoadAddrCommand(EPAXRegister_x3, counterVar);
@@ -1062,7 +1084,7 @@ namespace EPAX {
 
     void InstrumentedFunction::instrumentEntryWithTimeDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
-      InstrumentationVariable* diffVar) {
+      InstrumentationVariable* diffVar, int64_t diffOffset) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -1102,7 +1124,7 @@ namespace EPAX {
          *    d9 <-- d9 + d10
          *    store d9 in at x0 (diffVar)
          */
-  
+        std::stringstream commandStream;
         instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
         instPt->addSimpleCommand("ldr x9, [x0,#8]");
         instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
@@ -1125,9 +1147,14 @@ namespace EPAX {
   
         instPt->addSimpleCommand("fadd d9, d9, d10");
         instPt->addLoadAddrCommand(EPAXRegister_x0, diffVar);
-        instPt->addSimpleCommand("ldr d10, [x0]");
+        commandStream << "ldr d10, [x0, #" << std::dec << diffOffset
+          << "]";
+        instPt->addSimpleCommand(commandStream.str());
         instPt->addSimpleCommand("fadd d9, d9, d10");
-        instPt->addSimpleCommand("str d9, [x0]");
+        commandStream.str("");
+        commandStream << "str d9, [x0, #" << std::dec << diffOffset
+          << "]";
+        instPt->addSimpleCommand(commandStream.str());
     }
 
     void InstrumentedFunction::instrumentReturnsWithTimer(
@@ -1172,7 +1199,7 @@ namespace EPAX {
 
     void InstrumentedFunction::instrumentReturnsWithTimeDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
-      InstrumentationVariable* diffVar) {
+      InstrumentationVariable* diffVar, int64_t diffOffset) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -1223,6 +1250,7 @@ namespace EPAX {
              *    store d9 in at x0 (diffVar)
              */
   
+            std::stringstream commandStream;
             instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
             instPt->addSimpleCommand("ldr x9, [x0,#8]");
             instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
@@ -1245,9 +1273,14 @@ namespace EPAX {
   
             instPt->addSimpleCommand("fadd d9, d9, d10");
             instPt->addLoadAddrCommand(EPAXRegister_x0, diffVar);
-            instPt->addSimpleCommand("ldr d10, [x0]");
+            commandStream << "ldr d10, [x0, #" << std::dec << diffOffset
+              << "]";
+            instPt->addSimpleCommand(commandStream.str());
             instPt->addSimpleCommand("fadd d9, d9, d10");
-            instPt->addSimpleCommand("str d9, [x0]");
+            commandStream.str("");
+            commandStream << "str d9, [x0, #" << std::dec << diffOffset
+              << "]";
+            instPt->addSimpleCommand(commandStream.str());
   
         }
 
