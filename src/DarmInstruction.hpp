@@ -47,6 +47,8 @@ namespace EPAX {
 
         PredCondition getCondition();
 
+        void instrumentMemOp() { ShouldNotArrive };
+
         void printOperandTypes() { ShouldNotArrive; };
 
         // control-related

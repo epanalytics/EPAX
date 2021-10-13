@@ -91,6 +91,10 @@ namespace EPAX {
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
+        void writeSPToFile(uint32_t numBytesToWrite, 
+          InstrumentationVariable* fileDescVar);
+        void instrumentMemOpMem(arm64_reg base, int32_t disp);
+        void instrumentMemOpImm(int64_t dispSigned);
 
         // quick methods for accessing extraInsns
         void pushBack(Instruction* toPush) { extraInsns->push_back(toPush); }

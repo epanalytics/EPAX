@@ -1582,6 +1582,12 @@ namespace EPAX {
         return count;
     }
 
+    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(VAR, fd);
+        insn->instrumentMemOp(bin, fd);
+    }
+
 } // namespace EPAX
 
 /* these C implementations are just a thin layer around the C++ implementations */

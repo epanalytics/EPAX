@@ -643,6 +643,7 @@ namespace EPAX {
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
       InstrumentationVariable* counterVar) {
+
         if (countInstructions() <= 0  or bbl->countInstructions() <= 0) {
             return; 
         }
@@ -654,7 +655,7 @@ namespace EPAX {
             EPAXOut << "Didn't find inst point for " << getName()
                 << " and block: " << HEX(entryInsn->getMemoryAddress())
                 << ". Returning." << ENDL;
-        return;
+            return;
         }
     
         /* Incrementing a counter:
@@ -798,6 +799,7 @@ namespace EPAX {
     void InstrumentedFunction::instrumentReturnsWithHWCDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
       InstrumentationVariable* diffVar) {
+
         if (countInstructions() <= 0) {
             return;
         }
@@ -1730,6 +1732,5 @@ namespace EPAX {
         instPt->addSimpleCommand("svc #0");
         
     }
-
 
 } // namespace EPAX

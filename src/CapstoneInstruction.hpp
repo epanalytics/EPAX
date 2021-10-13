@@ -49,6 +49,9 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
+        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar) = 0;
+
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
         uint32_t getId();
@@ -141,6 +144,9 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
+        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar) { ShouldNotArrive; };
+
         PredCondition getCondition();
 
         uint32_t getOpCount();
@@ -229,10 +235,15 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
+        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar);
+
         PredCondition getCondition();
 
         uint32_t getOpCount();
         void printOperandTypes();
+        uint8_t getWriteSize();
+        uint64_t getOperand(int id);
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
