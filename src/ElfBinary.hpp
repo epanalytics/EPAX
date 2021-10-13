@@ -414,7 +414,6 @@ namespace EPAX {
             uint32_t getBucket() { return gnuBucket; }
             uint64_t getFunctionAddress();
             uint32_t getHash() { return gnuHash; }
-            uint64_t getOffset();
 
             virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;

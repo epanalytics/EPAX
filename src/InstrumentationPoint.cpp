@@ -178,6 +178,121 @@ namespace EPAX {
         trampolineBack = insn;
     }
 
+    void InstrumentationPoint::writeSPToFile(uint32_t numBytesToWrite,
+      InstrumentationVariable* fileDescVar) {
+        /* Writing a variable to a file with "write()":
+         *    x1 <-- address of file descriptor variable
+         *    x0 <-- value of x1 (fileDescVar)
+         *    x1 <-- address of variable to write
+         *    x2 <-- number of bytes to write
+         *    x8 <-- write (64)
+         *    svc (trigger trap)
+         */
+        this->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+        this->addSimpleCommand("ldr x0, [x1]");
+        this->addSimpleCommand("mov x1, sp");
+        // move numBytesToWrite into x2
+        std::string movOp = "mov x2, #" + std::to_string(numBytesToWrite);
+        this->addSimpleCommand(movOp);
+        this->addSimpleCommand("mov x8, #64");
+        this->addSimpleCommand("svc #0");
+    }
+
+    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
+        uint32_t baseInt = (int)base;
+        std::string addOp = "";
+        // incase we are using x0 lets restore x0 from the stack without
+        // modifying the stack 320 
+        // TODO need to double check so im not modifying sp
+        addOp = "ldr x0, [sp, #304]";
+        this->addSimpleCommand(addOp);
+        // Stack has changed. Get original stack value
+        if (baseInt == ARM64_REG_SP) {
+            addOp = "mov x4, sp";
+            this->addSimpleCommand(addOp);
+            addOp = "add x4, x4, #" + std::to_string(disp);
+            this->addSimpleCommand(addOp);
+            addOp = "add x4, x4, #448";
+            this->addSimpleCommand(addOp);
+            return;
+        }
+        uint32_t scaledDown = baseInt;
+        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
+            scaledDown = baseInt - ARM64_REG_X0;
+        }
+        if (baseInt == ARM64_REG_FP) {
+            scaledDown = 29;
+        }
+        if (baseInt == ARM64_REG_LR) {
+            scaledDown = 30;
+        }
+        addOp = "add x4, x" + std::to_string(scaledDown) 
+          + ", #" + std::to_string(disp);
+        this->addSimpleCommand(addOp);
+    }
+
+    void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
+        uint64_t disp = static_cast<uint64_t>(dispSigned);
+        // zero x4
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+
+        // zero x4
+        std::string op = "mov x4, xzr";
+        this->addSimpleCommand(op);
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        uint64_t top16 = disp >> 48;
+        top16 = top16 & 0xffff;
+        op = "movz x5, #" + std::to_string(top16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        uint64_t second16 = disp >> 32;
+        second16 = second16 & 0xffff;
+        op = "movz x5, #" + std::to_string(second16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        uint64_t third16 = disp >> 16;
+        third16 = third16 & 0xffff;
+        op = "movz x5, #" + std::to_string(third16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp into x5
+        // and x5 x5 0xffff
+        uint64_t bottom16 = disp & 0xffff;
+        op = "movz x5, #" + std::to_string(bottom16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        op = "orr x4, x4, x5";
+        this->addSimpleCommand(op);
+    }
+
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
       std::string varName, uint64_t elementSize, uint64_t numElements)
         : FileBase(b, 0, 0),

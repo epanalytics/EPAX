@@ -559,6 +559,8 @@ namespace EPAX {
                     break;
                 }
                 Function* funcToKeep = functions->at(idx);
+                EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
+                  "new functions and found one that doesn't exist!");
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
@@ -3858,10 +3860,6 @@ namespace EPAX {
             } else {
                 return getValue();
             }
-        }
-
-        uint64_t ElfSymbol::getOffset(){
-            return offset;
         }
 
         ElfRelocation::ElfRelocation(BaseBinary* b, uint64_t o, uint64_t s, 

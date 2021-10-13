@@ -464,14 +464,15 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
-    uint64_t getOperand(CapstoneInstructionV8* insn, int id) {
+    //TODO this needs a better name
+    uint64_t CapstoneInstructionV8::getOperand(int id) {
         uint64_t op = 0;
-        if (insn->isSingleMemopHelper()) {
+        if (this->isSingleMemopHelper()) {
             return 1;
-        } else if (insn->isPairMemopHelper()) {
+        } else if (this->isPairMemopHelper()) {
             return 2;
         } else {
-            EPAXErr << "InsnAddr: " << HEX(insn->getMemoryAddress()) 
+            EPAXErr << "InsnAddr: " << HEX(this->getMemoryAddress()) 
               << std::endl;
             EPAXDie("Attempting to instrument unsuported operation at above address");
         }
@@ -593,121 +594,7 @@ namespace EPAX {
         return amount;
     }
 
-    void writeSPToFile(InstrumentationPoint* instPt, 
-      InstrumentationVariable* fileDescVar, uint32_t numBytesToWrite) {
-        /* Writing a variable to a file with "write()":
-         *    x1 <-- address of file descriptor variable
-         *    x0 <-- value of x1 (fileDescVar)
-         *    x1 <-- address of variable to write
-         *    x2 <-- number of bytes to write
-         *    x8 <-- write (64)
-         *    svc (trigger trap)
-         */
-        instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
-        instPt->addSimpleCommand("ldr x0, [x1]");
-        instPt->addSimpleCommand("mov x1, sp");
-        // move numBytesToWrite into x2
-        std::string movOp = "mov x2, #" + std::to_string(numBytesToWrite);
-        instPt->addSimpleCommand(movOp);
-        instPt->addSimpleCommand("mov x8, #64");
-        instPt->addSimpleCommand("svc #0");
-    }
-
-    void instrumentMemOpMem(arm64_reg base, int32_t disp, 
-      InstrumentationPoint* instPt) {
-        uint32_t baseInt = (int)base;
-        std::string addOp = "";
-        // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 320 
-        // TODO need to double check so im not modifying sp
-        addOp = "ldr x0, [sp, #304]";
-        instPt->addSimpleCommand(addOp);
-        // Stack has changed. Get original stack value
-        if (baseInt == ARM64_REG_SP) {
-            addOp = "mov x4, sp";
-            instPt->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #" + std::to_string(disp);
-            instPt->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #448";
-            instPt->addSimpleCommand(addOp);
-            return;
-        }
-        uint32_t scaledDown = baseInt;
-        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
-            scaledDown = baseInt - ARM64_REG_X0;
-        }
-        if (baseInt == ARM64_REG_FP) {
-            scaledDown = 29;
-        }
-        if (baseInt == ARM64_REG_LR) {
-            scaledDown = 30;
-        }
-        addOp = "add x4, x" + std::to_string(scaledDown) 
-          + ", #" + std::to_string(disp);
-        instPt->addSimpleCommand(addOp);
-    }
-
-    void instrumentMemOpImm(int64_t dispSigned, InstrumentationPoint* instPt) {
-        uint64_t disp = static_cast<uint64_t>(dispSigned);
-        // zero x4
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-
-        // zero x4
-        std::string op = "mov x4, xzr";
-        instPt->addSimpleCommand(op);
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        uint64_t top16 = disp >> 48;
-        top16 = top16 & 0xffff;
-        op = "movz x5, #" + std::to_string(top16);
-        instPt->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        instPt->addSimpleCommand(op);
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        uint64_t second16 = disp >> 32;
-        second16 = second16 & 0xffff;
-        op = "movz x5, #" + std::to_string(second16);
-        instPt->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        instPt->addSimpleCommand(op);
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        uint64_t third16 = disp >> 16;
-        third16 = third16 & 0xffff;
-        op = "movz x5, #" + std::to_string(third16);
-        instPt->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        instPt->addSimpleCommand(op);
-        // disp into x5
-        // and x5 x5 0xffff
-        uint64_t bottom16 = disp & 0xffff;
-        op = "movz x5, #" + std::to_string(bottom16);
-        instPt->addSimpleCommand(op);
-        // orr x4 x4 x5
-        op = "orr x4, x4, x5";
-        instPt->addSimpleCommand(op);
-    }
+    
 
     void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
       InstrumentationVariable* fileDescVar) {
@@ -746,7 +633,7 @@ namespace EPAX {
         std::string mnemonic(info->mnemonic);
         std::string op_str(info->op_str);
 
-        op = getOperand(this, info->id);
+        op = this->getOperand(info->id);
         amount = getWriteSize();
         bool isLoad = this->isLoad();
         bool isStore = this->isStore();
@@ -776,9 +663,9 @@ namespace EPAX {
         }
 
         if (rightReg.type == ARM64_OP_MEM) {
-            instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
+            instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
         } else if (rightReg.type == ARM64_OP_IMM) {
-            instrumentMemOpImm(rightReg.imm, instPt);
+            instPt->instrumentMemOpImm(rightReg.imm);
         } else {
             EPAXErr << "InsnAddr: " << HEX(info->address) 
               << std::endl;
@@ -790,7 +677,7 @@ namespace EPAX {
         instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
-        writeSPToFile(instPt, fileDescVar, 8);
+        instPt->writeSPToFile(8, fileDescVar);
         //restore sp
         instPt->addSimpleCommand("add sp, sp, 16");
 
@@ -798,12 +685,12 @@ namespace EPAX {
         // Do the same for the address we are coming from
         uint64_t address = info->address;
         //store address into x4
-        instrumentMemOpImm(address, instPt);
+        instPt->instrumentMemOpImm(address);
         //store x4 into sp
         instPt->addSimpleCommand("str x4, [sp, #-16]");
         instPt->addSimpleCommand("sub sp, sp, 16");
 
-        writeSPToFile(instPt, fileDescVar, 8);
+        instPt->writeSPToFile(8, fileDescVar);
         //restore sp
         instPt->addSimpleCommand("add sp, sp, 16");
 
@@ -813,13 +700,13 @@ namespace EPAX {
         //store 1 byte at sp
         instPt->addSimpleCommand("strb w4, [sp, #-16]!");
         //instPt->addSimpleCommand("sub, sp, sp, 16");
-        writeSPToFile(instPt, fileDescVar, 1);
+        instPt->writeSPToFile(1, fileDescVar);
         instPt->addSimpleCommand("add sp, sp, 16");
 
         movOp = "mov w4, #" + std::to_string(loadFlag);
         instPt->addSimpleCommand(movOp);
         instPt->addSimpleCommand("strb w4, [sp, #-16]!");
-        writeSPToFile(instPt, fileDescVar, 1);
+        instPt->writeSPToFile(1, fileDescVar);
         instPt->addSimpleCommand("add sp, sp, 16");
     }
 

@@ -243,6 +243,7 @@ namespace EPAX {
         uint32_t getOpCount();
         void printOperandTypes();
         uint8_t getWriteSize();
+        uint64_t getOperand(int id);
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
