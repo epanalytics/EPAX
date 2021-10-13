@@ -565,10 +565,7 @@ namespace EPAX {
 
             std::vector<Function*> functionsToKeep;
 
-            for (uint64_t idx = 0; idx < functions->size() - 1; ) {
-                if (idx >= functions->size()) {
-                    break;
-                }
+            for (uint64_t idx = 0; idx < functions->size(); ) {
                 Function* funcToKeep = functions->at(idx);
                 EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
                   "new functions and found one that doesn't exist!");
