@@ -49,8 +49,8 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-		virtual void instrumentMemOp(Binary* binary, 
-		  InstrumentationVariable* fileDescVar) = 0;
+        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
@@ -144,9 +144,8 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-		//TODO this should probably work for v7 or is this fine for now
-		void instrumentMemOp(Binary* binary, 
-		  InstrumentationVariable* fileDescVar) { ShouldNotArrive; };
+        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar) { ShouldNotArrive; };
 
         PredCondition getCondition();
 
@@ -236,8 +235,8 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-		void instrumentMemOp(Binary* binary, 
-		  InstrumentationVariable* fileDescVar);
+        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar);
 
         PredCondition getCondition();
 

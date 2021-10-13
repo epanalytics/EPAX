@@ -1769,9 +1769,9 @@ namespace EPAX {
      */
     extern uint32_t INSN_groupCount(INSN insn);
 
-	/**
-	 * Instruments a memory op instruction (INSN) to write the memory address
-	 * accessed to a file. NOTE: This uses the underlying "write"
+    /**
+     * Instruments a memory op instruction (INSN) to write the memory address
+     * accessed to a file. NOTE: This uses the underlying "write"
      * system call. This means that a file descriptor with the 
      * value of 1 can be used to write to stdout. It also means that
      * any non-char variable will be written as a string (so ASCII).
@@ -1781,7 +1781,7 @@ namespace EPAX {
      * @param insn a memory op instruction to trace
      * @param fd a VAR object with the file descriptor
      */
-	extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
+    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
     
     /*
     // TODO: documentation/implementation needed starting here

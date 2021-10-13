@@ -178,20 +178,6 @@ namespace EPAX {
         }
     }
 
-	/*void Function::instrument(std::vector<Function*>* newFunctions) {
-		for (uint32_t i = 0; i < countInstructions(); i++) {
-			Instruction* insn = getInstruction(i);
-			if (insn->isLoad() || insn->isStore()) {
-				// create new function
-				Function* fn = instrumemntMemoryInsn(insn);
-				// add function to newFunctions
-				newFunctions->pushBack(fn);
-				// change insn to bl insn to new function
-				*insn = Instruction(
-			}
-		}
-	}*/
-
     void Function::printHeader(std::ostream& stream){
         stream << "FUNC [" << std::setw(2) << "ID" << "]"
                << TAB << "VIRTADDR"

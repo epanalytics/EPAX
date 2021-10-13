@@ -186,8 +186,8 @@ namespace EPAX {
       csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
         0, &csInsn);
       if (csCount != 1) {
-        EPAXWarn << " About to fail csCount: " << std::to_string(csCount) 
-          << std::endl;
+          EPAXWarn << " About to fail csCount: " << std::to_string(csCount) 
+            << std::endl;
       }
       EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
         "from one string, there must be exactly one instruction");
@@ -478,8 +478,8 @@ namespace EPAX {
         return op;
     }
 
+    // TODO: Maybe move this to classification
     uint8_t CapstoneInstructionV8::getWriteSize() {
-        //int id = this->info->id;
         uint8_t amount = 0;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
@@ -552,14 +552,15 @@ namespace EPAX {
             case ARM64_INS_STTR:
             case ARM64_INS_STUR:
             case ARM64_INS_STXR:
-                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)  // x reg
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
                   || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
-                  || (op0->reg == ARM64_REG_XZR) ){
+                  || (op0->reg == ARM64_REG_XZR) ) {
                     amount = 8;
-                } else if ( (op0->reg >= ARM64_REG_W0 && op0->reg <= ARM64_REG_W28) // w reg
-                  || (op0->reg == ARM64_REG_WZR) ){ 
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ) { 
                     amount = 4;
-                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D28) {
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
+                  ARM64_REG_D28) {
                     amount = 16;
                 } else {
                     EPAXWarn << "2: Uknown register: " << op0->reg << std::endl;
@@ -576,12 +577,12 @@ namespace EPAX {
             case ARM64_INS_STNP:
             case ARM64_INS_STP:
             case ARM64_INS_STXP:
-                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)  // x reg
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
                   || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
-                } else if ( (op0->reg >= ARM64_REG_W0 && op0->reg <= ARM64_REG_W28) // w reg
-                  || (op0->reg == ARM64_REG_WZR) ){ 
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else {
                     EPAXWarn << "1: Uknown register: " << op0->reg << std::endl;
@@ -616,25 +617,19 @@ namespace EPAX {
       InstrumentationPoint* instPt) {
         uint32_t baseInt = (int)base;
         std::string addOp = "";
-        // begin x0 fix
         // incase we are using x0 lets restore x0 from the stack without
         // modifying the stack 320 
         // TODO need to double check so im not modifying sp
-        //addOp = "ldr x0, [sp, #312]";
         addOp = "ldr x0, [sp, #304]";
         instPt->addSimpleCommand(addOp);
-        // end x0 fix
+        // Stack has changed. Get original stack value
         if (baseInt == ARM64_REG_SP) {
-            //EPAXErr << "MEM SP OP, DISP: " << std::to_string(disp) << std::endl;
-            //addOp = "add x4, sp, #" + std::to_string(disp); 
             addOp = "mov x4, sp";
             instPt->addSimpleCommand(addOp);
             addOp = "add x4, x4, #" + std::to_string(disp);
             instPt->addSimpleCommand(addOp);
-            // begin sp fix 
             addOp = "add x4, x4, #448";
             instPt->addSimpleCommand(addOp);
-            // end sp fix
             return;
         }
         uint32_t scaledDown = baseInt;
@@ -647,10 +642,6 @@ namespace EPAX {
         if (baseInt == ARM64_REG_LR) {
             scaledDown = 30;
         }
-        /*EPAXErr << "MEM REG OP, REG: X" << scaledDown << std::endl;
-        EPAXErr << "MEM REG OP, REGRAW: " << baseInt << std::endl;
-        EPAXErr << "MEM REG OP, DISP: " << disp << std::endl;*/
-        // add x4 x0 #32 example
         addOp = "add x4, x" + std::to_string(scaledDown) 
           + ", #" + std::to_string(disp);
         instPt->addSimpleCommand(addOp);
@@ -658,9 +649,6 @@ namespace EPAX {
 
     void instrumentMemOpImm(int64_t dispSigned, InstrumentationPoint* instPt) {
         uint64_t disp = static_cast<uint64_t>(dispSigned);
-        //EPAXErr << "dispSigned: " << dispSigned << std::endl;
-        //EPAXErr << "HEX(disp): " << HEX(disp) << std::endl;
-        //EPAXErr << "disp: " << disp << std::endl;
         // zero x4
         // disp >> 48 into x5
         // and x5 x5 0xffff
@@ -677,9 +665,6 @@ namespace EPAX {
         // disp into x5
         // and x5 x5 0xffff
         // orr x4 x4 x5
-        
-        /*std::string op = "mov x4, #" + std::to_string(dispSigned);
-        instPt->addSimpleCommand(op);*/
 
         // zero x4
         std::string op = "mov x4, xzr";
@@ -688,7 +673,6 @@ namespace EPAX {
         // and x5 x5 0xffff
         uint64_t top16 = disp >> 48;
         top16 = top16 & 0xffff;
-        //EPAXErr << "top16: " << HEX(top16) << std::endl;
         op = "movz x5, #" + std::to_string(top16);
         instPt->addSimpleCommand(op);
         // orr x4 x4 x5
@@ -699,7 +683,6 @@ namespace EPAX {
         // and x5 x5 0xffff
         uint64_t second16 = disp >> 32;
         second16 = second16 & 0xffff;
-        //EPAXErr << "second16: " << HEX(second16) << std::endl;
         op = "movz x5, #" + std::to_string(second16);
         instPt->addSimpleCommand(op);
         // orr x4 x4 x5
@@ -710,7 +693,6 @@ namespace EPAX {
         // and x5 x5 0xffff
         uint64_t third16 = disp >> 16;
         third16 = third16 & 0xffff;
-        //EPAXErr << "third16: " << HEX(third16) << std::endl;
         op = "movz x5, #" + std::to_string(third16);
         instPt->addSimpleCommand(op);
         // orr x4 x4 x5
@@ -720,7 +702,6 @@ namespace EPAX {
         // disp into x5
         // and x5 x5 0xffff
         uint64_t bottom16 = disp & 0xffff;
-        //EPAXErr << "bottom16: " << HEX(bottom16) << std::endl;
         op = "movz x5, #" + std::to_string(bottom16);
         instPt->addSimpleCommand(op);
         // orr x4 x4 x5
@@ -752,8 +733,6 @@ namespace EPAX {
         } else {
             nextInsn = nextIns.at(0);
         }
-        //EPAXWarn << "Setting nextInsn: " << HEX(nextInsn->getMemoryAddress()) 
-          //<< " for insn located at: " << HEX(getMemoryAddress()) << std::endl;
         instPt->setTrampolineBackInsn(nextInsn);
 
         //add to binary
@@ -796,16 +775,9 @@ namespace EPAX {
             EPAXDie("Insn was not a single or double memory access operation");
         }
 
-        //EPAXErr << "instrumenting memop for address: " 
-          //<< HEX(this->getMemoryAddress()) << std::endl;
         if (rightReg.type == ARM64_OP_MEM) {
-            //EPAXErr << "MemType" << std::endl;
-            //EPAXErr << "rightReg.mem.base: " << rightReg.mem.base << std::endl;
-            //EPAXErr << "rightReg.mem.index: " << rightReg.mem.index << std::endl;
-            //EPAXErr << "rightReg.mem.disp: " << rightReg.mem.disp << std::endl;
             instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp, instPt);
         } else if (rightReg.type == ARM64_OP_IMM) {
-            //EPAXErr << "ImmType" << std::endl;
             instrumentMemOpImm(rightReg.imm, instPt);
         } else {
             EPAXErr << "InsnAddr: " << HEX(info->address) 

@@ -501,24 +501,17 @@ namespace EPAX {
             bool findPLTFuncs = false;
 
             uint32_t cur = 0;
-            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); 
-			  it != symtabs->end(); it++){
-
+            for (std::vector<SymbolTable*>::const_iterator it = 
+              symtabs->begin(); it != symtabs->end(); it++){
                 ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
-                for (uint32_t i = 0; i < symt->countSymbols(); i++){
-
+                for (uint32_t i = 0; i < symt->countSymbols(); i++) {
                     ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
-                    //if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
-                    //EPAXWarn << "ElfSymbol: " << s->getName() << " Offset: " 
-					  //<< HEX(s->getOffset()) << ENDL;
-                    if (s->isFunction()){
-
-                        functions->push_back(new Function(this, 
-						  vaddrToFile(s->getFunctionAddress()), s->getSize(), 
-						  s->getFunctionAddress(), cur, s, fileheader->getBits() 
-						  == 64));
+                    if (s->isFunction()) {
+                        functions->push_back(new Function(this, vaddrToFile(
+                          s->getFunctionAddress()), s->getSize(), 
+                          s->getFunctionAddress(), cur, s, 
+                          fileheader->getBits() == 64));
                         if (s->getFunctionAddress() == 0) {
-
                             findPLTFuncs = true;
                         }//if s->getFunctions
                         cur++;
@@ -2803,6 +2796,11 @@ namespace EPAX {
                     // Then save first 30 registers
                     // But, in case the compiler is using the stack, skip 
                     // 128 bytes
+                    // ****************************************************
+                    // DANGER: instrumentMemOpMem currently relies on stack 
+                    // arithmetic. If this ever changes, that function will
+                    // need to be changed too
+                    // ****************************************************
                     currInsnString = "sub sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
@@ -2931,12 +2929,6 @@ namespace EPAX {
                 if (copyOfInstInsn->isReturn()) {
                     continue;
                 }
-
-				/*if (!IS_VALID_PTR(instPt->getTrampolineBackInsn())) {
-					EPAXWarn << "ABOUT TO FAIL" << std::endl;
-					EPAXWarn << "Insn->addr: " << 
-					  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) << std::endl;
-				}*/  
 
                 EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
                   "If the instrumented insn isn't a return, we should know "

@@ -1577,11 +1577,11 @@ namespace EPAX {
         return count;
     }
 
-	void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
-		EPAXVerifyType(BIN, bin);
+    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
+        EPAXVerifyType(BIN, bin);
         EPAXVerifyType(VAR, fd);
-		insn->instrumentMemOp(bin, fd);
-	}
+        insn->instrumentMemOp(bin, fd);
+    }
 
 } // namespace EPAX
 

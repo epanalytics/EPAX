@@ -60,7 +60,7 @@ namespace EPAX {
         BaseBinary* binary;
         uint64_t size;
 
-	protected:
+    protected:
         uint64_t offset;
 
     public:

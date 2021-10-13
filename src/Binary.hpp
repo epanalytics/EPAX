@@ -139,7 +139,7 @@ namespace EPAX {
          */
         const char* getFormatName();
 
-		BaseBinary* getBaseBinary() { return binary; }
+        BaseBinary* getBaseBinary() { return binary; }
 
 
         /**

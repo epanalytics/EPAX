@@ -47,8 +47,7 @@ namespace EPAX {
 
         PredCondition getCondition();
 
-		//TODO should this work for darm?
-		void instrumentMemOp() = { ShouldNotArrive };
+        void instrumentMemOp() { ShouldNotArrive };
 
         void printOperandTypes() { ShouldNotArrive; };
 
