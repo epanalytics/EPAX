@@ -42,6 +42,7 @@ namespace EPAX {
           IndexBase(0),
           EPAXExport(EPAXExportClass_INSTPT),
           instrumentedInsn(insn),
+          extraInsns(INVALID_PTR),
           trampolineTo(INVALID_PTR),
           trampolineBack(INVALID_PTR),
           instrumentationInsns(INVALID_PTR),
@@ -55,6 +56,7 @@ namespace EPAX {
             setMemoryAddress(insn->getMemoryAddress());
         assemblyStrings = new std::vector<std::vector<std::string>>();
         instrumentationInsns = new std::vector<Instruction*>();
+        extraInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
@@ -65,6 +67,12 @@ namespace EPAX {
                 instrumentationInsns->pop_back();
             }
             delete instrumentationInsns;
+        }
+        if (IS_VALID_PTR(extraInsns)) {
+            while (extraInsns->size()) {
+                extraInsns->pop_back();
+            }
+            delete extraInsns;
         }
         if (IS_VALID_PTR(assemblyStrings)) {
             while (assemblyStrings->size()) {
@@ -168,6 +176,35 @@ namespace EPAX {
         
     Instruction* InstrumentationPoint::getTrampolineBackInsn() {
         return trampolineBack;
+    }
+
+    bool InstrumentationPoint::isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isBranch() ) {
+                return true;
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
+    }
+
+    bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isLoad() || toCheck->isStore() ) {
+                if ( toCheck->isLdStImmediate()) {
+                    int32_t opImm = toCheck->getLdStImmediate();
+                    if (currAddr - opImm >= 0x100000) {
+                        return true;
+                    }
+                }
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
     }
 
     void InstrumentationPoint::setStartAddr(uint64_t addr) {
