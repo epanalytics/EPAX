@@ -693,7 +693,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param counterVar VAR object that will store count
      */
-    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar);
+    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR 
+      counterVar, int64_t offset = 0);
 
 
     /**
@@ -823,7 +824,7 @@ namespace EPAX {
      * @param diff VAR object that accumulates the total time between start and end
      */
     extern void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, 
-      VAR end, VAR diff);
+      VAR end, VAR diff, int64_t diffOffset = 0);
 
     /**
      * Instruments a function's (FUNC) RETURNS with logic that calculates the
@@ -836,7 +837,7 @@ namespace EPAX {
      * @param diff VAR object that accumulates the total time between start and end
      */
     extern void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, 
-      VAR end, VAR diff);
+      VAR end, VAR diff, int64_t diffOffset = 0);
     
     /**
      * Instruments a function's (FUNC) entry to open a file for 

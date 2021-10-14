@@ -240,6 +240,21 @@ namespace EPAX {
             return INVALID_PTR;
         }
 
+        ElfRelocation* ElfBinary::getRelocationWithSymbol(uint64_t symIndex) {
+            for (std::vector<RelocationTable*>::const_iterator it =
+              reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* rt = (ElfRelocationTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(rt), "Relocation table does not "
+                  "exist");
+                ElfRelocation* rela = INVALID_PTR;
+                rela = rt->getRelocationWithSymbol(symIndex);
+                if (IS_VALID_PTR(rela)) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+        }
+
         SectionHeader* ElfBinary::getSectionWithAddr(uint64_t addr) {
             for (std::vector<SectionHeader*>::const_iterator it =
               sections->begin(); it != sections->end(); it++) {
@@ -550,27 +565,24 @@ namespace EPAX {
                 }
             }
             functions->erase(functions->begin(), functions->begin() + lastIdx);
-            // Going to use logic similar to "mergeSameInstrumentationPoints"
-            // For each index:
-            //    while the next function has the same address:
-            //        delete the next element
-            for (uint64_t idx = 0; idx < functions->size() - 1; idx++) {
-                if (idx >= functions->size()) {
-                    break;
-                }
+
+            std::vector<Function*> functionsToKeep;
+
+            for (uint64_t idx = 0; idx < functions->size(); ) {
                 Function* funcToKeep = functions->at(idx);
                 EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
                   "new functions and found one that doesn't exist!");
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
+                auto nIdx = idx + 1;
 
                 // Protect from going out of bounds
-                while (idx + 1 < functions->size()) {
-                    if (idx + 1 >= functions->size()) {
+                while (nIdx < functions->size()) {
+                    if (nIdx >= functions->size()) {
                         break;
                     } 
-                    Function* nextFunc = functions->at(idx + 1);
+                    Function* nextFunc = functions->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextFunc), "Iterating through "
                       "new functions and found one that doesn't exist!");
 
@@ -584,13 +596,35 @@ namespace EPAX {
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
                       << nextFunc->getName() << ENDL;
-                    functions->erase(functions->begin() + (idx + 1));
+
+                    // Keep the function that is associated with a relocation
+                    ElfRelocation* relocToKeep = getRelocationWithSymbol(
+                      funcToKeep->getSymbol()->getIndex());
+                    if (!IS_VALID_PTR(relocToKeep)) {
+                        ElfRelocation* nextReloc = getRelocationWithSymbol(
+                          nextFunc->getSymbol()->getIndex());
+                        if (IS_VALID_PTR(nextReloc)) {
+                            Function* tempFunction = funcToKeep;
+                            funcToKeep = nextFunc;
+                            nextFunc = tempFunction;
+                        }
+                    }
+                   
+                    delete nextFunc;
+                    nIdx++;
                 }
+                functionsToKeep.push_back(funcToKeep);
+                idx = nIdx;
             }
+
+            functions->clear();
+            functions->insert(functions->begin(), functionsToKeep.begin(),
+              functionsToKeep.end());
 
             cur = 0;
             std::vector<Function*>::const_iterator pIt = functions->begin();
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
                 Function* f = (*it);
                 f->setIndex(cur++);
                 
@@ -619,7 +653,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() < 
+                    EPAXAssert(prev->getMemoryAddress() <
                       f->getMemoryAddress(), "Functions should be sorted");
                 }
                 prev = f;
@@ -818,7 +852,6 @@ namespace EPAX {
                     Function* func = (*it);
                     if (func->getSymbol() == sym) {
                         currFunction = func;
-                        break;
                     }
                 }
                 EPAXAssert(IS_VALID_PTR(currFunction), "Could not find the "
@@ -1311,6 +1344,7 @@ namespace EPAX {
           }
           instPt->getInstrumentedInsn()->replaceInstruction(buf, 
             insnBytes.size());
+          delete[] buf;
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
@@ -2298,12 +2332,10 @@ namespace EPAX {
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-            // Need to be a little careful here since we are modifying the 
-            // vector of points as we iterate through it.
-            // For each index:
-            //    while the next element has the same address:
-            //        merge next element into current element
-            //        erase next element
+            std::vector<InstrumentationPoint*> pointsToKeep;
+            std::vector<InstrumentationPoint*> pointsToDelete;
+
+            // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
               idx++) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2315,16 +2347,17 @@ namespace EPAX {
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
+                pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
 
-                // So we don't go out of bounds
-                while (idx + 1 < instrumentationPoints->size()) {
+                for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
+                  size(); nIdx++) {
                     // Add check just in case the for loop gets optimized poorly
-                    if (idx + 1 >= instrumentationPoints->size()) {
+                    if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
                     InstrumentationPoint* nextPoint = 
-                      instrumentationPoints->at(idx + 1);
+                      instrumentationPoints->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
@@ -2334,22 +2367,29 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
+                    pointsToDelete.push_back(nextPoint);
 
                     // If we are still in the loop, then we need to merge the
                     // next point into the point we are keeping.
                     pointToKeep->addCommandsToBack(nextPoint->getCommands());
-
-                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
                     Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
-                    
-                    // Erase the element
-                    instrumentationPoints->erase(instrumentationPoints->begin()
-                      + (idx + 1));
-                  
+                    idx = nIdx;
                 }
+            }
+
+            instrumentationPoints->clear();
+            instrumentationPoints->insert(instrumentationPoints->begin(), 
+              pointsToKeep.begin(), pointsToKeep.end());
+
+            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
+              itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
         }
 
@@ -3111,7 +3151,7 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d30, [sp,#-16]!";
+                    currInsnString = "str d30, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3162,7 +3202,7 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr x30, [sp],#16";
+                    currInsnString = "ldr x30, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3652,6 +3692,20 @@ namespace EPAX {
         InstrumentedElfBinary::~InstrumentedElfBinary() {
             if (IS_VALID_PTR(original)) {
                 delete original;
+            }
+            if (IS_VALID_PTR(instrumentationFunctions)) {
+                while (instrumentationFunctions->size()) {
+                    delete instrumentationFunctions->back();
+                    instrumentationFunctions->pop_back();
+                }
+                delete instrumentationFunctions;
+            }
+            if (IS_VALID_PTR(instrumentationLibraries)) {
+                while (instrumentationLibraries->size()) {
+                    delete instrumentationLibraries->back();
+                    instrumentationLibraries->pop_back();
+                }
+                delete instrumentationLibraries;
             }
             if (IS_VALID_PTR(instrumentationPoints)) {
                 while (instrumentationPoints->size()) {
@@ -4475,6 +4529,16 @@ namespace EPAX {
               << DEC(getFileSize()) << ")");
         }
 
+        ElfRelocationTable::~ElfRelocationTable() {
+            if (IS_VALID_PTR(relocations)) {
+                while (relocations->size() > 0) {
+                    delete relocations->back();
+                    relocations->pop_back();
+                }
+                delete relocations;
+            }
+        }
+
         void ElfRelocationTable::addRelocationsToTable(
           std::vector<ElfRelocation*>& newRelocations) {
             uint64_t offsetIncrement = getSizeOfRelocation();
@@ -4502,6 +4566,21 @@ namespace EPAX {
                 }
             }
             return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfRelocationTable::getRelocationWithSymbol(uint64_t 
+          symIndex) {
+            for (std::vector<Relocation*>::const_iterator it =
+              relocations->begin(); it != relocations->end(); it++) {
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                EPAXAssert(IS_VALID_PTR(rela), "Relocation entry does not "
+                  "exist");
+                if (rela->getSymbolIndex() == symIndex) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+
         }
 
         uint64_t ElfRelocationTable::getSizeOfRelocation() {
@@ -5921,7 +6000,10 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetTable::~ElfGlobalOffsetTable() {
-            entries.clear();
+            while (entries.size() > 0) {
+                delete entries.back();
+                entries.pop_back();
+            }
         }
 
         // Add the given entries and put them in the offset table
