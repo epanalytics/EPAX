@@ -101,6 +101,11 @@ namespace EPAX {
         bin->createInstrumentedBinary(fileName);
     }
 
+    void BIN_setUseLongJump(BIN bin, bool useLongJump) {
+        EPAXVerifyType(BIN, bin);
+        bin->setUseLongJump(useLongJump);
+    }
+
     void BIN_finalizeInstrumentation(BIN bin) {
         EPAXVerifyType(BIN, bin);
         bin->finalizeInstrumentation();
@@ -1576,6 +1581,12 @@ namespace EPAX {
         std::vector<std::string> groups;
         uint32_t count = INSN_groupNames(insn, groups);
         return count;
+    }
+
+    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(VAR, fd);
+        insn->instrumentMemOp(bin, fd);
     }
 
 } // namespace EPAX

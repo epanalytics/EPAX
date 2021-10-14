@@ -98,6 +98,9 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
+        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
+          fileDescVar) = 0;
+
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
 

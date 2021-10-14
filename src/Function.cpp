@@ -668,7 +668,7 @@ namespace EPAX {
             EPAXOut << "Didn't find inst point for " << getName()
                 << " and block: " << HEX(entryInsn->getMemoryAddress())
                 << ". Returning." << ENDL;
-        return;
+            return;
         }
 
         EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
@@ -820,6 +820,7 @@ namespace EPAX {
     void InstrumentedFunction::instrumentReturnsWithHWCDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
       InstrumentationVariable* diffVar) {
+
         if (countInstructions() <= 0) {
             return;
         }
@@ -1763,6 +1764,5 @@ namespace EPAX {
         instPt->addSimpleCommand("svc #0");
         
     }
-
 
 } // namespace EPAX

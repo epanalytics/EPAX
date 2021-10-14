@@ -128,13 +128,23 @@ namespace EPAX {
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
-      *  the given file name
+     *  the given file name
      * 
      * @param bin a BIN object
      * @param fileName The name of the instrumented binary file. 
      * @return none
      */
     extern void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName);
+
+    /*
+     * Set wether or not instrumentation will happen with a single instruction
+     * or over multiple instructions for a long jump
+     *
+     * @param bin a BIN object
+     * @param useLongJump a boolean stating if we are using long jump
+     * @return none
+     */
+    extern void BIN_setUseLongJump(BIN bin, bool useLongJump);
 
     /**
      * Makes instrumentation changes binary bin
@@ -1769,6 +1779,20 @@ namespace EPAX {
      * @return the number of groups
      */
     extern uint32_t INSN_groupCount(INSN insn);
+
+    /**
+     * Instruments a memory op instruction (INSN) to write the memory address
+     * accessed to a file. NOTE: This uses the underlying "write"
+     * system call. This means that a file descriptor with the 
+     * value of 1 can be used to write to stdout. It also means that
+     * any non-char variable will be written as a string (so ASCII).
+     * To convert back, go char by char in reverse, converting the
+     * ASCII value back to the int. 
+     *
+     * @param insn a memory op instruction to trace
+     * @param fd a VAR object with the file descriptor
+     */
+    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
     
     /*
     // TODO: documentation/implementation needed starting here

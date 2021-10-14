@@ -42,6 +42,7 @@ namespace EPAX {
           IndexBase(0),
           EPAXExport(EPAXExportClass_INSTPT),
           instrumentedInsn(insn),
+          extraInsns(INVALID_PTR),
           trampolineTo(INVALID_PTR),
           trampolineBack(INVALID_PTR),
           instrumentationInsns(INVALID_PTR),
@@ -53,6 +54,7 @@ namespace EPAX {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
         instrumentationInsns = new std::vector<Instruction*>();
+        extraInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
@@ -63,6 +65,12 @@ namespace EPAX {
                 instrumentationInsns->pop_back();
             }
             delete instrumentationInsns;
+        }
+        if (IS_VALID_PTR(extraInsns)) {
+            while (extraInsns->size()) {
+                extraInsns->pop_back();
+            }
+            delete extraInsns;
         }
         if (IS_VALID_PTR(instCommands)) {
             while (instCommands->size()) {
@@ -84,7 +92,7 @@ namespace EPAX {
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
           commands->begin(); it != commands->end(); it++) {
               InstrumentationCommand* newCommand = (*it);
-              // NEED TO RESET COMMAND's INST POINT!
+              // Need to reset command's inst point
               newCommand->setInstrumentationPoint(this);
               instCommands->push_back(newCommand);
         }
@@ -146,7 +154,6 @@ namespace EPAX {
                 currentOffset += byteSize;
             }
         }
-
     }
 
     Instruction* InstrumentationPoint::getInstrumentedInsn() {
@@ -159,12 +166,156 @@ namespace EPAX {
         return trampolineBack;
     }
 
+    bool InstrumentationPoint::isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isBranch() ) {
+                return true;
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
+    }
+
+    bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+        Instruction* toCheck = this->getInstrumentedInsn();
+        for (int i = 0; i < numOfInsnsNeeded; i++) {
+            if ( toCheck->isLoad() || toCheck->isStore() ) {
+                if ( toCheck->isLdStImmediate()) {
+                    int32_t opImm = toCheck->getLdStImmediate();
+                    if (currAddr - opImm >= 0x100000) {
+                        return true;
+                    }
+                }
+            }
+            uint64_t newAddr = toCheck->getMemoryAddress()+4;
+            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+        }
+        return false;
+    }
+
     void InstrumentationPoint::setStartAddr(uint64_t addr) {
         instrumentationAddr = addr;
     }
         
     void InstrumentationPoint::setTrampolineBackInsn(Instruction* insn) {
         trampolineBack = insn;
+    }
+
+    void InstrumentationPoint::writeSPToFile(uint32_t numBytesToWrite,
+      InstrumentationVariable* fileDescVar) {
+        /* Writing a variable to a file with "write()":
+         *    x1 <-- address of file descriptor variable
+         *    x0 <-- value of x1 (fileDescVar)
+         *    x1 <-- address of variable to write
+         *    x2 <-- number of bytes to write
+         *    x8 <-- write (64)
+         *    svc (trigger trap)
+         */
+        this->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
+        this->addSimpleCommand("ldr x0, [x1]");
+        this->addSimpleCommand("mov x1, sp");
+        // move numBytesToWrite into x2
+        std::string movOp = "mov x2, #" + std::to_string(numBytesToWrite);
+        this->addSimpleCommand(movOp);
+        this->addSimpleCommand("mov x8, #64");
+        this->addSimpleCommand("svc #0");
+    }
+
+    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
+        uint32_t baseInt = (int)base;
+        std::string addOp = "";
+        // incase we are using x0 lets restore x0 from the stack without
+        // modifying the stack 320 
+        // TODO need to double check so im not modifying sp
+        addOp = "ldr x0, [sp, #304]";
+        this->addSimpleCommand(addOp);
+        // Stack has changed. Get original stack value
+        if (baseInt == ARM64_REG_SP) {
+            addOp = "mov x4, sp";
+            this->addSimpleCommand(addOp);
+            addOp = "add x4, x4, #" + std::to_string(disp);
+            this->addSimpleCommand(addOp);
+            addOp = "add x4, x4, #448";
+            this->addSimpleCommand(addOp);
+            return;
+        }
+        uint32_t scaledDown = baseInt;
+        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
+            scaledDown = baseInt - ARM64_REG_X0;
+        }
+        if (baseInt == ARM64_REG_FP) {
+            scaledDown = 29;
+        }
+        if (baseInt == ARM64_REG_LR) {
+            scaledDown = 30;
+        }
+        addOp = "add x4, x" + std::to_string(scaledDown) 
+          + ", #" + std::to_string(disp);
+        this->addSimpleCommand(addOp);
+    }
+
+    void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
+        uint64_t disp = static_cast<uint64_t>(dispSigned);
+        // zero x4
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+        // lsl x4 16
+        // disp into x5
+        // and x5 x5 0xffff
+        // orr x4 x4 x5
+
+        // zero x4
+        std::string op = "mov x4, xzr";
+        this->addSimpleCommand(op);
+        // disp >> 48 into x5
+        // and x5 x5 0xffff
+        uint64_t top16 = disp >> 48;
+        top16 = top16 & 0xffff;
+        op = "movz x5, #" + std::to_string(top16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp >> 32 into x5
+        // and x5 x5 0xffff
+        uint64_t second16 = disp >> 32;
+        second16 = second16 & 0xffff;
+        op = "movz x5, #" + std::to_string(second16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp >> 16 into x5
+        // and x5 x5 0xffff
+        uint64_t third16 = disp >> 16;
+        third16 = third16 & 0xffff;
+        op = "movz x5, #" + std::to_string(third16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        // lsl x4 16
+        op = "orr x4, x4, x5, lsl #16";
+        this->addSimpleCommand(op);
+        // disp into x5
+        // and x5 x5 0xffff
+        uint64_t bottom16 = disp & 0xffff;
+        op = "movz x5, #" + std::to_string(bottom16);
+        this->addSimpleCommand(op);
+        // orr x4 x4 x5
+        op = "orr x4, x4, x5";
+        this->addSimpleCommand(op);
     }
 
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
