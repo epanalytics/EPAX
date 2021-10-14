@@ -57,6 +57,7 @@ namespace EPAX {
         BinaryFormat format;
         BaseBinary* binary;
         LineInformation* lineinfo;
+        bool useLongJump;
 
         void construct(std::string n, BinaryFormat f);
 
@@ -98,12 +99,38 @@ namespace EPAX {
          */
         void createInstrumentedBinary(std::string fname);
 
+        /*
+         * Sets the SVE Register length for BaseBinary
+         *
+         * @param the length to use for the SVE Register
+         */
+        void setSVERegisterLength(int sveLength);
+
+        /*
+         * Gets the SVE Register length from BaseBinary
+         *
+         * @return the sve register length in bits
+         */
+        uint32_t getSVELength();
+    
+        /*
+         * Sets wether or not instrumentation will use long jump or regular
+         * instrumentation
+         *
+         * @param useLongJump bool containing wether or not long jump will
+         * be used
+         */
+        void setUseLongJump(bool useLongJump);
+
+        bool getUseLongJump() { return useLongJump; }
+
         void runBasic(int argc, char* argv[]);
 
         /**
          * Attempts to guess the format of an binary file
          *
-         * @return the format of the binary file, or BinaryFormat_undefined(0) if the format cannot be found
+         * @return the format of the binary file, or BinaryFormat_undefined(0) 
+         * if the format cannot be found
          */
         static BinaryFormat detectFormat(std::string n);
 
@@ -123,6 +150,8 @@ namespace EPAX {
          * @ return a string representation of the format of this binary
          */
         const char* getFormatName();
+
+        BaseBinary* getBaseBinary() { return binary; }
 
 
         /**

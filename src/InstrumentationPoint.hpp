@@ -29,6 +29,7 @@
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
 #include "Instruction.hpp"
+#include "Function.hpp"
 //#include "InstrumentationCommand.hpp"
 
 namespace EPAX {
@@ -41,16 +42,14 @@ namespace EPAX {
     protected:
         Instruction* instrumentedInsn;    // The InstrumentedInsn that we will
                                           // replace with a trampoline
+
+        // other insns overwritten by setTrampolineLongJump
+        std::vector<Instruction*>* extraInsns;
         Instruction* trampolineTo;        // Unused
         Instruction* trampolineBack;      // The InstrumentedInsn that we will
                                           // be jumping back to
         std::vector<Instruction*>* instrumentationInsns;
                                           // IstrumentationInsns to emit
-        std::vector<std::vector<std::string>>* assemblyStrings; // The assembly
-                                          // the user wants to execute at the
-                                          // inst point. Currently have a 
-                                          // vector of strings to handle data
-                                          // TODO: Optimize this
         std::vector<InstrumentationCommand*>* instCommands;
 
         InsnPosition insnPosition;
@@ -64,15 +63,14 @@ namespace EPAX {
 
         virtual ~InstrumentationPoint();
 
-        void addAssembly(std::vector<std::string> str);
         void addCallCommand(InstrumentationFunction* instFunc);
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
-        uint32_t getNumAssembly() { return assemblyStrings->size(); }
 
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var);
         void addSimpleCommand(std::string simpleAssembly);
+        void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
         void emit();
@@ -83,8 +81,23 @@ namespace EPAX {
         Instruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
+        bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
+        bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
+        void writeSPToFile(uint32_t numBytesToWrite, 
+          InstrumentationVariable* fileDescVar);
+        void instrumentMemOpMem(arm64_reg base, int32_t disp);
+        void instrumentMemOpImm(int64_t dispSigned);
+
+        // quick methods for accessing extraInsns
+        void pushBack(Instruction* toPush) { extraInsns->push_back(toPush); }
+        std::vector<Instruction*>::iterator begin() { return extraInsns->begin(); }
+        std::vector<Instruction*>::iterator end() { return extraInsns->end(); }
+        Instruction* front() { return extraInsns->front(); }
+        Instruction* back() { return extraInsns->back(); }
+        uint64_t size() { return extraInsns->size(); }
+        std::vector<Instruction*>* getExtraInsns() { return extraInsns; }
 
     }; // class InstrumentationPoint
 

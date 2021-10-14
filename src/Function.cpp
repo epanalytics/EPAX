@@ -312,9 +312,18 @@ namespace EPAX {
         }
 
         // reg <-- address of var
+        // TODO there is probably a better way to implement this
         EPAXRegister reg = EPAXRegister_x0;
-        if (argNum == 1)
-            reg = EPAXRegister_x0;
+        switch(argNum) {
+            case 1:
+                reg = EPAXRegister_x0;
+                break;
+            case 2:
+                reg = EPAXRegister_x1;
+                break;
+            default:
+                ShouldNotArrive;
+        }
 
         instPt->addLoadAddrCommand(reg, var);
     }
@@ -765,9 +774,9 @@ namespace EPAX {
           InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut << "Didn't find inst point for " << getName()
-	            << " and block: " << HEX(entryInsn->getMemoryAddress())
-	            << ". Returning." << ENDL;
-        return;
+                << " and block: " << HEX(entryInsn->getMemoryAddress())
+                << ". Returning." << ENDL;
+            return;
         }
 
         EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
@@ -919,6 +928,7 @@ namespace EPAX {
     void InstrumentedFunction::instrumentReturnsWithHWCDiff(
       InstrumentationVariable* startVar, InstrumentationVariable* endVar,
       InstrumentationVariable* diffVar) {
+
         if (countInstructions() <= 0) {
             return;
         }
@@ -1095,7 +1105,7 @@ namespace EPAX {
 
         /* Passing string vary to tau_print_entry:
          *    x0 <-- address of string variable
-	 *    x1 <-- length of string variable
+     *    x1 <-- length of string variable
          *    b tau_print_entry_
          */
         instPt->addLoadAddrCommand(EPAXRegister_x0, funcNameVar);
@@ -1140,7 +1150,7 @@ namespace EPAX {
 
             /* Passing string vary to tau_print_exit:
              *    x0 <-- address of string variable
-	     *    x1 <-- length of string variable
+         *    x1 <-- length of string variable
              *    b tau_print_exit_
              */
             instPt->addLoadAddrCommand(EPAXRegister_x0, funcNameVar);
@@ -1862,6 +1872,5 @@ namespace EPAX {
         instPt->addSimpleCommand("svc #0");
         
     }
-
 
 } // namespace EPAX

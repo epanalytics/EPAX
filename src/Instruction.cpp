@@ -66,8 +66,13 @@ namespace EPAX {
 
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
-        EPAXAssert(!ks_asm(ks, insnString.c_str(), startAddr, &encoding, &size, &count),
-          "Failed to assemble " << insnString);
+        bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
+          &size, &count)); 
+        if (!passed) {
+            EPAXWarn << "about to fail, insnString: " << insnString 
+              << std::endl;
+        }
+        EPAXAssert(passed, "Failed to assemble " << insnString);
         for (uint32_t i = 0; i < size; i++) {
             bytes.push_back(encoding[i]);
         }

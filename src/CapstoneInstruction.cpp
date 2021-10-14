@@ -26,6 +26,7 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "CapstoneInstruction.hpp"
+#include "InstrumentationPoint.hpp"
 #include "Function.hpp"
 
 extern "C" {
@@ -72,8 +73,41 @@ namespace EPAX {
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
+
+        // if we have an sve op, we need to copy the raw bytes since keystone
+        // doesn't play well with SVE
+        if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
+            //Maybe check for relative loads and stores too?
+            // if we need to generate PCRelativeOffset, copying the raw bytes
+            // wont work, generatesPCRelativeOffsetEscape is a work around of a
+            // non sve instruction that generates PCRO while the SVE instruction
+            // does not, so if this particular instruction comes up we can short
+            // cut this check
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting";
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            } else {
+                // Call the createInstrumentationInstruction that will do the
+                // actually copying of bytes
+                Instruction* newInsn = 
+                  Instruction::createInstrumentationInstruction(insn, "", 
+                    insnAddr, instPt, insn->getFunction()->getBinary());
+                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be "
+                  "null here");
+                // copy over other information
+                newInsn->function = insn->getFunction();
+                newInsn->basicblock = insn->getBasicBlock();
+                return newInsn;
+            }
+        }
         std::string insnString;
-        //if (insn->isOffsetFromPage()) {
         if (insn->generatesPCRelativeOffset()) {
             insnString = insn->stringForAssembly(insnAddr);
         } else {
@@ -89,68 +123,86 @@ namespace EPAX {
             if (insn->isLdStImmediate()) {
                 int32_t opImm = insn->getLdStImmediate();
                 if (insnAddr - opImm >= 0x100000) {
-                EPAXErr << "Loads and stores that "
-                  " use a label can only access immediates within 12 bits "
-                  " (4095). Trying to create an inst insn from a load/store " 
-                  " immediate but the new location is greater than 12 bits "
-                  " away. Need to implement a way around this?" << ENDL; 
-                EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
-                EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
-                EPAXErr << "Original instruction:" << ENDL;
-                insn->print();
-                EPAXDie("Can't create equivalent insn. Aborting.")
+                    EPAXErr << "Loads and stores that "
+                      " use a label can only access immediates within 12 bits "
+                      " (4095). Trying to create an inst insn from a load/store " 
+                      " immediate but the new location is greater than 12 bits "
+                      " away. Need to implement a way around this?" << ENDL; 
+                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+                    EPAXErr << "Original instruction:" << ENDL;
+                    insn->print();
+                    EPAXDie("Can't create equivalent insn. Aborting.")
+                }
             }
-          }
-        }
-        if (insnAddr == 0x5c0594) {
-            EPAXOut << "ACC: creating insn @ 0x5c0594" << ENDL;
-            EPAXOut << "ACC: insnString = " << insnString << ENDL;
         }
         Instruction* newInsn = Instruction::createInstrumentationInstruction(
-          insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+          insn, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
+        newInsn->function = insn->getFunction();
+        newInsn->basicblock = insn->getBasicBlock();
         return newInsn;
     }
 
     // create an instrumentation insn from assembly
-    Instruction* Instruction::createInstrumentationInstruction(
-      std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt,
-      BaseBinary* binary) {
-      std::vector<uint8_t> insnBytes;
+    Instruction* Instruction::createInstrumentationInstruction(Instruction* 
+      insn, std::string insnString, uint64_t insnAddr, InstrumentationPoint* 
+      instPt, BaseBinary* binary) {
 
-      // TODO: check what kind of assembly to do
-      Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        std::vector<uint8_t> insnBytes;
+        // TODO: check what kind of assembly to do
+        //if sve skip below 
+        if (insn && insn->isSveOp()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
+            //do stuff
+            //EPAXWarn << "sveOp" << std::endl;
+            if ( insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
+                EPAXWarn << "Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting";
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            }
+            insn->getBytes(insnBytes);
+        } else {
+            Instruction::assembleFromString(insnBytes, insnString, insnAddr);
+        }
 
-      csh csHandle = binary->getCapstoneHandle();
-      size_t csCount;
-      cs_insn* csInsn;
-      rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-      uint32_t bytesNum = 0;
-      for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-        it != insnBytes.end(); it++) {
-          uint8_t byte = (uint8_t)(*it);
-          buf[bytesNum] = byte;
-          bytesNum++;
-      }
+        csh csHandle = binary->getCapstoneHandle();
+        size_t csCount;
+        cs_insn* csInsn;
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t bytesNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+          it != insnBytes.end(); it++) {
 
-      csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr, 
-        0, &csInsn);
-      EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
-        "from one string, there must be exactly one instruction");
+            uint8_t byte = (uint8_t)(*it);
+            buf[bytesNum] = byte;
+            bytesNum++;
+        }
 
-      if (binary->is64Bit()) {
-          InstrumentationCapstoneInsnV8* newInsn = 
-            new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
-            csInsn[0].address, INVALID_PTR, csHandle, instPt);
-          EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-            "here");
-          // TODO add capstone info to a handler that we can delete!
-          return newInsn;
-      }
-      else {
-          ShouldNotArrive;
-      }
+        csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
+          0, &csInsn);
+        EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
+          "from one string, there must be exactly one instruction");
+        delete[] buf;
+
+        if (binary->is64Bit()) {
+            InstrumentationCapstoneInsnV8* newInsn = 
+              new InstrumentationCapstoneInsnV8(&(csInsn[0]), 
+              csInsn[0].address, INVALID_PTR, csHandle, instPt);
+
+            EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+              "here");
+            // TODO add capstone info to a handler that we can delete!
+            return newInsn;
+        }
+        else {
+            ShouldNotArrive;
+        }
 
         return INVALID_PTR;
     }
@@ -284,6 +336,24 @@ namespace EPAX {
     CapstoneInstructionV8::CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : CapstoneInstruction(insn, a, r, func, h)
     {
+        // HACK: Set some SVE insns to the SVE group
+        switch(insn->id) {
+            case ARM64_INS_ADDPL:
+            case ARM64_INS_ADDVL:
+            case ARM64_INS_CNTB:
+            case ARM64_INS_CNTD:
+            case ARM64_INS_CNTH:
+            case ARM64_INS_CNTW:
+            case ARM64_INS_INCB:
+            case ARM64_INS_INCD:
+            case ARM64_INS_INCH:
+            case ARM64_INS_INCP:
+            case ARM64_INS_INCW:
+                insn->detail->arm64.group = ARM64_GRP_SVE;
+                break;
+            // default is empty
+        }
+        //fprintf(stdout, "Insn %s has id %llu\n", insn->mnemonic, insn->id);
     }
 
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
@@ -390,6 +460,252 @@ namespace EPAX {
 
     PredCondition CapstoneInstructionV8::getCondition(){
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
+    }
+
+    //TODO this needs a better name
+    uint64_t CapstoneInstructionV8::getOperand(int id) {
+        uint64_t op = 0;
+        if (this->isSingleMemopHelper()) {
+            return 1;
+        } else if (this->isPairMemopHelper()) {
+            return 2;
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(this->getMemoryAddress()) 
+              << std::endl;
+            EPAXDie("Attempting to instrument unsuported operation at above address");
+        }
+        return op;
+    }
+
+    // TODO: Maybe move this to classification
+    uint8_t CapstoneInstructionV8::getWriteSize() {
+        uint8_t amount = 0;
+        cs_arm64_op* op0 = getOperandV8(info, 0);
+        if (op0->type != ARM64_OP_REG) {
+            EPAXWarn << "READ/WRITE FROM NON REG AT ADDR: " 
+              << HEX(getMemoryAddress()) << std::endl;
+            EPAXWarn << "EXITING" << std::endl;
+            exit(1);
+        }
+        switch (info->id) {
+            // 8
+            case ARM64_INS_LDPSW:
+                amount = 8;
+                break;
+
+            // 4
+            case ARM64_INS_LDRSW:
+            case ARM64_INS_LDTRSW:
+            case ARM64_INS_LDURSW:
+                amount = 4;
+                break;
+
+            // 2
+            case ARM64_INS_LDARH:
+            case ARM64_INS_LDAXRH:
+            case ARM64_INS_LDRH:
+            case ARM64_INS_LDRSH:
+            case ARM64_INS_LDTRH:
+            case ARM64_INS_LDTRSH:
+            case ARM64_INS_LDURH:
+            case ARM64_INS_LDURSH:
+            case ARM64_INS_LDXRH:
+            case ARM64_INS_STLRH:
+            case ARM64_INS_STLXRH:
+            case ARM64_INS_STRH:
+            case ARM64_INS_STTRH:
+            case ARM64_INS_STURH:
+            case ARM64_INS_STXRH:
+                amount = 2;
+                break;
+
+            // 1
+            case ARM64_INS_LDARB:
+            case ARM64_INS_LDAXRB:
+            case ARM64_INS_LDRB:
+            case ARM64_INS_LDRSB:
+            case ARM64_INS_LDTRB:
+            case ARM64_INS_LDTRSB:
+            case ARM64_INS_LDURB:
+            case ARM64_INS_LDURSB:
+            case ARM64_INS_LDXRB:
+            case ARM64_INS_STLRB:
+            case ARM64_INS_STLXRB:
+            case ARM64_INS_STRB:
+            case ARM64_INS_STTRB:
+            case ARM64_INS_STURB:
+            case ARM64_INS_STXRB:
+                amount = 1;
+                break;
+
+            //case depends on destination register x is 8, w is 4
+            case ARM64_INS_LDAR:
+            case ARM64_INS_LDAXR:
+            case ARM64_INS_LDR:
+            case ARM64_INS_LDTR:
+            case ARM64_INS_LDUR:
+            case ARM64_INS_LDXR:
+            case ARM64_INS_STLR:
+            case ARM64_INS_STLXR:
+            case ARM64_INS_STR:
+            case ARM64_INS_STTR:
+            case ARM64_INS_STUR:
+            case ARM64_INS_STXR:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ) {
+                    amount = 8;
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ) { 
+                    amount = 4;
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
+                  ARM64_REG_D28) {
+                    amount = 16;
+                } else {
+                    EPAXWarn << "2: Uknown register: " << op0->reg << std::endl;
+                    exit(1);
+                }
+                break;
+
+            //case depends on destination register x is 16, w is 8
+            case ARM64_INS_LDAXP:
+            case ARM64_INS_LDNP:
+            case ARM64_INS_LDP:
+            case ARM64_INS_LDXP:
+            case ARM64_INS_STLXP:
+            case ARM64_INS_STNP:
+            case ARM64_INS_STP:
+            case ARM64_INS_STXP:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ){
+                    amount = 16;
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                    amount = 8;
+                } else {
+                    EPAXWarn << "1: Uknown register: " << op0->reg << std::endl;
+                    exit(1);
+                }
+                break;
+        };
+        return amount;
+    }
+
+    
+
+    void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
+      InstrumentationVariable* fileDescVar) {
+        //basic checks
+        EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
+
+        BaseBinary* baseBinary = binary->getBaseBinary();
+
+        //create instPt
+        InstrumentationPoint* instPt = new InstrumentationPoint(
+          baseBinary, this, InsnPosition_after);
+
+        // set bounce back point
+        Function* func = getFunction();
+        std::vector<Instruction*> nextIns = func->getNextInstructions(this);
+        Instruction* nextInsn;
+        if (nextIns.size() == 0) {
+            EPAXWarn << "Instrumented last instruction of a function that "
+              << "doesn't have a ret, insn in question: " 
+              << HEX(getMemoryAddress()) << std::endl;
+            EPAXWarn << "EXITING" << std::endl;
+            exit(1);
+        } else {
+            nextInsn = nextIns.at(0);
+        }
+        instPt->setTrampolineBackInsn(nextInsn);
+
+        //add to binary
+        baseBinary->addInstrumentationPoint(instPt);
+
+        //figure out where we are grabbing the address from
+        uint64_t op = 0;
+        uint8_t amount = 0; 
+        cs_arm64_op rightReg;
+        bool rightRegW = false;
+        std::string mnemonic(info->mnemonic);
+        std::string op_str(info->op_str);
+
+        op = this->getOperand(info->id);
+        amount = getWriteSize();
+        bool isLoad = this->isLoad();
+        bool isStore = this->isStore();
+        if ( !(isLoad || isStore) ) {
+            EPAXWarn << "Insn was not a load or store at address: "
+              << HEX(this->getMemoryAddress()) << std::endl;
+            exit(1);
+        }
+        uint8_t loadFlag = 0;
+        if (isLoad) {
+            loadFlag = 0xff;
+        }
+        
+        if (op == 1) {
+            //ops are reg and memory address for ldr and str
+            rightReg = info->detail->arm64.operands[1];
+        } else if (op == 2) {
+            //ops are reg1, reg2, and mem address for ldp and stp
+            // probably not a reg but sp and offset
+            rightReg = info->detail->arm64.operands[2];
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXErr << "Insn: " << mnemonic << " " << op_str 
+              << std::endl;
+            EPAXDie("Insn was not a single or double memory access operation");
+        }
+
+        if (rightReg.type == ARM64_OP_MEM) {
+            instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
+        } else if (rightReg.type == ARM64_OP_IMM) {
+            instPt->instrumentMemOpImm(rightReg.imm);
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXDie("Undefined operand type at above address");
+        }
+        
+        //we should now have our memory address in x4
+        //store x4 on the stack so we can take address of it
+        instPt->addSimpleCommand("str x4, [sp, #-16]");
+        instPt->addSimpleCommand("sub sp, sp, 16");
+
+        instPt->writeSPToFile(8, fileDescVar);
+        //restore sp
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+
+        // Do the same for the address we are coming from
+        uint64_t address = info->address;
+        //store address into x4
+        instPt->instrumentMemOpImm(address);
+        //store x4 into sp
+        instPt->addSimpleCommand("str x4, [sp, #-16]");
+        instPt->addSimpleCommand("sub sp, sp, 16");
+
+        instPt->writeSPToFile(8, fileDescVar);
+        //restore sp
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+        // move amount accessed into a byte at sp
+        std::string movOp = "mov w4, #" + std::to_string(amount);
+        instPt->addSimpleCommand(movOp);
+        //store 1 byte at sp
+        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
+        //instPt->addSimpleCommand("sub, sp, sp, 16");
+        instPt->writeSPToFile(1, fileDescVar);
+        instPt->addSimpleCommand("add sp, sp, 16");
+
+        movOp = "mov w4, #" + std::to_string(loadFlag);
+        instPt->addSimpleCommand(movOp);
+        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
+        instPt->writeSPToFile(1, fileDescVar);
+        instPt->addSimpleCommand("add sp, sp, 16");
     }
 
     void CapstoneInstructionV7::print(std::ostream& stream){
@@ -608,6 +924,22 @@ namespace EPAX {
         return false;
     }
 
+    // there is a non sve instruction version of the ADR instruction
+    // that generates a PCRO, however the SVE version does not generate a 
+    // PCRO, in the case of this instruction, and any others that might crop up
+    // in the future, if the non sve version generates a PCRO but the SVE
+    // version does not, we put them in here as a return true, everything else
+    // is return false
+    bool CapstoneInstructionV8::generatesPCRelativeOffsetEscape(){
+        unsigned int id = info->id;
+        switch (id){
+        case ARM64_INS_ADR:
+            return true;
+            break;
+        }
+        return false;
+    }
+
     bool CapstoneInstructionV7::touchesPC(){
         unsigned int id = info->id;
         switch (id){
@@ -779,6 +1111,13 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::isAlias(){
         return isAliasHelper();
+    }
+
+    bool CapstoneInstructionV8::isSveOp(){
+        if (info->detail->arm64.group == ARM64_GRP_SVE) {
+            return true;
+        }
+        return false;
     }
 
     bool CapstoneInstructionV7::isFpOp(){
@@ -1105,6 +1444,14 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 0);
             if (op->type == ARM64_OP_REG){
+                if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    return 0;
+                }
+                if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    uint32_t sveLength = this->getFunction()->getBinary()->
+                      getSVELength();
+                    return sveLength; 
+                }
                 return getRegisterBitsV8(op);
             }
         }
@@ -1112,10 +1459,28 @@ namespace EPAX {
     }
 
     uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(){
+        uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
         if (getOpCount() > 1){
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
+                // normally we check the second operand, but in the case that
+                // it is a p register we check the first operand
+                if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    op = getOperandV8(info, 0);
+                    if (op->type != ARM64_OP_REG) {
+                        return 0;
+                    }
+                    if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                        return 0;
+                    }
+                }
+                // now that we have the operand we are checking, check if it is
+                // a z register and if so, return the sve register length
+                if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    return sveLength; 
+                }
+                // otherwise get the register size in bits
                 return getRegisterBitsV8(op);
             }
         }
@@ -1126,19 +1491,25 @@ namespace EPAX {
         return 0;
     }
 
+    uint32_t CapstoneInstructionV7::getSourceNumberOfElements(){
+        return 0;//EMMET not sure if we should implement this
+    }
+
 
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
         EPAXAssert(op->type == ARM64_OP_REG, "op must be a register operand");
-        // TODO: Emmet to fix this
         if (op->vas != ARM64_VAS_INVALID){
             switch (op->vas){
+            case ARM64_VAS_1B:
             case ARM64_VAS_8B:
             case ARM64_VAS_16B:
                 return 8;
+            case ARM64_VAS_1H:
             case ARM64_VAS_4H:
             case ARM64_VAS_8H:
                 return 16;
+            case ARM64_VAS_1S:
             case ARM64_VAS_2S:
             case ARM64_VAS_4S:
                 return 32;
@@ -1151,6 +1522,12 @@ namespace EPAX {
                 EPAXDie("Unknown vector arrangement specifier used");
             }
         }
+        // if this is a z reg, return 256 as a value to catch when this is
+        // called to return the sve register length
+        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+            return 256;
+        }
+        //EMMET
         return getRegisterBitsV8(op);
     }
 
@@ -1159,10 +1536,113 @@ namespace EPAX {
             cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(info, 1);
             if (op->type == ARM64_OP_REG){
+                if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    op = getOperandV8(info, 0);
+                    if (op->type != ARM64_OP_REG) {
+                        return 0;
+                    }
+                    if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                        return 0;
+                    }
+                } 
+                if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    // TODO is this right? make sure this gets tested
+                    // if this returns 256, we are signifying that we want to 
+                    // return the sve register length, anything else is assumed
+                    // to be the value we actually want to return
+                    uint32_t datatypeBits = getDatatypeBitsV8(op);
+                    if (datatypeBits == 256) {
+                        return this->getFunction()->getBinary()->getSVELength();
+                    } else {
+                        return datatypeBits;
+                    }
+                }
                 return getDatatypeBitsV8(op);
             }
         }
         return 0;
+    }
+
+    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(){
+        uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
+        // if we have only one operand we return 0 as an error out value
+        if (getOpCount() <= 1) {
+            return 0;
+        }
+        cs_detail* detail = info->detail;
+        cs_arm64_op* op = getOperandV8(info, 1);
+        // if our operand isn't a reg we return 0 as an error out value
+        if (op->type != ARM64_OP_REG) {
+            return 0;
+        }
+        // we have the special case were the 2nd operand is a p register we
+        // need to check the first operand to figure out the number of elements
+        if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+            op = getOperandV8(info, 0);
+            // if the first register is not a reg and second register is a p
+            // register we return 0 as an error out value
+            if (op->type != ARM64_OP_REG) {
+                return 0;
+            }
+            // if both the first and second registers are p registers we cannot
+            // determine number of elements and return 0 as an error out val
+            if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                return 0;
+            }
+        }
+        // special case of zero register, we return 0 as an error out value
+        if ( op->reg == ARM64_REG_WZR || op->reg == ARM64_REG_XZR) {
+            return 0;
+        }
+        // TODO this was originall return 0, but after looking at it and playing
+        // around with it, I belive it should be 1
+        // if any of the standard registers, return number of elements as 1
+        if ( (op->reg >= ARM64_REG_X0 && op->reg <= ARM64_REG_X28)
+          || (op->reg >= ARM64_REG_FP && op->reg <= ARM64_REG_SP) 
+          || (op->reg >= ARM64_REG_B0 && op->reg <= ARM64_REG_H31) //b,d,h regs
+          || (op->reg >= ARM64_REG_Q0 && op->reg <= ARM64_REG_W30) //q,s,w regs
+        ) { //end of if statement logic
+            return 1;
+            //return 0;
+        }
+        if (op->vas == ARM64_VAS_INVALID) {
+            //EPAXWarn << "Found instruction with unknown element size at "
+              //<< "address: " << HEX(this->getAddr()) << std::endl;
+            return 0;
+        }
+        // get element bits number and divide by assumed sve register length to 
+        // get number of elements if we are looking at a z register
+        uint32_t datatypeBits = getDatatypeBitsV8(op);
+        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+            return sveLength/datatypeBits;
+        }
+        // lastly check vas for number of elements that are to be specified
+        // and return the number of elements indicated
+        switch (op->vas) {
+            case ARM64_VAS_16B:
+                return 16;
+            case ARM64_VAS_8B:
+            case ARM64_VAS_8H:
+                return 8;
+            case ARM64_VAS_4B:
+            case ARM64_VAS_4H:
+            case ARM64_VAS_4S:
+                return 4;
+            case ARM64_VAS_2H:
+            case ARM64_VAS_2S:
+            case ARM64_VAS_2D:
+                return 2;
+            case ARM64_VAS_1H:
+            case ARM64_VAS_1S:
+            case ARM64_VAS_1D: 
+            case ARM64_VAS_1Q:
+                return 1;
+            // at this point if vas isn't set correctly, return 0 as an error
+            default:
+                //EPAXWarn << "Found instruction with unknown element size at "
+                  //<< "address: " << HEX(this->getAddr()) << std::endl;
+                return 0;
+        }
     }
 
     // Returns 0 

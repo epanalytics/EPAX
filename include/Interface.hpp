@@ -65,6 +65,21 @@ namespace EPAX {
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
+
+	/**
+	 * Sets the length of the SVE Register
+	 * @param the bin that we are setting the sveLength register on
+	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	 */
+    extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
+
+	/**
+	 * Returns the length of the SVE Register
+	 * 
+	 * @param the bin that we are retrieving the sve length for
+	 * @return the sve length that was set or the default of 512
+	 */
+    extern uint32_t BIN_getSVELength(BIN bin);
     
     /**
      * Declares a global string variable to be used in instrumentation,
@@ -113,13 +128,23 @@ namespace EPAX {
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
-      *  the given file name
+     *  the given file name
      * 
      * @param bin a BIN object
      * @param fileName The name of the instrumented binary file. 
      * @return none
      */
     extern void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName);
+
+    /*
+     * Set wether or not instrumentation will happen with a single instruction
+     * or over multiple instructions for a long jump
+     *
+     * @param bin a BIN object
+     * @param useLongJump a boolean stating if we are using long jump
+     * @return none
+     */
+    extern void BIN_setUseLongJump(BIN bin, bool useLongJump);
 
     /**
      * Makes instrumentation changes binary bin
@@ -1420,6 +1445,14 @@ namespace EPAX {
     /**** ALU OPS ****/
 
     /**
+     * Is an INSN an SVE op
+     *
+     * @param insn an INSN object
+     * @return true if insn is an sve op
+     */
+    extern bool INSN_isSveOp(INSN insn);
+
+    /**
      * Is an INSN an arithmetic op
      *
      * @param insn an INSN object
@@ -1730,6 +1763,14 @@ namespace EPAX {
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
 
+	/**
+	 * Number of elements in source registers
+	 *
+	 * @param insn an INSN object
+	 * @return the number of elements found in the source operand
+	 */
+    extern uint32_t INSN_sourceNumberOfElements(INSN insn);
+
     /**
      * Names of the groups this instruction belongs to
      *
@@ -1746,6 +1787,20 @@ namespace EPAX {
      * @return the number of groups
      */
     extern uint32_t INSN_groupCount(INSN insn);
+
+    /**
+     * Instruments a memory op instruction (INSN) to write the memory address
+     * accessed to a file. NOTE: This uses the underlying "write"
+     * system call. This means that a file descriptor with the 
+     * value of 1 can be used to write to stdout. It also means that
+     * any non-char variable will be written as a string (so ASCII).
+     * To convert back, go char by char in reverse, converting the
+     * ASCII value back to the int. 
+     *
+     * @param insn a memory op instruction to trace
+     * @param fd a VAR object with the file descriptor
+     */
+    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
     
     /*
     // TODO: documentation/implementation needed starting here

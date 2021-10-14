@@ -96,13 +96,13 @@ namespace EPAX {
                 delete sections;
             }
 
-	          if (IS_VALID_PTR(segments)){
+              if (IS_VALID_PTR(segments)){
                 while (segments->size()){
                     delete segments->back();
                     segments->pop_back();
                 }
                 delete segments;
-	          }
+              }
 
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;
@@ -233,6 +233,21 @@ namespace EPAX {
                   "exist");
                 ElfRelocation* rela = INVALID_PTR;
                 rela = rt->getRelocationWithAddr(addr);
+                if (IS_VALID_PTR(rela)) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfBinary::getRelocationWithSymbol(uint64_t symIndex) {
+            for (std::vector<RelocationTable*>::const_iterator it =
+              reltabs->begin(); it != reltabs->end(); it++) {
+                ElfRelocationTable* rt = (ElfRelocationTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(rt), "Relocation table does not "
+                  "exist");
+                ElfRelocation* rela = INVALID_PTR;
+                rela = rt->getRelocationWithSymbol(symIndex);
                 if (IS_VALID_PTR(rela)) {
                     return rela;
                 }
@@ -501,20 +516,23 @@ namespace EPAX {
             bool findPLTFuncs = false;
 
             uint32_t cur = 0;
-            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); it != symtabs->end(); it++){
+            for (std::vector<SymbolTable*>::const_iterator it = 
+              symtabs->begin(); it != symtabs->end(); it++){
                 ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
-                for (uint32_t i = 0; i < symt->countSymbols(); i++){
+                for (uint32_t i = 0; i < symt->countSymbols(); i++) {
                     ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
-                    //if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
-                    if (s->isFunction()){
-                        functions->push_back(new Function(this, vaddrToFile(s->getFunctionAddress()), s->getSize(), s->getFunctionAddress(), cur, s, fileheader->getBits() == 64));
+                    if (s->isFunction()) {
+                        functions->push_back(new Function(this, vaddrToFile(
+                          s->getFunctionAddress()), s->getSize(), 
+                          s->getFunctionAddress(), cur, s, 
+                          fileheader->getBits() == 64));
                         if (s->getFunctionAddress() == 0) {
                             findPLTFuncs = true;
-                        }
+                        }//if s->getFunctions
                         cur++;
-                    }
-                }
-            }
+                    } //if s->isFunction()
+                } //for i<symt->countSymbols
+            }//std::vector<SymbolTable*>::const_iterator
 
             // If the functions in the .plt section were not found, we
             // need to disassemble the functions ourselves.
@@ -547,27 +565,24 @@ namespace EPAX {
                 }
             }
             functions->erase(functions->begin(), functions->begin() + lastIdx);
-            // Going to use logic similar to "mergeSameInstrumentationPoints"
-            // For each index:
-            //    while the next function has the same address:
-            //        delete the next element
-            for (uint64_t idx = 0; idx < functions->size() - 1; idx++) {
-                if (idx >= functions->size()) {
-                    break;
-                }
+
+            std::vector<Function*> functionsToKeep;
+
+            for (uint64_t idx = 0; idx < functions->size(); ) {
                 Function* funcToKeep = functions->at(idx);
                 EPAXAssert(IS_VALID_PTR(funcToKeep), "Iterating through "
                   "new functions and found one that doesn't exist!");
                 uint64_t currentAddress = funcToKeep->getMemoryAddress();
                 EPAXAssert(currentAddress != 0, "Functions with address 0 "
                   "should have been removed by this point. ABORT!");
+                auto nIdx = idx + 1;
 
                 // Protect from going out of bounds
-                while (idx + 1 < functions->size()) {
-                    if (idx + 1 >= functions->size()) {
+                while (nIdx < functions->size()) {
+                    if (nIdx >= functions->size()) {
                         break;
                     } 
-                    Function* nextFunc = functions->at(idx + 1);
+                    Function* nextFunc = functions->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextFunc), "Iterating through "
                       "new functions and found one that doesn't exist!");
 
@@ -581,13 +596,35 @@ namespace EPAX {
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
                       << nextFunc->getName() << ENDL;
-                    functions->erase(functions->begin() + (idx + 1));
+
+                    // Keep the function that is associated with a relocation
+                    ElfRelocation* relocToKeep = getRelocationWithSymbol(
+                      funcToKeep->getSymbol()->getIndex());
+                    if (!IS_VALID_PTR(relocToKeep)) {
+                        ElfRelocation* nextReloc = getRelocationWithSymbol(
+                          nextFunc->getSymbol()->getIndex());
+                        if (IS_VALID_PTR(nextReloc)) {
+                            Function* tempFunction = funcToKeep;
+                            funcToKeep = nextFunc;
+                            nextFunc = tempFunction;
+                        }
+                    }
+                   
+                    delete nextFunc;
+                    nIdx++;
                 }
+                functionsToKeep.push_back(funcToKeep);
+                idx = nIdx;
             }
+
+            functions->clear();
+            functions->insert(functions->begin(), functionsToKeep.begin(),
+              functionsToKeep.end());
 
             cur = 0;
             std::vector<Function*>::const_iterator pIt = functions->begin();
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
                 Function* f = (*it);
                 f->setIndex(cur++);
                 
@@ -616,7 +653,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
-                    EPAXAssert(prev->getMemoryAddress() < 
+                    EPAXAssert(prev->getMemoryAddress() <
                       f->getMemoryAddress(), "Functions should be sorted");
                 }
                 prev = f;
@@ -815,7 +852,6 @@ namespace EPAX {
                     Function* func = (*it);
                     if (func->getSymbol() == sym) {
                         currFunction = func;
-                        break;
                     }
                 }
                 EPAXAssert(IS_VALID_PTR(currFunction), "Could not find the "
@@ -1276,7 +1312,6 @@ namespace EPAX {
         void InstrumentedElfBinary::setTrampolineJump(
           InstrumentationPoint* instPt, uint64_t jumpAddr) {
 
-
           std::vector<uint8_t> insnBytes;
           std::stringstream stream;
           // Branch can only jump 128 MB (134,217,728)
@@ -1287,15 +1322,13 @@ namespace EPAX {
               EPAXOut << "Trampoline jump too large. Block has " << 
                 DEC(instPt->getInstrumentedInsn()->getBasicBlock()->countInstructions())
                 << " instructions" << ENDL;
+              EPAXOut << "Can choose to instrument with long jumps, \nless points"
+                << " will be instrumentable but it should be possible to "
+                << "instrument larger binaries." << std::endl;
+              EPAXOut << "To use multi instruction jumps, export USELONGJUMP=1"
+                << std::endl;
           }
-          //errStream << "Cannot branch from address " << 
-          //  HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) <<
-          //  " to " << HEX(jumpAddr) << ". The difference is " << HEX(addrDiff) 
-          //  << " which is not within +/- 128 MB";
-          //EPAXAssert((addrDiff < 134217728) && (addrDiff > -134217728), 
-          //  errStream.str());
           stream << "B " << HEX(jumpAddr);
-          //stream << "nop";
           Instruction::assembleFromString(insnBytes, stream.str(), 
             instPt->getInstrumentedInsn()->getMemoryAddress());
           csh csHandle = getCapstoneHandle();
@@ -1311,6 +1344,194 @@ namespace EPAX {
           }
           instPt->getInstrumentedInsn()->replaceInstruction(buf, 
             insnBytes.size());
+          delete[] buf;
+        }
+
+        void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x8, #0x" << std::hex << jumpAddr << ENDL;
+            std::string str1 = stream.str();
+            std::string str2 = "BR x8";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+        }
+
+        void jump3Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 16;
+            uint16_t bottom = jumpAddr & 0xffff;
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
+            std::string str2 = stream.str();
+
+            std::string str3 = "BR x8";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+        }
+
+        void jump4Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 32;
+            uint16_t middle = (jumpAddr >> 16) & 0xffff;
+            uint16_t bottom = jumpAddr & 0xffff;
+
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << middle << ", LSL #16" 
+              << ENDL;
+            std::string str2 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
+            std::string str3 = stream.str();
+
+            std::string str4 = "BR x8";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+            retVect->push_back(str4);
+        }
+
+        void jump5Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
+            uint16_t top = jumpAddr >> 48;
+            uint16_t midTop = (jumpAddr >> 32) & 0xffff;
+            uint16_t midBot = (jumpAddr >> 16) & 0xffff;
+            uint16_t bottom = jumpAddr & 0xffff;
+
+            std::stringstream stream;
+            stream.str("");
+            stream << "movz x8, #0x" << std::hex << top << ", LSL #16" << ENDL;
+            std::string str1 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << midTop << ", LSL #16" 
+              << ENDL;
+            std::string str2 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << midBot << ", LSL #16"
+              << ENDL;
+            std::string str3 = stream.str();
+
+            stream.str("");
+            stream << "movk x8, #0x" << std::hex << bottom << ENDL;
+            std::string str4 = stream.str();
+
+            std::string str5 = "BR x8";
+            retVect->push_back(str1);
+            retVect->push_back(str2);
+            retVect->push_back(str3);
+            retVect->push_back(str4);
+            retVect->push_back(str5);
+        }
+
+        uint64_t InstrumentedElfBinary::setTrampolineLongJump(
+          InstrumentationPoint* instPt, uint64_t jumpAddr, bool flag, uint64_t
+          replacedInsnStartAddress) {
+ 
+            std::vector< std::vector<uint8_t> > insnBytesVector;
+            //decide how many instructions to use
+            // every 16 bits requires an additional instruction 
+            // range of 2-5 
+            int numOfInsns = 0;
+            if (jumpAddr <= 0xffff) {
+                numOfInsns = 2;
+            } else if (jumpAddr <= 0xffffffff) { // 0xffff ffff
+                numOfInsns = 3;
+            } else if (jumpAddr <= 0xffffffffffff) { // 0xffff ffff ffff
+                numOfInsns = 4;
+            } else { // 0xffff ffff ffff ffff
+                numOfInsns = 5;
+            }
+            std::vector<std::string> jumpInsns;
+            switch (numOfInsns) {
+                case 2:
+                    jump2Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 3:
+                    jump3Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 4:
+                    jump4Insns(&jumpInsns, jumpAddr);
+                    break;
+                case 5:
+                    jump5Insns(&jumpInsns, jumpAddr);
+                    break;
+                default:
+                    EPAXWarn << "issue with cacluating number of insn needed "
+                      << "for a long jump inside of setTrampolineLongJump from "
+                      << "original insn at addr: "
+                      << HEX(instPt->getInstrumentedInsn()->getMemoryAddress()) 
+                      << std::endl;
+                    exit(1);
+            }
+
+            if (flag) {
+                //add to front
+                jumpInsns.insert(jumpInsns.begin(), "str x8, [sp, #-128]!");
+                jumpInsns.push_back("ldr x8, [sp], #128");// add to back
+            }
+
+            csh csHandle = getCapstoneHandle();
+            size_t csCount;
+            cs_insn* csInsn;
+            // We should have already checked that we can instrument this 
+            // function before calling this function
+            Instruction* toReplace = instPt->getInstrumentedInsn();
+
+            uint64_t currInstAddr = replacedInsnStartAddress;
+            int index = 0;
+            for (std::vector<std::string>::iterator jit = jumpInsns.begin();
+              jit != jumpInsns.end(); jit++) {
+
+                // encode the instructions
+                std::vector<uint8_t> insnBytes;
+                Instruction::assembleFromString(insnBytes, (*jit), 
+                  toReplace->getMemoryAddress());
+                insnBytesVector.push_back(insnBytes);
+
+                // converte uint8_t to rawbyte_t
+                rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+                uint32_t bytesNum = 0;
+                for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+                  it != insnBytes.end(); it++) {
+                    uint8_t byte = (uint8_t)(*it);
+                    buf[bytesNum] = byte;
+                    bytesNum++;
+                }
+
+                //add to extraInsns
+                Instruction* copyOfToReplace = 
+                  Instruction::createInstrumentationInstruction(
+                  toReplace, currInstAddr, instPt);
+                instPt->pushBack(copyOfToReplace);
+                currInstAddr += copyOfToReplace->getNumBytes();
+
+                // replace the instruction 
+                index++;
+                Instruction* nextInsn;
+                if (index != jumpInsns.size()) {
+                    nextInsn = 
+                      toReplace->getFunction()->getNextInstructions(toReplace)[0];
+                }
+                toReplace->replaceInstruction(buf, insnBytes.size());
+                if (index != jumpInsns.size()) {
+                    toReplace = nextInsn;
+                }
+            }
+
+            instPt->setTrampolineBackInsn(toReplace);
+
+            return currInstAddr;
         }
 
         void InstrumentedElfBinary::emit(){
@@ -1776,6 +1997,8 @@ namespace EPAX {
 
         // In order to add instrumentation code, we need a place to put it.
         // This function creates a new segment and adds a text section to it.
+        // Additionally, we move the dynamic section and global offset table 
+        // to the bottom of the file so that they can be extended.
         // The code here is similar to that found in PEBIL's 
         // ElfFileInst::buildInstrumentationSections()
         void InstrumentedElfBinary::makeRoomForInstrumentation() {
@@ -1877,6 +2100,9 @@ namespace EPAX {
             fileheader->incrementSegmentCount();
 
             // The first section in our new segment is the dynamic section
+            // We will move it down, and to make our lives a little easier, 
+            // we will replace it with a placeholder section. The easiest 
+            // way to do that is to make a copy of a data section
             SectionHeader* origDataSection = original->getDataSection();
             SectionHeader* dynamicSection = getDynamicSection();
             auto oldDynamicAddress = dynamicSection->getVirtAddr();
@@ -1890,7 +2116,7 @@ namespace EPAX {
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             SectionHeader* newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1900,15 +2126,17 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
+            // Set metadata for the placeholder section
             // Hack for now - just set alignment to old dynamic alignment
             newSection->setAlignment(oldDynamicAlignment);
             newSection->setVirtAddr(oldDynamicAddress);
             newSection->setFOffset(oldDynamicOffset);
+            // If the placeholder section is bigger than the dynamic section
+            // reset the size so that it doesn't overwrite anything below it
             if (newSection->getSize() > oldDynamicSize)
                 newSection->setSize(oldDynamicSize);
 
-            // Set new dynamic section
+            // Switch the dynamic section and our placeholder section
             SectionHeader* newDataSection = sections->back();
             auto dynamicIndex = dynamicSection->getIndex();
             auto dataIndex = newDataSection->getIndex();
@@ -1943,7 +2171,6 @@ namespace EPAX {
 
             // Move dynamic segment and reset metadata
             dynamicSegment = getDynamicSegment();
-            //ProgramHeader* dynamicSegment = getDynamicSegment();
             EPAXAssert(IS_VALID_PTR(dynamicSegment), "Could not find the "
               "dynamic segment.");
             dynamicSegment->setVaddr(dynamicSection->getVirtAddr());
@@ -1959,7 +2186,9 @@ namespace EPAX {
               getFOffset());
 
 
-            // Now move the .got.plt section
+            // Now move the global offset table (the .got.plt section)
+            // Like with the dynamic section, we will replace it with a 
+            // placeholder section (another data section)
             origDataSection = original->getDataSection();
             SectionHeader* gotSection = getGOTPLTSection();
             auto oldGOTAddress = gotSection->getVirtAddr();
@@ -1972,7 +2201,7 @@ namespace EPAX {
             lastSection = sections->back();
             newIndex = lastSection->getIndex() + 1;
             newSection = INVALID_PTR;
-            // Create empty section header
+            // Create empty section header for placeholder section
             if (is32Bit()){
                 newSection = new SectionHeader32(this, origDataSection->
                   getFileOffset(), fileheader->getShdrSize(), newIndex);
@@ -1982,14 +2211,14 @@ namespace EPAX {
             }
             sections->push_back(newSection);
 
-            // Set metadata for the section
+            // Set metadata for the placeholder section
             newSection->setAlignment(oldGOTAlignment);
             newSection->setVirtAddr(oldGOTAddress);
             newSection->setFOffset(oldGOTOffset);
             if (newSection->getSize() > oldGOTSize)
                 newSection->setSize(oldGOTSize);
 
-            // Set new got section
+            // Switch the sections
             newDataSection = sections->back();
             auto gotIndex = gotSection->getIndex();
             dataIndex = newDataSection->getIndex();
@@ -2099,16 +2328,14 @@ namespace EPAX {
         //        restore registers
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
-            // Use stable_stor to preserve order defined by user
+            // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-            // Need to be a little careful here since we are modifying the 
-            // vector of points as we iterate through it.
-            // For each index:
-            //    while the next element has the same address:
-            //        merge next element into current element
-            //        erase next element
+            std::vector<InstrumentationPoint*> pointsToKeep;
+            std::vector<InstrumentationPoint*> pointsToDelete;
+
+            // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
               idx++) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2120,16 +2347,17 @@ namespace EPAX {
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
+                pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
 
-                // So we don't go out of bounds
-                while (idx + 1 < instrumentationPoints->size()) {
+                for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
+                  size(); nIdx++) {
                     // Add check just in case the for loop gets optimized poorly
-                    if (idx + 1 >= instrumentationPoints->size()) {
+                    if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
                     InstrumentationPoint* nextPoint = 
-                      instrumentationPoints->at(idx + 1);
+                      instrumentationPoints->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
@@ -2139,22 +2367,29 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
+                    pointsToDelete.push_back(nextPoint);
 
                     // If we are still in the loop, then we need to merge the
                     // next point into the point we are keeping.
                     pointToKeep->addCommandsToBack(nextPoint->getCommands());
-
-                    Instruction* currTramp = pointToKeep->getTrampolineBackInsn();
+                    Instruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
                     Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
-                    
-                    // Erase the element
-                    instrumentationPoints->erase(instrumentationPoints->begin()
-                      + (idx + 1));
-                  
+                    idx = nIdx;
                 }
+            }
+
+            instrumentationPoints->clear();
+            instrumentationPoints->insert(instrumentationPoints->begin(), 
+              pointsToKeep.begin(), pointsToKeep.end());
+
+            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
+              itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
         }
 
@@ -2399,7 +2634,6 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints() {
-
             // User may have instrumented same point multiple times. Merge
             // the information into one point
             mergeSameInstrumentationPoints();
@@ -2589,7 +2823,7 @@ namespace EPAX {
                     stream << "adrp x16, " << HEX(bOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2597,7 +2831,7 @@ namespace EPAX {
                     stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2605,7 +2839,7 @@ namespace EPAX {
                     stream << "add x16, x16, #" << DEC(newOffset);
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2613,7 +2847,7 @@ namespace EPAX {
                     stream << "br x17";
                     currInsnString = stream.str();
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += 4;
 
@@ -2758,6 +2992,66 @@ namespace EPAX {
                     }
                 }
 
+                uint64_t jumpAddr = currInstAddr;
+                uint32_t numInsnsNeeded = 0;
+                if (jumpAddr <= 0xffff) {
+                    numInsnsNeeded = 2;
+                } else if (jumpAddr <= 0xffffffff) {
+                    numInsnsNeeded = 3;
+                } else if (jumpAddr <= 0xffffffffffff) {
+                    numInsnsNeeded = 4;
+                } else {
+                    numInsnsNeeded = 5;
+                }
+                BasicBlock* bbl = 
+                  instPt->getInstrumentedInsn()->getBasicBlock();
+                bool saveRetX8 = true;
+                uint32_t indexInBBL = 
+                  bbl->getInstructionIndex(instPt->getInstrumentedInsn());
+                uint32_t numInsnsLeft = bbl->countInstructions() - indexInBBL - 1;
+                Function* thisFunc = bbl->getFunction();
+                if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
+                    saveRetX8 = false;
+                } else if (thisFunc->isName("MPI_Finalize") || 
+                  thisFunc->isName("mpi_finalize_")) {
+                    saveRetX8 = false;
+                } else if (thisFunc->isName("MPI_Comm_rank") || 
+                  thisFunc->isName("mpi_comm_rank_")) {
+                    saveRetX8 = false;
+                } else if (thisFunc->isName("MPI_Comm_size") || 
+                  thisFunc->isName("mpi_comm_size_")) {
+                    saveRetX8 = false;
+                } else {
+                    numInsnsNeeded += 2;
+                }
+                bool useLongJump = getUseLongJump();
+                if (numInsnsLeft < numInsnsNeeded && useLongJump) {
+                    // EMMET TODO  Need to check for numInsnsNeeded in below if still
+                    EPAXErr << "Instruction @ " << HEX(instPt->getMemoryAddress())
+                      << " does not have enough space to instrument ("
+                      << (numInsnsNeeded) << " or more"
+                      << " insns needed), bbl only has " 
+                      << DEC(numInsnsLeft+1) << ", continuing" 
+                      << std::endl;
+                    continue;
+                }
+
+                if (instPt->isFarLdSt(jumpAddr, numInsnsNeeded && useLongJump)){
+                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                      << " have a load or a store that attempts to access "
+                      << "memory from more than 12 bits away, can not handle"
+                      << " currently, skipping" << std::endl;
+                    continue;
+                }
+
+                if (instPt->isBranch(jumpAddr, numInsnsNeeded && useLongJump)){
+                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                      << " have a branch that jumps to nearby "
+                      << "memory from more than we can handle"
+                      << " currently, skipping" << std::endl;
+                    continue;
+                }
+
                 // Set the file offset and start address for this
                 // instrumentation section
                 instPt->setStartAddr(currInstAddr);
@@ -2769,15 +3063,48 @@ namespace EPAX {
                 std::string currInsnString;
                 Instruction* currInsn;
                 std::stringstream stream;
+                Instruction* restX8insn;
+                std::string restX8string = "ldr x8, [sp], #128";
 
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    copyOfInstInsn = 
-                      Instruction::createInstrumentationInstruction(
-                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
-                    setTrampolineJump(instPt, instPt->getStartAddr());
-                    instPt->addInstrumentationInsn(copyOfInstInsn);
-                    currInstAddr += copyOfInstInsn->getNumBytes();
+
+                    // We don't always use long jump but when we do
+                    if (getUseLongJump()) {
+                        // we usually save and restore the x8 register for 
+                        // jumping to and from instrumentation code, at the 
+                        // begining and end we don't save the x8 register
+                        // because the functions that we use for the rest of 
+                        // instrumentation aren't long enough and we can save a
+                        // few instructions for making sure we can jump at the
+                        // begining and end
+                        if (saveRetX8) { 
+                            restX8insn = Instruction::createInstrumentationInstruction(
+                              nullptr, restX8string, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(restX8insn);
+                            currInstAddr += restX8insn->getNumBytes();
+                        }
+                        currInstAddr = setTrampolineLongJump(instPt, 
+                          instPt->getStartAddr(), saveRetX8, currInstAddr);
+                        //loop through the instrumented instructions and added them
+                        //to the instrumentation point and update the currInstAddr
+                        for (std::vector<Instruction*>::iterator extraInsnIt =
+                          instPt->begin(); extraInsnIt != instPt->end();
+                          extraInsnIt++) {
+
+                            Instruction* deRef = *extraInsnIt;
+                            instPt->addInstrumentationInsn(deRef);
+                            currInstAddr += deRef->getNumBytes();
+                        }
+                    // if we aren't doing long jump, use old code
+                    } else {
+                        copyOfInstInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                        setTrampolineJump(instPt, instPt->getStartAddr());
+                        instPt->addInstrumentationInsn(copyOfInstInsn);
+                        currInstAddr += copyOfInstInsn->getNumBytes();
+                    }
                 }
 
                 // Save state
@@ -2786,10 +3113,15 @@ namespace EPAX {
                     // Open up 240 bytes for the first 30 registers
                     // Then save first 30 registers
                     // But, in case the compiler is using the stack, skip 
-                    // 128 bytes
+                    // 128 bytes first
+                    // ****************************************************
+                    // DANGER: instrumentMemOpMem currently relies on stack 
+                    // arithmetic. If this ever changes, that function will
+                    // need to be changed too
+                    // ****************************************************
                     currInsnString = "sub sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
  
@@ -2800,39 +3132,40 @@ namespace EPAX {
                           << ", [sp,#-16]!" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-                        // And d0-d31
-                        stream.str("");
-                        stream << "stp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp,#-16]!" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
                     currInsnString = "str x30, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d9, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d10, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str d30, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Save NZCV register (negative, zero, carry, overflow)
                     // to a register and then push to stack
                     currInsnString = "mrs x0, NZCV";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "str x0, [sp,#-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
@@ -2846,63 +3179,90 @@ namespace EPAX {
                     // First restore flags to x0, and then write them
                     currInsnString = "ldr x0, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "msr NZCV, x0";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr d30, [sp],#16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d10, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d9, [sp],#16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     currInsnString = "ldr x30, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                     // Restore the first 30 registers
                     for (int32_t regNum = 28; regNum >= 0; 
                       regNum = regNum - 2) {
                         stream.str("");
-                        stream << "ldp d" << regNum << ", d" << (regNum + 1)
-                          << ", [sp],#16" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
-                        instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
-
-                        stream.str("");
                         stream << "ldp x" << regNum << ", x" << (regNum + 1)
                           << ", [sp],#16" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
-                          currInsnString, currInstAddr, instPt, this);
+                          nullptr, currInsnString, currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     } 
                     currInsnString = "add sp, sp, #128";
                     currInsn = Instruction::createInstrumentationInstruction(
-                      currInsnString, currInstAddr, instPt, this);
+                      nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
                 } else {
                     ShouldNotArrive;
                 }
+
                 // If instruction is supposed to be executed last, add it
                 if (!instPt->executeInsnBefore()) {
                     EPAXAssert(!IS_VALID_PTR(copyOfInstInsn), "Already created "
                     "a copy of the instrumented instruction!");
-                    copyOfInstInsn = 
-                      Instruction::createInstrumentationInstruction(
-                      instPt->getInstrumentedInsn(), currInstAddr, instPt);
-                    setTrampolineJump(instPt, instPt->getStartAddr());
-                    instPt->addInstrumentationInsn(copyOfInstInsn);
-                    currInstAddr += copyOfInstInsn->getNumBytes();
+
+                    if (getUseLongJump()) {
+                        if (saveRetX8) { 
+                            restX8insn = Instruction::createInstrumentationInstruction(
+                              nullptr, restX8string, currInstAddr, instPt, this);
+                            instPt->addInstrumentationInsn(restX8insn);
+                            currInstAddr += restX8insn->getNumBytes();
+                        }
+                        currInstAddr = setTrampolineLongJump(instPt, 
+                          instPt->getStartAddr(), saveRetX8, currInstAddr);
+                        //loop through the instrumented instructions and add them
+                        //to the instrumentation point and update currInstAddr
+                        for (std::vector<Instruction*>::iterator extraInsnIt = 
+                          instPt->begin(); extraInsnIt != instPt->end();
+                          extraInsnIt++) {
+                            
+                            Instruction* deRef = *extraInsnIt;
+                            instPt->addInstrumentationInsn(deRef);
+                            currInstAddr += deRef->getNumBytes();
+                        }
+                    } else {
+                        copyOfInstInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          instPt->getInstrumentedInsn(), currInstAddr, instPt);
+                        setTrampolineJump(instPt, instPt->getStartAddr());
+                        instPt->addInstrumentationInsn(copyOfInstInsn);
+                        currInstAddr += copyOfInstInsn->getNumBytes();
+                    }
+                }
+                if (getUseLongJump()) {
+                    copyOfInstInsn = instPt->back();
                 }
                 EPAXAssert(IS_VALID_PTR(copyOfInstInsn), "Never created a "
                   "copy of the instrumented instruction! Abort!");
@@ -2914,17 +3274,71 @@ namespace EPAX {
                     continue;
                 }
                 
-                EPAXAssert(IS_VALID_PTR(instPt->getTrampolineBackInsn()), 
+                //get trampolineBack address and create instrumentation insn
+                //strings for jumping back
+                Instruction* trampolineBack = instPt->getTrampolineBackInsn();
+                EPAXAssert(IS_VALID_PTR(trampolineBack), 
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");
-                stream.str("");
-                stream << "B " 
-                  << HEX(instPt->getTrampolineBackInsn()->getMemoryAddress());
-                currInsnString = stream.str();
-                currInsn = Instruction::createInstrumentationInstruction(
-                  currInsnString, currInstAddr, instPt, this);
-                instPt->addInstrumentationInsn(currInsn);  
-                currInstAddr += 4;
+                uint64_t trampolineBackAddress = 
+                  trampolineBack->getMemoryAddress();
+
+                // check if we are using long jump
+                if (getUseLongJump()) {
+                    // container of strings with the instructions needed to 
+                    // jump pack to where we came from
+                    std::vector<std::string> jumpBackInsns;
+                    // if we are save and restoring x8 add this string
+                    // We almost always do this with the exception of
+                    // initialization and finalization where we do not have
+                    // the instruction space for it
+                    if (saveRetX8) {
+                        restX8string = "str x8, [sp, #-128]!";
+                        jumpBackInsns.push_back(restX8string);
+                    } else {
+                        // if we are restoring, our jump back address will be
+                        // one instruction down, our 4 bytes
+                        trampolineBackAddress = trampolineBackAddress + 4;
+                        trampolineBack = 
+                          trampolineBack->getFunction()->findInstruction(
+                          trampolineBackAddress);
+                        instPt->setTrampolineBackInsn(trampolineBack);
+                    }
+                    // calculate and call function to fill in the instructions
+                    // to jump to an address of the indicated size
+                    if (trampolineBackAddress <= 0xffff) {
+                        jump2Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else if (trampolineBackAddress <= 0xffffffff) {
+                        jump3Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else if (trampolineBackAddress <= 0xffffffffffff){
+                        jump4Insns(&jumpBackInsns, trampolineBackAddress);
+                    } else {
+                        jump5Insns(&jumpBackInsns, trampolineBackAddress);
+                    }
+
+                    // loop through the str instructions needed for a jump back
+                    // and create the actual instructions and add them to the
+                    // instPt
+                    for (std::vector<std::string>::iterator jbIT = 
+                      jumpBackInsns.begin(); jbIT != jumpBackInsns.end(); jbIT++) {
+
+                        std::string toAdd = (*jbIT);
+                        currInsn = Instruction::createInstrumentationInstruction(
+                          nullptr, toAdd, currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);
+                        currInstAddr += 4;
+                    }
+                // if not run old code
+                } else {
+                    stream.str("");
+                    stream << "B "
+                      << HEX(trampolineBackAddress);
+                    currInsnString = stream.str();
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);
+                    currInstAddr += 4;
+                }
             }
 
             // Reset the size of the init section:
@@ -3279,6 +3693,20 @@ namespace EPAX {
             if (IS_VALID_PTR(original)) {
                 delete original;
             }
+            if (IS_VALID_PTR(instrumentationFunctions)) {
+                while (instrumentationFunctions->size()) {
+                    delete instrumentationFunctions->back();
+                    instrumentationFunctions->pop_back();
+                }
+                delete instrumentationFunctions;
+            }
+            if (IS_VALID_PTR(instrumentationLibraries)) {
+                while (instrumentationLibraries->size()) {
+                    delete instrumentationLibraries->back();
+                    instrumentationLibraries->pop_back();
+                }
+                delete instrumentationLibraries;
+            }
             if (IS_VALID_PTR(instrumentationPoints)) {
                 while (instrumentationPoints->size()) {
                     delete instrumentationPoints->back();
@@ -3615,7 +4043,7 @@ namespace EPAX {
             }
 
             // Make a copy of the symbols before sorting. We'll use this
-            // to reset the reolcations in the reolcation table
+            // to reset the relocations in the relocation table
             std::vector<Symbol*> copyOfSymbols;
             copyOfSymbols.insert(copyOfSymbols.begin(), symbols->begin(), 
               symbols->end());
@@ -4101,6 +4529,16 @@ namespace EPAX {
               << DEC(getFileSize()) << ")");
         }
 
+        ElfRelocationTable::~ElfRelocationTable() {
+            if (IS_VALID_PTR(relocations)) {
+                while (relocations->size() > 0) {
+                    delete relocations->back();
+                    relocations->pop_back();
+                }
+                delete relocations;
+            }
+        }
+
         void ElfRelocationTable::addRelocationsToTable(
           std::vector<ElfRelocation*>& newRelocations) {
             uint64_t offsetIncrement = getSizeOfRelocation();
@@ -4128,6 +4566,21 @@ namespace EPAX {
                 }
             }
             return INVALID_PTR;
+        }
+
+        ElfRelocation* ElfRelocationTable::getRelocationWithSymbol(uint64_t 
+          symIndex) {
+            for (std::vector<Relocation*>::const_iterator it =
+              relocations->begin(); it != relocations->end(); it++) {
+                ElfRelocation* rela = (ElfRelocation*)(*it);
+                EPAXAssert(IS_VALID_PTR(rela), "Relocation entry does not "
+                  "exist");
+                if (rela->getSymbolIndex() == symIndex) {
+                    return rela;
+                }
+            }
+            return INVALID_PTR;
+
         }
 
         uint64_t ElfRelocationTable::getSizeOfRelocation() {
@@ -5465,8 +5918,8 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetEntry::ElfGlobalOffsetEntry(BaseBinary* b, uint64_t o, 
-          uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i)
-            : FileBase(b, o, fs),
+          uint64_t s, uint64_t ma, uint64_t ms, uint32_t i)
+            : FileBase(b, o, s),
             MemoryBase(ma, ms),
             IndexBase(i),
             entry(INVALID_PTR),
@@ -5547,7 +6000,10 @@ namespace EPAX {
         }
 
         ElfGlobalOffsetTable::~ElfGlobalOffsetTable() {
-            entries.clear();
+            while (entries.size() > 0) {
+                delete entries.back();
+                entries.pop_back();
+            }
         }
 
         // Add the given entries and put them in the offset table
