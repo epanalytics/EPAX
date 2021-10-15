@@ -118,6 +118,9 @@ namespace EPAX {
 
             if (IS_VALID_PTR(symbolVersionTable))
                 delete symbolVersionTable;
+
+            if (IS_VALID_PTR(pltStubFunction))
+                delete pltStubFunction;
         }
 
         bool ElfBinary::insideTextRange(uint64_t a){
@@ -563,6 +566,7 @@ namespace EPAX {
                     lastIdx = idx;
                     break;
                 }
+                delete func;
             }
             functions->erase(functions->begin(), functions->begin() + lastIdx);
 
@@ -752,6 +756,7 @@ namespace EPAX {
                       funcStartAddr, 0, pltSymbol, fileheader->getBits() == 64);
 
                     pltStubFunction->disassemble();
+                    delete pltSymbol;
                 }
 
                 // plt functions are generally formatted as such:
@@ -1204,6 +1209,7 @@ namespace EPAX {
               getFileOffset(), origPltFunction->getFileSize(), origPltFunction->
               getMemoryAddress(), origPltFunction->getIndex(), pltSymbol,
               fileheader->getBits() == 64, origPltFunction);
+            delete pltSymbol;
 
             // Don't need to reset memory size, since we used the original's
             // Don't need to re-disassemble since we're going to just make
@@ -1527,6 +1533,7 @@ namespace EPAX {
                 if (index != jumpInsns.size()) {
                     toReplace = nextInsn;
                 }
+                delete[] buf;
             }
 
             instPt->setTrampolineBackInsn(toReplace);
@@ -2336,12 +2343,8 @@ namespace EPAX {
             std::vector<InstrumentationPoint*> pointsToDelete;
 
             // Find same inst points
-            for (uint64_t idx = 0; idx < instrumentationPoints->size() - 1; 
-              idx++) {
+            for (uint64_t idx = 0; idx < instrumentationPoints->size(); ) {
                 // Add check just in case the for loop gets optimized poorly
-                if (idx >= instrumentationPoints->size()) {
-                    break;
-                }
                 InstrumentationPoint* pointToKeep = 
                   instrumentationPoints->at(idx);
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
@@ -2349,10 +2352,9 @@ namespace EPAX {
                   "seem to exist");
                 pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
+                auto nIdx = idx + 1;
 
-                for (uint64_t nIdx = idx + 1; nIdx < instrumentationPoints->
-                  size(); nIdx++) {
-                    // Add check just in case the for loop gets optimized poorly
+                while (nIdx < instrumentationPoints->size()) {
                     if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
@@ -2378,8 +2380,9 @@ namespace EPAX {
                     EPAXAssert(currTramp == nextTramp, "Merged "
                       "instrumentation points that had two different "
                       "trampoline back insns. ABORT.");
-                    idx = nIdx;
+                    nIdx++;
                 }
+                idx = nIdx;
             }
 
             instrumentationPoints->clear();
@@ -3129,7 +3132,7 @@ namespace EPAX {
                       regNum = regNum + 2) {
                         stream.str("");
                         stream << "stp x" << regNum << ", x" << (regNum + 1)
-                          << ", [sp,#-16]!" << ENDL;
+                          << ", [sp, #-16]!" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
                           nullptr, currInsnString, currInstAddr, instPt, this);
@@ -3137,6 +3140,26 @@ namespace EPAX {
                         currInstAddr += currInsn->getNumBytes();
                     }
                     currInsnString = "str x30, [sp,#-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d0, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d1, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d2, [sp, #-16]!";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "str d3, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3163,7 +3186,7 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str x0, [sp,#-16]!";
+                    currInsnString = "str x0, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3177,7 +3200,7 @@ namespace EPAX {
                 // Restore state
                 if (is64Bit()) {
                     // First restore flags to x0, and then write them
-                    currInsnString = "ldr x0, [sp],#16";
+                    currInsnString = "ldr x0, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3187,17 +3210,37 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d30, [sp],#16";
+                    currInsnString = "ldr d30, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d10, [sp],#16";
+                    currInsnString = "ldr d10, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d9, [sp],#16";
+                    currInsnString = "ldr d9, [sp], #16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d3, [sp], #16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d2, [sp], #16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d1, [sp], #16";
+                    currInsn = Instruction::createInstrumentationInstruction(
+                      nullptr, currInsnString, currInstAddr, instPt, this);
+                    instPt->addInstrumentationInsn(currInsn);  
+                    currInstAddr += currInsn->getNumBytes();
+                    currInsnString = "ldr d0, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3212,7 +3255,7 @@ namespace EPAX {
                       regNum = regNum - 2) {
                         stream.str("");
                         stream << "ldp x" << regNum << ", x" << (regNum + 1)
-                          << ", [sp],#16" << ENDL;
+                          << ", [sp], #16" << ENDL;
                         currInsnString = stream.str();
                         currInsn = Instruction::createInstrumentationInstruction(
                           nullptr, currInsnString, currInstAddr, instPt, this);
