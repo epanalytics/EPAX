@@ -96,9 +96,14 @@ namespace EPAX {
 
         void assignArgumentWithVariableAddress(uint64_t argNum, 
           InstrumentationVariable* var);
+        void assignArgumentWithVariableAddressReturn(uint64_t argNum, 
+          InstrumentationVariable* var);
         void assignArgumentWithVariableValue(uint64_t argNum, 
           InstrumentationVariable* var);
+        void assignArgumentWithVariableValueReturn(uint64_t argNum, 
+          InstrumentationVariable* var);
         void callLibraryFunction(InstrumentationFunction* instFunc);
+        void callLibraryFunctionReturn(InstrumentationFunction* instFunc);
         void closeFile(InstrumentationVariable* fileDescVar);
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);

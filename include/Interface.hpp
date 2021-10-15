@@ -595,8 +595,14 @@ namespace EPAX {
     extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
       VAR v, int64_t offet = 0);
 
-    extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, 
-      VAR v);
+    extern void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, 
+      uint64_t arg, VAR v, int64_t offet = 0);
+
+    extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t 
+      arg, VAR v);
+
+    extern void FUNC_assignArgumentWithVariableValueReturn(FUNC func, uint64_t 
+      arg, VAR v);
 
     /**
      * Instruments a function's (FUNC) entry with a call to a given 
@@ -606,6 +612,8 @@ namespace EPAX {
      * @param ifunc the IFUNC to call
      */
     extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
+
+    extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc);
 
     /**
      * Instruments a function's (FUNC) entry to close a file for a
