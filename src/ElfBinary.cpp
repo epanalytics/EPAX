@@ -1254,6 +1254,43 @@ namespace EPAX {
             return instVar;
         }
 
+        void InstrumentedElfBinary::generatePLTStub(std::vector<std::string>& 
+          insnStrs, uint64_t startInstAddr, uint64_t GOTAddr) {
+
+            EPAXAssert(insnStrs.empty(), "Generating PLT stub but there are "
+              "already strings in the instruction vector.");
+
+            std::stringstream stream;
+            uint32_t GOTPage = GOTAddr - (GOTAddr % 4096);
+            uint32_t GOTOffset = GOTAddr - GOTPage;
+
+            // adrp x16, <GOTPage>
+            // ldr  x17, [x16, #<GOTOffset>]
+            // add  x16, x16, #<GOTOffset>
+            // br   x17
+
+            // adrp is PC relative offset
+            int64_t pcOffset = startInstAddr >> 12;
+            pcOffset = pcOffset << 12;
+            pcOffset = GOTPage - pcOffset;
+
+            stream.str("");
+            stream << "adrp x16, " << HEX(pcOffset);
+            insnStrs.push_back(stream.str());
+
+            stream.str("");
+            stream << "ldr x17, [x16, #" << DEC(GOTOffset) << "]";
+            insnStrs.push_back(stream.str());
+
+            stream.str("");
+            stream << "add x16, x16, #" << DEC(GOTOffset);
+            insnStrs.push_back(stream.str());
+
+            stream.str("");
+            stream << "br x17";
+            insnStrs.push_back(stream.str());
+        }
+
         InstrumentationVariable* InstrumentedElfBinary::getGlobalVariable(
           std::string varName) {
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
@@ -2642,99 +2679,44 @@ namespace EPAX {
               relocIdx++) {
                 ElfRelocation* relocation = (ElfRelocation*)pltTable->
                   getRelocation(relocIdx);
-                uint64_t newAddress = relocation->getAddress();
-                uint32_t newPage = newAddress - (newAddress % 4096);
-                uint32_t newOffset = newAddress - newPage;
                 // Fix PLT stub for library functions already in binary
                 if (relocation->hasPLTFunction()) {
                     Function* pltFunction = relocation->getPLTFunction();
                     EPAXAssert(IS_VALID_PTR(pltFunction), "PLT relocation "
                       "had no function");
                     // Rewrite plt function
-                    // plt functions are generally formatted as such:
-                    // foo@plt:
-                    //    adrp  x16, 49a000 <GOT + ...>
-                    //    ldr   x17, [x16, #40]
-                    //    add   x16, x16, #0x28 
-                    //    br x17
                     uint32_t currInsnIndex = 0;
                     Instruction* currInsn = pltFunction->getInstruction(0);
                     EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
                       "in plt function."); 
-                    while (!currInsn->isADRPInsn()) {
-                        currInsnIndex++;
-                        EPAXAssert(currInsnIndex < pltFunction->
-                          countInstructions(),
-                          "Disassembled plt function that does not have an adrp "
-                          "insn...This is probably not correct.");
-                        currInsn = INVALID_PTR;
-                        currInsn = pltFunction->getInstruction(currInsnIndex);
-                        EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
-                          "an instruction that is returning NULL. Something is "
-                          "corrupted. Aborting.");
-                    } 
-                    
                     EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
                       "insn for plt function.");
 
-                    std::string newInsnString;
-                    Instruction* newInsn;
-                    std::stringstream stream;
+                    std::vector<std::string> pltInsns;
                     std::vector<uint8_t> insnBytes;
+                    pltInsns.clear();
+                    generatePLTStub(pltInsns, currInsn->getMemoryAddress(), 
+                      relocation->getAddress());
+                    EPAXAssert(pltInsns.size() == 4, "plt stubs should be "
+                      "made up of 4 instructions");
 
-                    // adrp x16, newPage
-                    // ldr  x17, [x16, #newOffset]
-                    // add  x16, x16, #newOffset]
-                    // br   x17
+                    // Only replace first 3 insns
+                    for (int idx = 0; idx < 3; idx++) {
+                        // get the instruction to replace
+                        currInsn = INVALID_PTR;
+                        currInsn = pltFunction->getInstruction(currInsnIndex + 
+                          idx);
+                        EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                          "an instruction that is returning NULL. Something is "
+                          "corrupted. Aborting.");
 
-                    // adrp x16, newPage
-                    stream.str("");
-                    int64_t bOffset = currInsn->getMemoryAddress() >> 12;
-                    bOffset = bOffset << 12;
-                    bOffset = newPage - bOffset;
-
-                    stream << "adrp x16, " << HEX(bOffset);
-                    newInsnString = stream.str();
-                    (void) Instruction::assembleFromString(insnBytes,
-                      newInsnString, currInsn->getMemoryAddress());
-                    currInsn->replaceInstruction(insnBytes);
-                    insnBytes.clear();
-                   
-                    // ldr  x17, [x16, #newOffset]
-                    currInsnIndex++;
-                    EPAXAssert(currInsnIndex < pltFunction->
-                      countInstructions(),
-                      "Disassembled plt function does not have enough insns ")
-                    currInsn = INVALID_PTR;
-                    currInsn = pltFunction->getInstruction(currInsnIndex);
-                    EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
-                      "an instruction that is returning NULL. Something is "
-                      "corrupted. Aborting.");
-                    stream.str("");
-                    stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
-                    newInsnString = stream.str();
-                    (void) Instruction::assembleFromString(insnBytes,
-                      newInsnString, currInsn->getMemoryAddress());
-                    currInsn->replaceInstruction(insnBytes);
-                    insnBytes.clear();
-                   
-                    // add  x16, x16, #newOffset]
-                    currInsnIndex++;
-                    EPAXAssert(currInsnIndex < pltFunction->
-                      countInstructions(),
-                      "Disassembled plt function does not have enough insns ")
-                    currInsn = INVALID_PTR;
-                    currInsn = pltFunction->getInstruction(currInsnIndex);
-                    EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
-                      "an instruction that is returning NULL. Something is "
-                      "corrupted. Aborting.");
-                    stream.str("");
-                    stream << "add x16, x16, #" << DEC(newOffset);
-                    newInsnString = stream.str();
-                    (void) Instruction::assembleFromString(insnBytes,
-                      newInsnString, currInsn->getMemoryAddress());
-                    currInsn->replaceInstruction(insnBytes);
-
+                        // Create the new insn and replace
+                        insnBytes.clear();
+                        (void) Instruction::assembleFromString(insnBytes,
+                          pltInsns[idx], currInsn->getMemoryAddress());
+                        currInsn->replaceInstruction(insnBytes);
+                    }
+                // add plt stub for functions not already in binary
                 } else if (relocation->hasInstrumentationFunction()) {
                     InstrumentationFunction* instFunction = relocation->
                       getInstrumentationFunction();
@@ -2750,62 +2732,29 @@ namespace EPAX {
                       (currInstAddr - getInstrumentedTextStartAddress());
                     instPt->setFileOffset(currInstOffset);
                     instFunction->setStubAddress(currInstAddr);
+  
+                    std::vector<std::string> pltInsns;
+                    pltInsns.clear();
+                    generatePLTStub(pltInsns, currInstAddr, 
+                      relocation->getAddress());
+                    EPAXAssert(pltInsns.size() == 4, "plt stubs should be "
+                      "made up of 4 instructions");
 
-                    std::string currInsnString;
                     Instruction* currInsn;
-                    std::stringstream stream;
-
-                    // adrp x16, <begin our plt addrs>
-                    // ldr  x17, [x16, #<func index * 8>]
-                    // add  x16, x16, #<func index * 8>]
-                    // br   x17
-                    stream.str("");
-                    int64_t bOffset = currInstAddr >> 12;
-                    bOffset = bOffset << 12;
-                    bOffset = newPage - bOffset;
-
-                    stream << "adrp x16, " << HEX(bOffset);
-                    currInsnString = stream.str();
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += 4;
-
-                    stream.str("");
-                    stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
-                    currInsnString = stream.str();
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += 4;
-
-                    stream.str("");
-                    stream << "add x16, x16, #" << DEC(newOffset);
-                    currInsnString = stream.str();
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += 4;
-
-                    stream.str("");
-                    stream << "br x17";
-                    currInsnString = stream.str();
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += 4;
-
-                }
+                    // Create insns
+                    for (int idx = 0; idx < pltInsns.size(); idx++) {
+                        currInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          nullptr, pltInsns[idx], currInstAddr, instPt, this);
+                        instPt->addInstrumentationInsn(currInsn);  
+                        currInstAddr += 4;
+                    }
+                } // write plt stub for relocation
             }
 
             // fix PLT stub
             SectionHeader* pltSectionHdr = getPLTSection();
-            //Function* pltStubFunction = findFunctionAt(pltSectionHdr->
-            //  getVirtAddr());
             SectionHeader* gotSectionHdr = getGOTPLTSection();
-            uint64_t newAddress = gotSectionHdr->getVirtAddr() + 16;
-            uint32_t newPage = newAddress - (newAddress % 4096);
-            uint32_t newOffset = newAddress - newPage;
             EPAXAssert(IS_VALID_PTR(pltStubFunction), "Could not find PLT stub "
               "function");
             uint32_t currInsnIndex = 0;
@@ -2828,63 +2777,31 @@ namespace EPAX {
             EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
               "insn for plt function.");
 
-            std::string newInsnString;
-            Instruction* newInsn;
-            std::stringstream stream;
+            std::vector<std::string> pltInsns;
             std::vector<uint8_t> insnBytes;
+            pltInsns.clear();
+            generatePLTStub(pltInsns, currInsn->getMemoryAddress(), 
+              gotSectionHdr->getVirtAddr() + 16);
+            EPAXAssert(pltInsns.size() == 4, "plt stubs should be "
+              "made up of 4 instructions");
 
-            // adrp x16, newPage
-            // ldr  x17, [x16, #newOffset]
-            // add  x16, x16, #newOffset]
-            // br   x17
+            // Only replace first 3 insns
+            for (int idx = 0; idx < 3; idx++) {
+                // get the instruction to replace
+                currInsn = INVALID_PTR;
+                currInsn = pltStubFunction->getInstruction(currInsnIndex + 
+                  idx);
+                EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
+                  "an instruction that is returning NULL. Something is "
+                  "corrupted. Aborting.");
 
-            // adrp x16, newPage
-            stream.str("");
-            int64_t bOffset = currInsn->getMemoryAddress() >> 12;
-            bOffset = bOffset << 12;
-            bOffset = newPage - bOffset;
+                // Create the new insn and replace
+                insnBytes.clear();
+                (void) Instruction::assembleFromString(insnBytes,
+                  pltInsns[idx], currInsn->getMemoryAddress());
+                currInsn->replaceInstruction(insnBytes);
+            }
 
-            stream << "adrp x16, " << HEX(bOffset);
-            newInsnString = stream.str();
-            (void) Instruction::assembleFromString(insnBytes,
-              newInsnString, currInsn->getMemoryAddress());
-            currInsn->replaceInstruction(insnBytes);
-            insnBytes.clear();
-           
-            // ldr  x17, [x16, #newOffset]
-            currInsnIndex++;
-            EPAXAssert(currInsnIndex < pltStubFunction->
-              countInstructions(),
-              "Disassembled plt function does not have enough insns ")
-            currInsn = INVALID_PTR;
-            currInsn = pltStubFunction->getInstruction(currInsnIndex);
-            EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
-              "an instruction that is returning NULL. Something is "
-              "corrupted. Aborting.");
-            stream.str("");
-            stream << "ldr x17, [x16, #" << DEC(newOffset) << "]";
-            newInsnString = stream.str();
-            (void) Instruction::assembleFromString(insnBytes,
-              newInsnString, currInsn->getMemoryAddress());
-            currInsn->replaceInstruction(insnBytes);
-            insnBytes.clear();
-           
-            // add  x16, x16, #newOffset]
-            currInsnIndex++;
-            EPAXAssert(currInsnIndex < pltStubFunction->
-              countInstructions(),
-              "Disassembled plt function does not have enough insns ")
-            currInsn = INVALID_PTR;
-            currInsn = pltStubFunction->getInstruction(currInsnIndex);
-            EPAXAssert(IS_VALID_PTR(currInsn), "PLT function has "
-              "an instruction that is returning NULL. Something is "
-              "corrupted. Aborting.");
-            stream.str("");
-            stream << "add x16, x16, #" << DEC(newOffset);
-            newInsnString = stream.str();
-            (void) Instruction::assembleFromString(insnBytes,
-              newInsnString, currInsn->getMemoryAddress());
-            currInsn->replaceInstruction(insnBytes);
 
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);

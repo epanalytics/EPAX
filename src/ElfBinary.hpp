@@ -227,6 +227,8 @@ namespace EPAX {
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
+            void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
+              startInstAddr, uint64_t GOTAddr);
             InstrumentationVariable* getGlobalVariable(std::string varName);
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();
