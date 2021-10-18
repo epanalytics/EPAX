@@ -1337,20 +1337,7 @@ namespace EPAX {
           stream << "B " << HEX(jumpAddr);
           Instruction::assembleFromString(insnBytes, stream.str(), 
             instPt->getInstrumentedInsn()->getMemoryAddress());
-          csh csHandle = getCapstoneHandle();
-          size_t csCount;
-          cs_insn* csInsn;
-          rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-          uint32_t bytesNum = 0;
-          for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-            it != insnBytes.end(); it++) {
-              uint8_t byte = (uint8_t)(*it);
-              buf[bytesNum] = byte;
-              bytesNum++;
-          }
-          instPt->getInstrumentedInsn()->replaceInstruction(buf, 
-            insnBytes.size());
-          delete[] buf;
+          instPt->getInstrumentedInsn()->replaceInstruction(insnBytes);
         }
 
         void jump2Insns(std::vector<std::string>* retVect, uint64_t jumpAddr) {
@@ -1487,9 +1474,6 @@ namespace EPAX {
                 jumpInsns.push_back("ldr x8, [sp], #128");// add to back
             }
 
-            csh csHandle = getCapstoneHandle();
-            size_t csCount;
-            cs_insn* csInsn;
             // We should have already checked that we can instrument this 
             // function before calling this function
             Instruction* toReplace = instPt->getInstrumentedInsn();
@@ -1505,16 +1489,6 @@ namespace EPAX {
                   toReplace->getMemoryAddress());
                 insnBytesVector.push_back(insnBytes);
 
-                // converte uint8_t to rawbyte_t
-                rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-                uint32_t bytesNum = 0;
-                for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-                  it != insnBytes.end(); it++) {
-                    uint8_t byte = (uint8_t)(*it);
-                    buf[bytesNum] = byte;
-                    bytesNum++;
-                }
-
                 //add to extraInsns
                 Instruction* copyOfToReplace = 
                   Instruction::createInstrumentationInstruction(
@@ -1529,11 +1503,10 @@ namespace EPAX {
                     nextInsn = 
                       toReplace->getFunction()->getNextInstructions(toReplace)[0];
                 }
-                toReplace->replaceInstruction(buf, insnBytes.size());
+                toReplace->replaceInstruction(insnBytes);
                 if (index != jumpInsns.size()) {
                     toReplace = nextInsn;
                 }
-                delete[] buf;
             }
 
             instPt->setTrampolineBackInsn(toReplace);
@@ -2724,19 +2697,7 @@ namespace EPAX {
                     newInsnString = stream.str();
                     (void) Instruction::assembleFromString(insnBytes,
                       newInsnString, currInsn->getMemoryAddress());
-                    csh csHandle = getCapstoneHandle();
-                    size_t csCount;
-                    cs_insn* csInsn;
-                    rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-                    uint32_t bytesNum = 0;
-                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-                      it++) {
-                        uint8_t byte = (uint8_t)(*it);
-                        buf[bytesNum] = byte;
-                        bytesNum++;
-                    }
-                    currInsn->replaceInstruction(buf, insnBytes.size());
-
+                    currInsn->replaceInstruction(insnBytes);
                     insnBytes.clear();
                    
                     // ldr  x17, [x16, #newOffset]
@@ -2754,17 +2715,7 @@ namespace EPAX {
                     newInsnString = stream.str();
                     (void) Instruction::assembleFromString(insnBytes,
                       newInsnString, currInsn->getMemoryAddress());
-                    csHandle = getCapstoneHandle();
-                    //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-                    bytesNum = 0;
-                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-                      it++) {
-                        uint8_t byte = (uint8_t)(*it);
-                        buf[bytesNum] = byte;
-                        bytesNum++;
-                    }
-                    currInsn->replaceInstruction(buf, insnBytes.size());
-
+                    currInsn->replaceInstruction(insnBytes);
                     insnBytes.clear();
                    
                     // add  x16, x16, #newOffset]
@@ -2782,18 +2733,8 @@ namespace EPAX {
                     newInsnString = stream.str();
                     (void) Instruction::assembleFromString(insnBytes,
                       newInsnString, currInsn->getMemoryAddress());
-                    csHandle = getCapstoneHandle();
-                    //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-                    bytesNum = 0;
-                    for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-                      it++) {
-                        uint8_t byte = (uint8_t)(*it);
-                        buf[bytesNum] = byte;
-                        bytesNum++;
-                    }
-                    currInsn->replaceInstruction(buf, insnBytes.size());
+                    currInsn->replaceInstruction(insnBytes);
 
-                    delete[] buf;
                 } else if (relocation->hasInstrumentationFunction()) {
                     InstrumentationFunction* instFunction = relocation->
                       getInstrumentationFunction();
@@ -2907,19 +2848,7 @@ namespace EPAX {
             newInsnString = stream.str();
             (void) Instruction::assembleFromString(insnBytes,
               newInsnString, currInsn->getMemoryAddress());
-            csh csHandle = getCapstoneHandle();
-            size_t csCount;
-            cs_insn* csInsn;
-            rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-            uint32_t bytesNum = 0;
-            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-              it++) {
-                uint8_t byte = (uint8_t)(*it);
-                buf[bytesNum] = byte;
-                bytesNum++;
-            }
-            currInsn->replaceInstruction(buf, insnBytes.size());
-
+            currInsn->replaceInstruction(insnBytes);
             insnBytes.clear();
            
             // ldr  x17, [x16, #newOffset]
@@ -2937,17 +2866,7 @@ namespace EPAX {
             newInsnString = stream.str();
             (void) Instruction::assembleFromString(insnBytes,
               newInsnString, currInsn->getMemoryAddress());
-            csHandle = getCapstoneHandle();
-            //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-            bytesNum = 0;
-            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-              it++) {
-                uint8_t byte = (uint8_t)(*it);
-                buf[bytesNum] = byte;
-                bytesNum++;
-            }
-            currInsn->replaceInstruction(buf, insnBytes.size());
-
+            currInsn->replaceInstruction(insnBytes);
             insnBytes.clear();
            
             // add  x16, x16, #newOffset]
@@ -2965,18 +2884,7 @@ namespace EPAX {
             newInsnString = stream.str();
             (void) Instruction::assembleFromString(insnBytes,
               newInsnString, currInsn->getMemoryAddress());
-            csHandle = getCapstoneHandle();
-            //rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-            bytesNum = 0;
-            for (auto it = insnBytes.begin(); it != insnBytes.end(); 
-              it++) {
-                uint8_t byte = (uint8_t)(*it);
-                buf[bytesNum] = byte;
-                bytesNum++;
-            }
-            currInsn->replaceInstruction(buf, insnBytes.size());
-
-            delete[] buf;
+            currInsn->replaceInstruction(insnBytes);
 
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);

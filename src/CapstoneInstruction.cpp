@@ -379,7 +379,8 @@ namespace EPAX {
     // TODO: Given a set of bytes, disassemble and replace the instruction
     // info with the new bytes. Can only disassemble and replace one
     // instruction
-    void CapstoneInstruction::replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) {
+    void CapstoneInstruction::replaceInstruction(rawbyte_t* insnBuf, const 
+      uint32_t size) {
 
         //EPAXOut << "Address: " << getMemoryAddress() << ENDL;
         //EPAXOut << "Size: " << size  << ENDL;

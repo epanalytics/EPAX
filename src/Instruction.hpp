@@ -83,6 +83,7 @@ namespace EPAX {
 
         virtual ~Instruction(){}
 
+        void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) = 0;
         
         // NOTE: Unconditional jumps need to be an offset, not an address in 

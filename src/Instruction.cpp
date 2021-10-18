@@ -53,7 +53,8 @@ namespace EPAX {
     //       assembly strings
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
-    uint32_t Instruction::assembleFromString(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr){
+    uint32_t Instruction::assembleFromString(std::vector<uint8_t>& bytes, 
+      std::string insnString, uint64_t startAddr){
 
         // Using keystone
         ks_engine *ks;
@@ -68,10 +69,6 @@ namespace EPAX {
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
         bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
           &size, &count)); 
-        if (!passed) {
-            EPAXWarn << "about to fail, insnString: " << insnString 
-              << std::endl;
-        }
         EPAXAssert(passed, "Failed to assemble " << insnString);
         for (uint32_t i = 0; i < size; i++) {
             bytes.push_back(encoding[i]);
@@ -114,5 +111,15 @@ namespace EPAX {
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){
         return 0;
     }
+
+    void Instruction::replaceInstruction(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        replaceInstruction(buf, 4);
+    } 
 
 }; // namespace EPAX
