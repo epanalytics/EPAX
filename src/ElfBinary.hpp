@@ -233,6 +233,8 @@ namespace EPAX {
               jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
+            void generateRegisterRestore(std::vector<std::string>& insnStrs);
+            void generateRegisterSave(std::vector<std::string>& insnStrs);
             InstrumentationVariable* getGlobalVariable(std::string varName);
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();

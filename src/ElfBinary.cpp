@@ -1489,6 +1489,79 @@ namespace EPAX {
             insnStrs.push_back(stream.str());
         }
 
+        void InstrumentedElfBinary::generateRegisterRestore(
+          std::vector<std::string>& insnStrs) {
+            EPAXAssert(insnStrs.empty(), "Generating register restore but "
+              "there are already strings in the instruction vector.");
+
+            // Restore the flags
+            insnStrs.push_back("ldr x0, [sp], #16");
+            insnStrs.push_back("msr NZCV, x0");
+
+            // Restore saved d registers
+            insnStrs.push_back("ldr d30, [sp], #16");
+            insnStrs.push_back("ldr d10, [sp], #16");
+            insnStrs.push_back("ldr d9, [sp], #16");
+            insnStrs.push_back("ldr d3, [sp], #16");
+            insnStrs.push_back("ldr d2, [sp], #16");
+            insnStrs.push_back("ldr d1, [sp], #16");
+            insnStrs.push_back("ldr d0, [sp], #16");
+
+            // Restore the x registers
+            std::stringstream stream;
+            insnStrs.push_back("ldr x30, [sp], #16");
+            for (int32_t regNum = 28; regNum >= 0; regNum = regNum - 2) {
+                stream.str("");
+                stream << "ldp x" << regNum << ", x" << (regNum + 1)
+                  << ", [sp], #16" << ENDL;
+                insnStrs.push_back(stream.str());
+            } 
+
+            // Reset the stack
+            insnStrs.push_back("add sp, sp, #128");
+        }
+
+        void InstrumentedElfBinary::generateRegisterSave(
+          std::vector<std::string>& insnStrs) {
+            EPAXAssert(insnStrs.empty(), "Generating register restore but "
+              "there are already strings in the instruction vector.");
+            // ****************************************************
+            // DANGER: instrumentMemOpMem currently relies on stack 
+            // arithmetic. If this ever changes, that function will
+            // need to be changed too
+            // ****************************************************
+
+            // Save x0-x31 (x31 is SP)
+            // Then save first 30 registers (x registers)
+            // But, in case the compiler is using the stack, skip 
+            // 128 bytes first
+            insnStrs.push_back("sub sp, sp, #128");
+ 
+            // Save the x registers
+            std::stringstream stream;
+            for (uint32_t regNum = 0; regNum < 30; regNum = regNum + 2) {
+                stream.str("");
+                stream << "stp x" << regNum << ", x" << (regNum + 1)
+                  << ", [sp, #-16]!" << ENDL;
+                insnStrs.push_back(stream.str());
+            }
+            insnStrs.push_back("str x30, [sp,#-16]!");
+
+            // Save some d registers
+            insnStrs.push_back("str d0, [sp, #-16]!");
+            insnStrs.push_back("str d1, [sp, #-16]!");
+            insnStrs.push_back("str d2, [sp, #-16]!");
+            insnStrs.push_back("str d3, [sp, #-16]!");
+            insnStrs.push_back("str d9, [sp, #-16]!");
+            insnStrs.push_back("str d10, [sp, #-16]!");
+            insnStrs.push_back("str d30, [sp, #-16]!");
+
+            // Save NZCV register (negative, zero, carry, overflow)
+            // to a register and then push to stack
+            insnStrs.push_back("mrs x0, NZCV");
+            insnStrs.push_back("str x0, [sp, #-16]!");
+        }
+
         InstrumentationVariable* InstrumentedElfBinary::getGlobalVariable(
           std::string varName) {
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
@@ -2650,6 +2723,7 @@ namespace EPAX {
             // the information into one point
             mergeSameInstrumentationPoints();
 
+            // Reset the instrumentation point indices
             uint64_t cur = 0;
             for (std::vector<InstrumentationPoint*>::const_iterator it =
               instrumentationPoints->begin(); it != 
@@ -2668,30 +2742,31 @@ namespace EPAX {
               "instrumentation section.");
             EPAXAssert(instSection->isText(), "Instrumentation section should "
               "be a text section.");
-            // TODO make instrumentation section a data section too
-            //EPAXAssert(instSection->isData(), "Instrumentation section should "
-            //  "be a data section.");
             uint64_t currInstAddr = getInstrumentedTextStartAddress();
             uint64_t currInstOffset = getInstrumentedTextStartOffset();
+
+            // The global offset table moved so the functions in the plt 
+            // section need to be rewritten. New functions for runtime 
+            // instrumentation functions need to be written as well. 
+            // They will be the first code in our instrumentation section
             uint64_t newBytes = fixPLTStubs(currInstAddr, currInstOffset);
             currInstAddr += newBytes;
             currInstOffset += newBytes;
 
+            // Next, set up the code for each instrumentation point
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
                 EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
                   "instrumentation point.");
 
+                // Double-check that instrumentation points merged correctly
                 if (idx > 0) {
-                    InstrumentationPoint* prevInstPt = 
-                      instrumentationPoints->at(idx-1);
-                    if (instPt->getMemoryAddress() == 
-                      prevInstPt->getMemoryAddress()) {
-                        EPAXErr << "Instruction @ " << 
-                          instPt->getMemoryAddress() << " was instrumented "
-                          "than once but not merged. Abort." << ENDL;
-                          continue;
-                    }
+                    InstrumentationPoint* prevInstPt = instrumentationPoints->
+                      at(idx-1);
+                    EPAXAssert(instPt->getMemoryAddress() != prevInstPt->
+                      getMemoryAddress(), "Instruction at " << instPt->
+                      getMemoryAddress() << " was instrumented than once but "
+                      "not merged");
                 }
 
                 // Generate instructions for jump
@@ -2700,17 +2775,18 @@ namespace EPAX {
                 BasicBlock* instrumentedBlock = instPt->getInstrumentedInsn()->
                   getBasicBlock();
 
-                Function* thisFunc = instrumentedBlock->getFunction();
-                if (thisFunc->isName("_fini") || thisFunc->isName("_start")) {
+                Function* instrumentedFunc = instrumentedBlock->getFunction();
+                if (instrumentedFunc->isName("_fini") || 
+                    instrumentedFunc->isName("_start")) {
                     saveReg = false;
-                } else if (thisFunc->isName("MPI_Finalize") || 
-                  thisFunc->isName("mpi_finalize_")) {
+                } else if (instrumentedFunc->isName("MPI_Finalize") || 
+                  instrumentedFunc->isName("mpi_finalize_")) {
                     saveReg = false;
-                } else if (thisFunc->isName("MPI_Comm_rank") || 
-                  thisFunc->isName("mpi_comm_rank_")) {
+                } else if (instrumentedFunc->isName("MPI_Comm_rank") || 
+                  instrumentedFunc->isName("mpi_comm_rank_")) {
                     saveReg = false;
-                } else if (thisFunc->isName("MPI_Comm_size") || 
-                  thisFunc->isName("mpi_comm_size_")) {
+                } else if (instrumentedFunc->isName("MPI_Comm_size") || 
+                  instrumentedFunc->isName("mpi_comm_size_")) {
                     saveReg = false;
                 } 
 
@@ -2725,6 +2801,9 @@ namespace EPAX {
                 if (jumpInsns.size() == 1)
                     saveReg = false;
 
+                // Check that we have enough room to set up the trampoline
+                // If the trampoline is going to overwrite branches or 
+                // accesses to memory too far away, skip for now
                 uint32_t numInsnsNeeded = jumpInsns.size();
                 uint32_t indexInBBL = instrumentedBlock->getInstructionIndex(
                   instPt->getInstrumentedInsn());
@@ -2732,7 +2811,7 @@ namespace EPAX {
                   - indexInBBL - 1;
 
                 if (numInsnsLeft < numInsnsNeeded) {
-                    EPAXErr << "Instruction @ " << HEX(instPt->
+                    EPAXErr << "Instruction at " << HEX(instPt->
                       getMemoryAddress())
                       << " does not have enough space to instrument ("
                       << (numInsnsNeeded) << " or more"
@@ -2743,7 +2822,7 @@ namespace EPAX {
                 }
 
                 if (instPt->isFarLdSt(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                    EPAXErr << "Instructions at " << instPt->getMemoryAddress()
                       << " have a load or a store that attempts to access "
                       << "memory from more than 12 bits away, can not handle"
                       << " currently, skipping" << std::endl;
@@ -2751,7 +2830,7 @@ namespace EPAX {
                 }
 
                 if (instPt->isBranch(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions @ " << instPt->getMemoryAddress()
+                    EPAXErr << "Instructions at " << instPt->getMemoryAddress()
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
                       << " currently, skipping" << std::endl;
@@ -2772,6 +2851,9 @@ namespace EPAX {
                 Instruction* currInsn;
                 std::stringstream stream;
 
+                // TODO If multiple instructions are replaced, then the 
+                // instrumentation is going to be a bit further down than 
+                // expected.
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
                     if (saveReg) { 
@@ -2807,6 +2889,9 @@ namespace EPAX {
                         instPt->setTrampolineBackInsn(original);
                     }
 
+                    // Trampoline back currently set to the last jump insn
+                    // This is only accurate if we're saving a register.
+                    // Otherwise, its the next instruction
                     if (!saveReg)
                         instPt->setTrampolineBackInsn(instrumentedBlock->
                           getInstruction(indexInBBL + jumpInsns.size()));
@@ -2821,85 +2906,18 @@ namespace EPAX {
 
                 // Save state
                 if (is64Bit()) {
-                    // Save x0-x31 (x31 is SP)
-                    // Open up 240 bytes for the first 30 registers
-                    // Then save first 30 registers
-                    // But, in case the compiler is using the stack, skip 
-                    // 128 bytes first
-                    // ****************************************************
-                    // DANGER: instrumentMemOpMem currently relies on stack 
-                    // arithmetic. If this ever changes, that function will
-                    // need to be changed too
-                    // ****************************************************
-                    currInsnString = "sub sp, sp, #128";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
- 
-                    for (uint32_t regNum = 0; regNum < 30; 
-                      regNum = regNum + 2) {
-                        stream.str("");
-                        stream << "stp x" << regNum << ", x" << (regNum + 1)
-                          << ", [sp, #-16]!" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          nullptr, currInsnString, currInstAddr, instPt, this);
+                    std::vector<std::string> saveInsns;
+                    saveInsns.clear();
+                    generateRegisterSave(saveInsns);
+
+                    for (auto sItr = saveInsns.begin(); sItr != saveInsns.end();
+                      sItr++) {
+                        currInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          nullptr, (*sItr), currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
-                    currInsnString = "str x30, [sp,#-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d0, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d1, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d2, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d3, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d9, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d10, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d30, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    // Save NZCV register (negative, zero, carry, overflow)
-                    // to a register and then push to stack
-                    currInsnString = "mrs x0, NZCV";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str x0, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
                 } else {
                     ShouldNotArrive;
                 }
@@ -2908,74 +2926,18 @@ namespace EPAX {
 
                 // Restore state
                 if (is64Bit()) {
-                    // First restore flags to x0, and then write them
-                    currInsnString = "ldr x0, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "msr NZCV, x0";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d30, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d10, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d9, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d3, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d2, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d1, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d0, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr x30, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    // Restore the first 30 registers
-                    for (int32_t regNum = 28; regNum >= 0; 
-                      regNum = regNum - 2) {
-                        stream.str("");
-                        stream << "ldp x" << regNum << ", x" << (regNum + 1)
-                          << ", [sp], #16" << ENDL;
-                        currInsnString = stream.str();
-                        currInsn = Instruction::createInstrumentationInstruction(
-                          nullptr, currInsnString, currInstAddr, instPt, this);
+                    std::vector<std::string> restoreInsns;
+                    restoreInsns.clear();
+                    generateRegisterRestore(restoreInsns);
+
+                    for (auto rItr = restoreInsns.begin(); rItr != 
+                      restoreInsns.end(); rItr++) {
+                        currInsn = 
+                          Instruction::createInstrumentationInstruction(
+                          nullptr, (*rItr), currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
-                    } 
-                    currInsnString = "add sp, sp, #128";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
+                    }
                 } else {
                     ShouldNotArrive;
                 }
@@ -3018,6 +2980,9 @@ namespace EPAX {
                         instPt->setTrampolineBackInsn(original);
                     }
 
+                    // Trampoline back currently set to the last jump insn
+                    // This is only accurate if we're saving a register.
+                    // Otherwise, its the next instruction
                     if (!saveReg)
                         instPt->setTrampolineBackInsn(instrumentedBlock->
                           getInstruction(indexInBBL + jumpInsns.size()));
