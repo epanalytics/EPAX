@@ -98,6 +98,26 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
+    // An interface for generating a common series of Instrumentation Commands
+    class InstrumentationSnippet {
+    public:
+        InstrumentationSnippet() {}
+        virtual ~InstrumentationSnippet() {}
+
+        virtual void insertInstructions(InstrumentationPoint* pt) = 0;
+    }; // class InstrumentationSnippet
+
+    class CounterSnippet : public InstrumentationSnippet {
+        InstrumentationVariable* counterVariable;
+        int64_t counterVariableOffset;
+    public:
+        CounterSnippet(InstrumentationVariable* var);
+        CounterSnippet(InstrumentationVariable* var, int64_t offset);
+        virtual ~CounterSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CounterSnippet
+
 } // namespace EPAX
 
 #endif // __EPAX_InstrumnetationCommand_hpp__

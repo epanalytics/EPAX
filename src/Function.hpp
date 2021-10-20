@@ -34,6 +34,7 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
+    class InstrumentationSnippet;
     class Symbol;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
@@ -119,8 +120,7 @@ namespace EPAX {
           int64_t initValue, int64_t offset);
         void initializeVariableWithInt(InstrumentationVariable* var, 
           int64_t initValue);
-        void instrumentEntryWithCounter(InstrumentationVariable* counterVar, 
-          int64_t offset);
+        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet);
         void instrumentEntryWithCounterBB(BasicBlock* bbl, 
           InstrumentationVariable* counterVar, int64_t offset);
         void instrumentEntryWithHWCRead(InstrumentationVariable* hwcVar,

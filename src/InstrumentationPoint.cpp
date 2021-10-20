@@ -42,8 +42,6 @@ namespace EPAX {
           IndexBase(0),
           EPAXExport(EPAXExportClass_INSTPT),
           instrumentedInsn(insn),
-          extraInsns(INVALID_PTR),
-          trampolineTo(INVALID_PTR),
           trampolineBack(INVALID_PTR),
           instrumentationInsns(INVALID_PTR),
           instCommands(INVALID_PTR),
@@ -54,7 +52,6 @@ namespace EPAX {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
         instrumentationInsns = new std::vector<Instruction*>();
-        extraInsns = new std::vector<Instruction*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
@@ -65,12 +62,6 @@ namespace EPAX {
                 instrumentationInsns->pop_back();
             }
             delete instrumentationInsns;
-        }
-        if (IS_VALID_PTR(extraInsns)) {
-            while (extraInsns->size()) {
-                extraInsns->pop_back();
-            }
-            delete extraInsns;
         }
         if (IS_VALID_PTR(instCommands)) {
             while (instCommands->size()) {

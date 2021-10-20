@@ -31,6 +31,7 @@
 #include "ControlFlow.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
 #include "Symbol.hpp"
@@ -766,8 +767,8 @@ namespace EPAX {
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithCounter(counterVar, 
-          offset);
+        CounterSnippet* snippet = new CounterSnippet(counterVar, offset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar,

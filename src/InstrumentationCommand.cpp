@@ -211,6 +211,33 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
+    CounterSnippet::CounterSnippet(InstrumentationVariable* var) :
+      counterVariable(var),
+      counterVariableOffset(0) {}
 
+    CounterSnippet::CounterSnippet(InstrumentationVariable* var, 
+      int64_t offset) :
+      counterVariable(var),
+      counterVariableOffset(offset) {}
+
+    void CounterSnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Incrementing a counter:
+         *    x2 <-- address of counterVar
+         *    x1 <-- value at x2 (counterVar)
+         *    x1 <-- increment by one
+         *    store x1 at x2 (counterVar)
+         */
+        std::stringstream memStream;
+        pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable);
+        memStream.str("");
+        memStream << "ldr x1, [x2, " << std::dec << counterVariableOffset 
+          << "]";
+        pt->addSimpleCommand(memStream.str());
+        pt->addSimpleCommand("add x1, x1, 1");
+        memStream.str("");
+        memStream << "str x1, [x2, " << std::dec << counterVariableOffset 
+          << "]";
+        pt->addSimpleCommand(memStream.str());
+    }
 
 }; // namespace EPAX

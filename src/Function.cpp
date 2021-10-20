@@ -30,6 +30,7 @@
 #include "InputFile.hpp"
 #include "OutputFile.hpp"
 #include "Instruction.hpp"
+#include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Symbol.hpp"
 
@@ -731,8 +732,8 @@ namespace EPAX {
         instPt->addSimpleCommand("str x1, [x2]");
     }
 
-    void InstrumentedFunction::instrumentEntryWithCounter(
-      InstrumentationVariable* counterVar, int64_t offset) {
+    void InstrumentedFunction::instrumentEntryWithSnippet(
+      InstrumentationSnippet* snippet) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -744,23 +745,8 @@ namespace EPAX {
               << ". Returning." << ENDL;
             return;
         }
-        
-        /* Incrementing a counter:
-         *    x2 <-- address of counterVar
-         *    x1 <-- value at x2 (counterVar)
-         *    x1 <-- increment by one
-         *    store x1 at x2 (counterVar)
-         */
 
-        std::stringstream memStream;
-        instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
-        memStream.str("");
-        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
-        instPt->addSimpleCommand(memStream.str());
-        instPt->addSimpleCommand("add x1, x1, 1");
-        memStream.str("");
-        memStream << "str x1, [x2, " << std::dec << offset << "]";
-        instPt->addSimpleCommand(memStream.str());
+        snippet->insertInstructions(instPt);
     }
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
@@ -782,29 +768,8 @@ namespace EPAX {
         EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
         EPAXAssert(offset <= 32760, "Instrumenting too many BBs");
     
-        /* Incrementing a counter:
-         *    x2 <-- address of counterVar
-         *    x1 <-- value at x2 (counterVar)
-         *    x1 <-- increment by one
-         *    store x1 at x2 (counterVar)
-         */
-
-        std::stringstream memStream;
-        instPt->addLoadAddrCommand(EPAXRegister_x2, counterVar);
-        memStream.str("");
-        memStream << "ldr x1, [x2, " << std::dec << offset << "]";
-        instPt->addSimpleCommand(memStream.str());
-        instPt->addSimpleCommand("add x1, x1, 1");
-        memStream.str("");
-        memStream << "str x1, [x2, " << std::dec << offset << "]";
-        instPt->addSimpleCommand(memStream.str());
-        
-        // Debug
-        //instPt->addLoadAddrCommand(EPAXRegister_x3, counterVar);
-        //instPt->addSimpleCommand("ldr x2, [x3]");
-        //instPt->addSimpleCommand("mov x1, 0x420000");
-        //instPt->addSimpleCommand("bl 0x400490");
-    
+        CounterSnippet* snip = new CounterSnippet(counterVar, offset);
+        snip->insertInstructions(instPt);
     }
 
   
@@ -1397,84 +1362,7 @@ namespace EPAX {
 
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
       Instruction* insn, InsnPosition pos) {
-
-        EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL instruction.");
-    
-        if (insn->isReturn() && pos != InsnPosition_after) {
-            EPAXErr << "    Instrumenting instruction @ " 
-              << insn->getMemoryAddress() << " which is a return. "
-              "Instrumentation instructions must be executed before the "
-              "return...skipping it." << ENDL;
-            return INVALID_PTR;
-        }
-        if (insn->isCall() && pos != InsnPosition_after) {
-            EPAXErr << "    Instrumenting instruction @ " 
-              << insn->getMemoryAddress() << " which is a function call. "
-              "Instrumentation instructions must be executed before the "
-              "function call...skipping it." << ENDL;
-            return INVALID_PTR;
-        }
-        std::vector<Instruction*> nextInsns;
-        // Branches can only be 1 MB apart...//TODO is there a better way to
-        // handle this?
-        if (insn->isCall()) {
-            // Calls with links (those that will have an associated return
-            // statement) are going to return back to the instrumentation. 
-            // Therefore, the instrumentation will need to branch back to
-            // the fallthrough instrumction
-            // Conditional branches will either leave or go to the fallthrough
-            // instruction
-            if (insn->hasFallthrough()) {
-                Instruction* FTInsn = insn->getFunction()->findInstruction(
-                  insn->fallthroughTarget());
-                if (!IS_VALID_PTR(FTInsn)) {
-                  EPAXOut << "  Could not find fallthrough instruction for "
-                    "the instrumented function call @ " << 
-                    insn->getMemoryAddress() << "... skipping..." << ENDL;
-                  return INVALID_PTR;
-                }
-                nextInsns.push_back(FTInsn);
-            }
-        } else {
-            nextInsns = insn->getFunction()->getNextInstructions(insn);
-        }
-        if (nextInsns.size() > 1) {
-            return INVALID_PTR;
-        }
-        if (nextInsns.size() == 0 && !insn->isReturn()) {
-            EPAXOut << "  Insn has 0 next insn and is not a return..."
-              "skipping..." << ENDL;
-            return INVALID_PTR;
-        }
- 
-        InstrumentationPoint* instPt = new InstrumentationPoint(
-          getBinary(), insn, pos);
-
-        // Next set the instruction that the instrumentation point will
-        // be going back to
-        if (nextInsns.size() == 0) {
-            // TODO: handle case where functions end...weirdly
-            EPAXAssert(insn->isReturn(), "Currently can't handle 0 next "
-              "instructions if original instruction isn't a return.");
-            instPt->setTrampolineBackInsn(INVALID_PTR);
-        } else {            
-            instPt->setTrampolineBackInsn(nextInsns.front());
-        }
-/*    
-        // We're going to need addresses before we can assemble the 
-        // instructions. Thus, we will just store the assembly strings we 
-        // want to put in the instrumentation code and we will assemble
-        // later
-        for (std::vector<std::vector<std::string>>::const_iterator it = 
-          assembly.begin(); it != assembly.end(); it++) {
-            std::vector<std::string> insnString = (*it);
-            EPAXAssert(insnString.size() > 0, "Attempting to add an "
-              "instrumentation insn with no assembly!");
-            instPt->addAssembly(insnString);
-        }
-*/
-        getBinary()->addInstrumentationPoint(instPt);
-        return instPt;
+        return getBinary()->instrumentInstruction(insn, pos);
     }
 
     void InstrumentedFunction::openHWCFD(InstrumentationVariable* perfAttrVar, 

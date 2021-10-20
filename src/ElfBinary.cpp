@@ -1591,6 +1591,66 @@ namespace EPAX {
             return instTextStartOffset;
         }
 
+        InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
+          Instruction* insn, InsnPosition pos) {
+
+            EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
+              "instruction.");
+        
+            if (insn->isReturn() && pos != InsnPosition_after) {
+                EPAXErr << "    Instrumenting instruction @ " 
+                  << insn->getMemoryAddress() << " which is a return. "
+                  "Instrumentation instructions must be executed before the "
+                  "return...skipping it." << ENDL;
+                return INVALID_PTR;
+            }
+            if (insn->isCall() && pos != InsnPosition_after) {
+                EPAXErr << "    Instrumenting instruction @ " 
+                  << insn->getMemoryAddress() << " which is a function call. "
+                  "Instrumentation instructions must be executed before the "
+                  "function call...skipping it." << ENDL;
+                return INVALID_PTR;
+            }
+            std::vector<Instruction*> nextInsns;
+            // Branches can only be 1 MB apart...//TODO is there a better way to
+            // handle this?
+            if (insn->isCall()) {
+                // Calls with links (those that will have an associated return
+                // statement) are going to return back to the instrumentation. 
+                // Therefore, the instrumentation will need to branch back to
+                // the fallthrough instrumction
+                // Conditional branches will either leave or go to the 
+                // fallthrough instruction
+                if (insn->hasFallthrough()) {
+                    Instruction* FTInsn = insn->getFunction()->findInstruction(
+                      insn->fallthroughTarget());
+                    if (!IS_VALID_PTR(FTInsn)) {
+                      EPAXOut << "  Could not find fallthrough instruction for "
+                        "the instrumented function call @ " << 
+                        insn->getMemoryAddress() << "... skipping..." << ENDL;
+                      return INVALID_PTR;
+                    }
+                    nextInsns.push_back(FTInsn);
+                }
+            } else {
+                nextInsns = insn->getFunction()->getNextInstructions(insn);
+            }
+            if (nextInsns.size() > 1) {
+                return INVALID_PTR;
+            }
+            if (nextInsns.size() == 0 && !insn->isReturn()) {
+                EPAXOut << "  Insn has 0 next insn and is not a return..."
+                  "skipping..." << ENDL;
+                return INVALID_PTR;
+            }
+ 
+            InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
+              pos);
+
+            addInstrumentationPoint(instPt);
+            return instPt;
+        }
+
         bool InstrumentedElfBinary::isGlobalVariable(std::string varName) {
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
                 InstrumentationVariable* var = instrumentationVars->at(idx);
