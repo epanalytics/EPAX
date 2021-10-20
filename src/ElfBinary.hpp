@@ -229,6 +229,8 @@ namespace EPAX {
               std::string varName, uint64_t eSize, uint64_t num);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
+            void generateJump(std::vector<std::string>& insnsStrs, uint64_t
+              jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
             InstrumentationVariable* getGlobalVariable(std::string varName);
@@ -239,6 +241,9 @@ namespace EPAX {
               return instDataOffsetSize; }
             uint64_t getInstrumentedTextStartAddress();
             uint64_t getInstrumentedTextStartOffset();
+            std::string getRestoreJumpRegString() { return 
+              "ldr x8, [sp],#128"; }
+            std::string getSaveJumpRegString() { return "str x8, [sp,#-128]!"; }
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
