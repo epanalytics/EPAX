@@ -2868,7 +2868,7 @@ namespace EPAX {
                 uint32_t indexInBBL = instrumentedBlock->getInstructionIndex(
                   instPt->getInstrumentedInsn());
                 uint32_t numInsnsLeft = instrumentedBlock->countInstructions() 
-                  - indexInBBL - 1;
+                  - indexInBBL;
 
                 if (numInsnsLeft < numInsnsNeeded) {
                     EPAXErr << "Instruction at " << HEX(instPt->
@@ -2876,13 +2876,14 @@ namespace EPAX {
                       << " does not have enough space to instrument ("
                       << (numInsnsNeeded) << " or more"
                       << " insns needed), bbl only has " 
-                      << DEC(numInsnsLeft+1) << ", continuing" 
+                      << DEC(numInsnsLeft) << ", continuing" 
                       << std::endl;
                     continue;
                 }
 
                 if (instPt->isFarLdSt(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions at " << instPt->getMemoryAddress()
+                    EPAXErr << "Instructions at " << HEX(instPt->
+                      getMemoryAddress())
                       << " have a load or a store that attempts to access "
                       << "memory from more than 12 bits away, can not handle"
                       << " currently, skipping" << std::endl;
@@ -2890,7 +2891,8 @@ namespace EPAX {
                 }
 
                 if (instPt->isBranch(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions at " << instPt->getMemoryAddress()
+                    EPAXErr << "Instructions at " << HEX(instPt->
+                      getMemoryAddress())
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
                       << " currently, skipping" << std::endl;
