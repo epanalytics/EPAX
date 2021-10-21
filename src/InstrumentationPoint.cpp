@@ -166,19 +166,48 @@ namespace EPAX {
         return trampolineBack;
     }
 
-    bool InstrumentationPoint::isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
-        Instruction* toCheck = this->getInstrumentedInsn();
+    bool InstrumentationPoint::isBranch(uint64_t currAddr, uint32_t 
+      numOfInsnsNeeded) {
+        // Max jump for unconditional branch is 128 MB
+        int64_t maxJumpUnConditional = 128 * 1024 * 1024;
+        // Max jump for conditional branch is 1 MB
+        int64_t maxJumpConditional = 1024 * 1024;
+        Instruction* toCheck = getInstrumentedInsn();
+        uint32_t firstInsnIdx = toCheck->getIndex();
+        Function* function = toCheck->getFunction();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
-            if ( toCheck->isBranch() ) {
-                return true;
+            toCheck = function->getInstruction(firstInsnIdx + i);
+            // if not a branch, just go to next insn
+            if (!toCheck->isBranch()) {
+                continue;
             }
-            uint64_t newAddr = toCheck->getMemoryAddress()+4;
-            toCheck = toCheck->getFunction()->findInstruction(newAddr);
+
+            // Does this even have a label? -- Assume that register 
+            // branches will be computed correctly
+            if (toCheck->getBranchTarget() == INVALID_ADDRESS) {
+                continue;
+            }
+
+            int64_t maxBranch = 0;
+            uint64_t target = toCheck->getBranchTarget();
+            int64_t diff = 0;
+            if (toCheck->isConditionalBranch())
+                maxBranch = maxJumpConditional;
+            else 
+                maxBranch = maxJumpUnConditional;
+            if (currAddr > target)
+                diff = currAddr - target;
+            else
+                diff = target - currAddr;
+
+            if (diff > maxBranch)
+                return true;
         }
         return false;
     }
 
-    bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded) {
+    bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t 
+      numOfInsnsNeeded) {
         Instruction* toCheck = this->getInstrumentedInsn();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
             if ( toCheck->isLoad() || toCheck->isStore() ) {
