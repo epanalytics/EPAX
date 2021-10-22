@@ -107,16 +107,168 @@ namespace EPAX {
         virtual void insertInstructions(InstrumentationPoint* pt) = 0;
     }; // class InstrumentationSnippet
 
+    // Set the argument to a function call
+    class AssignFunctionArgumentSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* argumentVariable;
+        uint64_t argumentNumber; // First argument is argument 1
+        bool assignValue;  // true -> pass by value; else pass by ref
+    public:
+        AssignFunctionArgumentSnippet(InstrumentationVariable* argToPass, 
+          uint64_t argNum, bool passByValue = true) : 
+          argumentVariable(argToPass), argumentNumber(argNum), 
+          assignValue(passByValue) {}
+        virtual ~AssignFunctionArgumentSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class AssignFunctionArgumentSnippet
+
+    // Call a function from an instrumentation library
+    // See AssignFunctionArgumentSnippet for passing arguments
+    class CallFunctionSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationFunction* functionToCall;
+    public:
+        CallFunctionSnippet(InstrumentationFunction* instFunc) : 
+          functionToCall(instFunc) {}
+        virtual ~CallFunctionSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CallFunctionSnippet
+
+    // Call MPI_Comm_rank
+    class CallMPICommRankSnippet : public InstrumentationSnippet {
+    protected:
+        Function* MPICommRank;
+        InstrumentationVariable* communicator;
+        InstrumentationVariable* rank;
+        InstrumentationVariable* error;
+    public:
+        CallMPICommRankSnippet(Function* func, InstrumentationVariable* commVar,
+          InstrumentationVariable* rankVar, InstrumentationVariable* errVar) : 
+          MPICommRank(func), communicator(commVar), rank(rankVar), 
+          error(errVar) {}
+        virtual ~CallMPICommRankSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CallMPICommRankSnippet
+
+    // Close a file
+    class CloseFileSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* fileDescriptor;
+    public:
+        CloseFileSnippet(InstrumentationVariable* var) : fileDescriptor(var) {}
+        virtual ~CloseFileSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CloseFileSnippet
+
+    // Increment a given counter by 1
     class CounterSnippet : public InstrumentationSnippet {
+    protected:
         InstrumentationVariable* counterVariable;
         int64_t counterVariableOffset;
     public:
-        CounterSnippet(InstrumentationVariable* var);
-        CounterSnippet(InstrumentationVariable* var, int64_t offset);
+        CounterSnippet(InstrumentationVariable* var, int64_t offset) :
+          counterVariable(var), counterVariableOffset(offset) {}
         virtual ~CounterSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
+
+    // Initialize an instrumentation variable (base class)
+    class InitializeVariableSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* variableToInitialize;
+        int64_t variableOffset;
+    public:
+        InitializeVariableSnippet(InstrumentationVariable* var, int64_t offset)
+          : variableToInitialize(var), variableOffset(offset) {}
+        virtual ~InitializeVariableSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt) { ShouldNotArrive; }
+    }; // class InitializeVariableSnippet
+
+    // Initialize an instrumentation variable with an integer value
+    class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
+    protected:
+        int64_t initialValue;
+    public:
+        InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
+          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
+          initialValue(val) {}
+        virtual ~InitializeVariableWithIntSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithIntSnippet
+
+    // Initialize an instrumentation variable with a pointer (stored in an
+    // instrumentation variable)
+    class InitializeVariableWithPtrSnippet : public InitializeVariableSnippet {
+    protected:
+        InstrumentationVariable* initialPtr;
+    public:
+        InitializeVariableWithPtrSnippet(InstrumentationVariable* var, 
+          int64_t offset, InstrumentationVariable* val) : 
+          InitializeVariableSnippet(var, offset), initialPtr(val) {}
+        virtual ~InitializeVariableWithPtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithPtrSnippet
+
+    // Place a nop
+    class NopSnippet : public InstrumentationSnippet {
+    public:
+        NopSnippet() {}
+        virtual ~NopSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class NopSnippet
+
+    // For debugging: zero out registers and flags
+    class StateSquasherSnippet : public InstrumentationSnippet {
+    public:
+        StateSquasherSnippet() {}
+        virtual ~StateSquasherSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class StateSquahserSnippet
+
+    // Call clock_gettime() and store the value in a given variable
+    class TimerSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* timeVariable;
+        int64_t timeVariableOffset;
+    public:
+        TimerSnippet(InstrumentationVariable* var, int64_t offset) :
+          timeVariable(var), timeVariableOffset(offset) {}
+        virtual ~TimerSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class TimerSnippet
+
+    // Calculate the difference between two timespecs and accumulate the time
+    class TimespecDifferenceSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* startTimeVariable;
+        InstrumentationVariable* endTimeVariable;
+        InstrumentationVariable* timeDifferenceVariable;
+        int64_t startTimeOffset;
+        int64_t endTimeOffset;
+        int64_t timeDifferenceOffset;
+    public:
+        TimespecDifferenceSnippet(InstrumentationVariable* startVar, int64_t 
+          startOffset, InstrumentationVariable* endVar, int64_t endOffset, 
+          InstrumentationVariable* timeDiffVar, int64_t timeDiffOffset) :
+          startTimeVariable(startVar), startTimeOffset(startOffset),
+          endTimeVariable(endVar), endTimeOffset(endOffset),
+          timeDifferenceVariable(timeDiffVar), 
+          timeDifferenceOffset(timeDiffOffset) {}
+        virtual ~TimespecDifferenceSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
 
 } // namespace EPAX
 

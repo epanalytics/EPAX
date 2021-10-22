@@ -778,7 +778,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar);
+    extern void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar, int64_t
+      offset = 0);
 
     /**
      * Instruments a function's (FUNC) exits with a nop
@@ -809,7 +810,8 @@ namespace EPAX {
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar);
+    extern void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, 
+      int64_t offset = 0);
 
     /**
      * Instruments a function's (FUNC) entry with logic that calculates the

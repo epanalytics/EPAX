@@ -296,219 +296,6 @@ namespace EPAX {
         setControlFlow(newFlow);
     }
 
-    // first argument of function == argNum 1
-    void InstrumentedFunction::assignArgumentWithVariableAddress(uint64_t 
-      argNum, InstrumentationVariable* var) {
-        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
-          << argNum);
-        EPAXAssert(argNum < 3, "Have not tested other arguments");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        // reg <-- address of var
-        // TODO there is probably a better way to implement this
-        EPAXRegister reg = EPAXRegister_x0;
-        switch(argNum) {
-            case 1:
-                reg = EPAXRegister_x0;
-                break;
-            case 2:
-                reg = EPAXRegister_x1;
-                break;
-            default:
-                ShouldNotArrive;
-        }
-
-        instPt->addLoadAddrCommand(reg, var);
-    }
-
-    // first argument of function == argNum 1
-    void InstrumentedFunction::assignArgumentWithVariableAddressReturn(uint64_t 
-      argNum, InstrumentationVariable* var) {
-        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
-          << argNum);
-        EPAXAssert(argNum < 3, "Have not tested other arguments");
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-            // reg <-- address of var
-            EPAXRegister reg = EPAXRegister_x0;
-            if (argNum == 1)
-                reg = EPAXRegister_x0;
-
-            instPt->addLoadAddrCommand(reg, var);
-
-        }
-    }
-
-    // first argument of function == argNum 1
-    void InstrumentedFunction::assignArgumentWithVariableValue(uint64_t argNum,
-      InstrumentationVariable* var) {
-        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
-          << argNum);
-        EPAXAssert(argNum < 3, "Have not tested other arguments");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        // x16 <-- address of var
-        // regNum <-- value at var
-        std::stringstream sstream;
-        instPt->addLoadAddrCommand(EPAXRegister_x16, var);
-
-        uint32_t regNum = argNum - 1;
-        sstream.str("");
-        sstream << "ldr x" << regNum << ", [x16]" << ENDL;
-        instPt->addSimpleCommand(sstream.str());
-    }
-
-    // first argument of function == argNum 1
-    void InstrumentedFunction::assignArgumentWithVariableValueReturn(uint64_t 
-      argNum, InstrumentationVariable* var) {
-        EPAXAssert(argNum > 0, "Don't know how to handle the arugment # "
-          << argNum);
-        EPAXAssert(argNum < 3, "Have not tested other arguments");
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-
-            // x16 <-- address of var
-            // regNum <-- value at var
-            std::stringstream sstream;
-            instPt->addLoadAddrCommand(EPAXRegister_x16, var);
-
-            uint32_t regNum = argNum - 1;
-            sstream.str("");
-            sstream << "ldr x" << regNum << ", [x16]" << ENDL;
-            instPt->addSimpleCommand(sstream.str());
-        }
-    }
-
-    void InstrumentedFunction::callLibraryFunction(InstrumentationFunction* 
-      instFunc) {
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        /* call instFunc()
-         *    bl instFunc's stub address
-         */
-        instPt->addCallCommand(instFunc);
-    }
-
-    void InstrumentedFunction::callLibraryFunctionReturn(
-      InstrumentationFunction* instFunc) {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-
-            /* call instFunc()
-             *    bl instFunc's stub address
-             */
-            instPt->addCallCommand(instFunc);
-        }
-    }
-
-    void InstrumentedFunction::closeFile(InstrumentationVariable* fileDescVar) {
-        EPAXAssert(countInstructions() > 0, "functions that close files "
-          "must have instructions.");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        /* Closing a file with "close()":
-         *    x1 <-- address of file descriptor variable
-         *    x0 <-- value of x1 (fileDescVar)
-         *    x8 <-- close (57)
-         *    svc (trigger trap)
-         */
-
-        instPt->addLoadAddrCommand(EPAXRegister_x1, fileDescVar);
-        instPt->addSimpleCommand("ldr x0, [x1]");
-        instPt->addSimpleCommand("mov x8, #57");
-        instPt->addSimpleCommand("svc #0");
-        
-    }
-
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {
         if (countInstructions() <= 0) {
             return false;
@@ -545,53 +332,6 @@ namespace EPAX {
         return foundAReturn;
     }
 
-    void InstrumentedFunction::getRankNumber(Function* commRankFunc, 
-      InstrumentationVariable* worldVar, InstrumentationVariable* var,
-      InstrumentationVariable* errVar) {
-        EPAXAssert(countInstructions() > 0, "functions that get rank # "
-          "variables must have instructions.");
-        EPAXAssert(IS_VALID_PTR(commRankFunc), "MPI_Comm_rank not defined.");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        // First, create the string to branch to MPI_Comm_rank
-        std::stringstream branchStream;
-        branchStream << "bl " << commRankFunc->getMemoryAddress();
-
-//        if (printFunction->isName("MPI_rank")) {
-            /* Finding the rank #
-             *    s2 <-- address of worldVar
-             *    x1 <-- address of variable (rank number)
-             *    x0 <-- value of x2 (MPI_COMM_WORLD)
-             *    b MPI_Comm_rank
-             */
-            instPt->addLoadAddrCommand(EPAXRegister_x2, worldVar);
-            instPt->addLoadAddrCommand(EPAXRegister_x1, var);
-            instPt->addSimpleCommand("ldr x0, [x2]");
-            instPt->addLoadAddrCommand(EPAXRegister_x2, errVar);
-            instPt->addSimpleCommand(branchStream.str());
-//        } else {
-//            /* Printing a variable:
-//             *    x3 <-- address of variable
-//             *    x2 <-- value at x2 (variable)
-//             *    x1 <-- address of format string
-//             *    b printf
-//             */
-//            instPt->addLoadAddrCommand(EPAXRegister_x3, var);
-//            instPt->addSimpleCommand("ldr x2, [x3]");
-//            instPt->addLoadAddrCommand(EPAXRegister_x1, formatStr);
-//            instPt->addSimpleCommand(branchStream.str());
-//      }
-        
-    }
-
     bool InstrumentedFunction::insnIsInstrumentable(Instruction* insn,
       InsnPosition pos) {
         if (!IS_VALID_PTR(insn)) {
@@ -626,112 +366,6 @@ namespace EPAX {
         return true;
     }
 
-    void InstrumentedFunction::initializeVariableAtOffsetWithAddress(
-      InstrumentationVariable* var, InstrumentationVariable* ptr, int64_t 
-      offset) {
-        EPAXAssert(countInstructions() > 0, "functions that initialize "
-          "variables must have instructions.");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        /* Initializing a variable:
-         *    x1 <-- address of ptr
-         *    x2 <-- address of variable
-         *    store x1 at x2 (var + offset)
-         */
-       
-
-        instPt->addLoadAddrCommand(EPAXRegister_x1, ptr);
-        instPt->addLoadAddrCommand(EPAXRegister_x2, var);
-        std::stringstream initStream;
-        initStream.str("");
-        initStream << "str x1, [x2, " << offset << "]";
-        instPt->addSimpleCommand(initStream.str());
-    }
-
-    void InstrumentedFunction::initializeVariableAtOffsetWithInt(
-      InstrumentationVariable* var, int64_t initValue, int64_t offset) {
-        EPAXAssert(countInstructions() > 0, "functions that initialize "
-          "variables must have instructions.");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        /* Initializing a variable:
-         *    x1 <-- initial value
-         *    x2 <-- address of variable
-         *    store x1 at x2 (var + offset)
-         */
-       
-        // First create string to store initial value
-        // mov x1, initValue
-        std::stringstream initStream;
-        if (initValue <= 0xffff) {
-            initStream << "mov x1, " << initValue;
-            instPt->addSimpleCommand(initStream.str());
-        } else if (initValue <= 0xffffffff) {
-            // FIXME
-            // Much better to use ADRP here, but don't have insn PC yet
-            uint16_t top = initValue >> 16;
-            uint16_t bottom = initValue & 0xffff;
-            initStream << "movz x1, #0x" << std::hex << top << ", LSL #16";
-            instPt->addSimpleCommand(initStream.str());
-            initStream.str("");
-            initStream << "movk x1, #0x" << std::hex << bottom;
-            instPt->addSimpleCommand(initStream.str());
-        } else {
-            EPAXAssert(false, "Need to implement value 0x" << std::hex 
-              << initValue);
-        }
-        instPt->addLoadAddrCommand(EPAXRegister_x2, var);
-        initStream.str("");
-        initStream << "str x1, [x2, " << std::dec << offset << "]";
-        instPt->addSimpleCommand(initStream.str());
-    }
-
-    void InstrumentedFunction::initializeVariableWithInt(
-      InstrumentationVariable* var, int64_t initValue) {
-        EPAXAssert(countInstructions() > 0, "functions that initialize "
-          "variables must have instructions.");
-
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        /* Initializing a variable:
-         *    x1 <-- initial value
-         *    x2 <-- address of variable
-         *    store x1 at x2 (var)
-         */
-       
-        // First create string to store initial value
-        // mov x1, initValue
-        std::stringstream initStream;
-        initStream << "mov x1, " << initValue;
-
-        instPt->addSimpleCommand(initStream.str());
-        instPt->addLoadAddrCommand(EPAXRegister_x2, var);
-        instPt->addSimpleCommand("str x1, [x2]");
-    }
-
     void InstrumentedFunction::instrumentEntryWithSnippet(
       InstrumentationSnippet* snippet) {
         if (countInstructions() <= 0) {
@@ -747,6 +381,53 @@ namespace EPAX {
         }
 
         snippet->insertInstructions(instPt);
+    }
+
+    void InstrumentedFunction::instrumentExitsWithSnippet(
+      InstrumentationSnippet* snippet) {
+        if (countInstructions() <= 0) {
+            return;
+        }
+        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
+          it != exitInsns.end(); it++) {
+            
+            Instruction* exitInsn = (*it);
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+              InsnPosition_after);
+            if (!IS_VALID_PTR(instPt)) {
+                EPAXOut << "Didn't find inst point for " << getName() 
+                  << ". Returning." << ENDL;
+                return;
+            }
+            snippet->insertInstructions(instPt);
+        }
+    }
+
+    void InstrumentedFunction::instrumentReturnsWithSnippet(
+      InstrumentationSnippet* snippet) {
+        if (countInstructions() <= 0) {
+            return;
+        }
+        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+            
+        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
+          it != exitInsns.end(); it++) {
+            
+            Instruction* exitInsn = (*it);
+            // Only instrument returns
+            if (!(exitInsn->isReturn())) {
+                continue;
+            }
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+              InsnPosition_after);
+            if (!IS_VALID_PTR(instPt)) {
+                EPAXOut << "Didn't find inst point for " << getName() 
+                  << ". Returning." << ENDL;
+                return;
+            }
+            snippet->insertInstructions(instPt);
+        }
     }
 
     void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
@@ -945,105 +626,6 @@ namespace EPAX {
 
     }
 
-    void InstrumentedFunction::instrumentEntryWithNop() {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        instPt->addSimpleCommand("nop");
-    }
-
-    void InstrumentedFunction::instrumentExitsWithNop() {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-            instPt->addSimpleCommand("nop");
-        }
-    }
-
-    void InstrumentedFunction::instrumentEntryWithStateSquash() {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-
-        std::stringstream sstream;
-
-        // Zero out all registers
-        for (uint32_t regNum = 0; regNum <= 30; regNum++) {
-          sstream.str("");
-          sstream << "mov x" << regNum << ", 0" << ENDL;
-          instPt->addSimpleCommand(sstream.str());
-          sstream.str("");
-          sstream << "fmov d" << regNum << ", 0.0" << ENDL;
-          instPt->addSimpleCommand(sstream.str());
-        }
-        // Zero out flags
-        instPt->addSimpleCommand("msr nzcv, x0");
-    }
-
-    void InstrumentedFunction::instrumentExitsWithStateSquash() {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-
-            instPt->addSimpleCommand("nop");
-
-            // Zero out all registers
-            for (uint32_t regNum = 0; regNum <= 30; regNum++) {
-              sstream.str("");
-              sstream << "mov x" << regNum << ", 0" << ENDL;
-              instPt->addSimpleCommand(sstream.str());
-              sstream.str("");
-              sstream << "fmov d" << regNum << ", 0.0" << ENDL;
-              instPt->addSimpleCommand(sstream.str());
-            }
-            // Zero out flags
-            instPt->addSimpleCommand("msr nzcv, x0");
-        }
-    }
-
     void InstrumentedFunction::instrumentEntryWithTauPrintEntry(
       Function* entryFunction, InstrumentationVariable* funcNameVar) {
         if (countInstructions() <= 0) {
@@ -1124,240 +706,6 @@ namespace EPAX {
         
         }
         
-    }
-
-
-    void InstrumentedFunction::instrumentEntryWithTimer(
-      InstrumentationVariable* timerVar) {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-        
-        /* Call "clock_gettime()" and store the value in a timespec variable
-         *    x1 <-- address of timespec variable (timerVar)
-         *    x0 <-- pass CLOCK_REALTIME (0)
-         *    x8 <-- clock_gettime() (113)
-         *    svc (trigger trap)
-         *    Done! clock_gettime stores the variable for us
-         */
-  
-        instPt->addLoadAddrCommand(EPAXRegister_x1, timerVar);
-        instPt->addSimpleCommand("mov x0, #0");
-        instPt->addSimpleCommand("mov x8, #113");
-        instPt->addSimpleCommand("svc #0");
-
-    }
-
-    void InstrumentedFunction::instrumentEntryWithTimeDiff(
-      InstrumentationVariable* startVar, InstrumentationVariable* endVar,
-      InstrumentationVariable* diffVar, int64_t diffOffset) {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        Instruction* entryInsn = getFunctionEntryInsn();
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
-            return;
-        }
-            
-        /* Calculate the difference between two timespecs and accumulate
-         * the time. To do this, get the difference between the nsecs and 
-         * covert it to seconds. They get the difference between the secs
-         * and add this to the converted nsec difference. Add to the diff.
-         *    x0 <-- address of the start variable (startVar)
-         *    x9 <-- get start.tv_nsecs
-         *    x0 <-- address of the end variable (endVar)
-         *    x10 <-- get end.tv_nsecs
-         *    x9 <-- x10 - x9
-         *    d9 <-- convert x9 to floating point
-         *    x1 <-- 1 billion
-         *    d1 <-- convert x1 to floating point
-         *    d9 <-- d9 / d1
-         *    
-         *    x0 <-- address of the start variable (startVar)
-         *    x10 <-- get start.tv_secs
-         *    x0 <-- address of the end variable (endVar)
-         *    x11 <-- get end.tv_secs
-         *    x10 <-- x11 - x10
-         *    d10 <-- convert x10 to floating point
-         *
-         *    d9 <-- d9 + d10
-         *    x0 <-- address of the diff variable (diffVar)
-         *    d10 <-- value of diffVar
-         *    d9 <-- d9 + d10
-         *    store d9 in at x0 (diffVar)
-         */
-        std::stringstream commandStream;
-        instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
-        instPt->addSimpleCommand("ldr x9, [x0,#8]");
-        instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
-        instPt->addSimpleCommand("ldr x10, [x0,#8]");
-        instPt->addSimpleCommand("sub x9, x10, x9");
-        instPt->addSimpleCommand("scvtf d9, x9");
-        // Split 1 billion in half because the immediate is too big
-        instPt->addSimpleCommand("mov x0, #0x3b9a0000");
-        instPt->addSimpleCommand("mov x1, #0x0000ca00");
-        instPt->addSimpleCommand("add x1, x1, x0");
-        instPt->addSimpleCommand("scvtf d1, x1");
-        instPt->addSimpleCommand("fdiv d9, d9, d1");
-
-        instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
-        instPt->addSimpleCommand("ldr x10, [x0]");
-        instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
-        instPt->addSimpleCommand("ldr x11, [x0]");
-        instPt->addSimpleCommand("sub x10, x11, x10");
-        instPt->addSimpleCommand("scvtf d10, x10");
-  
-        instPt->addSimpleCommand("fadd d9, d9, d10");
-        instPt->addLoadAddrCommand(EPAXRegister_x0, diffVar);
-        commandStream << "ldr d10, [x0, #" << std::dec << diffOffset
-          << "]";
-        instPt->addSimpleCommand(commandStream.str());
-        instPt->addSimpleCommand("fadd d9, d9, d10");
-        commandStream.str("");
-        commandStream << "str d9, [x0, #" << std::dec << diffOffset
-          << "]";
-        instPt->addSimpleCommand(commandStream.str());
-    }
-
-    void InstrumentedFunction::instrumentReturnsWithTimer(
-      InstrumentationVariable* timerVar) {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-        
-            /* Call "clock_gettime()" and store the value in a timespec variable
-             *    x1 <-- address of timespec variable (timerVar)
-             *    x0 <-- pass CLOCK_REALTIME (0)
-             *    x8 <-- clock_gettime() (113)
-             *    svc (trigger trap)
-             *    Done! clock_gettime stores the variable for us
-             */
-  
-            instPt->addLoadAddrCommand(EPAXRegister_x1, timerVar);
-            instPt->addSimpleCommand("mov x0, #0");
-            instPt->addSimpleCommand("mov x8, #113");
-            instPt->addSimpleCommand("svc #0");
-        }
-
-    }
-
-    void InstrumentedFunction::instrumentReturnsWithTimeDiff(
-      InstrumentationVariable* startVar, InstrumentationVariable* endVar,
-      InstrumentationVariable* diffVar, int64_t diffOffset) {
-        if (countInstructions() <= 0) {
-            return;
-        }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        std::stringstream sstream;
-            
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
-            
-            Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
-                return;
-            }
-        
-            /* Calculate the difference between two timespecs and accumulate
-             * the time. To do this, get the difference between the nsecs and 
-             * covert it to seconds. They get the difference between the secs
-             * and add this to the converted nsec difference. Add to the diff.
-             *    x0 <-- address of the start variable (startVar)
-             *    x9 <-- get start.tv_nsecs
-             *    x0 <-- address of the end variable (endVar)
-             *    x10 <-- get end.tv_nsecs
-             *    x9 <-- x10 - x9
-             *    d9 <-- convert x9 to floating point
-             *    x1 <-- 1 billion
-             *    d1 <-- convert x1 to floating point
-             *    d9 <-- d9 / d1
-             *    
-             *    x0 <-- address of the start variable (startVar)
-             *    x10 <-- get start.tv_secs
-             *    x0 <-- address of the end variable (endVar)
-             *    x11 <-- get end.tv_secs
-             *    x10 <-- x11 - x10
-             *    d10 <-- convert x10 to floating point
-             *
-             *    d9 <-- d9 + d10
-             *    x0 <-- address of the diff variable (diffVar)
-             *    d10 <-- value of diffVar
-             *    d9 <-- d9 + d10
-             *    store d9 in at x0 (diffVar)
-             */
-  
-            std::stringstream commandStream;
-            instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
-            instPt->addSimpleCommand("ldr x9, [x0,#8]");
-            instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
-            instPt->addSimpleCommand("ldr x10, [x0,#8]");
-            instPt->addSimpleCommand("sub x9, x10, x9");
-            instPt->addSimpleCommand("scvtf d9, x9");
-            // Split 1 billion in half because the immediate is too big
-            instPt->addSimpleCommand("mov x0, #0x3b9a0000");
-            instPt->addSimpleCommand("mov x1, #0x0000ca00");
-            instPt->addSimpleCommand("add x1, x1, x0");
-            instPt->addSimpleCommand("scvtf d1, x1");
-            instPt->addSimpleCommand("fdiv d9, d9, d1");
-
-            instPt->addLoadAddrCommand(EPAXRegister_x0, startVar);
-            instPt->addSimpleCommand("ldr x10, [x0]");
-            instPt->addLoadAddrCommand(EPAXRegister_x0, endVar);
-            instPt->addSimpleCommand("ldr x11, [x0]");
-            instPt->addSimpleCommand("sub x10, x11, x10");
-            instPt->addSimpleCommand("scvtf d10, x10");
-  
-            instPt->addSimpleCommand("fadd d9, d9, d10");
-            instPt->addLoadAddrCommand(EPAXRegister_x0, diffVar);
-            commandStream << "ldr d10, [x0, #" << std::dec << diffOffset
-              << "]";
-            instPt->addSimpleCommand(commandStream.str());
-            instPt->addSimpleCommand("fadd d9, d9, d10");
-            commandStream.str("");
-            commandStream << "str d9, [x0, #" << std::dec << diffOffset
-              << "]";
-            instPt->addSimpleCommand(commandStream.str());
-  
-        }
-
     }
 
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
