@@ -2930,6 +2930,7 @@ namespace EPAX {
                     std::vector<uint8_t> insnBytes;
 
                     // Go through instructions and replace them
+                    bool needsTrampolineBack = true;
                     for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
                       jidx++) {
                         // Make a copy of the instruction we're going to
@@ -2949,14 +2950,25 @@ namespace EPAX {
                         original->replaceInstruction(insnBytes);
 
                         instPt->setTrampolineBackInsn(original);
+                        if (copy->isUnconditionalBranch() && !copy->isCall())
+                            needsTrampolineBack = false;
+                        else if (copy->isReturn())
+                            needsTrampolineBack = false;
                     }
+
 
                     // Trampoline back currently set to the last jump insn
                     // This is only accurate if we're saving a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg)
-                        instPt->setTrampolineBackInsn(instrumentedBlock->
-                          getInstruction(indexInBBL + jumpInsns.size()));
+                    if (!saveReg && needsTrampolineBack) {
+                        Instruction* lastJumpInsn = instPt->
+                          getTrampolineBackInsn();
+                        Instruction* nextInsn = instrumentedFunc->
+                          getInstruction(lastJumpInsn->getIndex() + 1);
+                        EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
+                          "the next insn");
+                        instPt->setTrampolineBackInsn(nextInsn);
+                    }
 
                     // Add the instrumented instruction (and the rest of 
                     // the replaced instructions) to the inst pt
@@ -3021,6 +3033,7 @@ namespace EPAX {
                     std::vector<uint8_t> insnBytes;
 
                     // Go through instructions and replace them
+                    bool needsTrampolineBack = true;
                     for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
                       jidx++) {
                         // Make a copy of the instruction we're going to
@@ -3040,14 +3053,24 @@ namespace EPAX {
                         original->replaceInstruction(insnBytes);
 
                         instPt->setTrampolineBackInsn(original);
+                        if (copy->isUnconditionalBranch() && !copy->isCall())
+                            needsTrampolineBack = false;
+                        else if (copy->isReturn())
+                            needsTrampolineBack = false;
                     }
 
                     // Trampoline back currently set to the last jump insn
                     // This is only accurate if we're saving a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg)
-                        instPt->setTrampolineBackInsn(instrumentedBlock->
-                          getInstruction(indexInBBL + jumpInsns.size()));
+                    if (!saveReg && needsTrampolineBack) {
+                        Instruction* lastJumpInsn = instPt->
+                          getTrampolineBackInsn();
+                        Instruction* nextInsn = instrumentedFunc->
+                          getInstruction(lastJumpInsn->getIndex() + 1);
+                        EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
+                          "the next insn");
+                        instPt->setTrampolineBackInsn(nextInsn);
+                    }
 
                     // Add the instrumented instruction (and the rest of 
                     // the replaced instructions) to the inst pt
