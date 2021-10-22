@@ -96,7 +96,7 @@ static int _arrayBacktraceIterator;
 #include <execinfo.h>
 #define EPAXAssert(__stmt__, __msg__)                                   \
     if (!(__stmt__)){ _backtraceSize = backtrace(_backtraceArray, BACKTRACE_LIMIT); _backtraceStrings = backtrace_symbols(_backtraceArray, _backtraceSize); \
-        EPAXErr << "Assert failure: " << __PRETTY_FUNCTION__ << " at " << __FILE__ << ":" << __LINE__ << ENDL; \
+        EPAXErr << "Assert failure: " << __PRETTY_FUNCTION__ << " at " << __FILE__ << ":" << DEC(__LINE__) << ENDL; \
         EPAXErr << __msg__ << ENDL;                                     \
         for (_arrayBacktraceIterator = 0; _arrayBacktraceIterator < _backtraceSize; _arrayBacktraceIterator++){ EPAXErr << TAB << _backtraceStrings[_arrayBacktraceIterator] << ENDL; } \
         free(_backtraceStrings);                                        \
@@ -104,7 +104,7 @@ static int _arrayBacktraceIterator;
 #else // HAVE_EXECINFO_H
 #define EPAXAssert(__stmt__, __msg__)                                 \
     if (!(__stmt__)){                                                   \
-        EPAXErr << "Assert failure: " << __PRETTY_FUNCTION__ << " at " << __FILE__ << ":" << __LINE__ << ENDL; \
+        EPAXErr << "Assert failure: " << __PRETTY_FUNCTION__ << " at " << __FILE__ << ":" << DEC(__LINE__) << ENDL; \
         EPAXErr << __msg__ << ENDL;                                   \
         exit(1); }
 #endif // HAVE_EXECINFO_H
