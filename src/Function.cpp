@@ -1395,6 +1395,7 @@ namespace EPAX {
 
     }
 
+    // TODO: can we know how many insns we will need before this?
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
       Instruction* insn, InsnPosition pos) {
 
