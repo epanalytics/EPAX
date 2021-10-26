@@ -1647,6 +1647,17 @@ namespace EPAX {
             InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
               pos);
 
+            // Next set the instruction that the instrumentation point will
+            // be going back to
+            if (nextInsns.size() == 0) {
+                // TODO: handle case where functions end...weirdly
+                EPAXAssert(insn->isReturn(), "Currently can't handle 0 next "
+                  "instructions if original instruction isn't a return.");
+                instPt->setTrampolineBackInsn(INVALID_PTR);
+            } else {            
+                instPt->setTrampolineBackInsn(nextInsns.front());
+            }
+
             addInstrumentationPoint(instPt);
             return instPt;
         }
@@ -2931,6 +2942,8 @@ namespace EPAX {
 
                     // Go through instructions and replace them
                     bool needsTrampolineBack = true;
+                    if (jumpInsns.size() <= 1)
+                        needsTrampolineBack = false;
                     for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
                       jidx++) {
                         // Make a copy of the instruction we're going to
@@ -2949,11 +2962,17 @@ namespace EPAX {
                           jumpInsns[jidx], original->getMemoryAddress());
                         original->replaceInstruction(insnBytes);
 
-                        instPt->setTrampolineBackInsn(original);
-                        if (copy->isUnconditionalBranch() && !copy->isCall())
-                            needsTrampolineBack = false;
-                        else if (copy->isReturn())
-                            needsTrampolineBack = false;
+                        // Ugh. Hack for now. If there is only one insn, 
+                        // in the jump, then the trampoline back is set 
+                        // just fine in Function.cpp
+                        if (needsTrampolineBack) {
+                            instPt->setTrampolineBackInsn(original);
+                            if (copy->isUnconditionalBranch() && 
+                              !copy->isCall())
+                                needsTrampolineBack = false;
+                            else if (copy->isReturn())
+                                needsTrampolineBack = false;
+                        }
                     }
 
 
@@ -2964,7 +2983,8 @@ namespace EPAX {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
-                          getInstruction(lastJumpInsn->getIndex() + 1);
+                          findInstruction(lastJumpInsn->getMemoryAddress() + 
+                          lastJumpInsn->getMemorySize());
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
                           "the next insn");
                         instPt->setTrampolineBackInsn(nextInsn);
@@ -3034,6 +3054,8 @@ namespace EPAX {
 
                     // Go through instructions and replace them
                     bool needsTrampolineBack = true;
+                    if (jumpInsns.size() <= 1)
+                        needsTrampolineBack = false;
                     for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
                       jidx++) {
                         // Make a copy of the instruction we're going to
@@ -3052,11 +3074,17 @@ namespace EPAX {
                           jumpInsns[jidx], original->getMemoryAddress());
                         original->replaceInstruction(insnBytes);
 
-                        instPt->setTrampolineBackInsn(original);
-                        if (copy->isUnconditionalBranch() && !copy->isCall())
-                            needsTrampolineBack = false;
-                        else if (copy->isReturn())
-                            needsTrampolineBack = false;
+                        // Ugh. Hack for now. If there is only one insn, 
+                        // in the jump, then the trampoline back is set 
+                        // just fine in Function.cpp
+                        if (needsTrampolineBack) {
+                            instPt->setTrampolineBackInsn(original);
+                            if (copy->isUnconditionalBranch() && 
+                              !copy->isCall())
+                                needsTrampolineBack = false;
+                            else if (copy->isReturn())
+                                needsTrampolineBack = false;
+                        }
                     }
 
                     // Trampoline back currently set to the last jump insn
@@ -3066,7 +3094,8 @@ namespace EPAX {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
-                          getInstruction(lastJumpInsn->getIndex() + 1);
+                          findInstruction(lastJumpInsn->getMemoryAddress() + 
+                          lastJumpInsn->getMemorySize());
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
                           "the next insn");
                         instPt->setTrampolineBackInsn(nextInsn);
