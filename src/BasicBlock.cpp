@@ -27,6 +27,7 @@
 #include "BasicBlock.hpp"
 #include "Instruction.hpp"
 #include "Function.hpp"
+#include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Symbol.hpp"
 
@@ -225,4 +226,22 @@ namespace EPAX {
         //    delete original;
         //}
     }
+
+    void InstrumentedBasicBlock::instrumentEntryWithSnippet(
+      InstrumentationSnippet* snippet) {
+        if (countInstructions() <= 0)
+            return;
+
+        Instruction* entryInsn = head();
+
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(entryInsn, InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut << "Didn't find inst point for block " << HEX(
+              getMemoryAddress()) << ". Returning." << ENDL;
+            return;
+        }
+        snippet->insertInstructions(instPt);
+    }
+
 } // namespace EPAX

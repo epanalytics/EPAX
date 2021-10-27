@@ -290,6 +290,10 @@ namespace EPAX {
     }
 
     void CounterSnippet::insertInstructions(InstrumentationPoint* pt) {
+        EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
+          "of 8");
+        EPAXAssert(counterVariableOffset <= 32760, "Instrumenting too many "
+          "objects.");
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
          *    x1 <-- value at x2 (counterVar)

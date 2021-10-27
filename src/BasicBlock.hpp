@@ -33,6 +33,7 @@ namespace EPAX {
     class ControlFlow;
     class Function;
     class Instruction;
+    class InstrumentationSnippet;
     class Loop;
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
@@ -89,10 +90,12 @@ namespace EPAX {
     class InstrumentedBasicBlock : public BasicBlock {
     protected:
         BasicBlock* original;
-
     public:
-        InstrumentedBasicBlock(Function* f, uint64_t a, uint32_t i, BasicBlock* orig);
+        InstrumentedBasicBlock(Function* f, uint64_t a, uint32_t i, BasicBlock*
+          orig);
         virtual ~InstrumentedBasicBlock();
+
+        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet);
 
     }; // class InstrumentedBasicBlock
 

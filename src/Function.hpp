@@ -103,8 +103,6 @@ namespace EPAX {
         void instrumentExitsWithSnippet(InstrumentationSnippet* snippet);
         void instrumentReturnsWithSnippet(InstrumentationSnippet* snippet);
 
-        void instrumentEntryWithCounterBB(BasicBlock* bbl, 
-          InstrumentationVariable* counterVar, int64_t offset);
         void instrumentEntryWithTauPrintEntry(Function* entryFunc,
           InstrumentationVariable* funcNameVar);
         void instrumentReturnsWithTauPrintExit(Function* exitFunc,

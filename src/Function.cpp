@@ -430,29 +430,6 @@ namespace EPAX {
         }
     }
 
-    void InstrumentedFunction::instrumentEntryWithCounterBB(BasicBlock* bbl,
-      InstrumentationVariable* counterVar, int64_t offset) {
-        if (countInstructions() <= 0  or bbl->countInstructions() <= 0) {
-            return; 
-        }
-        Instruction* entryInsn = bbl->head();
-    
-        InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
-        if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName()
-                << " and block: " << HEX(entryInsn->getMemoryAddress())
-                << ". Returning." << ENDL;
-            return;
-        }
-
-        EPAXAssert(offset % 8 == 0, "Offset must be multiple of 8");
-        EPAXAssert(offset <= 32760, "Instrumenting too many BBs");
-    
-        CounterSnippet* snip = new CounterSnippet(counterVar, offset);
-        snip->insertInstructions(instPt);
-    }
-
     void InstrumentedFunction::instrumentEntryWithTauPrintEntry(
       Function* entryFunction, InstrumentationVariable* funcNameVar) {
         if (countInstructions() <= 0) {

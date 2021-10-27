@@ -781,8 +781,10 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
-          counterVar, offset);
+        CounterSnippet* snippet = new CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(snippet);
+       // ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
+       //   counterVar, offset);
     }
 
     void FUNC_instrumentEntryWithNop(FUNC func) {
