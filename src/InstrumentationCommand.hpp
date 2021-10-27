@@ -226,6 +226,53 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class NopSnippet
 
+    // Open a file
+    class OpenFileSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* fileName;
+        InstrumentationVariable* fileDescriptor;
+    public:
+        OpenFileSnippet(InstrumentationVariable* nameVar, 
+          InstrumentationVariable* var) : fileName(nameVar), fileDescriptor(var)
+          {}
+        virtual ~OpenFileSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class OpenFileSnippet
+
+    // Open a file
+    class OpenFileForMPISnippet : public OpenFileSnippet {
+    protected:
+        InstrumentationVariable* rank;
+        uint64_t byteToOverwrite;
+    public:
+        OpenFileForMPISnippet(InstrumentationVariable* nameVar, 
+          InstrumentationVariable* var, InstrumentationVariable* rankVar, 
+          uint64_t overwrite) : OpenFileSnippet(nameVar, var), rank(rankVar), 
+          byteToOverwrite(overwrite)
+          {}
+        virtual ~OpenFileForMPISnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class OpenFileForMPISnippet
+
+    // For debugging: print variable to stdout
+    class PrintVariableSnippet : public InstrumentationSnippet {
+    protected:
+        Function* printFunction;
+        InstrumentationVariable* varToPrint;
+        InstrumentationVariable* formatString;
+        bool isString;
+    public:
+        PrintVariableSnippet(InstrumentationVariable* var, 
+          InstrumentationVariable* format, Function* print, bool string = false)
+          : printFunction(print), varToPrint(var), formatString(format), 
+          isString(string) {}
+        virtual ~PrintVariableSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class PrintVariableSnippet
+
     // For debugging: zero out registers and flags
     class StateSquasherSnippet : public InstrumentationSnippet {
     public:
@@ -234,6 +281,19 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class StateSquahserSnippet
+
+    // For instrumenting MPI_Comm_XXX functions
+    // Stores the address of MPI_COMM_WORLD to the given variable
+    class StoreMPICommWorldSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* commWorldVariable;
+    public:
+        StoreMPICommWorldSnippet(InstrumentationVariable* var) :
+          commWorldVariable(var) {}
+        virtual ~StoreMPICommWorldSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class StoreMPICommWorldSnippet
 
     // Call clock_gettime() and store the value in a given variable
     class TimerSnippet : public InstrumentationSnippet {
@@ -269,6 +329,19 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     };
+
+    // Write the value of a variable to a file at the given file descriptor
+    class WriteVariableToFileSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* fileDescriptor;
+        InstrumentationVariable* varToWrite;
+    public:
+        WriteVariableToFileSnippet(InstrumentationVariable* fd, 
+          InstrumentationVariable* var) : fileDescriptor(fd), varToWrite(var) {}
+        virtual ~WriteVariableToFileSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class WriteVariableToFileSnippet
 
 } // namespace EPAX
 

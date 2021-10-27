@@ -363,6 +363,102 @@ namespace EPAX {
         pt->addSimpleCommand("nop");
     }
 
+    void OpenFileSnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Opening a file with "openat()":
+         *    x0 <-- AT_FDCWD (-100) (relative to current working dir)
+         *    x1 <-- address of file name
+         *    x2 <-- flags (577 = O_CREAT | O_WRONLY | O_TRUNC)
+         *    x3 <-- mode (0x1c0 = read/write/execute permissions for user)
+         *    x8 <-- openat (56)
+         *    svc (trigger trap)
+         *    x0 --> will contain file descriptor
+         *    x1 <-- address of file descriptor variable
+         *    store x0 at x1 (fileDescVar)
+         */
+
+        pt->addSimpleCommand("mov x0, #-100");
+        pt->addLoadAddrCommand(EPAXRegister_x1, fileName);
+        pt->addSimpleCommand("mov x2, #577");
+        pt->addSimpleCommand("mov x3, #0x1c0");
+        pt->addSimpleCommand("mov x8, #56");
+        pt->addSimpleCommand("svc #0");
+        pt->addLoadAddrCommand(EPAXRegister_x1, fileDescriptor);
+        pt->addSimpleCommand("str x0, [x1]");
+    }
+
+    void OpenFileForMPISnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Opening a file with "openat()" and modifying file name to be 
+         * unique:
+         *    x1 <-- address of file name
+         *    x3 <-- address of rank #
+         *    x4 <-- value of rank #
+         *    x4 <-- x4 + 'a'
+         *    x5 <-- value of file name?
+         *    x5 <-- x5 + x4?
+         *    store x5 at x1
+         *
+         *    Then open file as usual
+         */
+        std::stringstream loadStream, storeStream;
+        loadStream << "ldr w5, [x1, #" << byteToOverwrite << "]";      
+        storeStream << "str w5, [x1, #" << byteToOverwrite << "]";      
+        
+        pt->addLoadAddrCommand(EPAXRegister_x1, fileName);
+        pt->addLoadAddrCommand(EPAXRegister_x3, rank);
+        pt->addSimpleCommand("ldr w4, [x3]");
+        pt->addSimpleCommand(loadStream.str());
+        pt->addSimpleCommand("add x5, x5, x4");
+        pt->addSimpleCommand(storeStream.str());
+
+        OpenFileSnippet::insertInstructions(pt);
+    }
+
+    void PrintVariableSnippet::insertInstructions(InstrumentationPoint* pt) {
+        EPAXAssert(IS_VALID_PTR(printFunction), "Print function not defined.");
+
+        // First, create the string to branch to printf
+        std::stringstream branchStream;
+        branchStream << "bl " << printFunction->getMemoryAddress();
+
+        if (printFunction->isName("printf")) {
+            /* Printing a variable:
+             *    x2 <-- address of variable
+             *    x1 <-- value at x2 (variable)
+             *    x0 <-- address of format string
+             *    b printf
+             */
+            if (isString) {
+                /* Printing a string:
+                 *    x1 <-- address of string variable
+                 */
+                pt->addLoadAddrCommand(EPAXRegister_x1, varToPrint);
+            } else {
+                pt->addLoadAddrCommand(EPAXRegister_x2, varToPrint);
+                pt->addSimpleCommand("ldr x1, [x2]");
+            }
+            pt->addLoadAddrCommand(EPAXRegister_x0, formatString);
+            pt->addSimpleCommand(branchStream.str());
+        } else {
+            /* Printing a variable:
+             *    x3 <-- address of variable
+             *    x2 <-- value at x2 (variable)
+             *    x1 <-- address of format string
+             *    b print function
+             */
+            if (isString) {
+                /* Printing a string:
+                 *    x2 <-- address of string variable
+                 */
+                pt->addLoadAddrCommand(EPAXRegister_x2, varToPrint);
+            } else {
+                pt->addLoadAddrCommand(EPAXRegister_x3, varToPrint);
+                pt->addSimpleCommand("ldr x2, [x3]");
+            }
+            pt->addLoadAddrCommand(EPAXRegister_x1, formatString);
+            pt->addSimpleCommand(branchStream.str());
+        }
+    }
+
     void StateSquasherSnippet::insertInstructions(InstrumentationPoint* pt) {
         std::stringstream sstream;
 
@@ -377,6 +473,20 @@ namespace EPAX {
         }
         // Zero out flags
         pt->addSimpleCommand("msr nzcv, x0");
+    }
+
+    void StoreMPICommWorldSnippet::insertInstructions(InstrumentationPoint* pt)
+    {
+        /* Storing the commworld address (should be where x1 was saved to stack)
+         *    x2 <-- sp + 512
+         *    x0, x1 <-- ldp at x2 
+         *    x1 <-- address of MPI_COMM_WORLD
+         *    store x0 at x1
+         */
+        pt->addSimpleCommand("add x2, sp, #512");
+        pt->addSimpleCommand("ldp x0, x1, [x2]");
+        pt->addLoadAddrCommand(EPAXRegister_x1, commWorldVariable);
+        pt->addSimpleCommand("str x0, [x1]");
     }
 
     void TimerSnippet::insertInstructions(InstrumentationPoint* pt) { 
@@ -455,6 +565,29 @@ namespace EPAX {
         commandStream << "str d9, [x0, #" << std::dec << timeDifferenceOffset
           << "]";
         pt->addSimpleCommand(commandStream.str());
+    }
+
+    void WriteVariableToFileSnippet::insertInstructions(InstrumentationPoint* 
+      pt) { 
+        /* Writing a variable to a file with "write()":
+         *    x1 <-- address of file descriptor variable
+         *    x0 <-- value of x1 (fileDescriptor)
+         *    x1 <-- address of variable to write
+         *    x2 <-- number of bytes to write
+         *    x8 <-- write (64)
+         *    svc (trigger trap)
+         */
+
+        // First figure out how many bytes will be written
+        std::stringstream numBytesStream;
+        numBytesStream << "mov x2, " << varToWrite->getNumBytes();
+
+        pt->addLoadAddrCommand(EPAXRegister_x1, fileDescriptor);
+        pt->addSimpleCommand("ldr x0, [x1]");
+        pt->addLoadAddrCommand(EPAXRegister_x1, varToWrite);
+        pt->addSimpleCommand(numBytesStream.str());
+        pt->addSimpleCommand("mov x8, #64");
+        pt->addSimpleCommand("svc #0");
     }
 
 }; // namespace EPAX

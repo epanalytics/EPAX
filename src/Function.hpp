@@ -105,14 +105,6 @@ namespace EPAX {
 
         void instrumentEntryWithCounterBB(BasicBlock* bbl, 
           InstrumentationVariable* counterVar, int64_t offset);
-        void instrumentEntryWithHWCRead(InstrumentationVariable* hwcVar,
-          InstrumentationVariable* fdVar);
-        void instrumentReturnsWithHWCRead(InstrumentationVariable* hwcVar,
-          InstrumentationVariable* fdVar);
-        void instrumentEntryWithHWCDiff(InstrumentationVariable* startVar,
-          InstrumentationVariable* endVar, InstrumentationVariable* diffVar);
-        void instrumentReturnsWithHWCDiff(InstrumentationVariable* startVar,
-          InstrumentationVariable* endVar, InstrumentationVariable* diffVar);
         void instrumentEntryWithTauPrintEntry(Function* entryFunc,
           InstrumentationVariable* funcNameVar);
         void instrumentReturnsWithTauPrintExit(Function* exitFunc,
@@ -120,26 +112,6 @@ namespace EPAX {
 
         InstrumentationPoint* instrumentInstruction(Instruction* insn, 
           InsnPosition pos);
-        void openHWCFD(InstrumentationVariable* perfAttrVar, 
-          InstrumentationVariable* hwcFd);
-        void openTruncatedFile(InstrumentationVariable* fileNameVar, 
-          InstrumentationVariable* fileDescVar);
-        void openTruncatedFileForMPI(InstrumentationVariable* fileNameVar, 
-          InstrumentationVariable* fileDescVar, 
-          InstrumentationVariable* rankAddr, uint64_t byteToOverwrite);
-        void printNonStringVariable(Function* printFunc,
-          InstrumentationVariable* formatStr, 
-          InstrumentationVariable* var);
-        void printStringVariable(Function* printFunc,
-          InstrumentationVariable* formatStr, 
-          InstrumentationVariable* var);
-        void setHWCConfig(InstrumentationVariable* perfAttrVar, 
-          uint64_t newConfig);
-        void setHWCType(InstrumentationVariable* perfAttrVar, uint32_t newType);
-        void storeMPIWorldAddress(InstrumentationVariable* worldVar);
-        void storeRankAddress(InstrumentationVariable* rankAddrVar);
-        void writeVariableToFile(InstrumentationVariable* fileDescVar,
-          InstrumentationVariable* var);
     }; // class InstrumentedFunction
 
 } // namespace EPAX

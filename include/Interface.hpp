@@ -649,16 +649,6 @@ namespace EPAX {
      */
     extern void FUNC_getRankNumber(FUNC func, FUNC commRank, 
       VAR worldVar, VAR var, VAR errVar);
-    
-    /**
-     * Instruments a function's (FUNC) entry to initialize the perf hwcs
-     *
-     * @param func a FUNC object to instrument
-     * @param perfAttr a VAR object with a perf_event_attr
-     * @param hwcFd a VAR object with file descriptor to read hardware counter
-     */
-    extern void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, 
-      VAR hwcFd);
 
     extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
       VAR ptr, int64_t offset);
@@ -693,57 +683,6 @@ namespace EPAX {
      */
     extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR 
       counterVar, int64_t offset = 0);
-
-
-    /**
-     * Instruments a function (FUNC) entry with a HWC read
-     * Note that hwcVar should be a long long
-     *
-     * @param func a FUNC object
-     * @param hwcVar VAR object that will store the HWC value
-     * @param hwcFdVar VAR object that holds the file descriptor from when the hwcs were initialized
-     */
-    extern void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR
-      hwcFdVar);
-
-    /**
-     * Instruments a function's (FUNC) RETURNS with a HWC read
-     * Note that hwcVar should be a long long
-     *
-     * @param func a FUNC object
-     * @param hwcVar VAR object that will store the HWC value
-     * @param hwcFdVar VAR object that holds the file descriptor from when the hwcs were initialized
-     */
-    extern void FUNC_instrumentReturnsWithHWCRead(FUNC func, VAR hwcVar, VAR
-      hwcFdVar);
-
-    /**
-     * Instruments a function's (FUNC) entry with logic that calculates the
-     * the difference between two hardware counter variables and adds it to 
-     * the value in diff.
-     * Note that diff should be a long long
-     *
-     * @param func a FUNC object
-     * @param start VAR object storing a HWC value
-     * @param end VAR object storing a HWC value
-     * @param diff VAR object that accumulates the total HWC values between start and end
-     */
-    extern void FUNC_instrumentEntryWithHWCDiff(FUNC func, VAR start, 
-      VAR end, VAR diff);
-
-    /**
-     * Instruments a function's (FUNC) RETURNS with logic that calculates the
-     * the difference between two hardware counter variables and adds it to 
-     * the value in diff.
-     * Note that diff should be a long long
-     *
-     * @param func a FUNC object
-     * @param start VAR object storing a HWC value
-     * @param end VAR object storing a HWC value
-     * @param diff VAR object that accumulates the total HWC values between start and end
-     */
-    extern void FUNC_instrumentReturnsWithHWCDiff(FUNC func, VAR start, 
-      VAR end, VAR diff);
 
     /**
      * Instruments a function (FUNC) entry with a nop
@@ -897,24 +836,6 @@ namespace EPAX {
       VAR formatStr, VAR var);
     
     /**
-     * Instruments a function's (FUNC) entry to set perfAttr.config
-     *
-     * @param func a FUNC object to instrument
-     * @param perfAttr a VAR object with a perf_event_attr
-     * @param newConfig the configuration to set perf_event_attr.config
-     */
-    extern void FUNC_setHWCConfig(FUNC func, VAR perfAttr, uint64_t newConfig);
-    
-    /**
-     * Instruments a function's (FUNC) entry to set perfAttr.type
-     *
-     * @param func a FUNC object to instrument
-     * @param perfAttr a VAR object with a perf_event_attr
-     * @param newType the configuration to set perf_event_attr.type
-     */
-    extern void FUNC_setHWCType(FUNC func, VAR perfAttr, uint32_t newType);
-    
-    /**
      * Instruments a function's (FUNC) entry with logic to store the 
      * address of MPI_COMM_WORLD
      * Should only instrument MPI_Comm_xxxx functions
@@ -924,16 +845,6 @@ namespace EPAX {
      */
     extern void FUNC_storeMPIWorldAddress(FUNC func, VAR worldVar);
     
-    /**
-     * Instruments a function's (FUNC) entry with logic to store the 
-     * address of where the application's rank is being stored. 
-     * Should only instrument MPI_Comm_rank (or equivalent)
-     *
-     * @param func a FUNC object to instrument
-     * @param rankAddrVar a VAR object to store the rank address at 
-     */
-    extern void FUNC_storeRankAddress(FUNC func, VAR rankAddrVar);
-
     /**
      * Instruments a function's (FUNC) entry to write the value of a 
      * variable to a file. NOTE: This uses the underlying "write"

@@ -741,13 +741,6 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
-    void FUNC_initializeHardwareCounters(FUNC func, VAR perfAttr, VAR hwcFd) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, perfAttr);
-        EPAXVerifyType(VAR, hwcFd);
-        ((InstrumentedFunction*)func)->openHWCFD(perfAttr, hwcFd);
-    }
-
     void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
       VAR ptr, int64_t offset = 0) {
         EPAXVerifyType(FUNC, func);
@@ -790,43 +783,6 @@ namespace EPAX {
         EPAXVerifyType(VAR, counterVar);
         ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
           counterVar, offset);
-    }
-
-    void FUNC_instrumentEntryWithHWCRead(FUNC func, VAR hwcVar, VAR hwcFdVar) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, hwcVar);
-        EPAXVerifyType(VAR, hwcFdVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithHWCRead(hwcVar, 
-          hwcFdVar);
-    }
-
-    void FUNC_instrumentReturnsWithHWCRead(FUNC func, VAR hwcVar, 
-      VAR hwcFdVar) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, hwcVar);
-        EPAXVerifyType(VAR, hwcFdVar);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithHWCRead(hwcVar, 
-          hwcFdVar);
-    }
-
-    void FUNC_instrumentEntryWithHWCDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, start);
-        EPAXVerifyType(VAR, end);
-        EPAXVerifyType(VAR, diff);
-        ((InstrumentedFunction*)func)->instrumentEntryWithHWCDiff(start,
-          end, diff);
-    }
-
-    void FUNC_instrumentReturnsWithHWCDiff(FUNC func, VAR start, VAR end, 
-      VAR diff) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, start);
-        EPAXVerifyType(VAR, end);
-        EPAXVerifyType(VAR, diff);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithHWCDiff(start,
-          end, diff);
     }
 
     void FUNC_instrumentEntryWithNop(FUNC func) {
@@ -913,7 +869,8 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, fileName);
         EPAXVerifyType(VAR, fd);
-        ((InstrumentedFunction*)func)->openTruncatedFile(fileName, fd); 
+        OpenFileSnippet* snippet = new OpenFileSnippet(fileName, fd);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_openFileTruncMPI(FUNC func, VAR fileName, VAR fd, VAR rankAddr, 
@@ -922,8 +879,9 @@ namespace EPAX {
         EPAXVerifyType(VAR, fileName);
         EPAXVerifyType(VAR, fd);
         EPAXVerifyType(VAR, rankAddr);
-        ((InstrumentedFunction*)func)->openTruncatedFileForMPI(fileName, fd,
-          rankAddr, byteToOverwrite); 
+        OpenFileForMPISnippet* snippet = new OpenFileForMPISnippet(fileName, 
+          fd, rankAddr, byteToOverwrite);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_printNonStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
@@ -932,8 +890,9 @@ namespace EPAX {
         EPAXVerifyType(FUNC, printFunc);
         EPAXVerifyType(VAR, formatStr);
         EPAXVerifyType(VAR, var);
-        ((InstrumentedFunction*)func)->printNonStringVariable(printFunc, 
-          formatStr, var);
+        PrintVariableSnippet* snippet = new PrintVariableSnippet(var, formatStr,
+          printFunc);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_printStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
@@ -942,39 +901,26 @@ namespace EPAX {
         EPAXVerifyType(FUNC, printFunc);
         EPAXVerifyType(VAR, formatStr);
         EPAXVerifyType(VAR, var);
-        ((InstrumentedFunction*)func)->printStringVariable(printFunc, 
-          formatStr, var);
+        PrintVariableSnippet* snippet = new PrintVariableSnippet(var, formatStr,
+          printFunc, true);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
-    void FUNC_setHWCConfig(FUNC func, VAR perfAttr, uint64_t newConfig) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, perfAttr);
-        ((InstrumentedFunction*)func)->setHWCConfig(perfAttr, newConfig); 
-    }
-
-    void FUNC_setHWCType(FUNC func, VAR perfAttr, uint32_t newType) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, perfAttr);
-        ((InstrumentedFunction*)func)->setHWCType(perfAttr, newType); 
-    }
-    
     void FUNC_storeMPIWorldAddress(FUNC func, VAR worldVar) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, worldVar);
-        ((InstrumentedFunction*)func)->storeMPIWorldAddress(worldVar); 
-    }
-
-    void FUNC_storeRankAddress(FUNC func, VAR rankAddrVar) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, rankAddrVar);
-        ((InstrumentedFunction*)func)->storeRankAddress(rankAddrVar); 
+        StoreMPICommWorldSnippet* snippet = new StoreMPICommWorldSnippet(
+          worldVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_writeVarToFile(FUNC func, VAR fd, VAR var) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, fd);
         EPAXVerifyType(VAR, var);
-        ((InstrumentedFunction*)func)->writeVariableToFile(fd, var); 
+        WriteVariableToFileSnippet* snippet = new WriteVariableToFileSnippet(fd,
+          var);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     uint32_t CFG_countLoop(CFG cfg){
