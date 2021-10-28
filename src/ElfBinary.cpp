@@ -1498,14 +1498,13 @@ namespace EPAX {
             insnStrs.push_back("ldr x0, [sp], #16");
             insnStrs.push_back("msr NZCV, x0");
 
-            // Restore saved d registers
-            insnStrs.push_back("ldr d30, [sp], #16");
-            insnStrs.push_back("ldr d10, [sp], #16");
-            insnStrs.push_back("ldr d9, [sp], #16");
-            insnStrs.push_back("ldr d3, [sp], #16");
-            insnStrs.push_back("ldr d2, [sp], #16");
-            insnStrs.push_back("ldr d1, [sp], #16");
-            insnStrs.push_back("ldr d0, [sp], #16");
+            // Restore saved neon registers
+            insnStrs.push_back("ldr q10, [sp], #16");
+            insnStrs.push_back("ldr q9, [sp], #16");
+            insnStrs.push_back("ldr q3, [sp], #16");
+            insnStrs.push_back("ldr q2, [sp], #16");
+            insnStrs.push_back("ldr q1, [sp], #16");
+            insnStrs.push_back("ldr q0, [sp], #16");
 
             // Restore the x registers
             std::stringstream stream;
@@ -1547,14 +1546,13 @@ namespace EPAX {
             }
             insnStrs.push_back("str x30, [sp,#-16]!");
 
-            // Save some d registers
-            insnStrs.push_back("str d0, [sp, #-16]!");
-            insnStrs.push_back("str d1, [sp, #-16]!");
-            insnStrs.push_back("str d2, [sp, #-16]!");
-            insnStrs.push_back("str d3, [sp, #-16]!");
-            insnStrs.push_back("str d9, [sp, #-16]!");
-            insnStrs.push_back("str d10, [sp, #-16]!");
-            insnStrs.push_back("str d30, [sp, #-16]!");
+            // Save some neon registers
+            insnStrs.push_back("str q0, [sp, #-16]!");
+            insnStrs.push_back("str q1, [sp, #-16]!");
+            insnStrs.push_back("str q2, [sp, #-16]!");
+            insnStrs.push_back("str q3, [sp, #-16]!");
+            insnStrs.push_back("str q9, [sp, #-16]!");
+            insnStrs.push_back("str q10, [sp, #-16]!");
 
             // Save NZCV register (negative, zero, carry, overflow)
             // to a register and then push to stack
