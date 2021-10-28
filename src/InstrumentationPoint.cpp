@@ -176,7 +176,11 @@ namespace EPAX {
         uint32_t firstInsnIdx = toCheck->getIndex();
         Function* function = toCheck->getFunction();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
-            toCheck = function->getInstruction(firstInsnIdx + i);
+            if (i > 0) {
+                Instruction* nextInsn = function->findInstruction(toCheck->
+                  getMemoryAddress() + toCheck->getMemorySize());
+                toCheck = nextInsn;
+            }
             // if not a branch, just go to next insn
             if (!toCheck->isBranch()) {
                 continue;
