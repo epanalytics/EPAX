@@ -3144,37 +3144,32 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d0, [sp, #-16]!";
+                    currInsnString = "str q0, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d1, [sp, #-16]!";
+                    currInsnString = "str q1, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d2, [sp, #-16]!";
+                    currInsnString = "str q2, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d3, [sp, #-16]!";
+                    currInsnString = "str q3, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d9, [sp, #-16]!";
+                    currInsnString = "str q9, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d10, [sp, #-16]!";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "str d30, [sp, #-16]!";
+                    currInsnString = "str q10, [sp, #-16]!";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
@@ -3210,37 +3205,32 @@ namespace EPAX {
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d30, [sp], #16";
+                    currInsnString = "ldr q10, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d10, [sp], #16";
+                    currInsnString = "ldr q9, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d9, [sp], #16";
+                    currInsnString = "ldr q3, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d3, [sp], #16";
+                    currInsnString = "ldr q2, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d2, [sp], #16";
+                    currInsnString = "ldr q1, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
                     currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d1, [sp], #16";
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, currInsnString, currInstAddr, instPt, this);
-                    instPt->addInstrumentationInsn(currInsn);  
-                    currInstAddr += currInsn->getNumBytes();
-                    currInsnString = "ldr d0, [sp], #16";
+                    currInsnString = "ldr q0, [sp], #16";
                     currInsn = Instruction::createInstrumentationInstruction(
                       nullptr, currInsnString, currInstAddr, instPt, this);
                     instPt->addInstrumentationInsn(currInsn);  
