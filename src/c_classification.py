@@ -1,4 +1,27 @@
 #!/usr/bin/env python
+#/**
+# * @file c_classification.py
+# *
+# * @section LICENSE
+# * This file is part of the EPAX toolkit.
+# * 
+# * Copyright (c) 2013, EP Analytics, Inc.
+# * All rights reserved.
+# * 
+# * This program is free software: you can redistribute it and/or modify
+# * it under the terms of the GNU General Public License as published by
+# * the Free Software Foundation, either version 3 of the License, or
+# * (at your option) any later version.
+# *
+# * This program is distributed in the hope that it will be useful,
+# * but WITHOUT ANY WARRANTY; without even the implied warranty of
+# * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# * GNU General Public License for more details.
+# *
+# * You should have received a copy of the GNU General Public License
+# * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# *
+# */
 # If the classification.csv file is modified, this code generator will 
 # need to be modified as well. Classification assumes 1s and 0s
 
@@ -202,6 +225,29 @@ def main():
 
 def printHeader(outp):
     outp.write('/* automatically generated via `' + string.join(sys.argv) + '\' */\n\n\n')
+    outp.write('/**\n')
+    outp.write(' * @file CapstoneClassification.cpp\n')
+    outp.write(' *\n')
+    outp.write(' * @section LICENSE\n')
+    outp.write(' * This file is part of the EPAX toolkit.\n')
+    outp.write(' * \n')
+    outp.write(' * Copyright (c) 2013, EP Analytics, Inc.\n')
+    outp.write(' * All rights reserved.\n')
+    outp.write(' * \n')
+    outp.write(' * This program is free software: you can redistribute it and/or modify\n')
+    outp.write(' * it under the terms of the GNU General Public License as published by\n')
+    outp.write(' * the Free Software Foundation, either version 3 of the License, or\n')
+    outp.write(' * (at your option) any later version.\n')
+    outp.write(' *\n')
+    outp.write(' * This program is distributed in the hope that it will be useful,\n')
+    outp.write(' * but WITHOUT ANY WARRANTY; without even the implied warranty of\n')
+    outp.write(' * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n')
+    outp.write(' * GNU General Public License for more details.\n')
+    outp.write(' *\n')
+    outp.write(' * You should have received a copy of the GNU General Public License\n')
+    outp.write(' * along with this program.  If not, see <http://www.gnu.org/licenses/>.\n')
+    outp.write(' *\n')
+    outp.write(' */\n\n')
     outp.write('#if HAVE_CAPSTONE\n\n')
     outp.write('#include \"EPAXCommonInternal.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')

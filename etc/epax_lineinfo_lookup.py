@@ -5,7 +5,7 @@
 #
 # Decode all addresses in an ELF file, printing out the results in an easily-parsable form
 #
-# Eli Bendersky (eliben@gmail.com), Modified by Michael Laurenzano (michael.laurenzano@gmail.com)
+# Eli Bendersky (eliben@gmail.com), Modified by Michael Laurenzano (michael.laurenzano@gmail.com) and Ananta Tiwari (ananta.tiwari@epanalytics.com)
 #-------------------------------------------------------------------------------
 from __future__ import print_function
 import sys
