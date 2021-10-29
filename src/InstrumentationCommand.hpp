@@ -85,11 +85,12 @@ namespace EPAX {
     // Load the address for a user variable into a register
     class LoadAddressIntoRegCommand : public InstrumentationCommand {
     protected:
+        int64_t loadOffset;
         EPAXRegister loadReg;
         InstrumentationVariable* variable;
     public:
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
-          EPAXRegister reg, InstrumentationVariable* variable);
+          EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, std::string varName);
         virtual ~LoadAddressIntoRegCommand() {}
