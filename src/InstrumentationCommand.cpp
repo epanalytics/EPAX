@@ -135,8 +135,10 @@ namespace EPAX {
     }
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var)
+      InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var,
+      int64_t offset)
       : InstrumentationCommand(pt),
+        loadOffset(offset),
         loadReg(reg),
         variable(var)
     {
@@ -145,6 +147,7 @@ namespace EPAX {
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
       InstrumentationPoint* pt, EPAXRegister reg, std::string varName)
       : InstrumentationCommand(pt),
+        loadOffset(0),
         loadReg(reg),
         variable(INVALID_PTR)
     {
@@ -189,6 +192,7 @@ namespace EPAX {
 
         // add reg, reg, offset
         uint64_t offset = varAddress - startOfAllVars;
+        offset += loadOffset;
         while (offset > 4095) {
             std::stringstream addStringStream;
             addStringStream << "add " << EPAXRegisterString[loadReg] << ", "
@@ -292,25 +296,17 @@ namespace EPAX {
     void CounterSnippet::insertInstructions(InstrumentationPoint* pt) {
         EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
           "of 8");
-        EPAXAssert(counterVariableOffset <= 32760, "Instrumenting too many "
-          "objects.");
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
          *    x1 <-- value at x2 (counterVar)
          *    x1 <-- increment by one
          *    store x1 at x2 (counterVar)
          */
-        std::stringstream memStream;
-        pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable);
-        memStream.str("");
-        memStream << "ldr x1, [x2, " << std::dec << counterVariableOffset 
-          << "]";
-        pt->addSimpleCommand(memStream.str());
+        pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
+          counterVariableOffset);
+        pt->addSimpleCommand("ldr x1, [x2]");
         pt->addSimpleCommand("add x1, x1, 1");
-        memStream.str("");
-        memStream << "str x1, [x2, " << std::dec << counterVariableOffset 
-          << "]";
-        pt->addSimpleCommand(memStream.str());
+        pt->addSimpleCommand("str x1, [x2]");
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(
@@ -341,10 +337,9 @@ namespace EPAX {
             EPAXAssert(false, "Need to implement value 0x" << std::hex 
               << initialValue);
         }
-        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize);
-        initStream.str("");
-        initStream << "str x1, [x2, " << std::dec << variableOffset << "]";
-        pt->addSimpleCommand(initStream.str());
+        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize,
+          variableOffset);
+        pt->addSimpleCommand("str x1, [x2]");
     }
 
     void InitializeVariableWithPtrSnippet::insertInstructions(
@@ -356,11 +351,9 @@ namespace EPAX {
          */
 
         pt->addLoadAddrCommand(EPAXRegister_x1, initialPtr);
-        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize);
-        std::stringstream initStream;
-        initStream.str("");
-        initStream << "str x1, [x2, " << variableOffset << "]";
-        pt->addSimpleCommand(initStream.str());
+        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize, 
+          variableOffset);
+        pt->addSimpleCommand("str x1, [x2]");
     }
 
     void NopSnippet::insertInstructions(InstrumentationPoint* pt) {
@@ -537,7 +530,6 @@ namespace EPAX {
          *    d9 <-- d9 + d10
          *    store d9 in at x0 (diffVar)
          */
-        std::stringstream commandStream;
         pt->addLoadAddrCommand(EPAXRegister_x0, startTimeVariable);
         pt->addSimpleCommand("ldr x9, [x0,#8]");
         pt->addLoadAddrCommand(EPAXRegister_x0, endTimeVariable);
@@ -559,16 +551,11 @@ namespace EPAX {
         pt->addSimpleCommand("scvtf d10, x10");
   
         pt->addSimpleCommand("fadd d9, d9, d10");
-        pt->addLoadAddrCommand(EPAXRegister_x0, timeDifferenceVariable);
-        commandStream.str("");
-        commandStream << "ldr d10, [x0, #" << std::dec << timeDifferenceOffset
-          << "]";
-        pt->addSimpleCommand(commandStream.str());
+        pt->addLoadAddrCommand(EPAXRegister_x0, timeDifferenceVariable, 
+          timeDifferenceOffset);
+        pt->addSimpleCommand("ldr d10, [x0]");
         pt->addSimpleCommand("fadd d9, d9, d10");
-        commandStream.str("");
-        commandStream << "str d9, [x0, #" << std::dec << timeDifferenceOffset
-          << "]";
-        pt->addSimpleCommand(commandStream.str());
+        pt->addSimpleCommand("str d9, [x0]");
     }
 
     void WriteVariableToFileSnippet::insertInstructions(InstrumentationPoint* 

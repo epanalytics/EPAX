@@ -96,9 +96,9 @@ namespace EPAX {
     // This function creates a LoadAddressIntoRegCommand and then adds it
     // to the InstrumentationPoint's commands.
     void InstrumentationPoint::addLoadAddrCommand(EPAXRegister reg, 
-      InstrumentationVariable* var) {
+      InstrumentationVariable* var, int64_t offset) {
         LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
-          reg, var);
+          reg, var, offset);
         instCommands->push_back(c);
     }
 

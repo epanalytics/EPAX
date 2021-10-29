@@ -64,7 +64,8 @@ namespace EPAX {
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
         void addInstrumentationInsn(Instruction* insn);
-        void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var);
+        void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
+          int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
         void clear();
         // returns next address
