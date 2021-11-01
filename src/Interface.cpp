@@ -203,7 +203,7 @@ namespace EPAX {
     void BIN_printStaticFile(BIN bin, std::string fname){
         EPAXVerifyType(BIN, bin);
 
-        EPAXOut << "Printing static file to " << fname << ENDL;
+        EPAXOut("Printing static file to " << fname);
 
         std::filebuf fb;
         fb.open(fname.c_str(), std::ios::out);

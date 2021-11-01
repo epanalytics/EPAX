@@ -237,8 +237,8 @@ namespace EPAX {
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for block " << HEX(
-              getMemoryAddress()) << ". Returning." << ENDL;
+            EPAXOut("Didn't find inst point for block " << HEX(
+              getMemoryAddress()) << ". Returning.");
             return;
         }
         snippet->insertInstructions(instPt);

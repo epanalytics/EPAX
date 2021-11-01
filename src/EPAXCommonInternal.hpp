@@ -89,8 +89,13 @@ static char** _backtraceStrings;
 static int _arrayBacktraceIterator;
 
 #define EPAXErr std::cerr << EPAX_PREFACE
-#define EPAXOut std::cout << EPAX_PREFACE
-#define EPAXWarn EPAXErr << " warning: "
+#ifdef VERBOSE
+#define EPAXOut(__msg__) std::cout << EPAX_PREFACE << __msg__ << ENDL;
+#define EPAXWarn(__msg__) EPAXErr << " warning: " << __msg__ << ENDL;
+#else
+#define EPAXOut(__msg__)
+#define EPAXWarn(__msg__)
+#endif
 
 #ifdef HAVE_EXECINFO_H
 #include <execinfo.h>

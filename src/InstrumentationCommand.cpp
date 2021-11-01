@@ -87,7 +87,7 @@ namespace EPAX {
     }
 
     void SimpleInstrumentationCommand::print() {
-        EPAXOut << "COMMAND: " << insnString << ENDL;
+        EPAXOut("COMMAND: " << insnString);
     }
 
     uint64_t SimpleInstrumentationCommand::submitInstructions(
@@ -109,8 +109,7 @@ namespace EPAX {
     }
 
     void CallCommand::print() {
-        EPAXOut << "COMMAND: Call library function " << function->getName() 
-          << ENDL;
+        EPAXOut("COMMAND: Call library function " << function->getName());
     }
 
     uint64_t CallCommand::submitInstructions(uint64_t startAddr) {
@@ -156,8 +155,8 @@ namespace EPAX {
     }
 
     void LoadAddressIntoRegCommand::print() {
-        EPAXOut << "COMMAND: Load address of " << variable->getName() 
-          << " into " << EPAXRegisterString[loadReg] << ENDL;
+        EPAXOut("COMMAND: Load address of " << variable->getName() 
+          << " into " << EPAXRegisterString[loadReg]);
     }
 
     uint64_t LoadAddressIntoRegCommand::submitInstructions(

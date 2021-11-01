@@ -199,7 +199,7 @@ namespace EPAX {
         }
 
         void MachHeader::describe(){
-            EPAXOut << "format=mach-o" << TAB;
+            EPAXOut("format=mach-o" << TAB);
         }
 
         bool MachOBinary::isExecutable(){
