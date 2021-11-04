@@ -167,6 +167,14 @@ namespace EPAX {
                   " PCRelative offset, dieing");
             }
             insn->getBytes(insnBytes);
+        // HACK: Check if passing bytes as string
+        } else if (insnString.rfind("0x", 0) == 0) {
+            // parse string which should be in format:
+            // 0xb1b2b3b4 where b1 is the first byte and so on
+            insnBytes.push_back(stoi(insnString.substr(2,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
         } else {
             Instruction::assembleFromString(insnBytes, insnString, insnAddr);
         }

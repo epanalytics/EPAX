@@ -1498,13 +1498,34 @@ namespace EPAX {
             insnStrs.push_back("ldr x0, [sp], #16");
             insnStrs.push_back("msr NZCV, x0");
 
-            // Restore saved neon registers
+            // Restore saved vector registers
+#ifdef ASSUME_NOT_SVE
             insnStrs.push_back("ldr q10, [sp], #16");
             insnStrs.push_back("ldr q9, [sp], #16");
             insnStrs.push_back("ldr q3, [sp], #16");
             insnStrs.push_back("ldr q2, [sp], #16");
             insnStrs.push_back("ldr q1, [sp], #16");
             insnStrs.push_back("ldr q0, [sp], #16");
+#else
+            // ldr z10, [sp]
+            insnStrs.push_back("0xea438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z9, [sp]
+            insnStrs.push_back("0xe9438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z3, [sp]
+            insnStrs.push_back("0xe3438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z2, [sp]
+            insnStrs.push_back("0xe2438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z1, [sp]
+            insnStrs.push_back("0xe1438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z0, [sp]
+            insnStrs.push_back("0xe0438085");
+            insnStrs.push_back("add sp, sp, #256");
+#endif
 
             // Restore the x registers
             std::stringstream stream;
@@ -1547,12 +1568,33 @@ namespace EPAX {
             insnStrs.push_back("str x30, [sp,#-16]!");
 
             // Save some neon registers
+#ifdef ASSUME_NOT_SVE
             insnStrs.push_back("str q0, [sp, #-16]!");
             insnStrs.push_back("str q1, [sp, #-16]!");
             insnStrs.push_back("str q2, [sp, #-16]!");
             insnStrs.push_back("str q3, [sp, #-16]!");
             insnStrs.push_back("str q9, [sp, #-16]!");
             insnStrs.push_back("str q10, [sp, #-16]!");
+#else
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z0, [sp]
+            insnStrs.push_back("0xe04380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z1, [sp]
+            insnStrs.push_back("0xe14380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z2, [sp]
+            insnStrs.push_back("0xe24380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z3, [sp]
+            insnStrs.push_back("0xe34380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z9, [sp]
+            insnStrs.push_back("0xe94380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z10, [sp]
+            insnStrs.push_back("0xea4380e5");
+#endif
 
             // Save NZCV register (negative, zero, carry, overflow)
             // to a register and then push to stack

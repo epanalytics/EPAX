@@ -147,9 +147,12 @@ AC_SUBST(ASM_LIBDIR)
 AC_SUBST(ASM_LINK)
 AC_SUBST(ASM_SOURCE)
 
+# Assume SVE instructions
+AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns], 
+  [Do not instrument with sve instructions (Default: assumes sve insns!)])])
 
-
-
+AS_IF([test "x$enable_sve_insns" == "xno"], 
+  [CXXFLAGS="${CXXFLAGS} -DASSUME_NOT_SVE"])
 
 # for Elf
 AC_CHECK_HEADERS([elf.h])
