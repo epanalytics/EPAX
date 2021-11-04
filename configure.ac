@@ -154,6 +154,13 @@ AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns],
 AS_IF([test "x$enable_sve_insns" == "xno"], 
   [CXXFLAGS="${CXXFLAGS} -DASSUME_NOT_SVE"])
 
+# Assume verbose mode
+AC_ARG_ENABLE(verbose, [AS_HELP_STRING([--disable-verbose], 
+  [Turn off verbose mode])])
+
+AS_IF([test "x$enable_verbose" != "xno"], 
+  [CXXFLAGS="${CXXFLAGS} -DVERBOSE"])
+
 # for Elf
 AC_CHECK_HEADERS([elf.h])
 
