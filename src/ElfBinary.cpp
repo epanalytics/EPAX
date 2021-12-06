@@ -1498,13 +1498,34 @@ namespace EPAX {
             insnStrs.push_back("ldr x0, [sp], #16");
             insnStrs.push_back("msr NZCV, x0");
 
-            // Restore saved neon registers
+            // Restore saved vector registers
+#ifdef ASSUME_NOT_SVE
             insnStrs.push_back("ldr q10, [sp], #16");
             insnStrs.push_back("ldr q9, [sp], #16");
             insnStrs.push_back("ldr q3, [sp], #16");
             insnStrs.push_back("ldr q2, [sp], #16");
             insnStrs.push_back("ldr q1, [sp], #16");
             insnStrs.push_back("ldr q0, [sp], #16");
+#else
+            // ldr z10, [sp]
+            insnStrs.push_back("0xea438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z9, [sp]
+            insnStrs.push_back("0xe9438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z3, [sp]
+            insnStrs.push_back("0xe3438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z2, [sp]
+            insnStrs.push_back("0xe2438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z1, [sp]
+            insnStrs.push_back("0xe1438085");
+            insnStrs.push_back("add sp, sp, #256");
+            // ldr z0, [sp]
+            insnStrs.push_back("0xe0438085");
+            insnStrs.push_back("add sp, sp, #256");
+#endif
 
             // Restore the x registers
             std::stringstream stream;
@@ -1547,12 +1568,33 @@ namespace EPAX {
             insnStrs.push_back("str x30, [sp,#-16]!");
 
             // Save some neon registers
+#ifdef ASSUME_NOT_SVE
             insnStrs.push_back("str q0, [sp, #-16]!");
             insnStrs.push_back("str q1, [sp, #-16]!");
             insnStrs.push_back("str q2, [sp, #-16]!");
             insnStrs.push_back("str q3, [sp, #-16]!");
             insnStrs.push_back("str q9, [sp, #-16]!");
             insnStrs.push_back("str q10, [sp, #-16]!");
+#else
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z0, [sp]
+            insnStrs.push_back("0xe04380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z1, [sp]
+            insnStrs.push_back("0xe14380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z2, [sp]
+            insnStrs.push_back("0xe24380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z3, [sp]
+            insnStrs.push_back("0xe34380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z9, [sp]
+            insnStrs.push_back("0xe94380e5");
+            insnStrs.push_back("sub sp, sp, #256");
+            // str z10, [sp]
+            insnStrs.push_back("0xea4380e5");
+#endif
 
             // Save NZCV register (negative, zero, carry, overflow)
             // to a register and then push to stack
@@ -1587,6 +1629,77 @@ namespace EPAX {
 
         uint64_t InstrumentedElfBinary::getInstrumentedTextStartOffset() {
             return instTextStartOffset;
+        }
+
+        InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
+          Instruction* insn, InsnPosition pos) {
+
+            EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
+              "instruction.");
+        
+            if (insn->isReturn() && pos != InsnPosition_after) {
+                EPAXErr << "    Instrumenting instruction @ " 
+                  << insn->getMemoryAddress() << " which is a return. "
+                  "Instrumentation instructions must be executed before the "
+                  "return...skipping it." << ENDL;
+                return INVALID_PTR;
+            }
+            if (insn->isCall() && pos != InsnPosition_after) {
+                EPAXErr << "    Instrumenting instruction @ " 
+                  << insn->getMemoryAddress() << " which is a function call. "
+                  "Instrumentation instructions must be executed before the "
+                  "function call...skipping it." << ENDL;
+                return INVALID_PTR;
+            }
+            std::vector<Instruction*> nextInsns;
+            // Branches can only be 1 MB apart...//TODO is there a better way to
+            // handle this?
+            if (insn->isCall()) {
+                // Calls with links (those that will have an associated return
+                // statement) are going to return back to the instrumentation. 
+                // Therefore, the instrumentation will need to branch back to
+                // the fallthrough instrumction
+                // Conditional branches will either leave or go to the 
+                // fallthrough instruction
+                if (insn->hasFallthrough()) {
+                    Instruction* FTInsn = insn->getFunction()->findInstruction(
+                      insn->fallthroughTarget());
+                    if (!IS_VALID_PTR(FTInsn)) {
+                      EPAXOut << "  Could not find fallthrough instruction for "
+                        "the instrumented function call @ " << 
+                        insn->getMemoryAddress() << "... skipping..." << ENDL;
+                      return INVALID_PTR;
+                    }
+                    nextInsns.push_back(FTInsn);
+                }
+            } else {
+                nextInsns = insn->getFunction()->getNextInstructions(insn);
+            }
+            if (nextInsns.size() > 1) {
+                return INVALID_PTR;
+            }
+            if (nextInsns.size() == 0 && !insn->isReturn()) {
+                EPAXOut << "  Insn has 0 next insn and is not a return..."
+                  "skipping..." << ENDL;
+                return INVALID_PTR;
+            }
+ 
+            InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
+              pos);
+
+            // Next set the instruction that the instrumentation point will
+            // be going back to
+            if (nextInsns.size() == 0) {
+                // TODO: handle case where functions end...weirdly
+                EPAXAssert(insn->isReturn(), "Currently can't handle 0 next "
+                  "instructions if original instruction isn't a return.");
+                instPt->setTrampolineBackInsn(INVALID_PTR);
+            } else {            
+                instPt->setTrampolineBackInsn(nextInsns.front());
+            }
+
+            addInstrumentationPoint(instPt);
+            return instPt;
         }
 
         bool InstrumentedElfBinary::isGlobalVariable(std::string varName) {

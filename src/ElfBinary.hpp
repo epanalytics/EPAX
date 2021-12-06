@@ -177,6 +177,8 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            InstrumentationPoint* instrumentInstruction(Instruction* insn,
+              InsnPosition pos) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
@@ -246,6 +248,8 @@ namespace EPAX {
             std::string getRestoreJumpRegString() { return 
               "ldr x8, [sp],#128"; }
             std::string getSaveJumpRegString() { return "str x8, [sp,#-128]!"; }
+            InstrumentationPoint* instrumentInstruction(Instruction* insn,
+              InsnPosition pos);
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
