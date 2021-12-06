@@ -57,7 +57,6 @@ namespace EPAX {
         BinaryFormat format;
         BaseBinary* binary;
         LineInformation* lineinfo;
-        bool useLongJump;
 
         void construct(std::string n, BinaryFormat f);
 
@@ -112,17 +111,6 @@ namespace EPAX {
          * @return the sve register length in bits
          */
         uint32_t getSVELength();
-    
-        /*
-         * Sets wether or not instrumentation will use long jump or regular
-         * instrumentation
-         *
-         * @param useLongJump bool containing wether or not long jump will
-         * be used
-         */
-        void setUseLongJump(bool useLongJump);
-
-        bool getUseLongJump() { return useLongJump; }
 
         void runBasic(int argc, char* argv[]);
 

@@ -227,6 +227,14 @@ namespace EPAX {
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
+            uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
+              currentInstOffset);
+            void generateJump(std::vector<std::string>& insnsStrs, uint64_t
+              jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
+            void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
+              startInstAddr, uint64_t GOTAddr);
+            void generateRegisterRestore(std::vector<std::string>& insnStrs);
+            void generateRegisterSave(std::vector<std::string>& insnStrs);
             InstrumentationVariable* getGlobalVariable(std::string varName);
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();
@@ -235,6 +243,9 @@ namespace EPAX {
               return instDataOffsetSize; }
             uint64_t getInstrumentedTextStartAddress();
             uint64_t getInstrumentedTextStartOffset();
+            std::string getRestoreJumpRegString() { return 
+              "ldr x8, [sp],#128"; }
+            std::string getSaveJumpRegString() { return "str x8, [sp,#-128]!"; }
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
@@ -243,10 +254,6 @@ namespace EPAX {
               instDataOffsetSize = sz; }
             void setInstrumentedTextStartAddress(uint64_t addr);
             void setInstrumentedTextStartOffset(uint64_t o);
-            void setTrampolineJump(InstrumentationPoint* instPt, 
-              uint64_t jumpAddr);
-            uint64_t setTrampolineLongJump(InstrumentationPoint* instPt, 
-              uint64_t jumpAddr, bool flag, uint64_t replacedInsnStartAddress);
             void emit();
             void extendTextSegment();
             uint64_t getNextAlignedAddress(uint64_t address, 

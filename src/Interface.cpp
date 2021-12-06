@@ -101,11 +101,6 @@ namespace EPAX {
         bin->createInstrumentedBinary(fileName);
     }
 
-    void BIN_setUseLongJump(BIN bin, bool useLongJump) {
-        EPAXVerifyType(BIN, bin);
-        bin->setUseLongJump(useLongJump);
-    }
-
     void BIN_finalizeInstrumentation(BIN bin) {
         EPAXVerifyType(BIN, bin);
         bin->finalizeInstrumentation();

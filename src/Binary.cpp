@@ -36,7 +36,7 @@ namespace EPAX {
 
     Binary::Binary(std::string n)
         : EPAXExport(EPAXExportClass_BIN), binary(INVALID_PTR), 
-          lineinfo(INVALID_PTR), useLongJump(false)
+          lineinfo(INVALID_PTR)
     {
         construct(n, BinaryFormat_undefined);
     }
@@ -72,11 +72,6 @@ namespace EPAX {
     uint32_t Binary::getSVELength(){
         return binary->getSVELength();
     }
-
-    void Binary::setUseLongJump(bool useLongJump) {
-        this->useLongJump = useLongJump;
-        binary->setUseLongJump(useLongJump);
-    } 
 
     void Binary::printStaticFile(std::string& fname){
         printStaticFile(fname.c_str());
