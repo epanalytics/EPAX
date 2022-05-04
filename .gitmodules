@@ -8,5 +8,5 @@
 	branch = release/0.1.x
 [submodule "external/keystone"]
 	path = external/keystone
-	url = https://github.com/keystone-engine/keystone.git
-  # want commit 2e6f7c3
+	url = git@bitbucket.org:epanalyticsrepos/keystone.git
+	branch = release/0.1.x
