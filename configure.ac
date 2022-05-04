@@ -77,42 +77,35 @@ DISASM_INCLUDE=""
 DISASM_LIBDIR=""
 DISASM_LINK=""
 DISASM_SOURCE=""
-AC_ARG_WITH(darm,
-            [AS_HELP_STRING([--with-darm=<path>],[path to darm header])],
-            [darm=$withval
-             AC_CHECK_HEADER([$darm/darm.h],[DISASM_INCLUDE=-I$darm
-                                                        DISASM_LIBDIR=$darm
-                                                        DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
-                                                        DISASM_SOURCE=DARM],
-                             [AC_MSG_ERROR($darm/darm.h not found)])],)
 
-AC_ARG_WITH(capstone,
-            [AS_HELP_STRING([--with-capstone=<path>],[path to capstone installation])],
-            [capstone=$withval
-             AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],[DISASM_INCLUDE=-I$capstone/include/capstone
-                                                        DISASM_LIBDIR=$capstone
-                                                        DISASM_LINK="-L$capstone -lcapstone"
-                                                        DISASM_SOURCE=CAPSTONE],
-                             [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])],)
+# If user wants to use darm disassembler
+AC_ARG_WITH(darm, [AS_HELP_STRING([--with-darm=<path>],[path to darm header])], 
+  [darm=$withval AC_CHECK_HEADER([$darm/darm.h],[DISASM_INCLUDE=-I$darm
+  DISASM_LIBDIR=$darm DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
+  DISASM_SOURCE=DARM], [AC_MSG_ERROR($darm/darm.h not found)])],)
 
-found_disasm=""
-if test "$capstone" != ""; then
-    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
-                [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
-    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
-                [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
-    found_disasm="capstone"
-fi
+# If user wants to set their own capstone
+AC_ARG_WITH(capstone, [AS_HELP_STRING([--with-capstone=<path>],
+  [path to capstone installation])], [capstone=$withval],)
 
+# Check for disassembler. If none set, use default capstone
 if test "$darm" != ""; then
     if test "$capstone" != ""; then
         AC_MSG_ERROR(cannot use both --with-darm and --with-capstone)
     fi
-    found_disasm="darm"
-fi
+else
+    if test "$capstone" == ""; then
+        capstone="$(pwd)/external/capstone"
+    fi
 
-if test "$found_disasm" == ""; then
-    AC_MSG_ERROR(you must use either --with-darm or --with-capstone)
+    AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],
+      [DISASM_INCLUDE=-I$capstone/include/capstone DISASM_LIBDIR=$capstone
+      DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE],
+      [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
+      [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
+      [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
 fi
 
 AC_SUBST(DISASM_INCLUDE)
@@ -125,21 +118,24 @@ ASM_INCLUDE=""
 ASM_LIBDIR=""
 ASM_LINK=""
 ASM_SOURCE=""
-AC_ARG_WITH(keystone,
-            [AS_HELP_STRING([--with-keystone=<path>],[path to keystone installation])],
-            [keystone=$withval
-             AC_CHECK_HEADER([$keystone/include/keystone/keystone.h],[ASM_INCLUDE=-I$keystone/include
-                                                        ASM_LIBDIR="$keystone/lib"
-                                                        ASM_LINK="-L$keystone/lib -lkeystone"
-                                                        ASM_SOURCE=KEYSTONE],
-                             [AC_MSG_ERROR($keystone/include/keystone/keystone.h not found)])],)
 
-found_asm=""
-if test "$keystone" != ""; then
-    found_asm="keystone"
-fi
-if test "$found_asm" == ""; then
-    AC_MSG_ERROR(you must use --with-keystone)
+# Check if user sets keystone
+AC_ARG_WITH(keystone, [AS_HELP_STRING([--with-keystone=<path>],
+  [path to keystone installation])], [keystone=$withval  
+  AC_CHECK_HEADER([$keystone/include/keystone/keystone.h],
+  [ASM_INCLUDE=-I$keystone/include ASM_LIBDIR="$keystone/lib"
+  ASM_LINK="-L$keystone/lib -lkeystone" ASM_SOURCE=KEYSTONE],
+  [AC_MSG_ERROR($keystone/include/keystone/keystone.h not found)])],)
+
+# If no assembler set, use the default keystone
+if test "$keystone" == ""; then
+  keystone="$(pwd)/external/keystone/build"
+  # If using default, then keystone is probably not built yet, so 
+  # use the general include
+  AC_CHECK_HEADER([$keystone/../include/keystone/keystone.h],
+    [ASM_INCLUDE=-I$keystone/include ASM_LIBDIR="$keystone/lib"
+    ASM_LINK="-L$keystone/lib -lkeystone" ASM_SOURCE=KEYSTONE],
+  [AC_MSG_ERROR($keystone/../include/keystone/keystone.h not found)])
 fi
 
 AC_SUBST(ASM_INCLUDE)
