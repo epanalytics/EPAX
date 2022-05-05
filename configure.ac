@@ -3,12 +3,15 @@
 
 AC_PREREQ([2.63])
 AC_INIT([EPAX], [VERSION], [allysonc@epanalytics.com])
+# the presence of install-sh is required to configure a subdirectory
+# It doesn't actually do anything, but autoreconf is buggy 
+AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_SRCDIR([include/EPAX.hpp])
 AC_CONFIG_MACRO_DIR([m4])
 m4_include([m4/ax_python.m4])
 m4_include([m4/ax_cxx_compile_stdcxx_11.m4])
 
-AC_LANG_PUSH([C++])
+AC_LANG([C++])
 
 AC_CONFIG_HEADERS([src/Config.h])
 
@@ -16,19 +19,6 @@ AC_CONFIG_HEADERS([src/Config.h])
 AC_PROG_CC
 AC_PROG_CXX
 AC_PROG_CPP
-
-# Checks for typedefs, structures, and compiler characteristics.
-AC_HEADER_STDBOOL
-AC_C_INLINE
-AC_TYPE_INT8_T
-AC_TYPE_INT16_T
-AC_TYPE_INT32_T
-AC_TYPE_INT64_T
-AC_TYPE_SIZE_T
-AC_TYPE_UINT8_T
-AC_TYPE_UINT16_T
-AC_TYPE_UINT32_T
-AC_TYPE_UINT64_T
 
 # c++11, for unordered_map
 AX_CXX_COMPILE_STDCXX_11([],[optional])
@@ -154,6 +144,26 @@ AC_SUBST(ASM_SOURCE)
 AC_SUBST(KEYSTONE_BUILD)
 AC_SUBST(BUILD_KEYSTONE)
 
+AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
+  [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
+
+if test "x$epax_tools" != "xno"; then
+    if test "x$epax_tools" == "xdefault"; then
+        BUILD_EPAX_TOOLS="yes"
+        EPAX_TOOLS_HOME="$(pwd)/external/epax-tools"
+        AC_CONFIG_SUBDIRS([external/epax-tools])
+    else
+        BUILD_EPAX_TOOLS="no"
+        EPAX_TOOLS_HOME="$epax-tools"
+    fi
+else
+    BUILD_EPAX_TOOLS="no"
+    EPAX_TOOLS_HOME=""
+fi
+AC_SUBST(BUILD_EPAX_TOOLS)
+AC_SUBST(EPAX_TOOLS_HOME)
+    
+
 # Assume SVE instructions
 AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns], 
   [Do not instrument with sve instructions (Default: assumes sve insns!)])])
@@ -198,6 +208,19 @@ int main() { return 0; }
 CXXFLAGS="${CXXFLAGS} -DHAVE_ARMV8_NATIVE"],
 [AC_MSG_RESULT([no])
 AC_WARN([asm/ptrace.h lacks struct user_pt_regs. we are assuming you are not on an ARMv8 platform and will disable runtime functionality])])
+
+# Checks for typedefs, structures, and compiler characteristics.
+AC_HEADER_STDBOOL
+AC_C_INLINE
+AC_TYPE_INT8_T
+AC_TYPE_INT16_T
+AC_TYPE_INT32_T
+AC_TYPE_INT64_T
+AC_TYPE_SIZE_T
+AC_TYPE_UINT8_T
+AC_TYPE_UINT16_T
+AC_TYPE_UINT32_T
+AC_TYPE_UINT64_T
 
 AC_CONFIG_FILES([Makefile
                  src/Makefile

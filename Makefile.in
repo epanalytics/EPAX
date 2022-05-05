@@ -10,7 +10,8 @@ BUILD_KEYSTONE = @BUILD_KEYSTONE@
 KEYSTONE_BUILD = @KEYSTONE_BUILD@
 
 # Tools
-BUILD_EPAX_TOOLS = yes
+BUILD_EPAX_TOOLS = @BUILD_EPAX_TOOLS@
+EPAX_TOOLS_HOME = @EPAX_TOOLS_HOME@
 
 
 # Check for other builds
@@ -24,10 +25,16 @@ ifeq ($(BUILD_KEYSTONE),yes)
 		PREREQS += keystone
 		VERYCLEANS += clean-keystone
 endif
+TOOLS = 
+CLEANS = 
+ifeq ($(BUILD_EPAX_TOOLS),yes)
+		TOOLS += tools
+		CLEANS += clean-tools
+endif
 
-.PHONY: all lib bin clean examples local-install depend interface prereqs veryclean
+.PHONY: all lib bin clean examples local-install depend interface prereqs veryclean tools
 
-all: lib bin interface examples local-install
+all: lib bin interface examples local-install $(TOOLS)
 
 prereqs: $(PREREQS)
 
@@ -65,7 +72,13 @@ keystone:
 clean-keystone:
 	./scripts/clean-keystone.sh $(KEYSTONE_BUILD)
 
-clean:
+tools:
+	$(MAKE) -C $(EPAX_TOOLS_HOME)
+
+clean-tools:
+	$(MAKE) -C $(EPAX_TOOLS_HOME) clean
+
+clean: $(CLEANS)
 	$(MAKE) -C src/ clean
 	$(MAKE) -C examples/ clean
 	rm -f lib/libepax.so

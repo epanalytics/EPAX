@@ -1,6 +1,10 @@
 # Ignore autoconf files
 config.log
 config.status
+autom4te.cache
 
 # Ignore files created by configuration
 Makefile
+
+# Ignore files created by make
+src/.EPAX.DEPENDS
