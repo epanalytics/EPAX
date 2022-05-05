@@ -9,3 +9,11 @@ export DYLD_LIBRARY_PATH=${EPAX_ROOT}/lib:${DYLD_LIBRARY_PATH}:@DISASM_LIBDIR@:@
 ## Linux
 export LD_LIBRARY_PATH=${EPAX_ROOT}/lib:${LD_LIBRARY_PATH}:@DISASM_LIBDIR@:@ASM_LIBDIR@
 
+# Epax Tools
+useEpaxTools="@BUILD_EPAX_TOOLS@"
+epaxToolsPath="@EPAX_TOOLS_HOME@"
+
+if [ "${useEpaxTools}" == "yes" ] && [ ! -z "${epaxToolsPath}" ]
+then
+    export PATH="${epaxToolsPath}/bin:${PATH}"
+fi
