@@ -5627,7 +5627,7 @@ namespace EPAX {
             bool isLastInBucket[numberOfEntries];
             bzero(isLastInBucket, sizeof(bool) * numberOfEntries);
             for (auto i = 1; i < numberOfBuckets; i++) {
-                if (buckets[i])
+                if (buckets[i] && (buckets[i] > firstSymIndex))
                     isLastInBucket[buckets[i] - firstSymIndex - 1] = true;
             }
             isLastInBucket[numberOfEntries - 1] = true;
