@@ -8,6 +8,7 @@ CXX          = @CXX@
 INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
 CXXFLAGS     = @CXXFLAGS@ $(INCLUDE)
 LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@
+PYC					 = @PYTHON_FULL_PATH@
 
 ## TODO: detect these with autoconf
 PICFLAGS     = -fPIC
@@ -39,7 +40,7 @@ CapstoneClassification.o: CapstoneClassification.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
 CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
-	python ./c_classification.py $< $@
+	$(PYC) ./c_classification.py $< $@
 
 lib: $(LIBTGT)
 
@@ -60,7 +61,7 @@ depend: interface
 
 interface: $(INCDIR)/Interface.h
 $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
-	python ./c_interface.py $@pp $@
+	$(PYC) ./c_interface.py $@pp $@
 
 clean:
 	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h

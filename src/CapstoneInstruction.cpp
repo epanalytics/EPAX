@@ -87,10 +87,10 @@ namespace EPAX {
             if ( insn->generatesPCRelativeOffset() 
               && !insn->generatesPCRelativeOffsetEscape()) {
 
-                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
-                EPAXWarn << "Have an SVE instruction that needs to be "
+                EPAXWarn("insn->addr: " << HEX(tempAddr))
+                EPAXWarn("Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "
-                  << "handle this at the moment, exiting";
+                  << "handle this at the moment, exiting");
                 EPAXDie("createInstrumentationInstruction, sveop generates"
                   " PCRelative offset, dieing");
             } else {
@@ -114,9 +114,9 @@ namespace EPAX {
             insnString = insn->stringForAssembly(insn->getMemoryAddress());
         }
         if (insn->isConditionalBranch()) {
-            EPAXOut << "ALLYSONC: creating instrumentation insn of conditional "
-              "branch @ " << insn->getMemoryAddress() << ENDL;
-            EPAXOut << "ALLYSONC: using string " << insnString << ENDL;
+            EPAXOut("ALLYSONC: creating instrumentation insn of conditional "
+              "branch @ " << insn->getMemoryAddress());
+            EPAXOut("ALLYSONC: using string " << insnString);
         }
         // LDR and STR only allows a label within 0x100000
         if (insn->isLoad() || insn->isStore()) {
@@ -159,10 +159,10 @@ namespace EPAX {
             //EPAXWarn << "sveOp" << std::endl;
             if ( insn->generatesPCRelativeOffset() 
               && !insn->generatesPCRelativeOffsetEscape()) {
-                EPAXWarn << "insn->addr: " << HEX(tempAddr) << std::endl;
-                EPAXWarn << "Have an SVE instruction that needs to be "
+                EPAXWarn("insn->addr: " << HEX(tempAddr));
+                EPAXWarn("Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "
-                  << "handle this at the moment, exiting";
+                  << "handle this at the moment, exiting");
                 EPAXDie("createInstrumentationInstruction, sveop generates"
                   " PCRelative offset, dieing");
             }
@@ -250,12 +250,11 @@ namespace EPAX {
     }
 
     void CapstoneInstructionV8::printOperandTypes(){
-        EPAXOut << "    Op Immediates: " << ENDL;
+        EPAXOut("    Op Immediates: ");
         for (uint32_t opIdx = 0; opIdx < getOpCount(); opIdx++) {
             if (info->detail->arm64.operands[opIdx].type == 
               ARM64_OP_IMM) {
-                EPAXOut << "    "  << info->detail->arm64.operands[opIdx].imm 
-                  << ENDL;
+                EPAXOut("    "  << info->detail->arm64.operands[opIdx].imm);
             }
         }
         return;
@@ -491,9 +490,9 @@ namespace EPAX {
         uint8_t amount = 0;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
-            EPAXWarn << "READ/WRITE FROM NON REG AT ADDR: " 
-              << HEX(getMemoryAddress()) << std::endl;
-            EPAXWarn << "EXITING" << std::endl;
+            EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
+              << HEX(getMemoryAddress()));
+            EPAXWarn("EXITING");
             exit(1);
         }
         switch (info->id) {
@@ -571,7 +570,7 @@ namespace EPAX {
                   ARM64_REG_D28) {
                     amount = 16;
                 } else {
-                    EPAXWarn << "2: Uknown register: " << op0->reg << std::endl;
+                    EPAXWarn("2: Uknown register: " << op0->reg);
                     exit(1);
                 }
                 break;
@@ -593,7 +592,7 @@ namespace EPAX {
                   ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else {
-                    EPAXWarn << "1: Uknown register: " << op0->reg << std::endl;
+                    EPAXWarn("1: Uknown register: " << op0->reg);
                     exit(1);
                 }
                 break;
@@ -619,10 +618,10 @@ namespace EPAX {
         std::vector<Instruction*> nextIns = func->getNextInstructions(this);
         Instruction* nextInsn;
         if (nextIns.size() == 0) {
-            EPAXWarn << "Instrumented last instruction of a function that "
+            EPAXWarn("Instrumented last instruction of a function that "
               << "doesn't have a ret, insn in question: " 
-              << HEX(getMemoryAddress()) << std::endl;
-            EPAXWarn << "EXITING" << std::endl;
+              << HEX(getMemoryAddress()));
+            EPAXWarn("EXITING");
             exit(1);
         } else {
             nextInsn = nextIns.at(0);
@@ -645,8 +644,8 @@ namespace EPAX {
         bool isLoad = this->isLoad();
         bool isStore = this->isStore();
         if ( !(isLoad || isStore) ) {
-            EPAXWarn << "Insn was not a load or store at address: "
-              << HEX(this->getMemoryAddress()) << std::endl;
+            EPAXWarn("Insn was not a load or store at address: "
+              << HEX(this->getMemoryAddress()));
             exit(1);
         }
         uint8_t loadFlag = 0;
@@ -719,7 +718,7 @@ namespace EPAX {
 
     void CapstoneInstructionV7::print(std::ostream& stream){
         cs_detail* detail = info->detail;
-        EPAXOut << HEX(getMemoryAddress()) << ": " << stringRep() << ENDL;
+        EPAXOut(HEX(getMemoryAddress()) << ": " << stringRep());
 
         std::vector<uint64_t> tgts;
         getControlTargets(tgts);
@@ -806,7 +805,7 @@ namespace EPAX {
 
     void CapstoneInstructionV8::print(std::ostream& stream){
         cs_detail* detail = info->detail;
-        EPAXOut << HEX(getMemoryAddress()) << ": " << stringRep() << ENDL;
+        EPAXOut(HEX(getMemoryAddress()) << ": " << stringRep());
 
         std::vector<uint64_t> tgts;
         getControlTargets(tgts);

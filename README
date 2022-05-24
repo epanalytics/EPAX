@@ -1,0 +1,62 @@
+This document contains the basics for running and using the EPAX binary 
+instrumentation package. Direct any questions or comments to 
+allysonc@epanalytics.com.
+
+## Install EPAX ##
+
+EPAX uses the Capstone disassembler and the Keystone assembler. These need 
+to be installed first:
+
+```
+git clone https://github.com/aquynh/capstone.git
+cd capstone
+git checkout next
+CAPSTONE_ARCHS="aarch64" ./make.sh
+
+git clone https://github.com/keystone-engine/keystone.git
+cd keystone
+git checkout 2e6f7c3
+mkdir build
+cd build
+../make-share.sh
+cd ../
+cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=/path/to/keystone/ACDir -DLLVM_TARGETS_TO_BUILD="AArch64"
+make -j8
+make install
+```
+
+To build EPAX:
+
+```
+./configure --with-capstone=/path/to/capstone --with-keystone=/path/to/keystone/ACDir
+make clean
+source env/bashrc
+make
+```
+
+## Set up the Application ##
+
+Compile the application to be instrumented. The application must be compiled 
+with -g.
+
+## Instrument the Application ##
+
+The general format for instrumenting an application is:
+
+```
+<ToolName> <YourApplication>
+```
+
+In order to blacklist or whitelist functions during instrumentation, place 
+the file in the same directory as your binary. For a blacklist, create a 
+file called `<YourApplication>.bList.txt`, with the functions you do not want 
+instrumented, one on each line:
+
+function1
+function2
+function3
+...
+
+For a whitelist, do the same except name the file `<YourApplication>.wList.txt` 
+and list the functions you want instrumented. You cannot have a whitelist and 
+a blacklist.

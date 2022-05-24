@@ -120,7 +120,7 @@ namespace EPAX {
             // child that runs bin
             PTRACE_AND_CHECK(PTRACE_TRACEME, 0, NULL, NULL);
 
-            EPAXOut << "child (" << getName();
+            EPAXOut("child (" << getName());
             for (int i = 1; i < argc; i++){
                 std::cout << " " << argv[i];
             }
@@ -142,10 +142,10 @@ namespace EPAX {
 
     // grab the PC of the child process
         PTRACE_AND_CHECK(PTRACE_GETREGS, pid, NULL, &bregs);
-        EPAXOut << getName() << " PC: " << HEX(bregs.uregs[15]) << ENDL; // TODO: get magic num 15 from armd
+        EPAXOut(getName() << " PC: " << HEX(bregs.uregs[15])); // TODO: get magic num 15 from armd
 
         long b = ptrace(PTRACE_PEEKTEXT, pid, bregs.uregs[15], NULL);
-        EPAXOut << getName() << " instruction bytes: " << HEX(b) << ENDL; // TODO: get magic num 15 from armd
+        EPAXOut(getName() << " instruction bytes: " << HEX(b)); // TODO: get magic num 15 from armd
 
         // plan: here we need to inject code that copies the contents of the parent process (epax) into the child.
         // this code can then shepherd the child process, taking control back at every BB, for example.
@@ -158,7 +158,7 @@ namespace EPAX {
             PTRACE_AND_CHECK(PTRACE_SINGLESTEP, pid, NULL, NULL);
             wait(NULL);
             PTRACE_AND_CHECK(PTRACE_GETREGS, pid, NULL, &bregs);
-            EPAXOut << getName() << " PC: " << HEX(bregs.rip) << ENDL;
+            EPAXOut(getName() << " PC: " << HEX(bregs.rip));
         }
 #else
         PTRACE_AND_CHECK(PTRACE_CONT, pid, NULL, NULL);
@@ -184,7 +184,7 @@ namespace EPAX {
         }
 
         format = f;
-        EPAXOut << "File " << n << " is a " << getFormatName() << " file" << ENDL;
+        EPAXOut("File " << n << " is a " << getFormatName() << " file");
 
         EPAXAssert(format != BinaryFormat_undefined, "Cannot determine format "
           "of " << n << ". Try specifying it manually.");
@@ -207,7 +207,7 @@ namespace EPAX {
               << " given.");
         }
 
-        EPAXOut << "Program entry point at vaddr " << HEX(binary->getStartAddr()) << ENDL;
+        EPAXOut("Program entry point at vaddr " << HEX(binary->getStartAddr()));
 
         lineinfo = new LineInformation(binary);
 
@@ -362,7 +362,7 @@ namespace EPAX {
     }
 
     void Binary::finalizeInstrumentation() {
-        EPAXOut << "Finalizing Instrumentation" << ENDL;
+        EPAXOut("Finalizing Instrumentation");
         // First, make room in the binary for the instrumented code
         binary->makeRoomForInstrumentation();
 

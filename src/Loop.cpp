@@ -58,7 +58,7 @@ namespace EPAX {
           "CFG");
 
         if (!members->has(headidx)){
-            EPAXOut << "bad head" << ENDL;
+            EPAXOut("bad head");
             return INVALID_PTR;
         }
 
@@ -70,7 +70,7 @@ namespace EPAX {
           "CFG");
 
         if (!members->has(tailidx)){
-            EPAXOut << "bad tail" << ENDL;
+            EPAXOut("bad tail");
             return INVALID_PTR;
         }
 

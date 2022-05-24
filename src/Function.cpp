@@ -375,8 +375,8 @@ namespace EPAX {
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
           InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
+            EPAXOut("Didn't find inst point for " << getName() 
+              << ". Returning.");
             return;
         }
 
@@ -396,8 +396,8 @@ namespace EPAX {
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
               InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
+                EPAXOut("Didn't find inst point for " << getName() 
+                  << ". Returning.");
                 return;
             }
             snippet->insertInstructions(instPt);
@@ -422,8 +422,8 @@ namespace EPAX {
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
               InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
+                EPAXOut("Didn't find inst point for " << getName() 
+                  << ". Returning.");
                 return;
             }
             snippet->insertInstructions(instPt);
@@ -441,8 +441,8 @@ namespace EPAX {
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
           InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
-            EPAXOut << "Didn't find inst point for " << getName() 
-              << ". Returning." << ENDL;
+            EPAXOut("Didn't find inst point for " << getName() 
+              << ". Returning.");
             return;
         }
 
@@ -494,8 +494,8 @@ namespace EPAX {
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
               InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
-                EPAXOut << "Didn't find inst point for " << getName() 
-                  << ". Returning." << ENDL;
+                EPAXOut("Didn't find inst point for " << getName() 
+                  << ". Returning.");
                 return;
             }
 

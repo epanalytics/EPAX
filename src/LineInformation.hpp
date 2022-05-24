@@ -42,7 +42,7 @@ namespace EPAX {
             }
         }
         void print(){
-            EPAXOut << "LineData " << (*filename) << ":" << DEC(lineno) << " " << HEX(lowaddr) << " " << HEX(highaddr) << ENDL;
+            EPAXOut("LineData " << (*filename) << ":" << DEC(lineno) << " " << HEX(lowaddr) << " " << HEX(highaddr));
         }
         bool coversAddress(uint64_t addr){
             return (lowaddr <= addr && addr <= highaddr);

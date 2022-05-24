@@ -415,8 +415,8 @@ namespace EPAX {
                 if (IS_VALID_PTR(nextFunc)) {
                     nextBlock = nextFunc->findBasicBlock(tgts[i]);
                     if (!IS_VALID_PTR(nextBlock)) {
-                        EPAXOut << "Couldn't find block for target " << tgts[i]
-                          << " in function " << nextFunc->getName() << ENDL;
+                        EPAXOut("Couldn't find block for target " << tgts[i]
+                          << " in function " << nextFunc->getName());
                         continue;
                     }
                     nextInsns.push_back(nextBlock->head());
@@ -424,8 +424,8 @@ namespace EPAX {
                 else {
                     // Probably a return?
                     //ShouldNotArrive;
-                    EPAXOut << "Couldn't find BB or Function for target "
-                      << tgts[i] << ENDL;
+                    EPAXOut("Couldn't find BB or Function for target "
+                      << tgts[i]);
                 }
             }
         }

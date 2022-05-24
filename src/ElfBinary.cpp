@@ -179,9 +179,9 @@ namespace EPAX {
                     if(phdr->isExec() && phdr->isRead()) {
                         return phdr;
                     } else {
-                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
-                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
-                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXOut("isExec() = " << phdr->isExec());
+                        EPAXOut("isRead() = " << phdr->isRead());
+                        EPAXOut("isWrite() = " << phdr->isWrite());
                         EPAXDie("Found segment with loadable with loadable "
                           "attributes, but does not have properties of a text "
                           "or data segment.");
@@ -332,9 +332,9 @@ namespace EPAX {
                           "one data segment");
                         foundDataSegment = true;
                     } else {
-                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
-                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
-                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXOut("isExec() = " << phdr->isExec());
+                        EPAXOut("isRead() = " << phdr->isRead());
+                        EPAXOut("isWrite() = " << phdr->isWrite());
                         EPAXDie("Found segment with loadable with loadable "
                           "attributes, but does not have properties of a text "
                           "or data segment.");
@@ -596,10 +596,10 @@ namespace EPAX {
                     }
                     
                     // If still here, address matches. Warn then erase it.
-                    EPAXWarn << "Found duplicate functions symbols for "
+                    EPAXWarn("Found duplicate functions symbols for "
                       "address (" << HEX(currentAddress) << "). Keeping "
                       << funcToKeep->getName() << " and deleting " 
-                      << nextFunc->getName() << ENDL;
+                      << nextFunc->getName());
 
                     // Keep the function that is associated with a relocation
                     ElfRelocation* relocToKeep = getRelocationWithSymbol(
@@ -808,10 +808,10 @@ namespace EPAX {
                 ElfRelocation* reloEntry = INVALID_PTR;
                 reloEntry = getRelocationWithAddr(reloAddr);
                 if(!(IS_VALID_PTR(reloEntry))) {
-                    EPAXErr << "Disassembled basic block " << bbi << " in plt "
+                    EPAXWarn("Disassembled basic block " << bbi << " in plt "
                       "section and searched for a relocation entry with the "
                       "address " << reloAddr << " but was unsuccessful. "
-                      "Skipping." << ENDL;
+                      "Skipping.");
                       continue;
                 }
  
@@ -843,10 +843,10 @@ namespace EPAX {
                 // TODO why would a plt entry not have a symbol labeled as a 
                 // function? example: amg2013 on jetson.
                 if (!sym->isFunction()) {
-                    EPAXWarn << "plt entry #" << bbi << " corresponded with "
+                    EPAXWarn("plt entry #" << bbi << " corresponded with "
                       "the symbol " << sym->getName() << " but it does not "
                       "appear to be a function. Unsure how to tolerate this. "
-                      "Skipping for now." << ENDL;
+                      "Skipping for now.");
                     continue;
                 }
 
@@ -1638,17 +1638,17 @@ namespace EPAX {
               "instruction.");
         
             if (insn->isReturn() && pos != InsnPosition_after) {
-                EPAXErr << "    Instrumenting instruction @ " 
+                EPAXWarn("    Instrumenting instruction @ " 
                   << insn->getMemoryAddress() << " which is a return. "
                   "Instrumentation instructions must be executed before the "
-                  "return...skipping it." << ENDL;
+                  "return...skipping it.");
                 return INVALID_PTR;
             }
             if (insn->isCall() && pos != InsnPosition_after) {
-                EPAXErr << "    Instrumenting instruction @ " 
+                EPAXWarn("    Instrumenting instruction @ " 
                   << insn->getMemoryAddress() << " which is a function call. "
                   "Instrumentation instructions must be executed before the "
-                  "function call...skipping it." << ENDL;
+                  "function call...skipping it.");
                 return INVALID_PTR;
             }
             std::vector<Instruction*> nextInsns;
@@ -1665,9 +1665,9 @@ namespace EPAX {
                     Instruction* FTInsn = insn->getFunction()->findInstruction(
                       insn->fallthroughTarget());
                     if (!IS_VALID_PTR(FTInsn)) {
-                      EPAXOut << "  Could not find fallthrough instruction for "
+                      EPAXOut("  Could not find fallthrough instruction for "
                         "the instrumented function call @ " << 
-                        insn->getMemoryAddress() << "... skipping..." << ENDL;
+                        insn->getMemoryAddress() << "... skipping...");
                       return INVALID_PTR;
                     }
                     nextInsns.push_back(FTInsn);
@@ -1679,8 +1679,8 @@ namespace EPAX {
                 return INVALID_PTR;
             }
             if (nextInsns.size() == 0 && !insn->isReturn()) {
-                EPAXOut << "  Insn has 0 next insn and is not a return..."
-                  "skipping..." << ENDL;
+                EPAXOut("  Insn has 0 next insn and is not a return..."
+                  "skipping...");
                 return INVALID_PTR;
             }
  
@@ -1899,7 +1899,7 @@ namespace EPAX {
         // extend it towards the first byte without messing with the sections.
         // This function is similar to extendTextSection in PEBIL
         void InstrumentedElfBinary::extendTextSegment() {
-            EPAXOut << "Extending Text Segment" << ENDL;
+            EPAXOut("Extending Text Segment");
 
             // The way getNextAlignedAddress will give an address higher than
             // th one given. Thus, we need to give it an address that is low 
@@ -2202,7 +2202,7 @@ namespace EPAX {
         // The code here is similar to that found in PEBIL's 
         // ElfFileInst::buildInstrumentationSections()
         void InstrumentedElfBinary::makeRoomForInstrumentation() {
-            EPAXOut << "Making room for instrumentation" << ENDL;
+            EPAXOut("Making room for instrumentation");
 
             // In order to add a new segment, we need to have room for the
             // new Program and Section headers. When looking at an ELF file,
@@ -2922,31 +2922,30 @@ namespace EPAX {
                   - indexInBBL;
 
                 if (numInsnsLeft < numInsnsNeeded) {
-                    EPAXErr << "Instruction at " << HEX(instPt->
+                    EPAXWarn("Instruction at " << HEX(instPt->
                       getMemoryAddress())
                       << " does not have enough space to instrument ("
                       << (numInsnsNeeded) << " or more"
                       << " insns needed), bbl only has " 
-                      << DEC(numInsnsLeft) << ", continuing" 
-                      << std::endl;
+                      << DEC(numInsnsLeft) << ", continuing"); 
                     continue;
                 }
 
                 if (instPt->isFarLdSt(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions at " << HEX(instPt->
+                    EPAXWarn("Instructions at " << HEX(instPt->
                       getMemoryAddress())
                       << " have a load or a store that attempts to access "
                       << "memory from more than 12 bits away, can not handle"
-                      << " currently, skipping" << std::endl;
+                      << " currently, skipping");
                     continue;
                 }
 
                 if (instPt->isBranch(currInstAddr, numInsnsNeeded)) {
-                    EPAXErr << "Instructions at " << HEX(instPt->
+                    EPAXWarn("Instructions at " << HEX(instPt->
                       getMemoryAddress())
                       << " have a branch that jumps to nearby "
                       << "memory from more than we can handle"
-                      << " currently, skipping" << std::endl;
+                      << " currently, skipping");
                     continue;
                 }
 
@@ -3367,9 +3366,9 @@ namespace EPAX {
                     } else if (phdr->isRead() && phdr->isWrite()) {
                         foundDataSegments++;
                     } else {
-                        EPAXOut << "isExec() = " << phdr->isExec() << ENDL; 
-                        EPAXOut << "isRead() = " << phdr->isRead() << ENDL;
-                        EPAXOut << "isWrite() = " << phdr->isWrite() << ENDL;
+                        EPAXOut("isExec() = " << phdr->isExec());
+                        EPAXOut("isRead() = " << phdr->isRead());
+                        EPAXOut("isWrite() = " << phdr->isWrite());
                         EPAXDie("Found segment with loadable with loadable "
                           "attributes, but does not have properties of a text "
                           "or data segment.");
@@ -3769,10 +3768,10 @@ namespace EPAX {
         }
 
         void FileHeader::describe(){
-            EPAXOut << "format=elf" << TAB;
-            std::cout << "bits=" << DEC(getBits()) << TAB;
+            EPAXOut("format=elf" << TAB);
+            EPAXOut("bits=" << DEC(getBits()));
             switch(getISA()){
-#define CASE(__typ__) case EM_ ## __typ__: std::cout << "isa=" << #__typ__ ; break
+#define CASE(__typ__) case EM_ ## __typ__: EPAXOut("isa=" << #__typ__ ); break
                 CASE(SPARC);
                 CASE(386);
                 CASE(MIPS);
@@ -3784,10 +3783,9 @@ namespace EPAX {
                 CASE(VAX);
                 CASE(AARCH64);
             default:
-                std::cout << "isa=unknown";
+                EPAXOut("isa=unknown");
                 EPAXAssert(false, "Unkown ISA found: " << std::dec << getISA());
             }
-            std::cout << ENDL;
         }
 
         void FileHeader::emit() {

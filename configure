@@ -699,6 +699,7 @@ with_darm
 with_capstone
 with_keystone
 enable_sve_insns
+enable_verbose
 '
       ac_precious_vars='build_alias
 host_alias
@@ -1324,6 +1325,7 @@ Optional Features:
   --enable-FEATURE[=ARG]  include FEATURE [ARG=yes]
   --disable-sve-insns     Do not instrument with sve instructions (Default:
                           assumes sve insns!)
+  --disable-verbose       Turn off verbose mode
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -4862,6 +4864,17 @@ fi
 
 if test "x$enable_sve_insns" == "xno"; then :
   CXXFLAGS="${CXXFLAGS} -DASSUME_NOT_SVE"
+fi
+
+# Assume verbose mode
+# Check whether --enable-verbose was given.
+if test "${enable_verbose+set}" = set; then :
+  enableval=$enable_verbose;
+fi
+
+
+if test "x$enable_verbose" != "xno"; then :
+  CXXFLAGS="${CXXFLAGS} -DVERBOSE"
 fi
 
 # for Elf
