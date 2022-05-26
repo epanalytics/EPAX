@@ -178,6 +178,15 @@ AC_ARG_ENABLE(verbose, [AS_HELP_STRING([--disable-verbose],
 AS_IF([test "x$enable_verbose" != "xno"], 
   [CXXFLAGS="${CXXFLAGS} -DVERBOSE"])
 
+# Do not configure unittests by default
+AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--enable-unittests], 
+  [Configure unittests (in external/epax-unittests)])], [unittests=$enableval], 
+  [unittests=no])
+
+if test "x$unittests" == "xyes"; then
+    AC_CONFIG_SUBDIRS([external/epax-unittests])
+fi
+
 # for Elf
 AC_CHECK_HEADERS([elf.h])
 

@@ -709,6 +709,7 @@ with_keystone
 with_epax_tools
 enable_sve_insns
 enable_verbose
+enable_unittests
 '
       ac_precious_vars='build_alias
 host_alias
@@ -723,7 +724,8 @@ CXXFLAGS
 CCC
 CPP
 CXXCPP'
-ac_subdirs_all='external/epax-tools'
+ac_subdirs_all='external/epax-tools
+external/epax-unittests'
 
 # Initialize some variables set by options.
 ac_init_help=
@@ -1335,6 +1337,7 @@ Optional Features:
   --disable-sve-insns     Do not instrument with sve instructions (Default:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
+  --enable-unittests      Configure unittests (in external/epax-unittests)
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -4715,6 +4718,20 @@ fi
 
 if test "x$enable_verbose" != "xno"; then :
   CXXFLAGS="${CXXFLAGS} -DVERBOSE"
+fi
+
+# Do not configure unittests by default
+# Check whether --enable-unittests was given.
+if test "${enable_unittests+set}" = set; then :
+  enableval=$enable_unittests; unittests=$enableval
+else
+  unittests=no
+fi
+
+
+if test "x$unittests" == "xyes"; then
+    subdirs="$subdirs external/epax-unittests"
+
 fi
 
 # for Elf

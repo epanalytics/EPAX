@@ -28,18 +28,47 @@
 #include "BaseClass.hpp"
 
 namespace EPAX {
-
+    /**
+     *  Represents a file for reading
+     */
     class InputFile : public NameBase {
     private:
+        /**
+         * The input file handle
+         */ 
         std::ifstream handle;
 
     public:
-        InputFile(std::string n);
+        /**
+         * \brief Create an `InputFile` for reading
+         *
+         *  Opens file `fileName` for reading. 
+         *
+         * \param fileName  The name of the file
+         */
+        InputFile(std::string fileName);
         virtual ~InputFile();
 
+        /**
+         * \brief Read from the InputFile
+         *
+         * Read `size` bytes from the input file starting at offset 
+         * `offset` and put the bytes in `buffer`.
+         *
+         * \param offset  Where to start reading from
+         * \param size    The number of bytes to read
+         * \param buffer  The read bytes (returned array)
+         * \return        The # of bytes read
+         */
         uint64_t getBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer);
+
+        /**
+         * Get the size of the file in bytes
+         *
+         * \return  The size of the file in bytes
+         */
         uint64_t getFileSize();
-    }; // class BinaryInputFile
+    }; // class InputFile
 
 } // namespace EPAX
 
