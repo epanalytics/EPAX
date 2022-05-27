@@ -1701,9 +1701,24 @@ namespace EPAX {
      * ASCII value back to the int. 
      *
      * @param insn a memory op instruction to trace
-     * @param fd a VAR object with the file descriptor
+     * @param bin the base binary that we are working with
+     * @param addrAccess address were we are storing the memop addr to
+     * @param amntAccess address were we are storing the amount accessed to
      */
-    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
+    // TODO update comment
+    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
+      VAR amntAccess);
+
+    extern void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg,
+      VAR v);
+
+    extern void INSN_callLibraryFunction(INSN insn, IFUNC ifunc);
+
+    extern void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, 
+      int64_t val, int64_t diffOffset);
+
+    extern void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var,
+      VAR ptr, int64_t diffOffset);
     
     /*
     // TODO: documentation/implementation needed starting here

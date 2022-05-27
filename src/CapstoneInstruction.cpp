@@ -26,6 +26,7 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "CapstoneInstruction.hpp"
+#include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Function.hpp"
 
@@ -213,6 +214,18 @@ namespace EPAX {
         }
 
         return INVALID_PTR;
+    }
+
+    void Instruction::instrumentWithSnippet(InstrumentationSnippet* snippet) {
+        //sanity check?
+        InstrumentationPoint* instPt = getFunction()->getBinary()->instrumentInstruction(this, 
+          InsnPosition_after);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut("Didn't find inst point for " << getAddr() 
+              << ". Returning.");
+            return;
+        }
+        snippet->insertInstructions(instPt);
     }
 
 //    void Instruction::createInstrumentationInstructions(
@@ -602,8 +615,9 @@ namespace EPAX {
 
     
 
-    void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
-      InstrumentationVariable* fileDescVar) {
+    /*void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
+      InstrumentationVariable* addressLocation,
+      InstrumentationVariable* amountAccessed) {
         //basic checks
         EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
 
@@ -714,6 +728,95 @@ namespace EPAX {
         instPt->addSimpleCommand("strb w4, [sp, #-16]!");
         instPt->writeSPToFile(1, fileDescVar);
         instPt->addSimpleCommand("add sp, sp, 16");
+    }*/
+
+    void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
+      InstrumentationVariable* accessLocation, 
+      InstrumentationVariable* amountAccessed) {
+        //basic checks
+        EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
+
+        BaseBinary* baseBinary = binary->getBaseBinary();
+
+        //create instPt
+        InstrumentationPoint* instPt = new InstrumentationPoint(baseBinary,
+          this, InsnPosition_after);
+
+        // set bounce back point
+        Function* func = getFunction();
+        std::vector<Instruction*> nextIns = func->getNextInstructions(this);
+        Instruction* nextInsn;
+        if (nextIns.size() == 0) {
+            EPAXWarn("Instrumented last instruction of a function that "
+              << "doesn't have a ret, insn in question: " 
+              << HEX(getMemoryAddress()));
+            EPAXWarn("EXITING");
+            exit(1);
+        } else {
+            nextInsn = nextIns.at(0);
+        }
+        instPt->setTrampolineBackInsn(nextInsn);
+
+        //add to binary
+        baseBinary->addInstrumentationPoint(instPt);
+
+        //figure out where we are grabbing the address from
+        uint64_t op = 0;
+        uint64_t amount = 0; 
+        cs_arm64_op rightReg;
+        bool rightRegW = false;
+        std::string mnemonic(info->mnemonic);
+        std::string op_str(info->op_str);
+
+        op = this->getOperand(info->id);
+        amount = getWriteSize();
+        if (op == 1) {
+            //ops are reg and memory address for ldr and str
+            rightReg = info->detail->arm64.operands[1];
+        } else if (op == 2) {
+            //ops are reg1, reg2, and mem address for ldp and stp
+            // probably not a reg but sp and offset
+            rightReg = info->detail->arm64.operands[2];
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXErr << "Insn: " << mnemonic << " " << op_str 
+              << std::endl;
+            EPAXDie("Insn was not a single or double memory access operation");
+        }
+
+        if (rightReg.type == ARM64_OP_MEM) {
+            instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
+        } else if (rightReg.type == ARM64_OP_IMM) {
+            instPt->instrumentMemOpImm(rightReg.imm);
+        } else {
+            EPAXErr << "InsnAddr: " << HEX(info->address) 
+              << std::endl;
+            EPAXDie("Undefined operand type at above address");
+        }
+
+        //we should now have our memory address in x4
+        // TODO below was modified from 
+        // InitializeVariableWithPtrSnippet::insertInstructions, original said 
+        // address of ptr instead of value of ptr, but we aren't doing the
+        // load so here it is value
+        /* Initializing a variable:
+         *    x4 <-- value of ptr
+         *    x2 <-- address of variable
+         *    store x4 at x2 (var + offset)
+         */
+        instPt->addLoadAddrCommand(EPAXRegister_x2, accessLocation);
+        instPt->addSimpleCommand("str x4, [x2]");
+
+        // store amount into address amountAccessed
+        // TODO test this throughly
+        // move amount into x4
+        std::string movOp = "mov x4, #" + std::to_string(amount);
+        instPt->addSimpleCommand(movOp);
+        // load ammount accessed address
+        instPt->addLoadAddrCommand(EPAXRegister_x2, amountAccessed);
+        // store 1 byte at x2
+        instPt->addSimpleCommand("str x4, [x2]");
     }
 
     void CapstoneInstructionV7::print(std::ostream& stream){
