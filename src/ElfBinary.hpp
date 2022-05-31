@@ -184,6 +184,8 @@ namespace EPAX {
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationPointsWithTrampolines() { 
+              ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 
 
@@ -267,6 +269,7 @@ namespace EPAX {
             void setUpInstrumentationFunctions();
             void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
+            void setUpInstrumentationPointsWithTrampolines();
             void setUpInstrumentationVariables();
             void updateSectionOffsets(SectionHeader* increasedSectionHeader);
 

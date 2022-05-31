@@ -273,6 +273,7 @@ namespace EPAX {
         virtual void setUpInstrumentationFunctions() = 0;
         virtual void setUpInstrumentationLibraries() = 0;
         virtual void setUpInstrumentationPoints() = 0;
+        virtual void setUpInstrumentationPointsWithTrampolines() = 0;
         virtual void setUpInstrumentationVariables() = 0;
 
     }; // class BaseBinary

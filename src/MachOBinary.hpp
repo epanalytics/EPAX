@@ -90,6 +90,8 @@ namespace EPAX {
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationPointsWithTrampolines() { 
+              ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 
         }; // class MachOBinary
