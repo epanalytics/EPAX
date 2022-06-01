@@ -53,6 +53,12 @@ For a whitelist, do the same except name the file `<YourApplication>.wList.txt`
 and list the functions you want instrumented. You cannot have a whitelist and 
 a blacklist.
 
+Available tools: 
+epax: static analyzer
+functionCounter: finds the functions that are hit during execution
+functionTimer: finds the times spent in different functions
+bbCounter: a heavy-weight tool to find the entry counts at basic block level
+
 ## Static Analysis ##
 # the static analysis provides basic block boundaries and the 
 #  static instruction mix information. When combined with the
