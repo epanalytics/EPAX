@@ -32,6 +32,7 @@ namespace EPAX {
 
     class BasicBlock;
     class Function;
+    class Link;
 
     typedef enum {
         PredCondition_EQ = 0,
@@ -72,13 +73,17 @@ namespace EPAX {
 
         Function* function;
         BasicBlock* basicblock;
+        Link* linkTo;                 // Link where this is a parent insn
+        std::vector<Link*> linkedBy;  // Links where this is a child insn
 
     public:
         Instruction(const uint64_t a, const rawbyte_t* r, Function* func)
             : MemoryBase(a, 0),
               IndexBase(0),
               EPAXExport(EPAXExportClass_INSN),
-              function(func)
+              function(func),
+              basicblock(INVALID_PTR),
+              linkTo(INVALID_PTR)
         {}
 
         virtual ~Instruction(){}
@@ -177,6 +182,9 @@ namespace EPAX {
         virtual bool isADRPInsn() = 0;
         virtual bool isLdStImmediate() = 0;
         virtual bool isSveOp() = 0;
+
+        // Links
+        virtual Link* generateLinkTo();
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use

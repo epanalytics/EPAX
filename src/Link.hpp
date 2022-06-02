@@ -1,0 +1,62 @@
+/**
+ * @file Link.hpp
+ *
+ * @section LICENSE
+ * This file is part of the EPAX toolkit.
+ * 
+ * Copyright (c) 2013, EP Analytics, Inc.
+ * All rights reserved.
+ * 
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+
+#ifndef __EPAX_Link_hpp__
+#define __EPAX_Link_hpp__
+
+#include "BaseClass.hpp"
+#include "Instruction.hpp"
+
+namespace EPAX {
+
+    class BasicBlock;
+
+    // When an instruction references another instruction, the two instructions 
+    // are linked. The parent instruction references the child instruction.
+    class Link : public IndexBase {
+    protected:
+        uint32_t childAddress;
+        Instruction* childInstruction;
+        uint32_t parentAddress;
+        Instruction* parentInstruction;
+
+    public:
+        Link(uint32_t i);
+        virtual ~Link() {}
+
+        virtual uint32_t getLinkAddress() { return childAddress; }
+        virtual uint32_t getParentAddress() { return parentAddress; }
+        virtual void print(std::ostream& stream = std::cout);
+        virtual void setChildInstruction(Instruction* cInsn) {
+          childInstruction = cInsn; }
+        virtual void setLinkAddress(uint32_t cAddr) { childAddress = cAddr; }
+        virtual void setParent(uint32_t pAddr, Instruction* pInsn);
+
+    }; // class Link
+
+} // namespace EPAX
+
+#endif // __EPAX_Link_hpp__
+

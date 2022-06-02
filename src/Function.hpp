@@ -54,6 +54,7 @@ namespace EPAX {
     private:
         bool isARMv8;
         ControlFlow* controlflow;
+        std::vector<Link*> insnLinks;  // Links that have a parent in this 
         void disasm(std::vector<BasicBlock*>& bbs);
         DisasmMode disassembleMode();
 
@@ -81,6 +82,9 @@ namespace EPAX {
         std::vector<Instruction*> getFunctionExitInsns();
         Instruction* getInstruction(uint32_t idx); // index begins at 0
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
+
+        uint32_t countLinks() { return insnLinks.size(); }
+        Link* getLink(uint32_t idx) { return insnLinks[idx]; }
 
         void disassemble();
     }; // class Function

@@ -31,6 +31,7 @@
 #include "Function.hpp"
 #include "InputFile.hpp"
 #include "Instruction.hpp"
+#include "Link.hpp"
 #include "OutputFile.hpp"
 
 #include <algorithm>
@@ -662,6 +663,9 @@ namespace EPAX {
                 }
                 prev = f;
             }
+
+            // Update Links
+            updateLinks();
         }
     
 
@@ -4945,6 +4949,48 @@ namespace EPAX {
                     }
                 }
             }
+        }
+
+        // All functions should be disassembled by this point
+        // Links should have a parent insn/address by this point
+        // Links should have at least a child address by this point
+        // Find the instruction that the child address refers to and 
+        // update the link
+        // Additionally, update the index
+        void ElfBinary::updateLinks() {
+            uint32_t linkIndex = 0;
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
+                Function* f = (*it);
+                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
+                {
+                    Link* l = f->getLink(linkNum);
+
+                    // Set the index
+                    l->setIndex(linkIndex);
+                    linkIndex++;
+
+                    // Get the child address
+                    uint32_t linkingAddress = l->getLinkAddress();
+                    Instruction* linkingInsn = findInstruction(linkingAddress);
+                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find the "
+                      "linking insn for address " << std::hex 
+                      << linkingAddress << " linked by insn at " << 
+                      l->getParentAddress());
+                    l->setChildInstruction(linkingInsn);
+                } 
+            }
+
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
+                Function* f = (*it);
+                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
+                {
+                    Link* l = f->getLink(linkNum);
+                    l->print();
+                } 
+            }
+
         }
 
         void SectionHeader::emit() {

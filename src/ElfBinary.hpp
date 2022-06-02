@@ -153,6 +153,8 @@ namespace EPAX {
             void setInstrumentationSegment(ProgramHeader* h) { 
               instrumentationSegment = h; }
 
+            void updateLinks();
+
             uint64_t vaddrToFile(uint64_t v);
             uint64_t functionEndAddress(Function* f, Function* nextf);
             struct addrRangeCompare {

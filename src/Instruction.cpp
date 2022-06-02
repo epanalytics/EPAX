@@ -24,6 +24,7 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "Instruction.hpp"
+#include "Link.hpp"
 
 #include <keystone/keystone.h>
 
@@ -106,6 +107,30 @@ namespace EPAX {
 
     bool Instruction::isMemop(){
         return (isLoad() || isStore() || isPrefetch());
+    }
+
+    Link* Instruction::generateLinkTo() {
+        EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
+          "instruction");
+        if (isBranch()) {
+            uint64_t addr = getBranchTarget();
+            if (addr != 0) {
+                linkTo = new Link(0);
+                linkTo->setParent(getMemoryAddress(), this);
+                linkTo->setLinkAddress(addr);
+            }
+//        } else if (generatesPCRelativeOffset()) {
+//            uint64_t addr = getADRPImmediate();
+//            if (addr != 0) {
+//                linkTo = new Link(0);
+//                linkTo->setParent(getMemoryAddress(), this);
+//                linkTo->setLinkAddress(addr);
+//                linkTo->print();
+//            }
+//
+        }
+
+        return linkTo;
     }
 
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){

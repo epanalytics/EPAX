@@ -80,6 +80,7 @@ namespace EPAX {
         }
 
         // find block leaders
+        // Simultaneously check for and create links
         std::vector<bool> leaders;
         leaders.push_back(true);
         for (uint32_t i = 1; i < insns.size(); i++){
@@ -87,6 +88,10 @@ namespace EPAX {
         }
         for (std::vector<Instruction*>::const_iterator it = insns.begin(); it != insns.end(); it++){
             Instruction* insn = (*it);
+
+            Link* insnLink = insn->generateLinkTo();
+            if (IS_VALID_PTR(insnLink))
+                insnLinks.push_back(insnLink);
 
             if (insn->isBranch()){
 

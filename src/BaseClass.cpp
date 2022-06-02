@@ -264,6 +264,17 @@ namespace EPAX {
         return 0;
     }
 
+    Instruction* BaseBinary::findInstruction(uint64_t addr) {
+        for (auto fit = functions->begin(); fit != functions->end(); fit++) {
+            Function* f = (*fit);
+            Instruction* i = f->findInstruction(addr);
+            if (IS_VALID_PTR(i))
+                return i;
+        }
+
+        return INVALID_PTR;
+    }
+
     Function* BaseBinary::findFunctionAt(uint64_t addr){
         lazyFunctions();
 
