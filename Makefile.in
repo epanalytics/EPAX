@@ -1,8 +1,44 @@
-.PHONY: all lib bin clean examples local-install depend interface
+# Check if need to build any external dependencies. Then, build EPAX. 
+# Then build any external tools.
 
-all: lib bin interface examples local-install
+# Capstone vars
+BUILD_CAPSTONE = @BUILD_CAPSTONE@
+CAPSTONE_HOME = @CAPSTONE_HOME@
 
-lib: interface
+# Keystone vars
+BUILD_KEYSTONE = @BUILD_KEYSTONE@
+KEYSTONE_BUILD = @KEYSTONE_BUILD@
+
+# Tools
+BUILD_EPAX_TOOLS = @BUILD_EPAX_TOOLS@
+EPAX_TOOLS_HOME = @EPAX_TOOLS_HOME@
+
+
+# Check for other builds
+PREREQS = interface
+VERYCLEANS = clean
+ifeq ($(BUILD_CAPSTONE),yes)
+		PREREQS += capstone
+		VERYCLEANS += clean-capstone
+endif
+ifeq ($(BUILD_KEYSTONE),yes)
+		PREREQS += keystone
+		VERYCLEANS += clean-keystone
+endif
+TOOLS = 
+CLEANS = 
+ifeq ($(BUILD_EPAX_TOOLS),yes)
+		TOOLS += tools
+		CLEANS += clean-tools
+endif
+
+.PHONY: all lib bin clean examples local-install depend interface prereqs veryclean tools
+
+all: lib bin interface examples local-install $(TOOLS)
+
+prereqs: $(PREREQS)
+
+lib: prereqs
 	$(MAKE) -C src/ lib
 	cp src/libepax.so lib
 
@@ -24,7 +60,27 @@ docs:
 depend: interface
 	$(MAKE) -C src/ depend
 
-clean:
+capstone:
+	./scripts/build-capstone.sh $(CAPSTONE_HOME)
+
+clean-capstone:
+	$(MAKE) -C $(CAPSTONE_HOME) clean
+
+keystone:
+	./scripts/build-keystone.sh $(KEYSTONE_BUILD)
+
+clean-keystone:
+	./scripts/clean-keystone.sh $(KEYSTONE_BUILD)
+
+tools:
+	$(MAKE) -C $(EPAX_TOOLS_HOME)
+
+clean-tools:
+	$(MAKE) -C $(EPAX_TOOLS_HOME) clean
+
+clean: $(CLEANS)
 	$(MAKE) -C src/ clean
 	$(MAKE) -C examples/ clean
-	rm lib/libepax.so
+	rm -f lib/libepax.so
+
+veryclean: $(VERYCLEANS)

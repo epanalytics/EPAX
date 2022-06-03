@@ -2,13 +2,16 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.63])
-AC_INIT([EPAX], [0.01], [help@epaxtoolkit.com])
+AC_INIT([EPAX], [VERSION], [allysonc@epanalytics.com])
+# the presence of install-sh is required to configure a subdirectory
+# It doesn't actually do anything, but autoreconf is buggy 
+AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_SRCDIR([include/EPAX.hpp])
 AC_CONFIG_MACRO_DIR([m4])
 m4_include([m4/ax_python.m4])
 m4_include([m4/ax_cxx_compile_stdcxx_11.m4])
 
-AC_LANG_PUSH([C++])
+AC_LANG([C++])
 
 AC_CONFIG_HEADERS([src/Config.h])
 
@@ -16,19 +19,6 @@ AC_CONFIG_HEADERS([src/Config.h])
 AC_PROG_CC
 AC_PROG_CXX
 AC_PROG_CPP
-
-# Checks for typedefs, structures, and compiler characteristics.
-AC_HEADER_STDBOOL
-AC_C_INLINE
-AC_TYPE_INT8_T
-AC_TYPE_INT16_T
-AC_TYPE_INT32_T
-AC_TYPE_INT64_T
-AC_TYPE_SIZE_T
-AC_TYPE_UINT8_T
-AC_TYPE_UINT16_T
-AC_TYPE_UINT32_T
-AC_TYPE_UINT64_T
 
 # c++11, for unordered_map
 AX_CXX_COMPILE_STDCXX_11([],[optional])
@@ -77,75 +67,102 @@ DISASM_INCLUDE=""
 DISASM_LIBDIR=""
 DISASM_LINK=""
 DISASM_SOURCE=""
-AC_ARG_WITH(darm,
-            [AS_HELP_STRING([--with-darm=<path>],[path to darm header])],
-            [darm=$withval
-             AC_CHECK_HEADER([$darm/darm.h],[DISASM_INCLUDE=-I$darm
-                                                        DISASM_LIBDIR=$darm
-                                                        DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
-                                                        DISASM_SOURCE=DARM],
-                             [AC_MSG_ERROR($darm/darm.h not found)])],)
+CAPSTONE_HOME=""
+BUILD_CAPSTONE=""
 
-AC_ARG_WITH(capstone,
-            [AS_HELP_STRING([--with-capstone=<path>],[path to capstone installation])],
-            [capstone=$withval
-             AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],[DISASM_INCLUDE=-I$capstone/include/capstone
-                                                        DISASM_LIBDIR=$capstone
-                                                        DISASM_LINK="-L$capstone -lcapstone"
-                                                        DISASM_SOURCE=CAPSTONE],
-                             [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])],)
+# If user wants to use darm disassembler
+AC_ARG_WITH(darm, [AS_HELP_STRING([--with-darm=<path>],[path to darm header])], 
+  [darm=$withval AC_CHECK_HEADER([$darm/darm.h],[DISASM_INCLUDE=-I$darm
+  DISASM_LIBDIR=$darm DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
+  DISASM_SOURCE=DARM], [AC_MSG_ERROR($darm/darm.h not found)])],)
 
-found_disasm=""
-if test "$capstone" != ""; then
-    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
-                [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
-    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
-                [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
-    found_disasm="capstone"
-fi
+# If user wants to set their own capstone
+AC_ARG_WITH(capstone, [AS_HELP_STRING([--with-capstone=<path>],
+  [path to capstone installation])], [capstone=$withval],)
 
+# Check for disassembler. If none set, use default capstone
 if test "$darm" != ""; then
     if test "$capstone" != ""; then
         AC_MSG_ERROR(cannot use both --with-darm and --with-capstone)
     fi
-    found_disasm="darm"
-fi
+else
+    if test "$capstone" == ""; then
+        capstone="$(pwd)/external/capstone"
+    fi
 
-if test "$found_disasm" == ""; then
-    AC_MSG_ERROR(you must use either --with-darm or --with-capstone)
+    AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],
+      [DISASM_INCLUDE=-I$capstone/include/capstone DISASM_LIBDIR=$capstone
+      DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE
+      CAPSTONE_HOME=$capstone BUILD_CAPSTONE=yes],
+      [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
+      [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
+    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
+      [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
 fi
 
 AC_SUBST(DISASM_INCLUDE)
 AC_SUBST(DISASM_LIBDIR)
 AC_SUBST(DISASM_LINK)
 AC_SUBST(DISASM_SOURCE)
+AC_SUBST(CAPSTONE_HOME)
+AC_SUBST(BUILD_CAPSTONE)
 
 # The Assembler
 ASM_INCLUDE=""
 ASM_LIBDIR=""
 ASM_LINK=""
 ASM_SOURCE=""
-AC_ARG_WITH(keystone,
-            [AS_HELP_STRING([--with-keystone=<path>],[path to keystone installation])],
-            [keystone=$withval
-             AC_CHECK_HEADER([$keystone/include/keystone/keystone.h],[ASM_INCLUDE=-I$keystone/include
-                                                        ASM_LIBDIR="$keystone/lib"
-                                                        ASM_LINK="-L$keystone/lib -lkeystone"
-                                                        ASM_SOURCE=KEYSTONE],
-                             [AC_MSG_ERROR($keystone/include/keystone/keystone.h not found)])],)
+KEYSTONE_BUILD=""
+BUILD_KEYSTONE=""
 
-found_asm=""
-if test "$keystone" != ""; then
-    found_asm="keystone"
-fi
-if test "$found_asm" == ""; then
-    AC_MSG_ERROR(you must use --with-keystone)
+# Check if user sets keystone
+AC_ARG_WITH(keystone, [AS_HELP_STRING([--with-keystone=<path>],
+  [path to keystone installation])], [keystone=$withval  
+  AC_CHECK_HEADER([$keystone/include/keystone/keystone.h],
+  [ASM_INCLUDE=-I$keystone/include ASM_LIBDIR="$keystone/lib"
+  ASM_LINK="-L$keystone/lib -lkeystone" ASM_SOURCE=KEYSTONE
+  KEYSTONE_BUILD=$keystone BUILD_KEYSTONE=yes],
+  [AC_MSG_ERROR($keystone/include/keystone/keystone.h not found)])],)
+
+# If no assembler set, use the default keystone
+if test "$keystone" == ""; then
+  keystone="$(pwd)/external/keystone/build"
+  # If using default, then keystone is probably not built yet, so 
+  # use the general include
+  AC_CHECK_HEADER([$keystone/../include/keystone/keystone.h],
+    [ASM_INCLUDE=-I$keystone/include ASM_LIBDIR="$keystone/lib"
+    ASM_LINK="-L$keystone/lib -lkeystone" ASM_SOURCE=KEYSTONE
+    KEYSTONE_BUILD=$keystone BUILD_KEYSTONE=yes],
+  [AC_MSG_ERROR($keystone/../include/keystone/keystone.h not found)])
 fi
 
 AC_SUBST(ASM_INCLUDE)
 AC_SUBST(ASM_LIBDIR)
 AC_SUBST(ASM_LINK)
 AC_SUBST(ASM_SOURCE)
+AC_SUBST(KEYSTONE_BUILD)
+AC_SUBST(BUILD_KEYSTONE)
+
+AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
+  [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
+
+if test "x$epax_tools" != "xno"; then
+    if test "x$epax_tools" == "xdefault"; then
+        BUILD_EPAX_TOOLS="yes"
+        EPAX_TOOLS_HOME="$(pwd)/external/epax-tools"
+        AC_CONFIG_SUBDIRS([external/epax-tools])
+    else
+        BUILD_EPAX_TOOLS="no"
+        EPAX_TOOLS_HOME="$epax-tools"
+    fi
+else
+    BUILD_EPAX_TOOLS="no"
+    EPAX_TOOLS_HOME=""
+fi
+AC_SUBST(BUILD_EPAX_TOOLS)
+AC_SUBST(EPAX_TOOLS_HOME)
+    
 
 # Assume SVE instructions
 AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns], 
@@ -191,6 +208,19 @@ int main() { return 0; }
 CXXFLAGS="${CXXFLAGS} -DHAVE_ARMV8_NATIVE"],
 [AC_MSG_RESULT([no])
 AC_WARN([asm/ptrace.h lacks struct user_pt_regs. we are assuming you are not on an ARMv8 platform and will disable runtime functionality])])
+
+# Checks for typedefs, structures, and compiler characteristics.
+AC_HEADER_STDBOOL
+AC_C_INLINE
+AC_TYPE_INT8_T
+AC_TYPE_INT16_T
+AC_TYPE_INT32_T
+AC_TYPE_INT64_T
+AC_TYPE_SIZE_T
+AC_TYPE_UINT8_T
+AC_TYPE_UINT16_T
+AC_TYPE_UINT32_T
+AC_TYPE_UINT64_T
 
 AC_CONFIG_FILES([Makefile
                  src/Makefile

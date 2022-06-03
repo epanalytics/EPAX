@@ -2,37 +2,25 @@ This document contains the basics for running and using the EPAX binary
 instrumentation package. Direct any questions or comments to 
 allysonc@epanalytics.com.
 
+This is an early release of the EPAX toolkit and the performance
+profiling tools developed on top the EPAX toolkit.
+
+The tool has been tested with GCC11 and Fujitsu 4.7.
+We recommend the use of GCC for tool building purposes.
+
+Needed external open-source tools/packages are available in the
+`external` directory.
+
 ## Install EPAX ##
 
-EPAX uses the Capstone disassembler and the Keystone assembler. These need 
-to be installed first:
+1. Untar the package and `cd` into the unpacked dir.
+2. Bring GCC 11 to your path.
+3. Configure -- make appropriate changes to the CXX and CC vars:
+`CXX=mpicxx CC=mpicc ./configure`
+4. Source the environment: `source env/bashrc`
+5. Build: `make`
 
-```
-git clone https://github.com/aquynh/capstone.git
-cd capstone
-git checkout next
-CAPSTONE_ARCHS="aarch64" ./make.sh
-
-git clone https://github.com/keystone-engine/keystone.git
-cd keystone
-git checkout 2e6f7c3
-mkdir build
-cd build
-../make-share.sh
-cd ../
-cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=/path/to/keystone/ACDir -DLLVM_TARGETS_TO_BUILD="AArch64"
-make -j8
-make install
-```
-
-To build EPAX:
-
-```
-./configure --with-capstone=/path/to/capstone --with-keystone=/path/to/keystone/ACDir
-make clean
-source env/bashrc
-make
-```
+NOTE: parallel make is not fully supported yet.
 
 ## Set up the Application ##
 
@@ -52,11 +40,54 @@ the file in the same directory as your binary. For a blacklist, create a
 file called `<YourApplication>.bList.txt`, with the functions you do not want 
 instrumented, one on each line:
 
+```
 function1
 function2
 function3
 ...
+```
 
 For a whitelist, do the same except name the file `<YourApplication>.wList.txt` 
 and list the functions you want instrumented. You cannot have a whitelist and 
 a blacklist.
+
+Available tools:
+
+* epax: static analyzer
+* functionCounter: finds the functions that are hit during execution
+* functionTimer: finds the times spent in different functions
+* bbCounter: a heavy-weight tool to find the entry counts at basic block level
+
+**STATIC ANALYSIS**
+
+The static analysis provides basic block boundaries and the 
+static instruction mix information. When combined with the
+dynamic visit counts, full instruction mix can be calculated.
+
+```
+epax <BinaryName>
+```
+
+After running this command, a file called <BinaryName>.static
+is written out, which consists of the static analysis info.
+
+**FUNCTION COVERAGE**
+We recommend first using the coverage tool to identify all 
+the functions that are hit during execution. This allows
+the creation of a white-list (see above) which can then be used to
+profile just the touched functions for faster 
+turn-around.
+
+```
+functionCounter <BinaryName>
+```
+
+This command produces a <BinaryName>.fCount binary
+which is instrumented to collect information about 
+function coverage. Output files are named as
+<BinaryName>.<Rank>.fCount.dat, where `Rank` is the MPI
+rank. Each line in the output file provides a seq-num for
+a given function, followed by the name of the function and the
+number of times the function was executed. Note the tool
+does not list the functions that are not touched.
+
