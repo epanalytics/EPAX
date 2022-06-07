@@ -219,6 +219,10 @@ namespace EPAX {
         return false;
     }
 
+    void InstrumentationPoint::setInstrumentdInsn(Instruction* insn) {
+        instrumentedInsn = insn;
+    }
+
     void InstrumentationPoint::setStartAddr(uint64_t addr) {
         instrumentationAddr = addr;
     }

@@ -48,6 +48,7 @@ namespace EPAX {
 
         virtual uint32_t getLinkAddress() { return childAddress; }
         virtual uint32_t getParentAddress() { return parentAddress; }
+        virtual Instruction* getParentInstruction() { return parentInstruction;}
         virtual void print(std::ostream& stream = std::cout);
         virtual void setChildInstruction(Instruction* cInsn) {
           childInstruction = cInsn; }

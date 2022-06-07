@@ -123,6 +123,7 @@ namespace EPAX {
         virtual uint64_t fallthroughTarget() = 0;
         virtual uint64_t getBranchTarget() = 0;
         virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts) = 0;
+        virtual void setBranchTarget(uint64_t t) = 0;
 
         // Instruction Operations
         virtual bool isAlias() = 0;
@@ -185,6 +186,9 @@ namespace EPAX {
 
         // Links
         virtual Link* generateLinkTo();
+        virtual Link* getLinkTo() { return linkTo; }
+        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
+        virtual void setLinkTo(Link* l) { linkTo = l; }
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use

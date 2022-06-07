@@ -1070,6 +1070,30 @@ namespace EPAX {
         return INVALID_ADDRESS;
     }
 
+    void CapstoneInstructionV8::setBranchTarget(uint64_t t){
+        // TODO: Handle addresses from registers
+        EPAXAssert(isBranch(), "Cannot call this on a non-branch");
+
+        uint32_t op_cnt = getOpCount();
+        if (!isReturn()){
+            // If the branch is a return, it may not have an operand. If it is
+            // absent, the default is register X30.
+            // This function currently doesn't handle register addresses. Until
+            // then, we return an INVALID address for returns.
+            EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1 "
+            "2, or 3 operands to branch instruction");
+  
+            cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
+            switch (op->type){
+            case ARM64_OP_IMM:
+                op->imm = t;
+                break;
+            default:
+                return;
+            }
+        }
+    }
+
     bool CapstoneInstruction::hasFallthrough(){
         if (isReturn()){
             return false;

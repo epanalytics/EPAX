@@ -67,6 +67,7 @@ namespace EPAX {
         uint64_t fallthroughTarget();
         virtual uint64_t getBranchTarget() = 0;
         uint32_t getControlTargets(std::vector<uint64_t>& tgts);
+        virtual void setBranchTarget(uint64_t t) = 0;
 
         // ***Instruction Operations
         virtual bool isAlias() = 0;
@@ -159,6 +160,7 @@ namespace EPAX {
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
+        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
 
         // ***Instruction Operations
         bool isAlias() { ShouldNotArrive; }
@@ -252,6 +254,7 @@ namespace EPAX {
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
+        virtual void setBranchTarget(uint64_t t);
 
         // ***Instruction Operations
         bool isAlias();

@@ -273,11 +273,16 @@ namespace EPAX {
         return exitInsns;
     }
 
-    Instruction* Function::getInstruction(uint32_t idx){
+    Instruction* Function::getInstruction(uint32_t idx) {
         if (IS_VALID_PTR(controlflow)){
             return controlflow->getInstruction(idx);
         }
         return INVALID_PTR;
+    }
+
+    Instruction* Function::getLastInstruction() {
+        uint32_t lastInsnIndex = countInstructions() - 1;
+        return getInstruction(lastInsnIndex);
     }
 
     std::vector<Instruction*> Function::getNextInstructions(Instruction* insn) {

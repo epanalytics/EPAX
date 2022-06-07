@@ -81,6 +81,7 @@ namespace EPAX {
         Instruction* getFunctionEntryInsn();
         std::vector<Instruction*> getFunctionExitInsns();
         Instruction* getInstruction(uint32_t idx); // index begins at 0
+        Instruction* getLastInstruction();
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
 
         uint32_t countLinks() { return insnLinks.size(); }
