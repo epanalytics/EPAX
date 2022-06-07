@@ -135,8 +135,8 @@ namespace EPAX {
         std::string name;
 
     public:
-        NameBase(std::string n) { setName(n); }
         NameBase() {}
+        NameBase(std::string n) { setName(n); }
         virtual ~NameBase() {}
 
         std::string getName() { return name; }
