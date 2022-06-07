@@ -13,4 +13,4 @@
 [submodule "external/epax-unittests"]
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
-	branch = feature/setUpUnitTests
+	branch = development
