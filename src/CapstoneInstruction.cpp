@@ -356,6 +356,7 @@ namespace EPAX {
             case ARM64_INS_INCH:
             case ARM64_INS_INCP:
             case ARM64_INS_INCW:
+            case ARM64_INS_RDVL:
                 insn->detail->arm64.group = ARM64_GRP_SVE;
                 break;
             // default is empty
