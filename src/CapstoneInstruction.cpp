@@ -113,11 +113,6 @@ namespace EPAX {
         } else {
             insnString = insn->stringForAssembly(insn->getMemoryAddress());
         }
-        if (insn->isConditionalBranch()) {
-            EPAXOut("ALLYSONC: creating instrumentation insn of conditional "
-              "branch @ " << insn->getMemoryAddress());
-            EPAXOut("ALLYSONC: using string " << insnString);
-        }
         // LDR and STR only allows a label within 0x100000
         if (insn->isLoad() || insn->isStore()) {
             if (insn->isLdStImmediate()) {

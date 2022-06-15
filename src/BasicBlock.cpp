@@ -207,6 +207,9 @@ namespace EPAX {
               "instruction at index " << origInsnIndex << " failed.");
             // Set the Insn BB:
             newInsn->setBasicBlock(this);
+            Link* insnLink = newInsn->generateLinkTo();
+            if (IS_VALID_PTR(insnLink))
+                f->addLink(insnLink);
             // Already set the memory size at the beginning of the function
             // No need to do it here
             addInstruction(newInsn, false);

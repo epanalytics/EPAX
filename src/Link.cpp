@@ -51,6 +51,11 @@ namespace EPAX {
             childInstruction->print(stream);
     }
 
+    void Link::setChild(uint32_t cAddr, Instruction* cInsn) {
+        setLinkAddress(cAddr);
+        setChildInstruction(cInsn);
+    }
+
     void Link::setParent(uint32_t pAddr, Instruction* pInsn) {
         parentAddress = pAddr;
         parentInstruction = pInsn;

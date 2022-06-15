@@ -84,6 +84,7 @@ namespace EPAX {
         Instruction* getLastInstruction();
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
 
+        void addLink(Link* l) { insnLinks.push_back(l); }
         uint32_t countLinks() { return insnLinks.size(); }
         Link* getLink(uint32_t idx) { return insnLinks[idx]; }
 

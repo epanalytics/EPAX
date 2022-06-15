@@ -1228,6 +1228,8 @@ namespace EPAX {
                       "Functions should be sorted");
                 }
             }
+
+            updateLinks();
         }
 
         // Instrumentation Functions for InstrumentedElfBinary
@@ -3078,8 +3080,29 @@ namespace EPAX {
                         for (auto litr = linksToOriginal.begin(); litr != 
                           linksToOriginal.end(); litr++) {
                             Link* linkToOriginal = (*litr);
-                            linkToOriginal->getParentInstruction()->
-                              setBranchTarget(copy->getMemoryAddress());
+                            Instruction* linkingInsn = linkToOriginal->
+                              getParentInstruction();
+                            linkingInsn->setBranchTarget(copy->
+                              getMemoryAddress());
+                            // Regenerate the instruction
+                            insnBytes.clear();
+                            (void) Instruction::assembleFromString(insnBytes,
+                              linkingInsn->stringForAssembly(linkingInsn->
+                              getMemoryAddress()), linkingInsn->
+                              getMemoryAddress());
+                            linkingInsn->replaceInstruction(insnBytes);
+                            
+                            linkToOriginal->setChild(copy->getMemoryAddress(),
+                              copy);
+                        }
+                        // Update linksPerAddress with new address
+                        EPAXAssert(linksPerAddress.count(copy->
+                          getMemoryAddress()) == 0, "Created a new instruction."
+                          " How could there have been links to it?");
+                        if (!linksToOriginal.empty()) {
+                            linksPerAddress[copy->getMemoryAddress()] = 
+                              linksToOriginal;
+                            linksPerAddress.erase(original->getMemoryAddress());
                         }
 
                         // If the original insn has a link, replace it with the 
@@ -5091,7 +5114,6 @@ namespace EPAX {
                 for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
                 {
                     Link* l = f->getLink(linkNum);
-                    l->print();
                 } 
             }
 
