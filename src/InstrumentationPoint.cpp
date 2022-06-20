@@ -251,9 +251,17 @@ namespace EPAX {
         uint32_t baseInt = (int)base;
         std::string addOp = "";
         // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 320 
-        // TODO need to double check so im not modifying sp
-        addOp = "ldr x0, [sp, #304]";
+        // modifying the stack 
+        int oldx0offset = 0;
+#ifdef ASSUME_NOT_SVE
+        // if we aren't doing sve, we modify sp 22 times by 16 bytes from where
+        // we store x0 on the stack
+        oldx0offset = 16*22;
+#else
+        // if we ARE doing sve, we modify sp by a total of 0x700 bytes
+        oldx0offset = 0x700;
+#endif
+        addOp = "ldr x0, [sp, #"+std::to_string(oldx0offset)+"]";
         this->addSimpleCommand(addOp);
         // Stack has changed. Get original stack value
         if (baseInt == ARM64_REG_SP) {
@@ -261,7 +269,18 @@ namespace EPAX {
             this->addSimpleCommand(addOp);
             addOp = "add x4, x4, #" + std::to_string(disp);
             this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #448";
+            // No matter if we are assuming sve or not, we always modify the
+            // stack by 0x190 bytes
+            int oldSpOffset = 0x190;
+#ifdef ASSUME_NOT_SVE
+            // Inside generate regirster save we have a similar ifdef
+            // If not sve we alter sp 6 times by the amount of 16 bytes
+            oldSpOffset += 6*16;
+#else
+            // else we modify sp 6 times by the amount of 256 bytes
+            oldSpOffset += 6*256;
+#endif
+            addOp = "add x4, x4, #" + std::to_string(oldSpOffset);
             this->addSimpleCommand(addOp);
             return;
         }
