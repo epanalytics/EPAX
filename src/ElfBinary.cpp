@@ -1470,23 +1470,19 @@ namespace EPAX {
 
             int64_t jumpMax = 0;
             std::string branchMnemonic;
-            bool implemented = false;
-            int64_t jumpImm = jumpToAddr;
 
             if (jumpFromInsn->isConditionalBranch()) {
                 // Max jump is 1MB
                 jumpMax = 0x100000;
-                jumpImm = jumpToAddr - jumpFromAddr;
             } else if (jumpFromInsn->isFunctionCall()) {
                 jumpMax = 0x8000000;
                 branchMnemonic = "blr";
-                implemented = true;
             } else if (jumpFromInsn->isUnconditionalBranch()) {
                 jumpMax = 0x8000000;
                 branchMnemonic = "br";
-                implemented = true;
             } else {
-                EPAXAssert(false, "Unable to determine how to relocate the "                      "given instruction.");
+                EPAXAssert(false, "Unable to determine how to relocate the "
+                  "given instruction.");
             }
 
             int64_t jumpDistance = jumpToAddr - jumpFromAddr;
@@ -1499,6 +1495,8 @@ namespace EPAX {
                 insnStrs.push_back(stream.str());
             // Otherwise, branch to a register (x8)
             } else {
+                EPAXAssert(!jumpFromInsn->isConditionalBranch(), "branch "
+                  "mnemonic is not set for conditional branches");
                 uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
                 uint32_t jumpOffset = jumpToAddr - jumpPage;
 
