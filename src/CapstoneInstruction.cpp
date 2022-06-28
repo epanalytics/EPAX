@@ -1134,7 +1134,7 @@ namespace EPAX {
         if (isSveOp())
             return false;
 
-        if (info->id == ARM64_INS_LDADDAL)
+        if (info->id == ARM64_INS_LDADDAL || info->id == ARM64_INS_CASAL)
             return false;
 
         return true;
