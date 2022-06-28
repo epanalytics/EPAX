@@ -54,6 +54,8 @@ namespace EPAX {
 #define RELA32_ENTRY  ((Elf32_Rela*)entry)
 #define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
+#define MAX_JUMP 3
+
         static uint32_t elf_sysv_hash(const char* name) {
             uint32_t h = 0, g;
             while (*name) {
@@ -1448,6 +1450,84 @@ namespace EPAX {
 
                 stream.str("");
                 stream << "br x8";
+                insnStrs.push_back(stream.str());
+
+                if (saveReg)
+                    insnStrs.push_back(getRestoreJumpRegString());
+            }
+
+            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3 || 
+              insnStrs.size() == 5, "Generating jump produced the wrong "
+              "number of instructions.");
+        }
+
+        void InstrumentedElfBinary::generateRelocatedJump(
+          std::vector<std::string>& insnStrs, Instruction* jumpFromInsn, 
+          uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg) {
+
+            EPAXAssert(insnStrs.empty(), "Generating jump but there are "
+              "already strings in the instruction vector.");
+
+            int64_t jumpMax = 0;
+            std::string branchMnemonic;
+            bool implemented = false;
+            int64_t jumpImm = jumpToAddr;
+
+            if (jumpFromInsn->isConditionalBranch()) {
+                // Max jump is 1MB
+                jumpMax = 0x100000;
+                jumpImm = jumpToAddr - jumpFromAddr;
+            } else if (jumpFromInsn->isFunctionCall()) {
+                jumpMax = 0x8000000;
+                branchMnemonic = "blr";
+                implemented = true;
+            } else if (jumpFromInsn->isUnconditionalBranch()) {
+                jumpMax = 0x8000000;
+                branchMnemonic = "br";
+                implemented = true;
+            } else {
+                EPAXAssert(false, "Unable to determine how to relocate the "                      "given instruction.");
+            }
+
+            int64_t jumpDistance = jumpToAddr - jumpFromAddr;
+            std::stringstream stream;
+
+            // If within 128MB, do simple jump
+            if (jumpDistance < jumpMax && jumpDistance > (-1 * jumpMax)) {
+                stream.str("");
+                stream << jumpFromInsn->stringForAssembly(jumpFromAddr);
+                insnStrs.push_back(stream.str());
+            // Otherwise, branch to a register (x8)
+            } else {
+                uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
+                uint32_t jumpOffset = jumpToAddr - jumpPage;
+
+                // [str x8]
+                // adrp x8, <jumpToAddr page>
+                // add x8, x8, <offset>
+                // b[l]r x8
+                // [ldr x8]    
+                
+                if (saveReg) {
+                    insnStrs.push_back(getSaveJumpRegString());
+                    jumpFromAddr += 4;
+                }
+
+                // adrp is PC relative offset
+                int64_t pcOffset = jumpFromAddr >> 12;
+                pcOffset = pcOffset << 12;
+                pcOffset = jumpPage - pcOffset;
+
+                stream.str("");
+                stream << "adrp x8, " << HEX(pcOffset);
+                insnStrs.push_back(stream.str());
+
+                stream.str("");
+                stream << "add x8, x8, #" << DEC(jumpOffset);
+                insnStrs.push_back(stream.str());
+
+                stream.str("");
+                stream << branchMnemonic << " x8";
                 insnStrs.push_back(stream.str());
 
                 if (saveReg)
@@ -3044,9 +3124,10 @@ namespace EPAX {
                 // instrumentation points
                 // This is the current address + # insns in function +
                 //   (maxJump * # inst pts) + maxJump (for return)
-                uint64_t maxJump = 3 * 4;
+                uint64_t maxJump = MAX_JUMP * 4;
                 currInstPtAddr = currInstAddr + (4 * insns.size());
                 currInstPtAddr += (maxJump * instPts.size());
+                currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
 
@@ -3074,35 +3155,13 @@ namespace EPAX {
                         currInstAddr += copy->getNumBytes();
 
                         // If the original insn was *linked to*, then set the 
-                        // new address
+                        // instruction it is being relocated to
                         auto linksToOriginal = linksPerAddress[original->
                           getMemoryAddress()];
                         for (auto litr = linksToOriginal.begin(); litr != 
                           linksToOriginal.end(); litr++) {
                             Link* linkToOriginal = (*litr);
-                            Instruction* linkingInsn = linkToOriginal->
-                              getParentInstruction();
-                            linkingInsn->setBranchTarget(copy->
-                              getMemoryAddress());
-                            // Regenerate the instruction
-                            insnBytes.clear();
-                            (void) Instruction::assembleFromString(insnBytes,
-                              linkingInsn->stringForAssembly(linkingInsn->
-                              getMemoryAddress()), linkingInsn->
-                              getMemoryAddress());
-                            linkingInsn->replaceInstruction(insnBytes);
-                            
-                            linkToOriginal->setChild(copy->getMemoryAddress(),
-                              copy);
-                        }
-                        // Update linksPerAddress with new address
-                        EPAXAssert(linksPerAddress.count(copy->
-                          getMemoryAddress()) == 0, "Created a new instruction."
-                          " How could there have been links to it?");
-                        if (!linksToOriginal.empty()) {
-                            linksPerAddress[copy->getMemoryAddress()] = 
-                              linksToOriginal;
-                            linksPerAddress.erase(original->getMemoryAddress());
+                            linkToOriginal->setRelocatedInstruction(copy);
                         }
 
                         // If the original insn has a link, replace it with the 
@@ -3117,6 +3176,21 @@ namespace EPAX {
 
                         // Print the copy to the instrumentation point
                         entryInstPt->addInstrumentationInsn(copy);
+
+                        // If copy is a branch, then add some nops to prep
+                        // for potential long jump
+                        if (copy->isBranch()) {
+                            for (auto nopIdx = 0; nopIdx < MAX_JUMP - 1;
+                              nopIdx++) {
+                                currInsn = Instruction::
+                                  createInstrumentationInstruction(
+                                  nullptr, "nop", currInstAddr, entryInstPt, 
+                                  this);
+                                currInsn->setFunction(instrumentedFunc);
+                                entryInstPt->addInstrumentationInsn(currInsn);
+                                currInstAddr += currInsn->getNumBytes();
+                            }
+                        }
 
                         if (jumpIndex < jumpInsns.size()) {
                             insnBytes.clear();
@@ -3318,6 +3392,63 @@ namespace EPAX {
                 currInstAddr = currInstPtAddr;
 
             } // for each instrumented function
+
+            // Go through each link and reset/regenerate instructions
+            for (auto fit = functions->begin(); fit != functions->end(); 
+              fit++) {
+                Function* f = (*fit);
+                for (uint64_t lidx = 0; lidx < f->countLinks(); lidx++) {
+                    Link* l = f->getLink(lidx);
+                    Instruction* newChildInsn = l->getLinkInstruction();
+                    Instruction* linkingInsn = l->getParentInstruction();
+                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
+                      "child insn.");
+                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
+                      "parent insn.");
+                    int64_t diff = linkingInsn->getMemoryAddress() - 
+                      newChildInsn->getMemoryAddress();
+                    if (l->hasRelocatedInstruction())
+                        newChildInsn = l->getRelocatedInstruction();
+                    InstrumentationPoint* entryInstPt = linkingInsn->
+                      getInstrumentationPoint();
+                    // TODO: This won't always be true.
+                    if (!IS_VALID_PTR(entryInstPt))
+                        continue;
+                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
+                      "relocation insn.");
+                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
+                      "parent insn.");
+                    linkingInsn->setBranchTarget(newChildInsn->
+                      getMemoryAddress());
+                    // Regenerate the instruction
+                    // Going from linkingInsn to relocated insn
+                    std::vector<uint8_t> insnBytes;
+                    std::vector<std::string> jumpInsns;
+                    jumpInsns.clear();
+                    generateRelocatedJump(jumpInsns, linkingInsn, 
+                      linkingInsn->getMemoryAddress(),
+                      newChildInsn->getMemoryAddress(), false);
+                    EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
+                      "replacing more than one instruction, we need the "
+                      "instrumentation point to get the next instruction.");
+
+                    // Replace insns at linkingInsn with jump insns
+                    uint32_t insnIdx = entryInstPt->getInstructionIndex(
+                      linkingInsn);
+                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++) {
+                        Instruction* currInsn = entryInstPt->
+                          getInstructionAtIndex(insnIdx + jidx);
+                        EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
+                          "instruction to create jump"); 
+                        insnBytes.clear();
+                        (void) Instruction::assembleFromString(insnBytes,
+                          jumpInsns[jidx], currInsn->getMemoryAddress());
+                        currInsn->replaceInstruction(insnBytes);
+                    }
+                    
+                    l->setChild(newChildInsn->getMemoryAddress(), newChildInsn);
+                }
+            }
 
 
             // Reset the size of the init section:

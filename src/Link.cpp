@@ -24,21 +24,14 @@
 
 #include "EPAXCommonInternal.hpp"
 
-//#include "BasicBlock.hpp"
-//#include "ControlFlow.hpp"
 #include "Link.hpp"
-//#include "InputFile.hpp"
-//#include "OutputFile.hpp"
-//#include "Instruction.hpp"
-//#include "InstrumentationCommand.hpp"
-//#include "InstrumentationPoint.hpp"
-//#include "Symbol.hpp"
 
 namespace EPAX {
 
     Link::Link(uint32_t i)
       : IndexBase(i), childAddress(0), childInstruction(INVALID_PTR),
-        parentAddress(0), parentInstruction(INVALID_PTR) {
+        parentAddress(0), parentInstruction(INVALID_PTR), 
+        relocatedInstruction(INVALID_PTR) {
     }
 
     void Link::print(std::ostream& stream) {

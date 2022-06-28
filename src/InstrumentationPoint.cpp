@@ -147,6 +147,21 @@ namespace EPAX {
         }
     }
 
+    Instruction* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
+        if (idx >= instrumentationInsns->size())
+            return INVALID_PTR;
+        return instrumentationInsns->at(idx);
+    }
+
+    uint32_t InstrumentationPoint::getInstructionIndex(Instruction* insn) {
+        for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
+            Instruction* check = instrumentationInsns->at(i);
+            if (check->getMemoryAddress() == insn->getMemoryAddress())
+                return i;
+        }
+        return (uint32_t)(-1);
+    }
+
     Instruction* InstrumentationPoint::getInstrumentedInsn() {
         EPAXAssert(IS_VALID_PTR(instrumentedInsn), "Could not find insn to "
           "trampoline back to.");
@@ -217,10 +232,6 @@ namespace EPAX {
             toCheck = toCheck->getFunction()->findInstruction(newAddr);
         }
         return false;
-    }
-
-    void InstrumentationPoint::setInstrumentdInsn(Instruction* insn) {
-        instrumentedInsn = insn;
     }
 
     void InstrumentationPoint::setStartAddr(uint64_t addr) {

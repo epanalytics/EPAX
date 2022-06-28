@@ -104,6 +104,8 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
+        void setFunction(Function* f) { function = f; }
+
         virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
           fileDescVar) = 0;
 
@@ -211,6 +213,8 @@ namespace EPAX {
           std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
         //void createInstrumentationInstructions(Function* func);
+        virtual InstrumentationPoint* getInstrumentationPoint() { 
+          return INVALID_PTR; }
     }; // class Instruction
 
 } // namespace EPAX

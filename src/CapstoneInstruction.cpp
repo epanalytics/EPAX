@@ -1081,6 +1081,19 @@ namespace EPAX {
             cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
             switch (op->type){
             case ARM64_OP_IMM:
+                // need to replace op_str for branches that don't use relative
+                // offset
+                if (!generatesPCRelativeOffset()) {
+                    std::string newString(info->op_str);
+                    std::stringstream oldTarget;
+                    oldTarget << std::hex << op->imm;
+                    std::stringstream newTarget;
+                    newTarget << std::hex << t;
+                    newString.replace(newString.find(oldTarget.str()),
+                      (oldTarget.str()).size(), newTarget.str()); 
+                    strncpy(info->op_str, newString.c_str(), 
+                      newString.length());
+                }
                 op->imm = t;
                 break;
             default:

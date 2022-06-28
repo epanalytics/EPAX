@@ -237,6 +237,9 @@ namespace EPAX {
               currentInstOffset);
             void generateJump(std::vector<std::string>& insnsStrs, uint64_t
               jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
+            void generateRelocatedJump(std::vector<std::string>& insnsStrs, 
+              Instruction* jumpFromInsn, uint64_t jumpFromAddr, 
+              uint64_t jumpToAddr, bool saveReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
             void generateRegisterRestore(std::vector<std::string>& insnStrs);

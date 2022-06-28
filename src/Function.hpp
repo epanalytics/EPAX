@@ -76,6 +76,8 @@ namespace EPAX {
         BasicBlock* findBasicBlock(uint64_t addr);
         BasicBlock* getBasicBlock(uint32_t idx);
 
+        uint32_t countBranches();
+
         uint32_t countInstructions(); 
         Instruction* findInstruction(uint64_t addr);
         Instruction* getFunctionEntryInsn();

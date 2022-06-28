@@ -75,12 +75,13 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
+        Instruction* getInstructionAtIndex(uint32_t idx);
+        uint32_t getInstructionIndex(Instruction* insn);
         Instruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
-        void setInstrumentdInsn(Instruction* insn);
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
         void writeSPToFile(uint32_t numBytesToWrite, 

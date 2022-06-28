@@ -244,6 +244,16 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    uint32_t Function::countBranches() {
+        uint32_t numBranches = 0;
+        for (int i = 0; i < countInstructions(); i++) {
+            Instruction* insn = getInstruction(i);
+            if (insn->isBranch())
+                numBranches++;
+        }
+        return numBranches;
+    }
+
     uint32_t Function::countInstructions(){
         if (IS_VALID_PTR(controlflow)){
             return controlflow->countInstructions();

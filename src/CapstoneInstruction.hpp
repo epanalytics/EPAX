@@ -386,6 +386,8 @@ namespace EPAX {
         InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
+        virtual InstrumentationPoint* getInstrumentationPoint() {
+          return instrumentationPoint; }
 
     }; // class InstrumentationCapstoneInsnV8
 
