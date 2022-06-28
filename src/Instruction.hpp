@@ -186,6 +186,9 @@ namespace EPAX {
         virtual bool isLdStImmediate() = 0;
         virtual bool isSveOp() = 0;
 
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable() = 0;
+
         // Links
         virtual Link* generateLinkTo();
         virtual Link* getLinkTo() { return linkTo; }

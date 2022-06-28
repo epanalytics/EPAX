@@ -110,6 +110,9 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
 
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable() = { ShouldNotArrive; }
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
