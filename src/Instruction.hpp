@@ -178,6 +178,9 @@ namespace EPAX {
         virtual bool isLdStImmediate() = 0;
         virtual bool isSveOp() = 0;
 
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable() = 0;
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
