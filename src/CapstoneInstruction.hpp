@@ -121,6 +121,9 @@ namespace EPAX {
         virtual bool isADRPInsn() = 0;
         virtual bool isSveOp() = 0;
 
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable() = 0;
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
@@ -206,15 +209,18 @@ namespace EPAX {
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();
 
-        int32_t getADRPImmediate() { ShouldNotArrive; };
-        int32_t getLdStImmediate() { ShouldNotArrive; };
-        int32_t getLdStMemOffset() { ShouldNotArrive; };
+        int32_t getADRPImmediate() { ShouldNotArrive; }
+        int32_t getLdStImmediate() { ShouldNotArrive; }
+        int32_t getLdStMemOffset() { ShouldNotArrive; }
 
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate() { ShouldNotArrive; };
-        bool isSveOp() { ShouldNotArrive; };
+        bool isLdStImmediate() { ShouldNotArrive; }
+        bool isSveOp() { ShouldNotArrive; }
+
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable() { ShouldNotArrive; }
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
@@ -307,6 +313,9 @@ namespace EPAX {
         bool isADRPInsn();
         bool isLdStImmediate();
         bool isSveOp();
+
+        // Workaround for insns that are not in the assembler yet
+        bool isAssemblable();
 
         // Classification helper functions
         bool isFPTypeHelper();

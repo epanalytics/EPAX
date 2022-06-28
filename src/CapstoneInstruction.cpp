@@ -76,7 +76,7 @@ namespace EPAX {
 
         // if we have an sve op, we need to copy the raw bytes since keystone
         // doesn't play well with SVE
-        if (insn && insn->isSveOp()) {
+        if (insn && !insn->isAssemblable()) {
             uint64_t tempAddr = insn->getMemoryAddress();
             //Maybe check for relative loads and stores too?
             // if we need to generate PCRelativeOffset, copying the raw bytes
@@ -153,7 +153,7 @@ namespace EPAX {
         std::vector<uint8_t> insnBytes;
         // TODO: check what kind of assembly to do
         //if sve skip below 
-        if (insn && insn->isSveOp()) {
+        if (insn && !insn->isAssemblable()) {
             uint64_t tempAddr = insn->getMemoryAddress();
             //do stuff
             //EPAXWarn << "sveOp" << std::endl;
@@ -356,6 +356,7 @@ namespace EPAX {
             case ARM64_INS_INCH:
             case ARM64_INS_INCP:
             case ARM64_INS_INCW:
+            case ARM64_INS_RDVL:
                 insn->detail->arm64.group = ARM64_GRP_SVE;
                 break;
             // default is empty
@@ -1126,6 +1127,17 @@ namespace EPAX {
             return true;
         }
         return false;
+    }
+
+    // Workaround for insns that are not in the assembler yet
+    bool CapstoneInstructionV8::isAssemblable() {
+        if (isSveOp())
+            return false;
+
+        if (info->id == ARM64_INS_LDADDAL)
+            return false;
+
+        return true;
     }
 
     bool CapstoneInstructionV7::isFpOp(){
