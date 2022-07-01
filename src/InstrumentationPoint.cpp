@@ -259,7 +259,8 @@ namespace EPAX {
         // starting at line 1562, we save x0 at that current SP so this is were
         // we will start calculating from. The loop runs a total of 15 times
         // and then one more after the loop, that is 16*16 (16 bytes subbed from
-        // sp 16 times)
+        // sp 16 times) (we actually write to the modified SP value, but because
+        // there was the SP modification to save nzcv, it cancels out)
 #ifdef ASSUME_NOT_SVE
         // if we fall into ASSUME_NOT_SVE, we get 6 more modifications of -16
         // to SP. 6+16 = 22 modifications total of 16 bytes, 22*16
