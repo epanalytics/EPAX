@@ -2674,6 +2674,66 @@ namespace EPAX {
             }
         }
 
+        void InstrumentedElfBinary::regenerateLinkedInstructions() {
+            // Go through each link and reset/regenerate instructions
+            for (auto fit = functions->begin(); fit != functions->end(); 
+              fit++) {
+                Function* f = (*fit);
+                for (uint64_t lidx = 0; lidx < f->countLinks(); lidx++) {
+                    Link* l = f->getLink(lidx);
+                    Instruction* newChildInsn = l->getLinkInstruction();
+                    Instruction* linkingInsn = l->getParentInstruction();
+                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
+                      "child insn.");
+                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
+                      "parent insn.");
+                    int64_t diff = linkingInsn->getMemoryAddress() - 
+                      newChildInsn->getMemoryAddress();
+                    if (l->hasRelocatedInstruction())
+                        newChildInsn = l->getRelocatedInstruction();
+                    InstrumentationPoint* entryInstPt = linkingInsn->
+                      getInstrumentationPoint();
+                    // TODO: This won't always be true.
+                    if (!IS_VALID_PTR(entryInstPt))
+                        continue;
+                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
+                      "relocation insn.");
+                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
+                      "parent insn.");
+                    linkingInsn->setBranchTarget(newChildInsn->
+                      getMemoryAddress());
+                    // Regenerate the instruction
+                    // Going from linkingInsn to relocated insn
+                    std::vector<uint8_t> insnBytes;
+                    std::vector<std::string> jumpInsns;
+                    jumpInsns.clear();
+                    generateRelocatedJump(jumpInsns, linkingInsn, 
+                      linkingInsn->getMemoryAddress(),
+                      newChildInsn->getMemoryAddress(), false);
+                    EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
+                      "replacing more than one instruction, we need the "
+                      "instrumentation point to get the next instruction.");
+
+                    // Replace insns at linkingInsn with jump insns
+                    uint32_t insnIdx = entryInstPt->getInstructionIndex(
+                      linkingInsn);
+                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++)
+                    {
+                        Instruction* currInsn = entryInstPt->
+                          getInstructionAtIndex(insnIdx + jidx);
+                        EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
+                          "instruction to create jump"); 
+                        insnBytes.clear();
+                        (void) Instruction::assembleFromString(insnBytes,
+                          jumpInsns[jidx], currInsn->getMemoryAddress());
+                        currInsn->replaceInstruction(insnBytes);
+                    }
+                        
+                    l->setChild(newChildInsn->getMemoryAddress(), newChildInsn);
+                }
+            }
+        }
+
         // Add the declared instrumentation functions to the binary
         void InstrumentedElfBinary::setUpInstrumentationFunctions() {
             // Find address where we can start adding instrumentation data
@@ -3130,6 +3190,8 @@ namespace EPAX {
                 uint64_t beginInstPtsAddr = currInstPtAddr;
 
                 InstrumentationPoint* nextInstPt = instPts.front();
+                InstrumentationPoint* prevInstPt = INVALID_PTR;
+                Instruction* startOfPrevInstPt = INVALID_PTR;
                 instPts.pop();
                 Instruction* nextInsn = insns.front();
                 insns.pop();
@@ -3159,7 +3221,14 @@ namespace EPAX {
                         for (auto litr = linksToOriginal.begin(); litr != 
                           linksToOriginal.end(); litr++) {
                             Link* linkToOriginal = (*litr);
-                            linkToOriginal->setRelocatedInstruction(copy);
+                            // Previous instrumentation pt instrumented this 
+                            // insn, link to inst pt
+                            if (prevInstPt->getInstrumentedInsn() == original &&
+                              IS_VALID_PTR(prevInstPt))
+                                linkToOriginal->setRelocatedInstruction(
+                                  startOfPrevInstPt);
+                            else
+                                linkToOriginal->setRelocatedInstruction(copy);
                         }
 
                         // If the original insn has a link, replace it with the 
@@ -3210,6 +3279,7 @@ namespace EPAX {
                         EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
                           "an inst pt to the relocated function but there are "
                           "no more left.");
+                         prevInstPt = nextInstPt;
 
                         // Generate the jump
                         bool saveReg = true;
@@ -3248,6 +3318,8 @@ namespace EPAX {
                               entryInstPt, this);
                             entryInstPt->addInstrumentationInsn(jumpInsn);
                             currInstAddr += jumpInsn->getNumBytes();
+                            if (jidx == 0)
+                                startOfPrevInstPt = jumpInsn;
 
                             // Ugh. Hack for now. If there is only one insn,                                // in the jump, then the trampoline back is set 
                             // just fine in Function.cpp TODO
@@ -3391,62 +3463,7 @@ namespace EPAX {
 
             } // for each instrumented function
 
-            // Go through each link and reset/regenerate instructions
-            for (auto fit = functions->begin(); fit != functions->end(); 
-              fit++) {
-                Function* f = (*fit);
-                for (uint64_t lidx = 0; lidx < f->countLinks(); lidx++) {
-                    Link* l = f->getLink(lidx);
-                    Instruction* newChildInsn = l->getLinkInstruction();
-                    Instruction* linkingInsn = l->getParentInstruction();
-                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
-                      "child insn.");
-                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
-                      "parent insn.");
-                    int64_t diff = linkingInsn->getMemoryAddress() - 
-                      newChildInsn->getMemoryAddress();
-                    if (l->hasRelocatedInstruction())
-                        newChildInsn = l->getRelocatedInstruction();
-                    InstrumentationPoint* entryInstPt = linkingInsn->
-                      getInstrumentationPoint();
-                    // TODO: This won't always be true.
-                    if (!IS_VALID_PTR(entryInstPt))
-                        continue;
-                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
-                      "relocation insn.");
-                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
-                      "parent insn.");
-                    linkingInsn->setBranchTarget(newChildInsn->
-                      getMemoryAddress());
-                    // Regenerate the instruction
-                    // Going from linkingInsn to relocated insn
-                    std::vector<uint8_t> insnBytes;
-                    std::vector<std::string> jumpInsns;
-                    jumpInsns.clear();
-                    generateRelocatedJump(jumpInsns, linkingInsn, 
-                      linkingInsn->getMemoryAddress(),
-                      newChildInsn->getMemoryAddress(), false);
-                    EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
-                      "replacing more than one instruction, we need the "
-                      "instrumentation point to get the next instruction.");
-
-                    // Replace insns at linkingInsn with jump insns
-                    uint32_t insnIdx = entryInstPt->getInstructionIndex(
-                      linkingInsn);
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++) {
-                        Instruction* currInsn = entryInstPt->
-                          getInstructionAtIndex(insnIdx + jidx);
-                        EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
-                          "instruction to create jump"); 
-                        insnBytes.clear();
-                        (void) Instruction::assembleFromString(insnBytes,
-                          jumpInsns[jidx], currInsn->getMemoryAddress());
-                        currInsn->replaceInstruction(insnBytes);
-                    }
-                    
-                    l->setChild(newChildInsn->getMemoryAddress(), newChildInsn);
-                }
-            }
+            regenerateLinkedInstructions();
 
 
             // Reset the size of the init section:
@@ -5218,33 +5235,49 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin();
               it != functions->end(); it++){
                 Function* f = (*it);
+                std::vector<Link*> linksToKeep;
                 for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
                 {
                     Link* l = f->getLink(linkNum);
-
-                    // Set the index
-                    l->setIndex(linkIndex);
-                    linkIndex++;
 
                     // Get the child address
                     uint32_t linkingAddress = l->getLinkAddress();
                     Instruction* linkingInsn = findInstruction(linkingAddress);
+                    // Ignore links to addresses that aren't insns
+                    if (!IS_VALID_PTR(linkingInsn)) {
+                        l->getParentInstruction()->resetLinkTo();
+                        delete l;
+                        continue;
+                    }
                     EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find the "
                       "linking insn for address " << std::hex 
                       << linkingAddress << " linked by insn at " << 
                       l->getParentAddress());
+                    linksToKeep.push_back(l);
                     l->setChildInstruction(linkingInsn);
-                } 
+
+                    // Set the index
+                    l->setIndex(linkIndex);
+                    linkIndex++;
+                }
+
+                f->clearLinks();
+                for (auto litr = linksToKeep.begin(); litr != linksToKeep.end();
+                  litr++)
+                    f->addLink(*litr);
             }
 
-            for (std::vector<Function*>::const_iterator it = functions->begin();
-              it != functions->end(); it++){
-                Function* f = (*it);
-                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
-                {
-                    Link* l = f->getLink(linkNum);
-                } 
-            }
+            
+
+//            for (std::vector<Function*>::const_iterator it = functions->begin();
+//              it != functions->end(); it++){
+//                Function* f = (*it);
+//                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
+//                {
+//                    Link* l = f->getLink(linkNum);
+//                    l->print();
+//                } 
+//            }
 
         }
 

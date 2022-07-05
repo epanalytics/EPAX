@@ -87,6 +87,7 @@ namespace EPAX {
               InsnPosition pos) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void regenerateLinkedInstructions() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }

@@ -33,6 +33,12 @@ namespace EPAX {
 
     class BasicBlock;
 
+    typedef enum {
+        LinkType_Branch = 0,
+        LinkType_PCRelative,
+        LinkType_Invalid
+    } LinkType;
+
     // When an instruction references another instruction, the two instructions 
     // are linked. The parent instruction references the child instruction.
     class Link : public IndexBase {
@@ -53,6 +59,7 @@ namespace EPAX {
         virtual Instruction* getParentInstruction() { return parentInstruction;}
         virtual Instruction* getRelocatedInstruction() { return 
           relocatedInstruction; }
+        virtual LinkType getType() { return LinkType_Invalid; }
         virtual bool hasRelocatedInstruction() { return IS_VALID_PTR(
           relocatedInstruction); }
         virtual void print(std::ostream& stream = std::cout);
@@ -65,6 +72,20 @@ namespace EPAX {
           relocatedInstruction = rInsn; }
 
     }; // class Link
+
+    class BranchLink : public Link {
+    public:
+        BranchLink(uint32_t i) : Link(i) {}
+        virtual ~BranchLink() {}
+        virtual LinkType getType() { return LinkType_Branch; }
+    }; // class BranchLink
+
+    class PCRelativeLink : public Link {
+    public:
+        PCRelativeLink(uint32_t i) : Link(i) {}
+        virtual ~PCRelativeLink() {}
+        virtual LinkType getType() { return LinkType_PCRelative; }
+    }; // class PCRelativeLink
 
 } // namespace EPAX
 

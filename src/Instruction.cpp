@@ -115,19 +115,10 @@ namespace EPAX {
         if (isBranch()) {
             uint64_t addr = getBranchTarget();
             if (addr != 0) {
-                linkTo = new Link(0);
+                linkTo = new BranchLink(0);
                 linkTo->setParent(getMemoryAddress(), this);
                 linkTo->setLinkAddress(addr);
             }
-//        } else if (generatesPCRelativeOffset()) {
-//            uint64_t addr = getADRPImmediate();
-//            if (addr != 0) {
-//                linkTo = new Link(0);
-//                linkTo->setParent(getMemoryAddress(), this);
-//                linkTo->setLinkAddress(addr);
-//                linkTo->print();
-//            }
-//
         }
 
         return linkTo;
