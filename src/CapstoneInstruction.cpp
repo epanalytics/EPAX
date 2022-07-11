@@ -351,6 +351,11 @@ namespace EPAX {
             case ARM64_INS_CNTD:
             case ARM64_INS_CNTH:
             case ARM64_INS_CNTW:
+            case ARM64_INS_DECB:
+            case ARM64_INS_DECD:
+            case ARM64_INS_DECH:
+            case ARM64_INS_DECP:
+            case ARM64_INS_DECW:
             case ARM64_INS_INCB:
             case ARM64_INS_INCD:
             case ARM64_INS_INCH:
@@ -1134,7 +1139,7 @@ namespace EPAX {
         if (isSveOp())
             return false;
 
-        if (info->id == ARM64_INS_LDADDAL)
+        if (info->id == ARM64_INS_LDADDAL || info->id == ARM64_INS_CASAL)
             return false;
 
         return true;
