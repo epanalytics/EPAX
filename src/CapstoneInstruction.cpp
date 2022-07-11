@@ -384,6 +384,29 @@ namespace EPAX {
     CapstoneInstructionV8::~CapstoneInstructionV8(){
     }
 
+    // Replace the operand in op_str with the given immediate
+    void CapstoneInstructionV8::replaceImmediateInOpStr(cs_arm64_op* 
+      opToReplace, uint64_t replacement) {
+        EPAXAssert(opToReplace->type == ARM64_OP_IMM, "replaceImmediateInOpStr "
+          "only replaces immediates");
+        // Create a string from op_str
+        std::string operandString(info->op_str);
+
+        // Create strings of the immediates
+        std::stringstream oldTarget;
+        oldTarget << std::hex << opToReplace->imm;
+        std::stringstream newTarget;
+        newTarget << std::hex << replacement;
+
+        // Find the first occurence of the oldTarget. Replace that string 
+        // with the newTarget
+        operandString.replace(operandString.find(oldTarget.str()),
+          (oldTarget.str()).size(), newTarget.str());
+
+        // Overwrite the old string with the new operand string
+        strncpy(info->op_str, operandString.c_str(), operandString.length());
+    }
+
     // TODO: Given a set of bytes, disassemble and replace the instruction
     // info with the new bytes. Can only disassemble and replace one
     // instruction
@@ -1089,17 +1112,8 @@ namespace EPAX {
             case ARM64_OP_IMM:
                 // need to replace op_str for branches that don't use relative
                 // offset
-                if (!generatesPCRelativeOffset()) {
-                    std::string newString(info->op_str);
-                    std::stringstream oldTarget;
-                    oldTarget << std::hex << op->imm;
-                    std::stringstream newTarget;
-                    newTarget << std::hex << t;
-                    newString.replace(newString.find(oldTarget.str()),
-                      (oldTarget.str()).size(), newTarget.str()); 
-                    strncpy(info->op_str, newString.c_str(), 
-                      newString.length());
-                }
+                if (!generatesPCRelativeOffset())
+                    replaceImmediateInOpStr(op, t);
                 op->imm = t;
                 break;
             default:

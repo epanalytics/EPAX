@@ -1404,99 +1404,60 @@ namespace EPAX {
             return newBytesWritten;
         }
 
-        void InstrumentedElfBinary::generateJump(std::vector<std::string>&
-          insnStrs, uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg) {
-
+        void InstrumentedElfBinary::generateJump(Instruction* jumpFromInsn,
+          std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
+          uint64_t jumpToAddr, bool saveReg) {
             EPAXAssert(insnStrs.empty(), "Generating jump but there are "
               "already strings in the instruction vector.");
 
-            int64_t jumpMax = 0x8000000;
-            int64_t jumpDistance = jumpToAddr - jumpFromAddr;
-            std::stringstream stream;
+            bool functionCall = false;
+            bool conditionalBranch = false;
+            bool unconditionalBranch = false;
 
-            // If within 128MB, do simple jump
-            if (jumpDistance < jumpMax && jumpDistance > (-1 * jumpMax)) {
-                stream.str("");
-                stream << "B " << HEX(jumpToAddr);
-                insnStrs.push_back(stream.str());
-            // Otherwise, branch to a register (x8)
-            } else {
-                uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
-                uint32_t jumpOffset = jumpToAddr - jumpPage;
+            if (IS_VALID_PTR(jumpFromInsn)) {
+                if (jumpFromInsn->isConditionalBranch())
+                    conditionalBranch = true;
+                else if (jumpFromInsn->isFunctionCall())
+                    functionCall = true;
+                else if (jumpFromInsn->isUnconditionalBranch())
+                    unconditionalBranch = true;
+                else
+                    EPAXAssert(false, "Unable to determine instruction jump "
+                      "type.");
+            // If no given instruction, generate regular unconditional branch
+            } else
+                unconditionalBranch = true;
 
-                // [str x8]
-                // adrp x8, <jumpToAddr page>
-                // add x8, x8, <offset>
-                // br x8
-                // [ldr x8]    
-                
-                if (saveReg) {
-                    insnStrs.push_back(getSaveJumpRegString());
-                    jumpFromAddr += 4;
-                }
-
-                // adrp is PC relative offset
-                int64_t pcOffset = jumpFromAddr >> 12;
-                pcOffset = pcOffset << 12;
-                pcOffset = jumpPage - pcOffset;
-
-                stream.str("");
-                stream << "adrp x8, " << HEX(pcOffset);
-                insnStrs.push_back(stream.str());
-
-                stream.str("");
-                stream << "add x8, x8, #" << DEC(jumpOffset);
-                insnStrs.push_back(stream.str());
-
-                stream.str("");
-                stream << "br x8";
-                insnStrs.push_back(stream.str());
-
-                if (saveReg)
-                    insnStrs.push_back(getRestoreJumpRegString());
-            }
-
-            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3 || 
-              insnStrs.size() == 5, "Generating jump produced the wrong "
-              "number of instructions.");
-        }
-
-        void InstrumentedElfBinary::generateRelocatedJump(
-          std::vector<std::string>& insnStrs, Instruction* jumpFromInsn, 
-          uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg) {
-
-            EPAXAssert(insnStrs.empty(), "Generating jump but there are "
-              "already strings in the instruction vector.");
 
             int64_t jumpMax = 0;
             std::string branchMnemonic;
-
-            if (jumpFromInsn->isConditionalBranch()) {
-                // Max jump is 1MB
+            if (conditionalBranch) {    // 1 MB
                 jumpMax = 0x100000;
-            } else if (jumpFromInsn->isFunctionCall()) {
-                jumpMax = 0x8000000;
+            } else if (functionCall) {
+                jumpMax = 0x8000000;    // 128 MB
                 branchMnemonic = "blr";
-            } else if (jumpFromInsn->isUnconditionalBranch()) {
-                jumpMax = 0x8000000;
+            } else if (unconditionalBranch) {
+                jumpMax = 0x8000000;    // 128 MB
                 branchMnemonic = "br";
             } else {
-                EPAXAssert(false, "Unable to determine how to relocate the "
-                  "given instruction.");
+                EPAXAssert(false, "Never set the jump type.");
             }
 
             int64_t jumpDistance = jumpToAddr - jumpFromAddr;
             std::stringstream stream;
 
-            // If within 128MB, do simple jump
+            // If within jump max, do simple jump
             if (jumpDistance < jumpMax && jumpDistance > (-1 * jumpMax)) {
                 stream.str("");
-                stream << jumpFromInsn->stringForAssembly(jumpFromAddr);
+                if (unconditionalBranch)
+                    stream << "B " << HEX(jumpToAddr);
+                else
+                    stream << jumpFromInsn->stringForAssembly(jumpFromAddr);
                 insnStrs.push_back(stream.str());
             // Otherwise, branch to a register (x8)
             } else {
-                EPAXAssert(!jumpFromInsn->isConditionalBranch(), "branch "
-                  "mnemonic is not set for conditional branches");
+                EPAXAssert(!conditionalBranch, "branch mnemonic is not set "
+                  "for conditional branches");
                 uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
                 uint32_t jumpOffset = jumpToAddr - jumpPage;
 
@@ -1535,6 +1496,13 @@ namespace EPAX {
             EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3 || 
               insnStrs.size() == 5, "Generating jump produced the wrong "
               "number of instructions.");
+        }
+
+        void InstrumentedElfBinary::generateUnconditionalJump(
+          std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
+          uint64_t jumpToAddr, bool saveReg) {
+            generateJump(INVALID_PTR, insnStrs, jumpFromAddr, jumpToAddr,
+              saveReg);
         }
 
         void InstrumentedElfBinary::generatePLTStub(std::vector<std::string>& 
@@ -2707,9 +2675,9 @@ namespace EPAX {
                     std::vector<uint8_t> insnBytes;
                     std::vector<std::string> jumpInsns;
                     jumpInsns.clear();
-                    generateRelocatedJump(jumpInsns, linkingInsn, 
+                    relocateJump(linkingInsn, jumpInsns, 
                       linkingInsn->getMemoryAddress(),
-                      newChildInsn->getMemoryAddress(), false);
+                      newChildInsn->getMemoryAddress());
                     EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
                       "replacing more than one instruction, we need the "
                       "instrumentation point to get the next instruction.");
@@ -2732,6 +2700,16 @@ namespace EPAX {
                     l->setChild(newChildInsn->getMemoryAddress(), newChildInsn);
                 }
             }
+        }
+
+        // Relocate a jump instruction
+        void InstrumentedElfBinary::relocateJump(Instruction* jumpFromInsn, 
+          std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
+          uint64_t jumpToAddr) {
+            EPAXAssert(IS_VALID_PTR(jumpFromInsn), "Relocating a jump "
+              "requires having a jump insn.");
+            generateJump(jumpFromInsn, insnStrs, jumpFromAddr, jumpToAddr,
+              false);
         }
 
         // Add the declared instrumentation functions to the binary
@@ -2975,6 +2953,66 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints(){
+            setUpInstrumentationPointsWithRelocation();
+        }
+
+// Merge instrumentation points
+// Sort instrumentation points by the function they are in
+// Sort links by the child/target address
+// 
+// For each function:
+//     create new inst pt (fip) -- This will be the relocated 
+//         function
+//     generate trampoline from f -> fip (fjfip)
+//     if stored regs for fjfip:
+//         restore regs
+//     maxJump := # insns for longest jump + reg restore
+//     EOF := currInstAddr + (maxJump * # inst pts)
+//             + (maxJump * # branches) + # insn in f + 
+//             maxJump [return]
+//     nextInstPt := first inst pt
+//     nextInsn := first insn (?)
+//     while have inst pts OR have insns:
+//         Cases to print insn:
+//             - No more inst pts
+//             - nextInstPt->insn->addr > nextInsn->addr
+//         Cases to NOT print insn:
+//             - no more insns
+//             - nextInstPt->insn == nextInsn & doInsnAfter
+//         if printInsn:
+//             original := nextInsn
+//             copy := a copy of insn to go in fip
+//             for each link where original is a child:
+//                 set relocation insn to copy
+//                 set the link child to copy
+//             copy->link := original->link
+//             set copy->link parent to copy
+//             print copy
+//             if copy is branch:
+//                 print maxJump - 1 nops
+//             if still have jump insns to replace:
+//                 replace original with jump
+//             nextInsn := next insn
+//         else (printInstPt):
+//             generate jump to EOF
+//             insert jump to EOF at currInstAddr
+//             insert restore from trampoline at EOF
+//             insert save stuff at EOF
+//             insert instrumentation at EOF
+//             insert restore stuff at EOF
+//             insert jump back to fip at EOF
+//             insert restore to fip at currInstAddr
+//             nextInstPt := next inst pt
+//     generate jump back annd print at fip
+//   for each link l:
+//       c := l's original child insn
+//       r := l's relocated insn, or c if there is no relocated insn
+//       p := l's parent insn
+//       set p's target to r's address
+//       ljip := generate jump insns from p -> r
+//       replace insn(s) at p  with ljip
+//       set the l child to r
+        void InstrumentedElfBinary::setUpInstrumentationPointsWithRelocation(){
             // User may have instrumented same point multiple times. Merge
             // the information into one point
             mergeSameInstrumentationPoints();
@@ -3093,8 +3131,9 @@ namespace EPAX {
                 // Going from instrumented insn to instrumentation address
                 std::vector<std::string> jumpInsns;
                 jumpInsns.clear();
-                generateJump(jumpInsns, entryInstPt->getInstrumentedInsn()->
-                  getMemoryAddress(), currInstAddr, saveReg);
+                generateUnconditionalJump(jumpInsns, entryInstPt->
+                  getInstrumentedInsn()->getMemoryAddress(), currInstAddr, 
+                  saveReg);
 
                 // If only one instruction is used, then we aren't saving 
                 // registers
@@ -3292,7 +3331,7 @@ namespace EPAX {
                         // address
                         std::vector<std::string> nextJumpInsns;
                         nextJumpInsns.clear();
-                        generateJump(nextJumpInsns, currInstAddr,
+                        generateUnconditionalJump(nextJumpInsns, currInstAddr,
                           currInstPtAddr, saveReg);
 
                         // If only one instruction is used, then we aren't 
@@ -3405,7 +3444,7 @@ namespace EPAX {
 
                         std::vector<std::string> jumpBackInsns;
                         jumpBackInsns.clear();
-                        generateJump(jumpBackInsns, currInstPtAddr, 
+                        generateUnconditionalJump(jumpBackInsns, currInstPtAddr,
                           trampolineBackAddress, false);
 
                         // Add jumpBackInsns to inst pt
@@ -3434,8 +3473,8 @@ namespace EPAX {
                 //strings for jumping back
                 std::vector<std::string> jumpBackInsns;
                 jumpBackInsns.clear();
-                generateJump(jumpBackInsns, currInstAddr, lastInsnAddress,
-                  false);
+                generateUnconditionalJump(jumpBackInsns, currInstAddr, 
+                  lastInsnAddress, false);
 
                 // Add jumpBackInsns to relocated function
                 for (auto jumpBackInsn = jumpBackInsns.begin(); 
@@ -3554,8 +3593,9 @@ namespace EPAX {
                 // Going from instrumented insn to instrumentation address
                 std::vector<std::string> jumpInsns;
                 jumpInsns.clear();
-                generateJump(jumpInsns, instPt->getInstrumentedInsn()->
-                  getMemoryAddress(), currInstAddr, saveReg);
+                generateUnconditionalJump(jumpInsns, 
+                  instPt->getInstrumentedInsn()->getMemoryAddress(), 
+                  currInstAddr, saveReg);
 
                 // If only one instruction is used, then we aren't saving 
                 // registers
@@ -3826,8 +3866,8 @@ namespace EPAX {
                   trampolineBack->getMemoryAddress();
 
                 jumpInsns.clear();
-                generateJump(jumpInsns, currInstAddr, trampolineBackAddress, 
-                  false);
+                generateUnconditionalJump(jumpInsns, currInstAddr, 
+                  trampolineBackAddress, false);
 
                 // Add jumpInsns to inst pt
                 for (auto jumpInsn = jumpInsns.begin(); jumpInsn !=

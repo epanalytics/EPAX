@@ -356,6 +356,9 @@ namespace EPAX {
 
         bool isAliasHelper();
 
+        void replaceImmediateInOpStr(cs_arm64_op* opToReplace, uint64_t 
+          replacement);
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
