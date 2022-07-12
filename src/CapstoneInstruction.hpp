@@ -356,6 +356,7 @@ namespace EPAX {
 
         bool isAliasHelper();
 
+        bool hasImmediate();
         void replaceImmediateInOpStr(cs_arm64_op* opToReplace, uint64_t 
           replacement);
 

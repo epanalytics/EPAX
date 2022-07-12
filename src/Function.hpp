@@ -55,10 +55,12 @@ namespace EPAX {
         ControlFlow* controlflow;
         std::vector<Link*> insnLinks;  // Links that have a parent in this 
         bool isARMv8;
-        bool relocatable;
 
         void disasm(std::vector<BasicBlock*>& bbs);
         DisasmMode disassembleMode();
+
+    protected:
+        bool relocatable;
 
     public:
         Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8);
@@ -66,7 +68,7 @@ namespace EPAX {
 
         bool checkARMv8() { return isARMv8; } 
         bool checkIfRelocatable();
-        bool isRelocatable() { return relocatable; }
+        virtual bool isRelocatable() { return relocatable; }
         void emit();
         void print(std::ostream& stream = std::cout);
         static void printHeader(std::ostream& stream = std::cout);

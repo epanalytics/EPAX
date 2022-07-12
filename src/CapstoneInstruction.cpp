@@ -384,6 +384,19 @@ namespace EPAX {
     CapstoneInstructionV8::~CapstoneInstructionV8(){
     }
 
+    // Return if this insn has an immediate
+    bool CapstoneInstructionV8::hasImmediate() {
+        // go through operands and check for an immediate
+        for (uint32_t opIdx = 0; opIdx < getOpCount(); opIdx++) {
+            cs_arm64_op *op = &(info->detail->arm64.operands[opIdx]);
+            if (op->type == ARM64_OP_IMM)
+                return true;
+        }
+
+        // If we got this far, then there was no immediate
+        return false;
+    }
+
     // Replace the operand in op_str with the given immediate
     void CapstoneInstructionV8::replaceImmediateInOpStr(cs_arm64_op* 
       opToReplace, uint64_t replacement) {
@@ -1829,12 +1842,7 @@ namespace EPAX {
 
     // Check if this instruction can be relocated
     bool CapstoneInstructionV8::isRelocatable() {
-        // Branches to registers cannot be relocated (right now)
-        if (isBranch())
-            if (getBranchTarget() == INVALID_ADDRESS)
-                return true;
-
-        // adr/l instructions cannot be relocated (right now)
+        // adr/l instructions cannot be relocated that load an immediate
         // 0x425ec0: ...
         // .
         // .
@@ -1846,8 +1854,12 @@ namespace EPAX {
         // 0x425ed4: br x2
         // 0x425ed8: nop
         // ...
-        if (info->id == ARM64_INS_ADR)
-            return false;
+        if (info->id == ARM64_INS_ADR) {
+            if (hasImmediate()) {
+                fprintf(stderr, "ACC: %#llx is adr\n", getMemoryAddress());
+                return false;
+            }
+        }
         return true;
     }
 
