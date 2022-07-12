@@ -154,6 +154,8 @@ namespace EPAX {
     }
 
     uint32_t InstrumentationPoint::getInstructionIndex(Instruction* insn) {
+        EPAXAssert(IS_VALID_PTR(insn), "Can't get an index for an invalid "
+          "instruction.");
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
             Instruction* check = instrumentationInsns->at(i);
             if (check->getMemoryAddress() == insn->getMemoryAddress())

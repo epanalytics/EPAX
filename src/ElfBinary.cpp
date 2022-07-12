@@ -1404,6 +1404,8 @@ namespace EPAX {
             return newBytesWritten;
         }
 
+        // Generate a branch based off of the given instruction. If there 
+        // is no instruction, generate an unconditional branch
         void InstrumentedElfBinary::generateJump(Instruction* jumpFromInsn,
           std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
           uint64_t jumpToAddr, bool saveReg) {
@@ -1431,8 +1433,8 @@ namespace EPAX {
 
             int64_t jumpMax = 0;
             std::string branchMnemonic;
-            if (conditionalBranch) {    // 1 MB
-                jumpMax = 0x100000;
+            if (conditionalBranch) {
+                jumpMax = 0x100000;     // 1 MB
             } else if (functionCall) {
                 jumpMax = 0x8000000;    // 128 MB
                 branchMnemonic = "blr";
@@ -2649,57 +2651,85 @@ namespace EPAX {
                 Function* f = (*fit);
                 for (uint64_t lidx = 0; lidx < f->countLinks(); lidx++) {
                     Link* l = f->getLink(lidx);
-                    Instruction* newChildInsn = l->getLinkInstruction();
-                    Instruction* linkingInsn = l->getParentInstruction();
-                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
-                      "child insn.");
-                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
-                      "parent insn.");
-                    int64_t diff = linkingInsn->getMemoryAddress() - 
-                      newChildInsn->getMemoryAddress();
+
+                    // If the child moved, then use that as the target 
+                    // instruction. Otherwise, use the original child
+                    Instruction* targetInsn = l->getLinkInstruction();
                     if (l->hasRelocatedInstruction())
-                        newChildInsn = l->getRelocatedInstruction();
-                    InstrumentationPoint* entryInstPt = linkingInsn->
-                      getInstrumentationPoint();
-                    // TODO: This won't always be true.
-                    if (!IS_VALID_PTR(entryInstPt))
-                        continue;
-                    EPAXAssert(IS_VALID_PTR(newChildInsn), "Could not find "
-                      "relocation insn.");
+                        targetInsn = l->getRelocatedInstruction();
+                    EPAXAssert(IS_VALID_PTR(targetInsn), "Could not find "
+                      "a target instruction for link.");
+
+                    // The parent is supposed to be set by this point,
+                    // whether the parent insn was relocated or not
+                    Instruction* linkingInsn = l->getParentInstruction();
                     EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
                       "parent insn.");
-                    linkingInsn->setBranchTarget(newChildInsn->
+
+                    // Save the old target in case we run into a problem and 
+                    // have to reset it
+                    int64_t oldTarget = linkingInsn->getBranchTarget();
+
+                    // Set the new target and relocate the jump
+                    linkingInsn->setBranchTarget(targetInsn->
                       getMemoryAddress());
-                    // Regenerate the instruction
-                    // Going from linkingInsn to relocated insn
-                    std::vector<uint8_t> insnBytes;
                     std::vector<std::string> jumpInsns;
                     jumpInsns.clear();
-                    relocateJump(linkingInsn, jumpInsns, 
-                      linkingInsn->getMemoryAddress(),
-                      newChildInsn->getMemoryAddress());
-                    EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
-                      "replacing more than one instruction, we need the "
-                      "instrumentation point to get the next instruction.");
+                    relocateJump(linkingInsn, jumpInsns, linkingInsn->
+                      getMemoryAddress(), targetInsn->getMemoryAddress());
 
-                    // Replace insns at linkingInsn with jump insns
-                    uint32_t insnIdx = entryInstPt->getInstructionIndex(
-                      linkingInsn);
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++)
-                    {
-                        Instruction* currInsn = entryInstPt->
-                          getInstructionAtIndex(insnIdx + jidx);
-                        EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
-                          "instruction to create jump"); 
+                    // If the parent instruction was not relocated, there 
+                    // may not be enough room to insert the jump. For now,
+                    // assume that we are only replacing single-insn jumps
+                    // TODO: recognize multi-insn jumps
+                    std::vector<uint8_t> insnBytes;
+                    InstrumentationPoint* entryInstPt = linkingInsn->
+                      getInstrumentationPoint();
+                    // If there is no instrumentation point, then the parent 
+                    // was not relocated. If we have to replace it with multiple
+                    // insns, then reset the instruction, print a warning, and 
+                    // skip.
+                    if (!IS_VALID_PTR(entryInstPt) && jumpInsns.size() > 1) {
+                        linkingInsn->setBranchTarget(oldTarget);
+                        EPAXWarn("Could not regenerate instruction " << 
+                          HEX(linkingInsn->getMemoryAddress()) << 
+                          " because there is not enough room for the target " 
+                          << HEX(targetInsn->getMemoryAddress()));
+                        continue;
+                    // If there is enough room, then replace the instruction
+                    } else if (!IS_VALID_PTR(entryInstPt)) {
                         insnBytes.clear();
                         (void) Instruction::assembleFromString(insnBytes,
-                          jumpInsns[jidx], currInsn->getMemoryAddress());
-                        currInsn->replaceInstruction(insnBytes);
+                          jumpInsns[0], linkingInsn->getMemoryAddress());
+                        linkingInsn->replaceInstruction(insnBytes);
+                    // If this was a relocated instruction, then there should 
+                    // be enough room for all instructions 
+                    } else {
+                        EPAXAssert(IS_VALID_PTR(entryInstPt), "If we are "
+                          "replacing more than one instruction, we need the "
+                          "instrumentation point to get the next instruction.");
+
+                        // Get first instruction to replace
+                        uint32_t insnIdx = entryInstPt->getInstructionIndex(
+                          linkingInsn);
+                        for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++)
+                        {
+                            Instruction* currInsn = entryInstPt->
+                              getInstructionAtIndex(insnIdx + jidx);
+                            EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
+                              "instruction to create jump"); 
+                            insnBytes.clear();
+                            (void) Instruction::assembleFromString(insnBytes,
+                              jumpInsns[jidx], currInsn->getMemoryAddress());
+                            currInsn->replaceInstruction(insnBytes);
+                        }
                     }
-                        
-                    l->setChild(newChildInsn->getMemoryAddress(), newChildInsn);
-                }
-            }
+
+                    // For good measure, set the child instruction to our 
+                    // target instruction
+                    l->setChild(targetInsn->getMemoryAddress(), targetInsn);
+                } // for each link in function
+            } // for each function
         }
 
         // Relocate a jump instruction

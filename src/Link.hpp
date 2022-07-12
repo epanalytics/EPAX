@@ -64,8 +64,7 @@ namespace EPAX {
           relocatedInstruction); }
         virtual void print(std::ostream& stream = std::cout);
         virtual void setChild(uint32_t cAddr, Instruction* cInsn);
-        virtual void setChildInstruction(Instruction* cInsn) {
-          childInstruction = cInsn; }
+        virtual void setChildInstruction(Instruction* cInsn);
         virtual void setLinkAddress(uint32_t cAddr) { childAddress = cAddr; }
         virtual void setParent(uint32_t pAddr, Instruction* pInsn);
         virtual void setRelocatedInstruction(Instruction* rInsn) {
