@@ -49,7 +49,7 @@ namespace EPAX {
         setChildInstruction(cInsn);
     }
 
-    void setChildInstruction(Instruction* cInsn) {
+    void Link::setChildInstruction(Instruction* cInsn) {
         // Currently no reason to allow null children
         EPAXAssert(IS_VALID_PTR(cInsn), "Can't set a link child insn to null");
         childInstruction = cInsn;
