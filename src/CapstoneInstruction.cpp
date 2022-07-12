@@ -1827,6 +1827,30 @@ namespace EPAX {
         return newInsn;
     }
 
+    // Check if this instruction can be relocated
+    bool CapstoneInstructionV8::isRelocatable() {
+        // Branches to registers cannot be relocated (right now)
+        if (isBranch())
+            if (getBranchTarget() == INVALID_ADDRESS)
+                return true;
+
+        // adr/l instructions cannot be relocated (right now)
+        // 0x425ec0: ...
+        // .
+        // .
+        // .
+        // 0x425ec4: put data ref in register x2 (via adr)
+        // 0x425ec8: load value from [x2 + index] (index unknown)
+        // 0x425ecc: x0 <-- 0x425ed8
+        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
+        // 0x425ed4: br x2
+        // 0x425ed8: nop
+        // ...
+        if (info->id == ARM64_INS_ADR)
+            return false;
+        return true;
+    }
+
     uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){
         if (info->size > 0) {
             for (uint32_t i = 0; i < info->size; i++) {

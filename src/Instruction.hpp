@@ -218,6 +218,7 @@ namespace EPAX {
         //void createInstrumentationInstructions(Function* func);
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
+        virtual bool isRelocatable() { ShouldNotArrive; };
     }; // class Instruction
 
 } // namespace EPAX

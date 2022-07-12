@@ -136,7 +136,9 @@ namespace EPAX {
           SymbolBase(y),
           EPAXExport(EPAXExportClass_FUNC),
           controlflow(INVALID_PTR),
-          isARMv8(isv8)
+          isARMv8(isv8),
+          relocatable(true)  // Set to true until proven otherwise
+          
     {
         if (IS_VALID_PTR(getSymbol())){
             EPAXAssert(getSymbol()->isFunction(), "Functions have to be tied to"
@@ -156,6 +158,23 @@ namespace EPAX {
         disasm(bbs);
         controlflow = new ControlFlow(this, bbs);
         //print();
+    }
+
+    // Go through the function and check for conditions that make the 
+    // function unrelocatable. Set the bool and return it.
+    bool Function::checkIfRelocatable() {
+        // Go through instructions and check for unrelocatable ones
+        for (uint32_t i = 0; i < countInstructions(); i++) {
+            Instruction* insn = getInstruction(i);
+            if (!(insn->isRelocatable())) {
+                relocatable = false;
+                return relocatable;
+            }
+        }
+
+        // If we got to this point, the function is relocatable!
+        relocatable = true;
+        return relocatable;
     }
 
     void Function::emit(){

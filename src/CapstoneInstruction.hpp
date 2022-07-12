@@ -368,6 +368,7 @@ namespace EPAX {
 
         // Instrumentation
         Instruction* createInstrumentedInstruction(Function* newFunction);
+        virtual bool isRelocatable();
 
     }; // class CapstoneInstructionV8
 

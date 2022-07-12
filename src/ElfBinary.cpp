@@ -651,9 +651,11 @@ namespace EPAX {
                 }
             }
 
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
                 Function* f = (*it);
                 f->disassemble();
+                (void) f->checkIfRelocatable();
             }
 
 
@@ -3135,6 +3137,13 @@ namespace EPAX {
             for (auto fitr = pointsPerFunc.begin(); fitr != pointsPerFunc.end();
               fitr++) {
                 Function* instrumentedFunc = fitr->first;
+
+                // Skip unrelocatable function
+                if (!instrumentedFunc->isRelocatable()) {
+                    EPAXWarn("Function " << instrumentedFunc->getName() << 
+                      " is not relocatable. Skipping instrumentation of it.");
+                    continue;
+                }
 
                 // Create an "instrumentation point" to serve as the relocated 
                 // function. This will hold all the relocated instructions, the 

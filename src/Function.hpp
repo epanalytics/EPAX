@@ -52,9 +52,11 @@ namespace EPAX {
 
     class Function : public DetachedText, public SymbolBase, public EPAXExport {
     private:
-        bool isARMv8;
         ControlFlow* controlflow;
         std::vector<Link*> insnLinks;  // Links that have a parent in this 
+        bool isARMv8;
+        bool relocatable;
+
         void disasm(std::vector<BasicBlock*>& bbs);
         DisasmMode disassembleMode();
 
@@ -63,6 +65,8 @@ namespace EPAX {
         virtual ~Function();
 
         bool checkARMv8() { return isARMv8; } 
+        bool checkIfRelocatable();
+        bool isRelocatable() { return relocatable; }
         void emit();
         void print(std::ostream& stream = std::cout);
         static void printHeader(std::ostream& stream = std::cout);
