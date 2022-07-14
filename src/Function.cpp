@@ -164,13 +164,10 @@ namespace EPAX {
     // function unrelocatable. Set the bool and return it.
     bool Function::checkIfRelocatable() {
         relocatable = true;
-        fprintf(stderr, "ACC: Check if %s is relocatable\n", getName().c_str());
         // Go through instructions and check for unrelocatable ones
         for (uint32_t i = 0; i < countInstructions(); i++) {
             Instruction* insn = getInstruction(i);
             if (!(insn->isRelocatable())) {
-                fprintf(stderr, "ACC: Setting %s to NOT relocatable\n", 
-                  getName().c_str());
                 relocatable = false;
                 return relocatable;
             }
