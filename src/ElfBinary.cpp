@@ -1427,7 +1427,8 @@ namespace EPAX {
                     unconditionalBranch = true;
                 else
                     EPAXAssert(false, "Unable to determine instruction jump "
-                      "type.");
+                      "type for insn " << HEX(jumpFromInsn->
+                      getMemoryAddress()));
             // If no given instruction, generate regular unconditional branch
             } else
                 unconditionalBranch = true;
