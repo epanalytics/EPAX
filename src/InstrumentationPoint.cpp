@@ -251,9 +251,27 @@ namespace EPAX {
         uint32_t baseInt = (int)base;
         std::string addOp = "";
         // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 320 
-        // TODO need to double check so im not modifying sp
-        addOp = "ldr x0, [sp, #304]";
+        // modifying the stack 
+        int oldx0offset = 0;
+        // Stack modification values are being calculated from 
+        // InstrumentedElfBinary::generateRegisterSave, currently starting at
+        // line 1558
+        // starting at line 1562, we save x0 at that current SP so this is were
+        // we will start calculating from. The loop runs a total of 15 times
+        // and then one more after the loop, that is 16*16 (16 bytes subbed from
+        // sp 16 times) (we actually write to the modified SP value, but because
+        // there was the SP modification to save nzcv, it cancels out)
+#ifdef ASSUME_NOT_SVE
+        // if we fall into ASSUME_NOT_SVE, we get 6 more modifications of -16
+        // to SP. 6+16 = 22 modifications total of 16 bytes, 22*16
+        oldx0offset = 22*16;
+#else
+        // if we ARE doing sve, we still do that original 16*16 which is 256 or
+        // 0x100, the sp modifications we make are also all 256 or 0x100 and 
+        // there are 7 of them, so 0x100 + 6(0x100) = 0x700
+        oldx0offset = 0x700;
+#endif
+        addOp = "ldr x0, [sp, #"+std::to_string(oldx0offset)+"]";
         this->addSimpleCommand(addOp);
         // Stack has changed. Get original stack value
         if (baseInt == ARM64_REG_SP) {
@@ -261,7 +279,24 @@ namespace EPAX {
             this->addSimpleCommand(addOp);
             addOp = "add x4, x4, #" + std::to_string(disp);
             this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #448";
+            // No matter if we are assuming sve or not, we always modify the
+            // stack by 0x190 bytes. This is 16*16 as like before but with the
+            // extra 128 bytes we used to preserve the working SP. 16*16 = 256
+            // + 128 = 384 + 16 for when we modified SP while saving nczv bits
+            // (which happens after the the #ifdef) giving us 400 or 0x190
+            int oldSpOffset = 0x190;
+#ifdef ASSUME_NOT_SVE
+            // Again if not SVE, 6 modifications of 16 bytes each will be added
+            // to the total
+            oldSpOffset += 6*16;
+#else
+            // else we modify sp 6 times by the amount of 256 bytes and add it
+            // to the total
+            oldSpOffset += 6*256;
+#endif
+            // and then we add it because we originally were subtracting from 
+            // SP
+            addOp = "add x4, x4, #" + std::to_string(oldSpOffset);
             this->addSimpleCommand(addOp);
             return;
         }
