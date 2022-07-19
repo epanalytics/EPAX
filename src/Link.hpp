@@ -33,6 +33,12 @@ namespace EPAX {
 
     class BasicBlock;
 
+    typedef enum {
+        LinkType_Branch = 0,
+        LinkType_PCRelative,
+        LinkType_Invalid
+    } LinkType;
+
     // When an instruction references another instruction, the two instructions 
     // are linked. The parent instruction references the child instruction.
     class Link : public IndexBase {
@@ -41,20 +47,44 @@ namespace EPAX {
         Instruction* childInstruction;
         uint32_t parentAddress;
         Instruction* parentInstruction;
+        Instruction* relocatedInstruction;
 
     public:
         Link(uint32_t i);
         virtual ~Link() {}
 
         virtual uint32_t getLinkAddress() { return childAddress; }
+        virtual Instruction* getLinkInstruction() { return childInstruction; }
         virtual uint32_t getParentAddress() { return parentAddress; }
+        virtual Instruction* getParentInstruction() { return parentInstruction;}
+        virtual Instruction* getRelocatedInstruction() { return 
+          relocatedInstruction; }
+        virtual LinkType getType() { return LinkType_Invalid; }
+        virtual bool hasRelocatedInstruction() { return IS_VALID_PTR(
+          relocatedInstruction); }
         virtual void print(std::ostream& stream = std::cout);
-        virtual void setChildInstruction(Instruction* cInsn) {
-          childInstruction = cInsn; }
+        virtual void setChild(uint32_t cAddr, Instruction* cInsn);
+        virtual void setChildInstruction(Instruction* cInsn);
         virtual void setLinkAddress(uint32_t cAddr) { childAddress = cAddr; }
         virtual void setParent(uint32_t pAddr, Instruction* pInsn);
+        virtual void setRelocatedInstruction(Instruction* rInsn) {
+          relocatedInstruction = rInsn; }
 
     }; // class Link
+
+    class BranchLink : public Link {
+    public:
+        BranchLink(uint32_t i) : Link(i) {}
+        virtual ~BranchLink() {}
+        virtual LinkType getType() { return LinkType_Branch; }
+    }; // class BranchLink
+
+    class PCRelativeLink : public Link {
+    public:
+        PCRelativeLink(uint32_t i) : Link(i) {}
+        virtual ~PCRelativeLink() {}
+        virtual LinkType getType() { return LinkType_PCRelative; }
+    }; // class PCRelativeLink
 
 } // namespace EPAX
 

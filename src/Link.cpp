@@ -24,21 +24,14 @@
 
 #include "EPAXCommonInternal.hpp"
 
-//#include "BasicBlock.hpp"
-//#include "ControlFlow.hpp"
 #include "Link.hpp"
-//#include "InputFile.hpp"
-//#include "OutputFile.hpp"
-//#include "Instruction.hpp"
-//#include "InstrumentationCommand.hpp"
-//#include "InstrumentationPoint.hpp"
-//#include "Symbol.hpp"
 
 namespace EPAX {
 
     Link::Link(uint32_t i)
       : IndexBase(i), childAddress(0), childInstruction(INVALID_PTR),
-        parentAddress(0), parentInstruction(INVALID_PTR) {
+        parentAddress(0), parentInstruction(INVALID_PTR), 
+        relocatedInstruction(INVALID_PTR) {
     }
 
     void Link::print(std::ostream& stream) {
@@ -51,8 +44,20 @@ namespace EPAX {
             childInstruction->print(stream);
     }
 
+    void Link::setChild(uint32_t cAddr, Instruction* cInsn) {
+        setLinkAddress(cAddr);
+        setChildInstruction(cInsn);
+    }
+
+    void Link::setChildInstruction(Instruction* cInsn) {
+        // Currently no reason to allow null children
+        EPAXAssert(IS_VALID_PTR(cInsn), "Can't set a link child insn to null");
+        childInstruction = cInsn;
+    }
+
     void Link::setParent(uint32_t pAddr, Instruction* pInsn) {
         parentAddress = pAddr;
+        EPAXAssert(IS_VALID_PTR(pInsn), "Can't set a link parent insn to null");
         parentInstruction = pInsn;
     }
 

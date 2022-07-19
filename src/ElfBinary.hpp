@@ -183,9 +183,12 @@ namespace EPAX {
               InsnPosition pos) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void regenerateLinkedInstructions() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationPointsWithRelocation() { 
+              ShouldNotArrive; }
             void setUpInstrumentationPointsWithTrampolines() { 
               ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
@@ -235,8 +238,11 @@ namespace EPAX {
               std::string varName, uint64_t eSize, uint64_t num);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
-            void generateJump(std::vector<std::string>& insnsStrs, uint64_t
-              jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
+            void generateJump(Instruction* jumpFromInsn, 
+              std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
+              uint64_t jumpToAddr, bool saveReg);
+            void generateUnconditionalJump(std::vector<std::string>& insnsStrs, 
+              uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
             void generateRegisterRestore(std::vector<std::string>& insnStrs);
@@ -268,9 +274,14 @@ namespace EPAX {
               uint64_t alignment);
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
+            void regenerateLinkedInstructions();
+            void relocateJump(Instruction* jumpFromInsn, 
+              std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
+              uint64_t jumpToAddr);
             void setUpInstrumentationFunctions();
             void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
+            void setUpInstrumentationPointsWithRelocation();
             void setUpInstrumentationPointsWithTrampolines();
             void setUpInstrumentationVariables();
             void updateSectionOffsets(SectionHeader* increasedSectionHeader);

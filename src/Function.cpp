@@ -136,7 +136,9 @@ namespace EPAX {
           SymbolBase(y),
           EPAXExport(EPAXExportClass_FUNC),
           controlflow(INVALID_PTR),
-          isARMv8(isv8)
+          isARMv8(isv8),
+          relocatable(true)  // Set to true until proven otherwise
+          
     {
         if (IS_VALID_PTR(getSymbol())){
             EPAXAssert(getSymbol()->isFunction(), "Functions have to be tied to"
@@ -156,6 +158,22 @@ namespace EPAX {
         disasm(bbs);
         controlflow = new ControlFlow(this, bbs);
         //print();
+    }
+
+    // Go through the function and check for conditions that make the 
+    // function unrelocatable. Set the bool and return it.
+    bool Function::checkIfRelocatable() {
+        relocatable = true;
+        // Go through instructions and check for unrelocatable ones
+        for (uint32_t i = 0; i < countInstructions(); i++) {
+            Instruction* insn = getInstruction(i);
+            if (!(insn->isRelocatable())) {
+                relocatable = false;
+                return relocatable;
+            }
+        }
+
+        return relocatable;
     }
 
     void Function::emit(){
@@ -244,6 +262,16 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    uint32_t Function::countBranches() {
+        uint32_t numBranches = 0;
+        for (int i = 0; i < countInstructions(); i++) {
+            Instruction* insn = getInstruction(i);
+            if (insn->isBranch())
+                numBranches++;
+        }
+        return numBranches;
+    }
+
     uint32_t Function::countInstructions(){
         if (IS_VALID_PTR(controlflow)){
             return controlflow->countInstructions();
@@ -273,11 +301,16 @@ namespace EPAX {
         return exitInsns;
     }
 
-    Instruction* Function::getInstruction(uint32_t idx){
+    Instruction* Function::getInstruction(uint32_t idx) {
         if (IS_VALID_PTR(controlflow)){
             return controlflow->getInstruction(idx);
         }
         return INVALID_PTR;
+    }
+
+    Instruction* Function::getLastInstruction() {
+        uint32_t lastInsnIndex = countInstructions() - 1;
+        return getInstruction(lastInsnIndex);
     }
 
     std::vector<Instruction*> Function::getNextInstructions(Instruction* insn) {
@@ -299,6 +332,7 @@ namespace EPAX {
         InstrumentedControlFlow* newFlow = new InstrumentedControlFlow(this,
           bbs, original->getControlFlow());
         setControlFlow(newFlow);
+        relocatable = orig->isRelocatable();
     }
 
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {

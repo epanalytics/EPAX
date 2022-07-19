@@ -67,6 +67,7 @@ namespace EPAX {
         uint64_t fallthroughTarget();
         virtual uint64_t getBranchTarget() = 0;
         uint32_t getControlTargets(std::vector<uint64_t>& tgts);
+        virtual void setBranchTarget(uint64_t t) = 0;
 
         // ***Instruction Operations
         virtual bool isAlias() = 0;
@@ -162,6 +163,7 @@ namespace EPAX {
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
+        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
 
         // ***Instruction Operations
         bool isAlias() { ShouldNotArrive; }
@@ -258,6 +260,7 @@ namespace EPAX {
         bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
+        virtual void setBranchTarget(uint64_t t);
 
         // ***Instruction Operations
         bool isAlias();
@@ -353,6 +356,10 @@ namespace EPAX {
 
         bool isAliasHelper();
 
+        bool hasImmediate();
+        void replaceImmediateInOpStr(cs_arm64_op* opToReplace, uint64_t 
+          replacement);
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
@@ -362,6 +369,7 @@ namespace EPAX {
 
         // Instrumentation
         Instruction* createInstrumentedInstruction(Function* newFunction);
+        virtual bool isRelocatable();
 
     }; // class CapstoneInstructionV8
 
@@ -392,6 +400,8 @@ namespace EPAX {
         InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
+        virtual InstrumentationPoint* getInstrumentationPoint() {
+          return instrumentationPoint; }
 
     }; // class InstrumentationCapstoneInsnV8
 
