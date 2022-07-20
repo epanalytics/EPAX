@@ -73,7 +73,6 @@ namespace EPAX {
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
-
         // if we have an sve op, we need to copy the raw bytes since keystone
         // doesn't play well with SVE
         if (insn && !insn->isAssemblable()) {
