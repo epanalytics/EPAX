@@ -3045,10 +3045,15 @@ namespace EPAX {
 //       ljip := generate jump insns from p -> r
 //       replace insn(s) at p  with ljip
 //       set the l child to r
-        void InstrumentedElfBinary::setUpInstrumentationPointsWithRelocation(){
+        void InstrumentedElfBinary::setUpInstrumentationPointsWithRelocation() {
+            double ts, te; // timers (start and end)
+            ts = EPAX::timer();
             // User may have instrumented same point multiple times. Merge
-            // the information into one point
+            // the information into one point 
             mergeSameInstrumentationPoints();
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: merge inst pts: " << DEC(te - ts));
+            ts = te;
 
             // Reset the instrumentation point indices
             uint64_t cur = 0;
@@ -3088,6 +3093,9 @@ namespace EPAX {
             uint64_t newBytes = fixPLTStubs(currRelocationAddr, currInstOffset);
             currRelocationAddr += newBytes;
             currInstOffset += newBytes;
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: fix plt stubs: " << DEC(te - ts));
+            ts = te;
 
             // Instrumentation Points should be sorted by this point
             // --> The merge should sort before merging
@@ -3133,11 +3141,16 @@ namespace EPAX {
                     linksPerAddress[l->getLinkAddress()].push_back(l);
                 }
             }
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: gather info by function " << DEC(te - ts));
+            ts = te;
 
             // Go through each function -- relocate and instrument
             for (auto fitr = pointsPerFunc.begin(); fitr != pointsPerFunc.end();
               fitr++) {
                 Function* instrumentedFunc = fitr->first;
+                //double tfs, tfe;
+                //tfs = EPAX::timer();
 
                 // Skip unrelocatable function
                 if (!instrumentedFunc->isRelocatable()) {
@@ -3601,10 +3614,19 @@ namespace EPAX {
                 }
 
                 currRelocationAddr = currInstPtAddr;
+                //tfe = EPAX::timer();
+                //EPAXOut("EPAX Timing: relocate function " << 
+                //  instrumentedFunc->getName() << ": " << DEC(tfe - tfs));
 
             } // for each instrumented function
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: relocate all functions: " << DEC(te - ts));
+            ts = te;
 
             regenerateLinkedInstructions();
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: regenerate links: " << DEC(te - ts));
+            ts = te;
 
 
             // Reset the size of the init section:

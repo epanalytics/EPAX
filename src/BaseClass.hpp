@@ -281,6 +281,7 @@ namespace EPAX {
     }; // class BaseBinary
 
     extern bool compareMemory(MemoryBase* m1, MemoryBase* m2);
+    extern double timer();
 
 
 } // namespace EPAX
