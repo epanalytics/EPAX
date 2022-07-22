@@ -169,6 +169,8 @@ namespace EPAX {
             insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
+        } else if (insn && !insn->generatesPCRelativeOffset()) {
+            insn->getBytes(insnBytes);
         } else {
             Instruction::assembleFromString(insnBytes, insnString, insnAddr);
         }

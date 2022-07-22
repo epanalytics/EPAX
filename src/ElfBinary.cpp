@@ -508,6 +508,8 @@ namespace EPAX {
             if (foundfunctions){
                 return;
             }
+            double ts, te;
+            ts = EPAX::timer();
 
             this->openCapstoneHandle();
             findSymbols();
@@ -671,6 +673,8 @@ namespace EPAX {
 
             // Update Links
             updateLinks();
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: find functions: " << DEC(te - ts));
         }
     
 
@@ -1144,6 +1148,8 @@ namespace EPAX {
             if (foundfunctions){
                 return;
             }
+            double ts, te; // timers (start and end)
+            ts = EPAX::timer();
  
             // First, analyze the original binary
             original->findFunctions();
@@ -1158,25 +1164,6 @@ namespace EPAX {
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
-
-//            uint32_t cur = 0;
-//            for (std::vector<SymbolTable*>::const_iterator it = symtabs->begin(); it != symtabs->end(); it++){
-//                ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
-//                for (uint32_t i = 0; i < symt->countSymbols(); i++){
-//                    ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
-//                    if (s->isFunction() && insideTextRange(s->getFunctionAddress())){
-//                        functions->push_back(new Function(this, vaddrToFile(s->getFunctionAddress()), s->getSize(), s->getFunctionAddress(), cur, s, fileheader->getBits() == 64));
-//                        cur++;
-//                    }
-//                }
-//            }
-//
-//            cur = 0;
-//            std::sort(functions->begin(), functions->end(), compareMemory);
-//            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
-//                Function* f = (*it);
-//                f->setIndex(cur++);
-//            }
 
             // We can match indices from Symbols and 
             // SymbolTables in the original binary since
@@ -1234,6 +1221,8 @@ namespace EPAX {
             }
 
             updateLinks();
+            te = EPAX::timer();
+            EPAXOut("EPAX Timing: inst find functions: " << DEC(te - ts));
         }
 
         // Instrumentation Functions for InstrumentedElfBinary
@@ -3149,8 +3138,6 @@ namespace EPAX {
             for (auto fitr = pointsPerFunc.begin(); fitr != pointsPerFunc.end();
               fitr++) {
                 Function* instrumentedFunc = fitr->first;
-                //double tfs, tfe;
-                //tfs = EPAX::timer();
 
                 // Skip unrelocatable function
                 if (!instrumentedFunc->isRelocatable()) {

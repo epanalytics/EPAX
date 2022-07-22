@@ -275,8 +275,8 @@ namespace EPAX {
     }
 
     Instruction* BaseBinary::findInstruction(uint64_t addr) {
-        for (auto fit = functions->begin(); fit != functions->end(); fit++) {
-            Function* f = (*fit);
+        Function* f = findFunctionAt(addr);
+        if (IS_VALID_PTR(f)) {
             Instruction* i = f->findInstruction(addr);
             if (IS_VALID_PTR(i))
                 return i;
