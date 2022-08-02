@@ -845,6 +845,7 @@ namespace EPAX {
             bool isHash();
             bool isJmpRel();
             bool isPLTGOT();
+            bool isPLTRelSz();
             bool isRel();
             bool isRela();
             bool isStrTab();
