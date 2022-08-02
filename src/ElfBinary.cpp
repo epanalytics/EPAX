@@ -1509,22 +1509,22 @@ namespace EPAX {
 #else
             // ldr z10, [sp]
             insnStrs.push_back("0xea438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z9, [sp]
             insnStrs.push_back("0xe9438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z3, [sp]
             insnStrs.push_back("0xe3438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z2, [sp]
             insnStrs.push_back("0xe2438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z1, [sp]
             insnStrs.push_back("0xe1438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z0, [sp]
             insnStrs.push_back("0xe0438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
 #endif
 
             // Restore the x registers
@@ -1560,7 +1560,7 @@ namespace EPAX {
 #endif
 
             // Reset the stack
-            insnStrs.push_back("add sp, sp, #128");
+            insnStrs.push_back("add sp, sp, #0x80");
         }
 
         void InstrumentedElfBinary::generateRegisterSave(
@@ -1578,8 +1578,10 @@ namespace EPAX {
             // Save x0-x31 (x31 is SP)
             // Then save first 30 registers (x registers)
             // But, in case the compiler is using the stack, skip 
-            // 128 bytes first
-            insnStrs.push_back("sub sp, sp, #128");
+            // 128 bytes first (0x80)
+            // Keystone had an error assembling this string with decimal 
+            // (not always...just as a weird fluke)
+            insnStrs.push_back("sub sp, sp, #0x80");
 
 #ifdef ASSUME_NOT_SVE
 #else
@@ -1606,10 +1608,26 @@ namespace EPAX {
  
             // Save the x registers
             std::stringstream stream;
-            for (uint32_t regNum = 0; regNum < 30; regNum = regNum + 2) {
+            // str x0, x1, [sp, #-16]!
+            insnStrs.push_back("0xe007bfa9");
+            // str x2, x3, [sp, #-16]!
+            insnStrs.push_back("0xe20fbfa9");
+            for (uint32_t regNum = 4; regNum < 18; regNum = regNum + 2) {
                 stream.str("");
                 stream << "stp x" << regNum << ", x" << (regNum + 1)
-                  << ", [sp, #-16]!" << ENDL;
+                  << ", [sp, #-16]!";
+                insnStrs.push_back(stream.str());
+            }
+            // str x18, x19, [sp, #-16]!
+            insnStrs.push_back("0xf24fbfa9");
+            // str x20, x21, [sp, #-16]!
+            insnStrs.push_back("0xf457bfa9");
+            // str x22, x23, [sp, #-16]!
+            insnStrs.push_back("0xf65fbfa9");
+            for (uint32_t regNum = 24; regNum < 30; regNum = regNum + 2) {
+                stream.str("");
+                stream << "stp x" << regNum << ", x" << (regNum + 1)
+                  << ", [sp, #-16]!";
                 insnStrs.push_back(stream.str());
             }
             insnStrs.push_back("str x30, [sp,#-16]!");
@@ -1623,22 +1641,22 @@ namespace EPAX {
             insnStrs.push_back("str q9, [sp, #-16]!");
             insnStrs.push_back("str q10, [sp, #-16]!");
 #else
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z0, [sp]
             insnStrs.push_back("0xe04380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z1, [sp]
             insnStrs.push_back("0xe14380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z2, [sp]
             insnStrs.push_back("0xe24380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z3, [sp]
             insnStrs.push_back("0xe34380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z9, [sp]
             insnStrs.push_back("0xe94380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z10, [sp]
             insnStrs.push_back("0xea4380e5");
 #endif
@@ -2836,6 +2854,16 @@ namespace EPAX {
             }
             pltTable->addRelocationsToTable(newRelocations);
             pltTable->setFileSize(pltTableHeader->getSize());
+            for (uint32_t dynIdx = 0; dynIdx < dynamicTable->countDynamics();
+              dynIdx++) {
+                ElfDynamic* dyn = (ElfDynamic*)dynamicTable->getDynamic(dynIdx);
+                EPAXAssert(IS_VALID_PTR(dyn), "Could not find dynamic table "
+                  "entry.");
+                if (dyn->isPLTRelSz()) {
+                    dyn->setAddrValue(pltTableHeader->getSize());
+                }
+            }
+
 
             // Set symbols for each relocation
             pltTable->setSymbols(dynamicSymbolTable);
@@ -5345,6 +5373,10 @@ namespace EPAX {
 
         bool ElfDynamic::isPLTGOT() {
             return(getTag() == DT_PLTGOT);
+        }
+
+        bool ElfDynamic::isPLTRelSz() {
+            return(getTag() == DT_PLTRELSZ);
         }
 
         bool ElfDynamic::isRel(){
