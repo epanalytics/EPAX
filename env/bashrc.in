@@ -17,6 +17,6 @@ if [ "${useEpaxTools}" == "yes" ] && [ ! -z "${epaxToolsPath}" ]
 then
     export PATH="${epaxToolsPath}/bin:${PATH}"
     export LD_LIBRARY_PATH="${epaxToolsPath}/libs:${LD_LIBRARY_PATH}"
-    export LD_LIBRARY_PATH="${EPAX_ROOT}/external/linking/external/ReuseDistance:${LD_LIBRARY_PATH}"
-    export LD_LIBRARY_PATH="${EPAX_ROOT}/external/linking/lib:${LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="${EPAX_ROOT}/external/pebil/external/ReuseDistance:${LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="${EPAX_ROOT}/external/pebil/lib:${LD_LIBRARY_PATH}"
 fi
