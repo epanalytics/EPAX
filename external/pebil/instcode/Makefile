@@ -11,11 +11,12 @@ ifeq ($(STATIC_INST_LIB),yes)
 		PEBIL_LIBS += libpapiinst.a libpapifunc.a
 	endif
 else
-	PEBIL_LIBS = libpebilruntime.so libaddressstream.so libAddressRange.so
+	PEBIL_LIBS = libaddressstream.so
 	ifeq ($(PEBIL_PAPI_BUILD),yes)
 		PEBIL_LIBS += libpapiinst.so libpapifunc.so
 	endif
 endif
+	#(14)PEBIL_LIBS = libpebilruntime.so libaddressstream.so libAddressRange.so
 
 LIBDIR = ../lib
 BINDIR = ../bin
