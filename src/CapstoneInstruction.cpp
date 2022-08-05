@@ -383,7 +383,7 @@ namespace EPAX {
     }
 
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
-        : Instruction(a, r, func)
+        : Instruction(a, r, func), useDefRegsSet(false)
     {
         EPAXAssert(NULL != insn, "NULL insn passed to CapstoneInstructionV7 "
           "ctor");
@@ -504,6 +504,64 @@ namespace EPAX {
             EPAXDie("Attempting to instrument unsuported operation at above address");
         }
         return op;
+    }
+
+    void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
+        if (!useDefRegsSet)
+            setUseDefRegs();
+        regs.insert(defdRegs.begin(), defdRegs.end());
+    }
+
+    void CapstoneInstructionV8::getUsedRegs(std::set<arm64_reg>& regs) {
+        if (!useDefRegsSet)
+            setUseDefRegs();
+        regs.insert(usedRegs.begin(), usedRegs.end());
+    }
+
+    void CapstoneInstructionV8::setUseDefRegs() {
+        cs_regs regsRead, regsWrite;
+        uint8_t readCount, writeCount;
+
+        // Set the bool so that we only set these once per insn
+        useDefRegsSet = true;
+
+        csh csHandle = getFunction()->getCapstoneHandle();
+        if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
+          &writeCount) == 0) {
+            for (auto i = 0; i < readCount; i++)
+                usedRegs.insert((arm64_reg)regsRead[i]);
+            for (auto i = 0; i < writeCount; i++)
+                defdRegs.insert((arm64_reg)regsWrite[i]);
+        }
+
+        // If the used/defs include alias registers (in remove) , set them to 
+        // the main value (alias)
+        arm64_reg remove[4] = {ARM64_REG_IP0, ARM64_REG_IP1, ARM64_REG_X29, 
+          ARM64_REG_X30};
+        arm64_reg alias[4] = {ARM64_REG_X16, ARM64_REG_X17, ARM64_REG_FP, 
+          ARM64_REG_LR};
+        for (auto i = 0; i < 4; i++) {
+            auto search = usedRegs.find(remove[i]);
+            if (search != usedRegs.end()) {
+                usedRegs.erase(search);
+                usedRegs.insert(alias[i]);
+            }
+
+            search = defdRegs.find(remove[i]);
+            if (search != defdRegs.end()) {
+                defdRegs.erase(search);
+                defdRegs.insert(alias[i]);
+            }
+        }
+
+    }
+
+    void CapstoneInstructionV8::setLiveInRegs(std::set<arm64_reg>& regs) {
+        liveInRegs.insert(regs.begin(), regs.end());
+    }
+
+    void CapstoneInstructionV8::setLiveOutRegs(std::set<arm64_reg>& regs) {
+        liveOutRegs.insert(regs.begin(), regs.end());
     }
 
     // TODO: Maybe move this to classification
