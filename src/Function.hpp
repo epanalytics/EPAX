@@ -82,6 +82,7 @@ namespace EPAX {
         Instruction* getInstruction(uint32_t idx); // index begins at 0
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
 
+        void computeLiveness();
         void disassemble();
     }; // class Function
 

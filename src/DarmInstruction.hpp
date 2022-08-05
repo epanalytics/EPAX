@@ -47,9 +47,13 @@ namespace EPAX {
 
         PredCondition getCondition();
 
-        void instrumentMemOp() { ShouldNotArrive };
+        void instrumentMemOp() { ShouldNotArrive }
 
-        void printOperandTypes() { ShouldNotArrive; };
+        void printOperandTypes() { ShouldNotArrive; }
+        void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
 
         // control-related
         bool generatesPCRelativeOffset();

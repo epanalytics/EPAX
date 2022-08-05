@@ -650,6 +650,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = (*it);
                 f->disassemble();
+                f->computeLiveness();
             }
 
 

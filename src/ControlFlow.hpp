@@ -72,6 +72,8 @@ namespace EPAX {
         Loop* getLoop(uint32_t idx);
         Loop* getParentOf(Loop* loop);
 
+        void computeLiveness();
+
     }; // class ControlFlow
 
     class InstrumentedControlFlow : public ControlFlow {

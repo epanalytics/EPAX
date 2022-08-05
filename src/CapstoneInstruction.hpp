@@ -40,6 +40,12 @@ namespace EPAX {
         epax_cs_insn* info;
         size_t handle;
 
+        bool useDefRegsSet;
+        std::set<arm64_reg> defdRegs;
+        std::set<arm64_reg> usedRegs;
+        std::set<arm64_reg> liveInRegs;
+        std::set<arm64_reg> liveOutRegs;
+
     public:
         CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstruction();
@@ -55,6 +61,10 @@ namespace EPAX {
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
         uint32_t getId();
+        void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
+        void getUsedRegs(std::set<arm64_reg>& regs) = 0;
+        void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
+        void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
@@ -154,6 +164,10 @@ namespace EPAX {
 
         uint32_t getOpCount();
         void printOperandTypes() { ShouldNotArrive; };
+        void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
@@ -250,6 +264,12 @@ namespace EPAX {
         void printOperandTypes();
         uint8_t getWriteSize();
         uint64_t getOperand(int id);
+
+        void getDefinedRegs(std::set<arm64_reg>& regs);
+        void getUsedRegs(std::set<arm64_reg>& regs);
+        void setUseDefRegs();
+        void setLiveInRegs(std::set<arm64_reg>& regs);
+        void setLiveOutRegs(std::set<arm64_reg>& regs);
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
