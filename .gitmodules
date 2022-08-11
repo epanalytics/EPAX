@@ -10,3 +10,7 @@
 	path = external/keystone
 	url = git@bitbucket.org:epanalyticsrepos/keystone.git
 	branch = release/0.1.x
+[submodule "external/epax-unittests"]
+	path = external/epax-unittests
+	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
+	branch = development
