@@ -63,6 +63,7 @@ namespace EPAX {
         uint32_t getId();
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
+        std::string getDeadGPR(bool in) = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
@@ -166,6 +167,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        std::string getDeadGPR(bool in) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
 
@@ -267,6 +269,8 @@ namespace EPAX {
 
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
+        std::string getDeadGPR(bool in);
+        void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         void setUseDefRegs();
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);

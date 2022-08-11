@@ -299,7 +299,7 @@ namespace EPAX {
     // Uses PEBIL's computeLiveness algorithm
     void ControlFlow::computeLiveness() {
 
-//        fprintf(stderr, "ACC: start computing liveness for %s\n", function->getName().c_str());
+        //fprintf(stderr, "ACC: start computing liveness for %s\n", function->getName().c_str());
 
         std::vector<std::set<uint64_t>*> succs;
         uint64_t icount = instructions.size();
@@ -348,37 +348,33 @@ namespace EPAX {
             BasicBlock* bb = insn->getBasicBlock();
             if (insn == bb->tail() && insn->isBranch()) {
                 uint64_t target = insn->getBranchTarget();
-                if (target == INVALID_ADDRESS) {
-                    if (insn->hasFallthrough() && (i != (icount - 1)))
-                        succs.back()->insert(i+1);
-                } else {
+                if (target != INVALID_ADDRESS) {
                     auto iitr = instructionIndexMap.find(target);
                     if (iitr != instructionIndexMap.end()) {
                         succs.back()->insert(iitr->second); }
                 }
-            } else {
-                if (i != (icount - 1))
-                    succs.back()->insert(i+1);
-            }
+           }
+           if ((i != (icount - 1)) && insn->hasFallthrough())
+              succs.back()->insert(i+1);
         }
 
-//        fprintf(stderr, "ACC SUCCS\n");
-//        for (auto i = 0; i < icount; i++) {
-//            fprintf(stderr, "ACC [%d, %#llx] successors:", i, instructions[i]->getMemoryAddress());
-//            for (auto it = succs[i]->begin(); it != succs[i]->end(); it++) {
-//                fprintf(stderr, " (%d, %#llx)", *it, instructions[(*it)]->getMemoryAddress());
-//            }
-//            fprintf(stderr, "\n");
-//            
-//        }
+        //fprintf(stderr, "ACC SUCCS\n");
+        //for (auto i = 0; i < icount; i++) {
+        //    fprintf(stderr, "ACC [%d, %#llx] successors:", i, instructions[i]->getMemoryAddress());
+        //    for (auto it = succs[i]->begin(); it != succs[i]->end(); it++) {
+        //        fprintf(stderr, " (%d, %#llx)", *it, instructions[(*it)]->getMemoryAddress());
+        //    }
+        //    fprintf(stderr, "\n");
+        //    
+        //}
 
-//        fprintf(stderr, "ACC: Start analysis\n");
+        //fprintf(stderr, "ACC: Start analysis\n");
         // Perform liveness analysis
         bool setsSame = false;
         while (!setsSame) {
             // Set all new ins and outs
             for (int32_t i = icount - 1; i >= 0; i--) {
-//                fprintf(stderr, "ACC: [%d] Reset primes\n", i);
+                //fprintf(stderr, "ACC: [%d] Reset primes\n", i);
                 // ins'[n] = ins[n]
                 // outs'[n] = outs[n]
                 ins_prime[i] = ins[i];
@@ -387,59 +383,59 @@ namespace EPAX {
 
                 // out[n] = out[n]  U (U(in[s]))  for s in succs[i]
                 for (auto it = succs[i]->begin(); it != succs[i]->end(); it++) {
-//                    fprintf(stderr, "ACC: [%d] get ins from successor %d\n", i, *it);
+                    //fprintf(stderr, "ACC: [%d] get ins from successor %d\n", i, *it);
                     outs[i] |= ins[(*it)];
                 }
 
-//                fprintf(stderr, "ACC: [%d] NEW outs: ", i);
-//                for (auto b = 0; b < outs[i].size(); b++) {
-//                    if (outs[i].test(b))
-//                        fprintf(stderr, "%d ", b);
-//                }
-//                fprintf(stderr, "\n");
+                //fprintf(stderr, "ACC: [%d] NEW outs: ", i);
+                //for (auto b = 0; b < outs[i].size(); b++) {
+                //    if (outs[i].test(b))
+                //        fprintf(stderr, "%d ", b);
+                //}
+                //fprintf(stderr, "\n");
 
                 // in[n] = use[n] U (out[n] - def[n])
                 // Note: out[n] - def[n] == out[n] & ~(def[n])
-//                fprintf(stderr, "ACC: [%d] uses: ", i);
-//                for (auto b = 0; b < uses[i].size(); b++) {
-//                    if (uses[i].test(b))
-//                        fprintf(stderr, "%d ", b);
-//                }
-//                fprintf(stderr, "\n");
-//                fprintf(stderr, "ACC: [%d] outs: ", i);
-//                for (auto b = 0; b < outs[i].size(); b++) {
-//                    if (outs[i].test(b))
-//                        fprintf(stderr, "%d ", b);
-//                }
-//                fprintf(stderr, "\n");
-//                fprintf(stderr, "ACC: [%d] defs: ", i);
-//                for (auto b = 0; b < defs[i].size(); b++) {
-//                    if (defs[i].test(b))
-//                        fprintf(stderr, "%d ", b);
-//                }
-//                fprintf(stderr, "\n");
+                //fprintf(stderr, "ACC: [%d] uses: ", i);
+                //for (auto b = 0; b < uses[i].size(); b++) {
+                //    if (uses[i].test(b))
+                //        fprintf(stderr, "%d ", b);
+                //}
+                //fprintf(stderr, "\n");
+                //fprintf(stderr, "ACC: [%d] outs: ", i);
+                //for (auto b = 0; b < outs[i].size(); b++) {
+                //    if (outs[i].test(b))
+                //        fprintf(stderr, "%d ", b);
+                //}
+                //fprintf(stderr, "\n");
+                //fprintf(stderr, "ACC: [%d] defs: ", i);
+                //for (auto b = 0; b < defs[i].size(); b++) {
+                //    if (defs[i].test(b))
+                //        fprintf(stderr, "%d ", b);
+                //}
+                //fprintf(stderr, "\n");
                 ins[i] = uses[i] | (outs[i] & ~(defs[i]));
 
-//                fprintf(stderr, "ACC: [%d] NEW ins: ", i);
-//                for (auto b = 0; b < ins[i].size(); b++) {
-//                    if (ins[i].test(b))
-//                        fprintf(stderr, "%d ", b);
-//                }
-//                fprintf(stderr, "\n");
+                //fprintf(stderr, "ACC: [%d] NEW ins: ", i);
+                //for (auto b = 0; b < ins[i].size(); b++) {
+                //    if (ins[i].test(b))
+                //        fprintf(stderr, "%d ", b);
+                //}
+                //fprintf(stderr, "\n");
            
             }
 
             setsSame = true;
-//            fprintf(stderr, "ACC: Check for changes\n");
+            //fprintf(stderr, "ACC: Check for changes\n");
             // Check for changes
             for (auto i = 0; i < icount && setsSame; i++) {
                 if (!(ins[i] == ins_prime[i])) {
-//                    fprintf(stderr, "ACC: insn %d has differing ins!\n\n\n", i);
+                    //fprintf(stderr, "ACC: insn %d has differing ins!\n\n\n", i);
                     setsSame = false;
                     break;
                 }
                 if (!(outs[i] == outs_prime[i])) {
-//                    fprintf(stderr, "ACC: insn %d has differing outs!\n\n\n", i);
+                    //fprintf(stderr, "ACC: insn %d has differing outs!\n\n\n", i);
                     setsSame = false;
                     break;
                 }

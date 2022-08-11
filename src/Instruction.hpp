@@ -108,6 +108,8 @@ namespace EPAX {
         virtual void printOperandTypes() = 0;
         virtual void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
+        // Get dead GPR for insn (for in, in = true, for out, in = false)
+        virtual std::string getDeadGPR(bool in) = 0;
         virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
