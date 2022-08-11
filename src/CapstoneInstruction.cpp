@@ -518,6 +518,53 @@ namespace EPAX {
         regs.insert(usedRegs.begin(), usedRegs.end());
     }
 
+    std::string CapstoneInstructionV8::getDeadGPR(bool in) {
+        std::set<arm64_reg> deadRegs;
+        getDeadGPRs(deadRegs, in);
+
+        // If there are no dead registers, return ""
+        // Otherwise, use the highest dead register (trying to 
+        // avoid x29 and x30 (fp and lr) since they are more likely 
+        // to cause huge problems if there was an error in analysis
+        // (x29 and x30 are currently labeled lower)
+        if (deadRegs.empty())
+            return "";
+
+        auto it = deadRegs.end();
+        it--;
+        arm64_reg reg = *(it);
+        csh csHandle = getFunction()->getCapstoneHandle();
+        // Get string for the register
+        std::string regName(cs_reg_name(csHandle, reg));
+        return regName;
+    }
+
+    void CapstoneInstructionV8::getDeadGPRs(std::set<arm64_reg>& regs, bool in){
+        std::set<arm64_reg> liveRegs;
+        if (in)
+            liveRegs = liveInRegs;
+        else
+            liveRegs = liveOutRegs;
+
+        // Start with 1 since the zero reg can't be written
+        for (auto i = 1; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            arm64_reg xReg;
+            if (i == 29)
+                xReg = ARM64_REG_FP;
+            else if (i == 30)
+                xReg = ARM64_REG_LR;
+            else
+                xReg = (arm64_reg)(ARM64_REG_X0 + i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                regs.insert(xReg);
+        }
+    }
+
     void CapstoneInstructionV8::setUseDefRegs() {
         cs_regs regsRead, regsWrite;
         uint8_t readCount, writeCount;
@@ -532,6 +579,28 @@ namespace EPAX {
                 usedRegs.insert((arm64_reg)regsRead[i]);
             for (auto i = 0; i < writeCount; i++)
                 defdRegs.insert((arm64_reg)regsWrite[i]);
+        }
+
+        // Function calls are a special case. They *could* indirectly use any
+        // register. So mark them all used
+        bool leavesFunction = true;
+        if (isBranch()) {
+            uint64_t target = getBranchTarget();
+            // If there is a target, then check if its within range
+            if (target != INVALID_ADDRESS) {
+                if (getFunction()->inRange(target))
+                    leavesFunction = false;
+            }
+            
+        } else // not a branch
+            leavesFunction = false;
+        if (leavesFunction) {
+            for (auto i = 0; i <= 28; i ++) {
+                arm64_reg r = (arm64_reg)(ARM64_REG_X0 + i);
+                usedRegs.insert(r);
+            }
+            usedRegs.insert(ARM64_REG_FP); // x29
+            usedRegs.insert(ARM64_REG_LR); // x30
         }
 
         // If the used/defs include alias registers (in remove) , set them to 
@@ -1933,6 +2002,10 @@ namespace EPAX {
           csInsn[0].address, INVALID_PTR, newFunction, csHandle, this);
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
+
+        // Copy over liveness analysis
+        newInsn->setLiveInRegs(liveInRegs);
+        newInsn->setLiveOutRegs(liveOutRegs);
 
         //InstrumentedCapstoneInstructionV8* newInsn = 
         //  new InstrumentedCapstoneInstructionV8(info, 

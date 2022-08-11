@@ -52,6 +52,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; }
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        std::string getDeadGPR(bool in) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
 
