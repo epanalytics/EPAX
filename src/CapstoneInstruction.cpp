@@ -589,8 +589,8 @@ namespace EPAX {
                   ARM64_REG_D28) {
                     amount = 16;
                 } else {
-                    EPAXWarn("2: Uknown register: " << op0->reg);
-                    exit(1);
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxr: " << DEC(op0->reg));
                 }
                 break;
 
@@ -611,8 +611,8 @@ namespace EPAX {
                   ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else {
-                    EPAXWarn("1: Uknown register: " << op0->reg);
-                    exit(1);
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxp: " << DEC(op0->reg));
                 }
                 break;
         };
