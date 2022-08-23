@@ -2591,6 +2591,8 @@ namespace EPAX {
         //        nop
         //        increment counter
         //        restore registers
+        //  With code relocation and inlined snippets, we will keep snippets
+        //  as separate instrumentation points.
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
             // Use stable_sort to preserve order defined by user
@@ -2616,6 +2618,9 @@ namespace EPAX {
                     if (nIdx >= instrumentationPoints->size()) {
                         break;
                     }
+                    // Don't merge other points into an inlined inst point
+                    if (pointToKeep->isInlined())
+                        break;
                     InstrumentationPoint* nextPoint = 
                       instrumentationPoints->at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
@@ -2627,17 +2632,26 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
-                    pointsToDelete.push_back(nextPoint);
 
-                    // If we are still in the loop, then we need to merge the
-                    // next point into the point we are keeping.
-                    pointToKeep->addCommandsToBack(nextPoint->getCommands());
-                    Instruction* currTramp = pointToKeep->
-                      getTrampolineBackInsn();
-                    Instruction* nextTramp = nextPoint->getTrampolineBackInsn();
-                    EPAXAssert(currTramp == nextTramp, "Merged "
-                      "instrumentation points that had two different "
-                      "trampoline back insns. ABORT.");
+                    // If the next point is inlined, don't merge
+                    if (nextPoint->isInlined())
+                        pointsToKeep.push_back(nextPoint);
+                    // If the next point is not inlined, then merge
+                    else {
+                        pointsToDelete.push_back(nextPoint);
+
+                        // If we are still in the loop, then we need to merge
+                        // the next point into the point we are keeping.
+                        pointToKeep->addCommandsToBack(nextPoint->
+                          getCommands());
+                        Instruction* currTramp = pointToKeep->
+                          getTrampolineBackInsn();
+                        Instruction* nextTramp = nextPoint->
+                          getTrampolineBackInsn();
+                        EPAXAssert(currTramp == nextTramp, "Merged "
+                          "instrumentation points that had two different "
+                          "trampoline back insns. ABORT.");
+                    }
                     nIdx++;
                 }
                 idx = nIdx;
@@ -3126,15 +3140,6 @@ namespace EPAX {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
                 EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
                   "instrumentation point.");
-                // Double-check that instrumentation points merged correctly
-                if (idx > 0) {
-                    InstrumentationPoint* prevInstPt = instrumentationPoints->
-                      at(idx-1);
-                    EPAXAssert(instPt->getMemoryAddress() != prevInstPt->
-                      getMemoryAddress(), "Instruction at " << instPt->
-                      getMemoryAddress() << " was instrumented than once but "
-                      "not merged");
-                }
                 Function* func = instPt->getInstrumentedInsn()->getBasicBlock()
                   ->getFunction();
                 // Add the inst pt to the queue for its function. If a queue
@@ -3320,7 +3325,8 @@ namespace EPAX {
                 //             maxJump [return]
                 uint64_t maxJump = MAX_JUMP * 4; // Size of insn is 4 bytes
                 currInstPtAddr = currRelocationAddr + (4 * insns.size());
-                currInstPtAddr += (maxJump * instPts.size());
+                //currInstPtAddr += (maxJump * instPts.size());
+                currInstPtAddr += (4 * 5 * instPts.size());
                 currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
@@ -3442,7 +3448,32 @@ namespace EPAX {
                             nextInsn = insns.front();
                             insns.pop();
                         }
-                    // if not relocating an insn, then we are creating inst pt
+                    // if not relocating an insn but adding an inlined inst pt
+                    } else if (nextInstPt->isInlined()) {
+                        EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
+                          "an inst pt to the relocated function but there are "
+                          "no more left.");
+                         prevInstPt = nextInstPt;
+
+                        nextInstPt->setStartAddr(currRelocationAddr);
+                        uint64_t currInstPtOffset =
+                          getInstrumentedTextStartOffset() +
+                          (currRelocationAddr -
+                          getInstrumentedTextStartAddress());
+                        nextInstPt->setFileOffset(currInstPtOffset);
+                        // Add the user's commands to the relocated function
+                        currRelocationAddr = nextInstPt->
+                          createInsnsFromCommands(currRelocationAddr);
+
+                        // Instrumentation point created! Get the next one.
+                        if (instPts.empty())
+                            nextInstPt = INVALID_PTR;
+                        else {
+                            nextInstPt = instPts.front();
+                            instPts.pop();
+                        }
+                    // if not relocating an insn or inlining inst pt, then we
+                    // are creating inst pt
                     } else {
                         EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
                           "an inst pt to the relocated function but there are "
