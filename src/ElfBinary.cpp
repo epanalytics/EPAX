@@ -3629,10 +3629,6 @@ namespace EPAX {
                 }
 
                 currRelocationAddr = currInstPtAddr;
-                //tfe = EPAX::timer();
-                //EPAXOut("EPAX Timing: relocate function " << 
-                //  instrumentedFunc->getName() << ": " << DEC(tfe - tfs));
-
             } // for each instrumented function
             te = EPAX::timer();
             EPAXOut("EPAX Timing: relocate all functions: " << DEC(te - ts));
