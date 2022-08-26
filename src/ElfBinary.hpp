@@ -238,11 +238,11 @@ namespace EPAX {
               std::string varName, uint64_t eSize, uint64_t num);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
-            void generateJump(Instruction* jumpFromInsn, 
+            bool generateJump(Instruction* jumpFromInsn, 
               std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
-              uint64_t jumpToAddr, bool saveReg);
-            void generateUnconditionalJump(std::vector<std::string>& insnsStrs, 
-              uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg);
+              uint64_t jumpToAddr, std::string deadReg);
+            bool generateUnconditionalJump(std::vector<std::string>& insnsStrs, 
+              uint64_t jumpFromAddr, uint64_t jumpToAddr, std::string deadReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
             void generateRegisterRestore(std::vector<std::string>& insnStrs);
@@ -255,9 +255,8 @@ namespace EPAX {
               return instDataOffsetSize; }
             uint64_t getInstrumentedTextStartAddress();
             uint64_t getInstrumentedTextStartOffset();
-            std::string getRestoreJumpRegString() { return 
-              "ldr x8, [sp],#128"; }
-            std::string getSaveJumpRegString() { return "str x8, [sp,#-128]!"; }
+            std::string getRestoreJumpRegString(std::string reg);
+            std::string getSaveJumpRegString(std::string reg);
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
               InsnPosition pos);
             bool isGlobalVariable(std::string varName);

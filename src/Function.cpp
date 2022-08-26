@@ -153,6 +153,11 @@ namespace EPAX {
         }
     }
 
+    void Function::computeLiveness() {
+        if (IS_VALID_PTR(controlflow))
+            controlflow->computeLiveness();
+    }
+
     void Function::disassemble(){
         std::vector<BasicBlock*> bbs;
         disasm(bbs);

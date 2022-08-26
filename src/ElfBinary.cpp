@@ -658,6 +658,7 @@ namespace EPAX {
                 Function* f = (*it);
                 f->disassemble();
                 (void) f->checkIfRelocatable();
+                f->computeLiveness();
             }
 
 
@@ -1397,9 +1398,9 @@ namespace EPAX {
 
         // Generate a branch based off of the given instruction. If there 
         // is no instruction, generate an unconditional branch
-        void InstrumentedElfBinary::generateJump(Instruction* jumpFromInsn,
+        bool InstrumentedElfBinary::generateJump(Instruction* jumpFromInsn,
           std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
-          uint64_t jumpToAddr, bool saveReg) {
+          uint64_t jumpToAddr, std::string regName) {
             EPAXAssert(insnStrs.empty(), "Generating jump but there are "
               "already strings in the instruction vector.");
 
@@ -1429,16 +1430,17 @@ namespace EPAX {
                 jumpMax = 0x100000;     // 1 MB
             } else if (functionCall) {
                 jumpMax = 0x8000000;    // 128 MB
-                branchMnemonic = "blr";
+                branchMnemonic = "blr ";
             } else if (unconditionalBranch) {
                 jumpMax = 0x8000000;    // 128 MB
-                branchMnemonic = "br";
+                branchMnemonic = "br ";
             } else {
                 EPAXAssert(false, "Never set the jump type.");
             }
 
             int64_t jumpDistance = jumpToAddr - jumpFromAddr;
             std::stringstream stream;
+            bool longJump = false;
 
             // If within jump max, do simple jump
             if (jumpDistance < jumpMax && jumpDistance > (-1 * jumpMax)) {
@@ -1448,23 +1450,20 @@ namespace EPAX {
                 else
                     stream << jumpFromInsn->stringForAssembly(jumpFromAddr);
                 insnStrs.push_back(stream.str());
-            // Otherwise, branch to a register (x8)
+            // Otherwise, branch to a register
             } else {
                 EPAXAssert(!conditionalBranch, "branch mnemonic is not set "
                   "for conditional branches");
+                longJump = true;
                 uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
                 uint32_t jumpOffset = jumpToAddr - jumpPage;
 
-                // [str x8]
                 // adrp x8, <jumpToAddr page>
                 // add x8, x8, <offset>
                 // b[l]r x8
-                // [ldr x8]    
-                
-                if (saveReg) {
-                    insnStrs.push_back(getSaveJumpRegString());
-                    jumpFromAddr += 4;
-                }
+
+                EPAXAssert(regName != "", "generateJump requires a register "
+                  "to jump to");
 
                 // adrp is PC relative offset
                 int64_t pcOffset = jumpFromAddr >> 12;
@@ -1472,31 +1471,29 @@ namespace EPAX {
                 pcOffset = jumpPage - pcOffset;
 
                 stream.str("");
-                stream << "adrp x8, " << HEX(pcOffset);
+                stream << "adrp " << regName << ", " << HEX(pcOffset);
                 insnStrs.push_back(stream.str());
 
                 stream.str("");
-                stream << "add x8, x8, #" << DEC(jumpOffset);
+                stream << "add " << regName << ", " << regName << ", #" << 
+                  DEC(jumpOffset);
                 insnStrs.push_back(stream.str());
 
                 stream.str("");
-                stream << branchMnemonic << " x8";
+                stream << branchMnemonic << regName;
                 insnStrs.push_back(stream.str());
-
-                if (saveReg)
-                    insnStrs.push_back(getRestoreJumpRegString());
             }
 
-            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3 || 
-              insnStrs.size() == 5, "Generating jump produced the wrong "
-              "number of instructions.");
+            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3,
+              "Generating jump produced the wrong number of instructions.");
+            return longJump;
         }
 
-        void InstrumentedElfBinary::generateUnconditionalJump(
+        bool InstrumentedElfBinary::generateUnconditionalJump(
           std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
-          uint64_t jumpToAddr, bool saveReg) {
-            generateJump(INVALID_PTR, insnStrs, jumpFromAddr, jumpToAddr,
-              saveReg);
+          uint64_t jumpToAddr, std::string deadReg) {
+            return generateJump(INVALID_PTR, insnStrs, jumpFromAddr, jumpToAddr,
+              deadReg);
         }
 
         void InstrumentedElfBinary::generatePLTStub(std::vector<std::string>& 
@@ -1694,6 +1691,22 @@ namespace EPAX {
 
         uint64_t InstrumentedElfBinary::getInstrumentedTextStartOffset() {
             return instTextStartOffset;
+        }
+
+        std::string InstrumentedElfBinary::getRestoreJumpRegString(
+          std::string reg) {
+            std::stringstream stream;
+            stream.str("");
+            stream << "ldr " << reg << ", [sp],#128"; 
+            return stream.str();
+        }
+
+        std::string InstrumentedElfBinary::getSaveJumpRegString(
+          std::string reg) { 
+            std::stringstream stream;
+            stream.str("");
+            stream << "str " << reg << ", [sp,#-128]!"; 
+            return stream.str();
         }
 
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
@@ -2748,8 +2761,10 @@ namespace EPAX {
           uint64_t jumpToAddr) {
             EPAXAssert(IS_VALID_PTR(jumpFromInsn), "Relocating a jump "
               "requires having a jump insn.");
-            generateJump(jumpFromInsn, insnStrs, jumpFromAddr, jumpToAddr,
-              false);
+            // TODO Get a dead reg for potential multi-insn jumps
+            // Use x8 as a placeholder
+            (void) generateJump(jumpFromInsn, insnStrs, jumpFromAddr, 
+              jumpToAddr, "x8");
         }
 
         // Add the declared instrumentation functions to the binary
@@ -3191,19 +3206,37 @@ namespace EPAX {
                 // entry instrumentation point
                 // First determine if we need to save a register
                 bool saveReg = true;
-                if (instrumentedFunc->isName("_fini") || 
-                    instrumentedFunc->isName("_start")) {
+                // Dead reg analysis - I don't think these are necessary anymore
+                // since we should be able to get a dead reg...but keeping 
+                // these for now. In fase we find that we sill need them
+                //if (instrumentedFunc->isName("_fini") || 
+                //    instrumentedFunc->isName("_start")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Finalize") || 
+                //  instrumentedFunc->isName("mpi_finalize_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_rank") || 
+                //  instrumentedFunc->isName("mpi_comm_rank_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_size") || 
+                //  instrumentedFunc->isName("mpi_comm_size_")) {
+                //    saveReg = false;
+                //}
+
+                // Get a dead register for jumping to the relocated function
+                bool saveRegToRelocated = true;
+                std::string deadRegToRelocatedName = "";
+                deadRegToRelocatedName = firstInstruction->getDeadGPR(true);
+
+                std::string regToJumpToRelocated = "";
+                if (deadRegToRelocatedName != "") {
                     saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Finalize") || 
-                  instrumentedFunc->isName("mpi_finalize_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_rank") || 
-                  instrumentedFunc->isName("mpi_comm_rank_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_size") || 
-                  instrumentedFunc->isName("mpi_comm_size_")) {
-                    saveReg = false;
-                } 
+                    saveRegToRelocated = false;
+                    regToJumpToRelocated = deadRegToRelocatedName;
+                } else
+                    regToJumpToRelocated = "x8";
+                EPAXAssert(regToJumpToRelocated != "", "Need a register to "
+                  "jump to relocated function.");
 
                 // Going from instrumented insn (the first insn) to relocated 
                 // function. Create the instructions for now, but do not 
@@ -3213,13 +3246,21 @@ namespace EPAX {
                 // the trampoline after we have relocated it.
                 std::vector<std::string> jumpInsns;
                 jumpInsns.clear();
-                generateUnconditionalJump(jumpInsns, entryInstPt->
-                  getInstrumentedInsn()->getMemoryAddress(), currRelocationAddr,                   saveReg);
+                bool longJumpToRelocated = generateUnconditionalJump(
+                  jumpInsns, firstInstruction->getMemoryAddress(), 
+                  currRelocationAddr, regToJumpToRelocated);
 
-                // If only one instruction is used, then we aren't saving 
-                // registers
-                if (jumpInsns.size() == 1)
-                    saveReg = false;
+                if (longJumpToRelocated) {
+                    EPAXAssert(jumpInsns.size() == 3, "Long jump created with "
+                      "!= 3 insns");
+                } else
+                    saveRegToRelocated = false;
+
+                // If we are saving a register to jump to the relocated 
+                // function, then add the reg save to the jump insns
+                if (saveRegToRelocated)
+                    jumpInsns.insert(jumpInsns.begin(), getSaveJumpRegString(
+                      regToJumpToRelocated));
 
                 // Check that we have enough room to set up the trampoline
                 // If the trampoline is going to overwrite branches or 
@@ -3275,11 +3316,11 @@ namespace EPAX {
                 // Start creating the relocated function.
 
                 // First, restore any saved registers
-                if (saveReg) { 
+                if (saveRegToRelocated) { 
                     Instruction* restoreRegInsn = 
                       Instruction::createInstrumentationInstruction(
-                      nullptr, getRestoreJumpRegString(), currRelocationAddr,
-                      entryInstPt, this);
+                      nullptr, getRestoreJumpRegString(regToJumpToRelocated), 
+                      currRelocationAddr, entryInstPt, this);
                     entryInstPt->addInstrumentationInsn(restoreRegInsn);
                     currRelocationAddr += restoreRegInsn->getNumBytes();
                 }
@@ -3287,9 +3328,9 @@ namespace EPAX {
                 // Set trampoline back to the last instrucion in function
                 // Should hopefully be unnecessary
                 Instruction* lastInsn = instrumentedFunc->getLastInstruction();
-                uint64_t lastInsnAddress = lastInsn->getMemoryAddress();
                 EPAXAssert(IS_VALID_PTR(lastInsn), "Could not find last insn "
                   "of function");
+                uint64_t lastInsnAddress = lastInsn->getMemoryAddress();
                 entryInstPt->setTrampolineBackInsn(lastInsn);
 
                 // Next, create the relocated instructions and the inst pts for 
@@ -3449,8 +3490,22 @@ namespace EPAX {
                           "no more left.");
                          prevInstPt = nextInstPt;
 
-                        // First we need a trampoline to the inst pt
-                        bool saveReg = true;
+                        // Get a dead register for jumping *to* the 
+                        // instrumentation pt
+                        bool saveRegTo = true;
+                        std::string deadRegToName = "";
+                        deadRegToName = nextInstPt->getInstrumentedInsn()->
+                          getDeadGPR(true);
+
+                        std::string regToJumpTo = "";
+                        if (deadRegToName != "") {
+                            saveRegTo = false;
+                            regToJumpTo = deadRegToName;
+                        } else
+                            regToJumpTo = "x8";
+                        EPAXAssert(regToJumpTo != "", "Need a register to "
+                         "jump to.");
+
                         BasicBlock* instrumentedBlock = nextInstPt->
                           getInstrumentedInsn()->getBasicBlock();
                         Function* instrumentedFunc = instrumentedBlock->
@@ -3460,13 +3515,49 @@ namespace EPAX {
                         // to the next available instrumentation point addr
                         std::vector<std::string> nextJumpInsns;
                         nextJumpInsns.clear();
-                        generateUnconditionalJump(nextJumpInsns, 
-                          currRelocationAddr, currInstPtAddr, saveReg);
+                        bool longJumpTo = generateUnconditionalJump(
+                          nextJumpInsns, currRelocationAddr, currInstPtAddr, 
+                          regToJumpTo);
 
-                        // If only one instruction is used, then we aren't 
-                        // saving registers
-                        if (nextJumpInsns.size() == 1)
-                          saveReg = false;
+                        if (longJumpTo) {
+                            EPAXAssert(nextJumpInsns.size() == 3, "Long jump "
+                              "created with != 3 insns");
+                        } else
+                            saveRegTo = false;
+
+                        // If we are saving a register to jump to the inst pt,
+                        // add the save instruction to the jump instructions
+                        if (saveRegTo)
+                            nextJumpInsns.insert(nextJumpInsns.begin(),
+                              getSaveJumpRegString(regToJumpTo));
+
+                        // We're going to need a register (if possible, a dead 
+                        // one) for the trampolining back *from* the 
+                        // instrumentation point
+                        bool saveRegFrom = true;
+                        std::string deadRegFromName = "";
+                        std::string regToJumpBack = "";
+
+                        // If we did a long jump to the inst pt, we'll need a 
+                        // long jump back. So get a dead "out" register from 
+                        // the instrumented instruction
+                        if (longJumpTo) {
+                            deadRegFromName = nextInstPt->getInstrumentedInsn()
+                              ->getDeadGPR(false);
+                            if (deadRegFromName != "") {
+                                saveRegFrom = false;
+                                regToJumpBack = deadRegFromName;
+                            } else
+                                regToJumpBack = "x8";
+                        // Didn't need long jump there *probably* won't need 
+                        // it back. Use x8 as a placeholder
+                        } else {
+                            saveRegFrom = false;
+                            regToJumpBack = "x8";
+                        }
+                        EPAXAssert(regToJumpBack != "", "Need a register to "
+                          "jump back.")
+
 
                         // Set the file offset and start address for this
                         // instrumentation point
@@ -3477,8 +3568,8 @@ namespace EPAX {
                         nextInstPt->setFileOffset(currInstPtOffset);
                         Instruction* trampolineBack = INVALID_PTR;
 
-                        // Add the trampoline to our relocated function 
-                        // (entryInstPt)
+                        // Add to our relocated function (entryInstPt) the 
+                        // trampoline to the inst pt
                         for (uint32_t jidx = 0; jidx < nextJumpInsns.size(); 
                           jidx++) {
                             Instruction* jumpInsn = 
@@ -3493,10 +3584,10 @@ namespace EPAX {
                         }
 
                         // Add register restore at inst pt
-                        if (saveReg) { 
+                        if (saveRegTo) { 
                             Instruction* restoreRegInsn = 
                               Instruction::createInstrumentationInstruction(
-                              nullptr, getRestoreJumpRegString(), 
+                              nullptr, getRestoreJumpRegString(regToJumpTo), 
                               currInstPtAddr, nextInstPt, this);
                             nextInstPt->addInstrumentationInsn(
                               restoreRegInsn);
@@ -3545,18 +3636,19 @@ namespace EPAX {
                             ShouldNotArrive;
                         }
 
-                        // Save the jump register if we restored it
-                        if (saveReg) { 
+                        // If we are going to save a register to get back to
+                        // the relocated function, add the save and restore
+                        if (saveRegFrom) { 
                             Instruction* saveRegInsn = 
                               Instruction::createInstrumentationInstruction(
-                              nullptr, getSaveJumpRegString(), currInstPtAddr, 
-                              nextInstPt, this);
+                              nullptr, getSaveJumpRegString(regToJumpBack), 
+                              currInstPtAddr, nextInstPt, this);
                             nextInstPt->addInstrumentationInsn(saveRegInsn);
                             currInstPtAddr += saveRegInsn->getNumBytes();
 
                             Instruction* restoreRegInsn = 
                               Instruction::createInstrumentationInstruction(
-                              nullptr, getRestoreJumpRegString(), 
+                              nullptr, getRestoreJumpRegString(regToJumpBack), 
                               currRelocationAddr, entryInstPt, this);
                             entryInstPt->addInstrumentationInsn(
                               restoreRegInsn);
@@ -3571,8 +3663,13 @@ namespace EPAX {
 
                         std::vector<std::string> jumpBackInsns;
                         jumpBackInsns.clear();
-                        generateUnconditionalJump(jumpBackInsns, currInstPtAddr,
-                          trampolineBackAddress, false);
+                        bool longJumpBack = generateUnconditionalJump(
+                          jumpBackInsns, currInstPtAddr, trampolineBackAddress,
+                          regToJumpBack);
+
+                        if (saveRegFrom)
+                            EPAXAssert(longJumpBack, "We added reg save/restore"
+                              " but it wasn't needed.");
 
                         // Add jumpBackInsns to inst pt
                         for (auto jumpBackInsn = jumpBackInsns.begin(); 
@@ -3598,10 +3695,32 @@ namespace EPAX {
 
                 // get trampolineBack address and create instrumentation insn
                 // strings for jumping back
+                // This should go unused, but its useful to have anyway
+                // Get a dead register for jumping back to original function
+                bool saveRegForLastInsn = true;
+                std::string deadRegForJumpBackToOriginal = "";
+                deadRegForJumpBackToOriginal = lastInsn->getDeadGPR(false);
+
+                std::string regToJumpBackToOriginal = "";
+                if (deadRegForJumpBackToOriginal != "") {
+                    saveRegForLastInsn = false;
+                    regToJumpBackToOriginal = deadRegForJumpBackToOriginal;
+                } else
+                    regToJumpBackToOriginal = "x8";
+                EPAXAssert(regToJumpBackToOriginal != "", "Need a register to "
+                 "jump to.");
                 std::vector<std::string> jumpBackInsns;
                 jumpBackInsns.clear();
-                generateUnconditionalJump(jumpBackInsns, currRelocationAddr, 
-                  lastInsnAddress, false);
+                bool jumpBackLongJump = generateUnconditionalJump(jumpBackInsns,
+                  currRelocationAddr, lastInsnAddress, regToJumpBackToOriginal);
+
+                if (jumpBackLongJump && saveRegForLastInsn)
+                    EPAXWarn("Could not find a dead register for relocated "
+                      "function " << instrumentedFunc->getName() << " to jump " 
+                      "back to original. This will overwrite register x8 "
+                      "without saving/restoring it. This code should not be "
+                      "executed, but is a safeguard. If you encounter a "
+                      "seg fault or other odd behavior, check this out.");
 
                 // Add jumpBackInsns to relocated function
                 for (auto jumpBackInsn = jumpBackInsns.begin(); 
@@ -3650,7 +3769,6 @@ namespace EPAX {
             newSize = currInstPtAddr - instSegment->getVaddr();
             instSegment->setFSize(newSize);
             instSegment->setMSize(newSize);
-
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPointsWithTrampolines(){
@@ -3711,31 +3829,55 @@ namespace EPAX {
                   getBasicBlock();
 
                 Function* instrumentedFunc = instrumentedBlock->getFunction();
-                if (instrumentedFunc->isName("_fini") || 
-                    instrumentedFunc->isName("_start")) {
+                // Dead reg analysis - I don't think these are necessary anymore
+                // since we should be able to get a dead reg...but keeping 
+                // these for now. In case we find that we still need them
+                //if (instrumentedFunc->isName("_fini") || 
+                //    instrumentedFunc->isName("_start")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Finalize") || 
+                //  instrumentedFunc->isName("mpi_finalize_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_rank") || 
+                //  instrumentedFunc->isName("mpi_comm_rank_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_size") || 
+                //  instrumentedFunc->isName("mpi_comm_size_")) {
+                //    saveReg = false;
+                //}
+
+                // Get a dead register for jumping *to* the instrumentation pt
+                bool saveRegTo = true;
+                std::string deadRegToName = "";
+                deadRegToName = instPt->getInstrumentedInsn()->getDeadGPR(true);
+
+                std::string regToJumpTo = "";
+                if (deadRegToName != "") {
                     saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Finalize") || 
-                  instrumentedFunc->isName("mpi_finalize_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_rank") || 
-                  instrumentedFunc->isName("mpi_comm_rank_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_size") || 
-                  instrumentedFunc->isName("mpi_comm_size_")) {
-                    saveReg = false;
-                } 
+                    saveRegTo = false;
+                    regToJumpTo = deadRegToName;
+                } else
+                    regToJumpTo = "x8";
+                EPAXAssert(regToJumpTo != "", "Need a register to jump to.");
 
                 // Going from instrumented insn to instrumentation address
                 std::vector<std::string> jumpInsns;
                 jumpInsns.clear();
-                generateUnconditionalJump(jumpInsns, 
+                bool longJumpTo = generateUnconditionalJump(jumpInsns, 
                   instPt->getInstrumentedInsn()->getMemoryAddress(), 
-                  currInstAddr, saveReg);
+                  currInstAddr, regToJumpTo);
 
-                // If only one instruction is used, then we aren't saving 
-                // registers
-                if (jumpInsns.size() == 1)
-                    saveReg = false;
+                if (longJumpTo) {
+                    EPAXAssert(jumpInsns.size() == 3, "Long jump created with "
+                      "!= 3 insns");
+                } else
+                    saveRegTo = false;
+
+                // If we are saving a register to jump to the inst pt, add this
+                // instruction to the jump instructions
+                if (saveRegTo)
+                    jumpInsns.insert(jumpInsns.begin(), getSaveJumpRegString(
+                      regToJumpTo));
 
                 // Check that we have enough room to set up the trampoline
                 // If the trampoline is going to overwrite branches or 
@@ -3774,6 +3916,79 @@ namespace EPAX {
                     continue;
                 }
 
+                // We're going to need a register (if possible, a dead one) for 
+                // trampolining back *from* the instrumentation point
+                bool saveRegFrom = true;
+                std::string deadRegFromName = "";
+                std::string regToJumpBack = "";
+
+                // If we did a long jump to the inst pt, we'll need a long jump 
+                // back. So get a dead "out" register from the last instruction
+                // that will be replaced. In this case, the last insn is the 3rd
+                // if no reg was saved coming in and 4th if a reg was saved
+                if (longJumpTo) {
+                    Instruction* lastInsnToReplace;
+                    if (saveRegTo)
+                        lastInsnToReplace = instrumentedBlock->
+                          getInstruction(indexInBBL + 3);
+                    else
+                        lastInsnToReplace = instrumentedBlock->
+                          getInstruction(indexInBBL + 2);
+
+                    deadRegFromName = lastInsnToReplace->getDeadGPR(false);
+
+                    if (deadRegFromName != "") {
+                        saveRegFrom = false;
+                        regToJumpBack = deadRegFromName;
+                    } else
+                        regToJumpBack = "x8";
+                // Didn't need long jump there *probably* won't need it back
+                // Use x8 as a placeholder
+                } else {
+                    saveRegFrom = false;
+                    regToJumpBack = "x8";
+                }
+                EPAXAssert(regToJumpBack != "", "Need a register to jump back.")
+
+                // If we are going to have a restore, add this instruction to
+                // the jump instructions
+                if (saveRegFrom) {
+                    jumpInsns.push_back(getRestoreJumpRegString(regToJumpBack));
+
+                    // Check that we have enough room to set up the trampoline
+                    // If the trampoline is going to overwrite branches or 
+                    // accesses to memory too far away, skip for now
+                    numInsnsNeeded = jumpInsns.size();
+
+                    if (numInsnsLeft < numInsnsNeeded) {
+                        EPAXWarn("Instruction at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " does not have enough space to instrument ("
+                          << (numInsnsNeeded) << " or more"
+                          << " insns needed), bbl only has " 
+                          << DEC(numInsnsLeft) << ", continuing"); 
+                        continue;
+                    }
+
+                    if (instPt->isFarLdSt(currInstAddr, numInsnsNeeded)) {
+                        EPAXWarn("Instructions at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " have a load or a store that attempts to access "
+                          << "memory from more than 12 bits away, can not handle"
+                          << " currently, skipping");
+                        continue;
+                    }
+
+                    if (instPt->isBranch(currInstAddr, numInsnsNeeded)) {
+                        EPAXWarn("Instructions at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " have a branch that jumps to nearby "
+                          << "memory from more than we can handle"
+                          << " currently, skipping");
+                        continue;
+                    }
+                }
+
                 // Set the file offset and start address for this
                 // instrumentation section
                 instPt->setStartAddr(currInstAddr);
@@ -3788,28 +4003,25 @@ namespace EPAX {
                 Instruction* currInsn;
                 std::stringstream stream;
 
-                // TODO If multiple instructions are replaced, then the 
-                // instrumentation is going to be a bit further down than 
-                // expected.
+
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    if (saveReg) { 
+                    // Restore the register that is saved to trampoline here
+                    if (saveRegTo) { 
                         Instruction* restoreRegInsn = 
                           Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(), currInstAddr,
-                          instPt, this);
+                          nullptr, getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
 
                     std::vector<uint8_t> insnBytes;
+                    uint32_t numJumpInsns = jumpInsns.size();
+                    bool needsTrampolineBack = longJumpTo;
 
                     // Go through instructions and replace them
-                    bool needsTrampolineBack = true;
-                    if (jumpInsns.size() <= 1)
-                        needsTrampolineBack = false;
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
-                      jidx++) {
+                    for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
                         Instruction* original = instrumentedBlock->
@@ -3841,9 +4053,9 @@ namespace EPAX {
 
 
                     // Trampoline back currently set to the last jump insn
-                    // This is only accurate if we're saving a register.
+                    // This is only accurate if we're restoring a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg && needsTrampolineBack) {
+                    if (!saveRegFrom && needsTrampolineBack) {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
@@ -3905,23 +4117,22 @@ namespace EPAX {
                     EPAXAssert(instInsnCopies.empty(), "Already created "
                     "copies of the instrumented instruction!");
 
-                    if (saveReg) { 
+                    if (saveRegTo) { 
                         Instruction* restoreRegInsn = 
                           Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(), currInstAddr,
+                          nullptr, getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr,
                           instPt, this);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
 
                     std::vector<uint8_t> insnBytes;
+                    uint32_t numJumpInsns = jumpInsns.size();
+                    bool needsTrampolineBack = longJumpTo;
 
                     // Go through instructions and replace them
-                    bool needsTrampolineBack = true;
-                    if (jumpInsns.size() <= 1)
-                        needsTrampolineBack = false;
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
-                      jidx++) {
+                    for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
                         Instruction* original = instrumentedBlock->
@@ -3954,7 +4165,7 @@ namespace EPAX {
                     // Trampoline back currently set to the last jump insn
                     // This is only accurate if we're saving a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg && needsTrampolineBack) {
+                    if (!saveRegFrom && needsTrampolineBack) {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
@@ -3976,10 +4187,11 @@ namespace EPAX {
                   "copy of the instrumented instruction! Abort!");
 
                 // Save the jump register if we restored it
-                if (saveReg) { 
+                if (saveRegFrom) { 
                     Instruction* saveRegInsn = 
                       Instruction::createInstrumentationInstruction(nullptr,
-                      getSaveJumpRegString(), currInstAddr, instPt, this);
+                      getSaveJumpRegString(regToJumpBack), currInstAddr, 
+                      instPt, this);
                     instPt->addInstrumentationInsn(saveRegInsn);
                     currInstAddr += saveRegInsn->getNumBytes();
                 }
@@ -4001,8 +4213,12 @@ namespace EPAX {
                   trampolineBack->getMemoryAddress();
 
                 jumpInsns.clear();
-                generateUnconditionalJump(jumpInsns, currInstAddr, 
-                  trampolineBackAddress, false);
+                bool longJumpBack = generateUnconditionalJump(jumpInsns, 
+                  currInstAddr, trampolineBackAddress, regToJumpBack);
+
+                EPAXAssert(longJumpTo == longJumpBack, "This algorithm "
+                  "assumes that we will only long jump back if we long "
+                  "jumped to the inst pt!");
 
                 // Add jumpInsns to inst pt
                 for (auto jumpInsn = jumpInsns.begin(); jumpInsn !=
@@ -4024,7 +4240,6 @@ namespace EPAX {
             newSize = currInstAddr - instSegment->getVaddr();
             instSegment->setFSize(newSize);
             instSegment->setMSize(newSize);
-
         }
 
         void InstrumentedElfBinary::setUpInstrumentationVariables() {
