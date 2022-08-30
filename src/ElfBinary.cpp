@@ -1123,6 +1123,7 @@ namespace EPAX {
               instrumentationVars(INVALID_PTR),
               instrumentationPoints(INVALID_PTR),
               instrumentationInsns(INVALID_PTR),
+              relocatedFunctions(INVALID_PTR),
               instDataStartAddr(0),
               instDataStartOffset(0),
               instDataSize(0),
@@ -1135,6 +1136,7 @@ namespace EPAX {
             instrumentationLibraries = new std::vector<NameBase*>();
             instrumentationVars = new std::vector<InstrumentationVariable*>();
             instrumentationPoints = new std::vector<InstrumentationPoint*>();
+            relocatedFunctions = new std::vector<InstrumentationPoint*>();
         }
 
         // When static analysis is to be done, it starts with 
@@ -1252,6 +1254,11 @@ namespace EPAX {
               this, varName, eSize, num);
             instrumentationVars->push_back(instVar);
             return instVar;
+        }
+
+        void InstrumentedElfBinary::addRelocatedFunction(
+          InstrumentationPoint* instPt) {
+            relocatedFunctions->push_back(instPt);
         }
 
         // Fixes the code in the PLT section to point to the new GOT addresses
@@ -1696,8 +1703,11 @@ namespace EPAX {
             return instTextStartOffset;
         }
 
+        // Include bool for relocated functions since these get added to a 
+        // different data structure. Since this should *really* only be used 
+        // by ElfBinary, this is set as false by default.
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          Instruction* insn, InsnPosition pos) {
+          Instruction* insn, InsnPosition pos, bool isRelocatedFunction) {
 
             EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
               "instruction.");
@@ -1763,7 +1773,11 @@ namespace EPAX {
                 instPt->setTrampolineBackInsn(nextInsns.front());
             }
 
-            addInstrumentationPoint(instPt);
+            if (isRelocatedFunction)
+                addRelocatedFunction(instPt);
+            else
+                addInstrumentationPoint(instPt);
+
             return instPt;
         }
 
@@ -1900,6 +1914,17 @@ namespace EPAX {
             }
  
             pltStubFunction->emit();
+
+            // Emit Relocated Functions
+            // NOTE: This MUST happen before the instrumentation points, since 
+            // inlined instrumentation points will overwrite parts of the 
+            // relocated functions
+            for (std::vector<InstrumentationPoint*>::const_iterator it =
+              relocatedFunctions->begin();
+              it != relocatedFunctions->end(); it++) {
+                InstrumentationPoint* instPt = (*it);
+                instPt->emit();
+            }
 
             // Emit Instrumentation Instructions
             for (std::vector<InstrumentationPoint*>::const_iterator it =
@@ -3188,7 +3213,7 @@ namespace EPAX {
                   getFunctionEntryInsn();
                 InstrumentationPoint* entryInstPt = NULL;
                 entryInstPt = instrumentInstruction(firstInstruction,
-                  InsnPosition_after);
+                  InsnPosition_after, true);
                 EPAXAssert(IS_VALID_PTR(entryInstPt), "Could not find an "
                   "instrumentation point for the entry to function");
 
@@ -3234,7 +3259,7 @@ namespace EPAX {
                 uint32_t numInsnsNeeded = jumpInsns.size();
                 uint32_t indexInBBL = instrumentedBlock->getInstructionIndex(
                   firstInstruction);
-                uint32_t numInsnsLeft = instrumentedBlock->countInstructions() 
+                uint32_t numInsnsLeft = instrumentedFunc->countInstructions() 
                   - indexInBBL;
 
                 if (numInsnsLeft < numInsnsNeeded) {
@@ -3244,24 +3269,6 @@ namespace EPAX {
                       << (numInsnsNeeded) << " or more"
                       << " insns needed), bbl only has " 
                       << DEC(numInsnsLeft) << ", continuing"); 
-                    continue;
-                }
-
-                if (entryInstPt->isFarLdSt(currRelocationAddr, numInsnsNeeded)){
-                    EPAXWarn("Instructions at " << HEX(entryInstPt->
-                      getMemoryAddress())
-                      << " have a load or a store that attempts to access "
-                      << "memory from more than 12 bits away, can not handle"
-                      << " currently, skipping");
-                    continue;
-                }
-
-                if (entryInstPt->isBranch(currRelocationAddr, numInsnsNeeded)) {
-                    EPAXWarn("Instructions at " << HEX(entryInstPt->
-                      getMemoryAddress())
-                      << " have a branch that jumps to nearby "
-                      << "memory from more than we can handle"
-                      << " currently, skipping");
                     continue;
                 }
 
@@ -3326,7 +3333,7 @@ namespace EPAX {
                 uint64_t maxJump = MAX_JUMP * 4; // Size of insn is 4 bytes
                 currInstPtAddr = currRelocationAddr + (4 * insns.size());
                 //currInstPtAddr += (maxJump * instPts.size());
-                currInstPtAddr += (4 * 5 * instPts.size());
+                currInstPtAddr += (4 * 8 * instPts.size());
                 currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
@@ -3461,10 +3468,30 @@ namespace EPAX {
                           (currRelocationAddr -
                           getInstrumentedTextStartAddress());
                         nextInstPt->setFileOffset(currInstPtOffset);
-                        // Add the user's commands to the relocated function
-                        currRelocationAddr = nextInstPt->
+                        // Add the user's commands to the inst pt.
+                        uint64_t newRelocAddr = nextInstPt->
                           createInsnsFromCommands(currRelocationAddr);
 
+                        // Fill the space that the commands will eventually
+                        // take in the relocated function with nops
+                        // The inst pt will overwrite that space with its
+                        // commands
+                        bool firstNop = true;
+                        while (currRelocationAddr < newRelocAddr) {
+                            currInsn = Instruction::
+                              createInstrumentationInstruction(
+                              nullptr, "nop", currRelocationAddr, entryInstPt,
+                              this);
+                            entryInstPt->addInstrumentationInsn(currInsn);
+                            currRelocationAddr += currInsn->getNumBytes();
+                            if (firstNop)
+                                startOfPrevInstPt = currInsn;
+                            firstNop = false;
+                        }
+                        EPAXAssert(currRelocationAddr == newRelocAddr,
+                          "Should have added enough nops to cover the space "
+                          "to be taken up by instrumentation commands.");
+                        
                         // Instrumentation point created! Get the next one.
                         if (instPts.empty())
                             nextInstPt = INVALID_PTR;
@@ -3651,15 +3678,20 @@ namespace EPAX {
                 EPAXAssert(currRelocationAddr <= beginInstPtsAddr, 
                   "Did not allocate enough space for relocated instructions.")
                 // If we allocated too much space, fill the space with nops
-                while (currRelocationAddr < beginInstPtsAddr) {
-                    currInsn = Instruction::
-                      createInstrumentationInstruction(
-                      nullptr, "nop", currRelocationAddr, entryInstPt, this);
-                    entryInstPt->addInstrumentationInsn(currInsn);
-                    currRelocationAddr += currInsn->getNumBytes();
-                }
+                if (currInstPtAddr > beginInstPtsAddr){
+                    while (currRelocationAddr < beginInstPtsAddr) {
+                        currInsn = Instruction::
+                          createInstrumentationInstruction(
+                          nullptr, "nop", currRelocationAddr, entryInstPt, this);
+                        entryInstPt->addInstrumentationInsn(currInsn);
+                        currRelocationAddr += currInsn->getNumBytes();
+                    }
 
-                currRelocationAddr = currInstPtAddr;
+                    currRelocationAddr = currInstPtAddr;
+                // If didn't add instrumentation (possible if all inlined)
+                // reset the current instrumentation point address
+                } else
+                    currInstPtAddr = currRelocationAddr;
             } // for each instrumented function
             te = EPAX::timer();
             EPAXOut("EPAX Timing: relocate all functions: " << DEC(te - ts));
@@ -4421,6 +4453,13 @@ namespace EPAX {
                     instrumentationVars->pop_back();
                 }
                 delete instrumentationVars;
+            }
+            if (IS_VALID_PTR(relocatedFunctions)) {
+                while (relocatedFunctions->size()) {
+                    delete relocatedFunctions->back();
+                    relocatedFunctions->pop_back();
+                }
+                delete relocatedFunctions;
             }
         }
 

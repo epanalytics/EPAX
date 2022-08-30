@@ -302,11 +302,13 @@ namespace EPAX {
          *    store x1 at x2 (counterVar)
          */
         pt->setToInline();
+        pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
         pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
           counterVariableOffset);
         pt->addSimpleCommand("ldr x1, [x2]");
         pt->addSimpleCommand("add x1, x1, 1");
         pt->addSimpleCommand("str x1, [x2]");
+        pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(

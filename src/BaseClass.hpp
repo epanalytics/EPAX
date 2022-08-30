@@ -269,7 +269,7 @@ namespace EPAX {
           = 0;
         virtual uint64_t getInstrumentedDataStartAddress() = 0;
         virtual InstrumentationPoint* instrumentInstruction(Instruction* insn,
-          InsnPosition pos) = 0;
+          InsnPosition pos, bool isRelocatedFunction=false) = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
         virtual void regenerateLinkedInstructions() = 0;
