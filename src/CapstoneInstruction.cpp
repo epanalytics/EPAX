@@ -571,7 +571,6 @@ namespace EPAX {
 
         // Set the bool so that we only set these once per insn
         useDefRegsSet = true;
-
         csh csHandle = getFunction()->getCapstoneHandle();
         if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
           &writeCount) == 0) {
@@ -579,6 +578,23 @@ namespace EPAX {
                 usedRegs.insert((arm64_reg)regsRead[i]);
             for (auto i = 0; i < writeCount; i++)
                 defdRegs.insert((arm64_reg)regsWrite[i]);
+        }
+
+        // Capstone doesn't set the uses for "compares" correctly. It sets the
+        // destination register as "defined" instead of used. (The manual does
+        // say that these are similar to add/sub, but that the result is
+        // discarded)
+        if (isComparisonOp()) {
+            std::set<arm64_reg> moveRegs;
+            for (auto itr = defdRegs.begin(); itr != defdRegs.end(); itr++) {
+                // Move any of the non-special regs
+                if (*itr >= ARM64_REG_B0)
+                    moveRegs.insert(*itr);
+            }
+            for (auto itr = moveRegs.begin(); itr != moveRegs.end(); itr++) {
+                defdRegs.erase(*itr);
+                usedRegs.insert(*itr);
+            }
         }
 
         // Function calls are a special case. They *could* indirectly use any

@@ -313,6 +313,12 @@ namespace EPAX {
           function->getName());
         typedef std::bitset<ARM64_REG_ENDING> RegisterSet;
 
+        // For Debugging -- set this variable to true
+        bool doprint = false;
+        if (doprint)
+            fprintf(stderr, "Compute Liveness for %s\n",
+              function->getName().c_str());
+
         RegisterSet* uses = new RegisterSet[icount];
         RegisterSet* defs = new RegisterSet[icount];
         RegisterSet* ins = new RegisterSet[icount];
@@ -351,21 +357,48 @@ namespace EPAX {
                     if (iitr != instructionIndexMap.end()) {
                         succs.back()->insert(iitr->second); }
                 }
-           }
-           if ((i != (icount - 1)) && insn->hasFallthrough())
+            }
+            if ((i != (icount - 1)) && insn->hasFallthrough())
               succs.back()->insert(i+1);
+        }
+
+        if (doprint) {
+            fprintf(stderr, "Before analysis\n");
+            fprintf(stderr, "----------------------------------------------\n");
+            for (auto i = 0; i < icount; i++) {
+                fprintf(stderr, "Insn %d -  %#llx:\n", i,
+                  instructions[i]->getMemoryAddress());
+                fprintf(stderr, "\t Uses: ");
+                for (auto b = 0; b < uses[i].size(); b++) {
+                    if (uses[i].test(b))
+                        fprintf(stderr, "%d ", b);
+                }
+                fprintf(stderr, "\n");
+                fprintf(stderr, "\t Defs: ");
+                for (auto b = 0; b < defs[i].size(); b++) {
+                    if (defs[i].test(b))
+                        fprintf(stderr, "%d ", b);
+                }
+                fprintf(stderr, "\n");
+            }
+            fprintf(stderr, "----------------------------------------------\n");
+            fprintf(stderr, "\n\n");
         }
 
         // Perform liveness analysis
         bool setsSame = false;
+        int iter = 0;
         while (!setsSame) {
             // Set all new ins and outs
+            if (doprint) {
+                fprintf(stderr, "\nITERATION %d\n", iter);
+                fprintf(stderr, "------------------------------------------\n");
+            }
             for (int32_t i = icount - 1; i >= 0; i--) {
                 // ins'[n] = ins[n]
                 // outs'[n] = outs[n]
                 ins_prime[i] = ins[i];
                 outs_prime[i] = outs[i];
-                
 
                 // out[n] = out[n]  U (U(in[s]))  for s in succs[i]
                 for (auto it = succs[i]->begin(); it != succs[i]->end(); it++)
@@ -374,6 +407,22 @@ namespace EPAX {
                 // in[n] = use[n] U (out[n] - def[n])
                 // Note: out[n] - def[n] == out[n] & ~(def[n])
                 ins[i] = uses[i] | (outs[i] & ~(defs[i]));
+                if (doprint) {
+                    fprintf(stderr, "Insn %d -  %#llx:\n", i,
+                      instructions[i]->getMemoryAddress());
+                    fprintf(stderr, "\t Ins: ");
+                    for (auto b = 0; b < ins[i].size(); b++) {
+                        if (ins[i].test(b))
+                            fprintf(stderr, "%d ", b);
+                    }
+                    fprintf(stderr, "\n");
+                    fprintf(stderr, "\t Outs: ");
+                    for (auto b = 0; b < outs[i].size(); b++) {
+                        if (outs[i].test(b))
+                            fprintf(stderr, "%d ", b);
+                    }
+                    fprintf(stderr, "\n");
+                }
             }
 
             setsSame = true;
@@ -388,6 +437,8 @@ namespace EPAX {
                     break;
                 }
             }
+
+            iter++;
         }
 
         // Set live registers for each insn
