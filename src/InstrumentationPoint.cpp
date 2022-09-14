@@ -47,7 +47,8 @@ namespace EPAX {
           instCommands(INVALID_PTR),
           insnPosition(pos),
           trampolineCreated(false),
-          instrumentationAddr(0)
+          instrumentationAddr(0),
+          inlineCommands(false)
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
