@@ -180,7 +180,8 @@ namespace EPAX {
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos) { ShouldNotArrive; }
+              InsnPosition pos, bool isRelocatedFunction=false)
+              { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }
@@ -211,6 +212,7 @@ namespace EPAX {
             // TODO verify that each instruction here is an instrumentation
             // instruction
             std::vector<Instruction*>* instrumentationInsns;
+            std::vector<InstrumentationPoint*>* relocatedFunctions;
 
             // Variables to marks certain sections
             uint64_t instDataStartAddr; // Where plt addrs + variables start
@@ -236,6 +238,7 @@ namespace EPAX {
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
+            void addRelocatedFunction(InstrumentationPoint* instPt);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
             bool generateJump(Instruction* jumpFromInsn, 
@@ -258,7 +261,7 @@ namespace EPAX {
             std::string getRestoreJumpRegString(std::string reg);
             std::string getSaveJumpRegString(std::string reg);
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos);
+              InsnPosition pos, bool isRelocatedFunction=false);
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
