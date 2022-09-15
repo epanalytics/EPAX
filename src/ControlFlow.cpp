@@ -296,6 +296,186 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
+    // Uses PEBIL's computeLiveness algorithm
+    void ControlFlow::computeLiveness() {
+
+        std::vector<std::set<uint64_t>*> succs;
+        uint64_t icount = instructions.size();
+        // Instruction indices are done by the index into the BB, not the index
+        // of the instruction into the function. We will need the index into 
+        // the function. Create a map to keep track of this index
+        // insnAddress -> index
+        std::map<uint64_t, uint64_t> instructionIndexMap;
+        for (auto i = 0; i < icount; i++)
+            instructionIndexMap[instructions[i]->getMemoryAddress()] = i;
+
+        EPAXAssert(icount > 0, "Can't compute liveness for function " << 
+          function->getName());
+        typedef std::bitset<ARM64_REG_ENDING> RegisterSet;
+
+        // For Debugging -- set this variable to true
+        bool doprint = false;
+        if (doprint)
+            fprintf(stderr, "Compute Liveness for %s\n",
+              function->getName().c_str());
+
+        RegisterSet* uses = new RegisterSet[icount];
+        RegisterSet* defs = new RegisterSet[icount];
+        RegisterSet* ins = new RegisterSet[icount];
+        RegisterSet* outs = new RegisterSet[icount];
+        RegisterSet* ins_prime = new RegisterSet[icount];
+        RegisterSet* outs_prime = new RegisterSet[icount];
+
+        // Initialize the data structures
+        std::set<arm64_reg> usedRegs;
+        std::set<arm64_reg> defdRegs;
+        for (auto i = 0; i < icount; i++) {
+            usedRegs.clear();
+            defdRegs.clear();
+            Instruction* insn = instructions[i];
+
+            new(&uses[i]) RegisterSet(0);
+            new(&defs[i]) RegisterSet(0);
+            new(&ins[i]) RegisterSet(0);
+            new(&outs_prime[i]) RegisterSet(0);
+            new(&ins_prime[i]) RegisterSet(0);
+            new(&outs[i]) RegisterSet(0);
+
+            insn->getUsedRegs(usedRegs);
+            insn->getDefinedRegs(defdRegs);
+            for (auto it = usedRegs.begin(); it != usedRegs.end(); it++)
+                uses[i].set((uint64_t)*it);
+            for (auto it = defdRegs.begin(); it != defdRegs.end(); it++)
+                defs[i].set((uint64_t)*it);
+
+            succs.push_back(new std::set<uint64_t>());
+            BasicBlock* bb = insn->getBasicBlock();
+            if (insn == bb->tail() && insn->isBranch()) {
+                uint64_t target = insn->getBranchTarget();
+                if (target != INVALID_ADDRESS) {
+                    auto iitr = instructionIndexMap.find(target);
+                    if (iitr != instructionIndexMap.end()) {
+                        succs.back()->insert(iitr->second); }
+                }
+            }
+            if ((i != (icount - 1)) && insn->hasFallthrough())
+              succs.back()->insert(i+1);
+        }
+
+        if (doprint) {
+            fprintf(stderr, "Before analysis\n");
+            fprintf(stderr, "----------------------------------------------\n");
+            for (auto i = 0; i < icount; i++) {
+                fprintf(stderr, "Insn %d -  %#llx:\n", i,
+                  instructions[i]->getMemoryAddress());
+                fprintf(stderr, "\t Uses: ");
+                for (auto b = 0; b < uses[i].size(); b++) {
+                    if (uses[i].test(b))
+                        fprintf(stderr, "%d ", b);
+                }
+                fprintf(stderr, "\n");
+                fprintf(stderr, "\t Defs: ");
+                for (auto b = 0; b < defs[i].size(); b++) {
+                    if (defs[i].test(b))
+                        fprintf(stderr, "%d ", b);
+                }
+                fprintf(stderr, "\n");
+            }
+            fprintf(stderr, "----------------------------------------------\n");
+            fprintf(stderr, "\n\n");
+        }
+
+        // Perform liveness analysis
+        bool setsSame = false;
+        int iter = 0;
+        while (!setsSame) {
+            // Set all new ins and outs
+            if (doprint) {
+                fprintf(stderr, "\nITERATION %d\n", iter);
+                fprintf(stderr, "------------------------------------------\n");
+            }
+            for (int32_t i = icount - 1; i >= 0; i--) {
+                // ins'[n] = ins[n]
+                // outs'[n] = outs[n]
+                ins_prime[i] = ins[i];
+                outs_prime[i] = outs[i];
+
+                // out[n] = out[n]  U (U(in[s]))  for s in succs[i]
+                for (auto it = succs[i]->begin(); it != succs[i]->end(); it++)
+                    outs[i] |= ins[(*it)];
+
+                // in[n] = use[n] U (out[n] - def[n])
+                // Note: out[n] - def[n] == out[n] & ~(def[n])
+                ins[i] = uses[i] | (outs[i] & ~(defs[i]));
+                if (doprint) {
+                    fprintf(stderr, "Insn %d -  %#llx:\n", i,
+                      instructions[i]->getMemoryAddress());
+                    fprintf(stderr, "\t Ins: ");
+                    for (auto b = 0; b < ins[i].size(); b++) {
+                        if (ins[i].test(b))
+                            fprintf(stderr, "%d ", b);
+                    }
+                    fprintf(stderr, "\n");
+                    fprintf(stderr, "\t Outs: ");
+                    for (auto b = 0; b < outs[i].size(); b++) {
+                        if (outs[i].test(b))
+                            fprintf(stderr, "%d ", b);
+                    }
+                    fprintf(stderr, "\n");
+                }
+            }
+
+            setsSame = true;
+            // Check for changes
+            for (auto i = 0; i < icount && setsSame; i++) {
+                if (!(ins[i] == ins_prime[i])) {
+                    setsSame = false;
+                    break;
+                }
+                if (!(outs[i] == outs_prime[i])) {
+                    setsSame = false;
+                    break;
+                }
+            }
+
+            iter++;
+        }
+
+        // Set live registers for each insn
+        for (auto i = 0; i < icount; i++) {
+            std::set<arm64_reg> liveIns;
+            std::set<arm64_reg> liveOuts;
+
+            // Convert back to arm64_reg
+            if (ins[i].any()) {
+                for (auto b = 0; b < ins[i].size(); b++) {
+                    if (ins[i].test(b))
+                        liveIns.insert((arm64_reg)b);
+                }
+            }
+            if (outs[i].any()) {
+                for (auto b = 0; b < outs[i].size(); b++) {
+                    if (outs[i].test(b))
+                        liveOuts.insert((arm64_reg)b);
+                }
+            }
+
+            instructions[i]->setLiveInRegs(liveIns);
+            instructions[i]->setLiveOutRegs(liveOuts);
+        }
+
+        // Delete metadata
+        for (auto i = 0; i < icount; i++)
+            delete succs[i];
+        delete[] uses;
+        delete[] defs;
+        delete[] ins;
+        delete[] outs;
+        delete[] ins_prime;
+        delete[] outs_prime;
+        return;
+    }
+
     uint32_t ControlFlow::countBasicBlocks(){
         return basicblocks.size();
     }

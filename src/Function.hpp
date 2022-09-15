@@ -97,6 +97,7 @@ namespace EPAX {
         uint32_t countLinks() { return insnLinks.size(); }
         Link* getLink(uint32_t idx) { return insnLinks[idx]; }
 
+        void computeLiveness();
         void disassemble();
     }; // class Function
 
