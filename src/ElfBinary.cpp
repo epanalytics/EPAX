@@ -3374,7 +3374,7 @@ namespace EPAX {
                 uint64_t maxJump = MAX_JUMP * 4; // Size of insn is 4 bytes
                 currInstPtAddr = currRelocationAddr + (4 * insns.size());
                 //currInstPtAddr += (maxJump * instPts.size());
-                currInstPtAddr += (4 * 8 * instPts.size());
+                currInstPtAddr += (4 * 7 * instPts.size());
                 currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
@@ -3532,7 +3532,7 @@ namespace EPAX {
                         EPAXAssert(currRelocationAddr == newRelocAddr,
                           "Should have added enough nops to cover the space "
                           "to be taken up by instrumentation commands.");
-                        
+
                         // Instrumentation point created! Get the next one.
                         if (instPts.empty())
                             nextInstPt = INVALID_PTR;
