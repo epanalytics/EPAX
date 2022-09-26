@@ -170,15 +170,7 @@ namespace EPAX {
         EPAXAssert(varAddress > 0, "Address not set. Must set address before "
           "submitting command instructions. (This is done with the finalize "
           "instrumentation function");
-
-        // Next find the start of the variables section. We will start with
-        // this address, and then add the offset
-        uint64_t startOfAllVars = 
-          instPoint->getBinary()->getInstrumentedDataStartAddress();
-        EPAXAssert(startOfAllVars > 0, "Could not find instrumentation "
-          "variables.");
-        EPAXAssert(startOfAllVars <= varAddress, "Variable address is lower "              "than the start of the instrumentation variables. Must have wrong "
-          " address. Aborting.");
+        varAddress += loadOffset;
 
         // adrp reg, <varAddress page>
         // add reg, reg, <offset>
