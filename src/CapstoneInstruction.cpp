@@ -419,6 +419,7 @@ namespace EPAX {
 
         // Overwrite the old string with the new operand string
         strncpy(info->op_str, operandString.c_str(), operandString.length());
+        info->op_str[operandString.length()] = '\0';
     }
 
     // TODO: Given a set of bytes, disassemble and replace the instruction
@@ -1095,6 +1096,7 @@ namespace EPAX {
         case ARM64_INS_ADR:
 //        case ARM64_INS_ADRL:
         case ARM64_INS_ADRP:
+//        case ARM64_INS_BL:
         case ARM64_INS_CBNZ:
         case ARM64_INS_CBZ:
         case ARM64_INS_TBNZ:
