@@ -1096,7 +1096,6 @@ namespace EPAX {
         case ARM64_INS_ADR:
 //        case ARM64_INS_ADRL:
         case ARM64_INS_ADRP:
-//        case ARM64_INS_BL:
         case ARM64_INS_CBNZ:
         case ARM64_INS_CBZ:
         case ARM64_INS_TBNZ:
