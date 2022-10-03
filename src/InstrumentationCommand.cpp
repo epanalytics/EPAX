@@ -289,7 +289,6 @@ namespace EPAX {
          *    x1 <-- increment by one
          *    store x1 at x2 (counterVar)
          */
-        pt->setToInline();
         pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
         pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
           counterVariableOffset);

@@ -1716,11 +1716,14 @@ namespace EPAX {
             return stream.str();
         }
 
+        // Include bool for inlined instrumentation. This will be off by
+        // default
         // Include bool for relocated functions since these get added to a 
         // different data structure. Since this should *really* only be used 
         // by ElfBinary, this is set as false by default.
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          Instruction* insn, InsnPosition pos, bool isRelocatedFunction) {
+          Instruction* insn, InsnPosition pos, bool isInlined,
+          bool isRelocatedFunction) {
 
             EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
               "instruction.");
@@ -1763,7 +1766,7 @@ namespace EPAX {
             } else {
                 nextInsns = insn->getFunction()->getNextInstructions(insn);
             }
-            if (nextInsns.size() > 1) {
+            if (nextInsns.size() > 1 && !isInlined) {
                 return INVALID_PTR;
             }
             if (nextInsns.size() == 0 && !insn->isReturn()) {
@@ -1774,6 +1777,9 @@ namespace EPAX {
  
             InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
               pos);
+
+            if (isInlined)
+                instPt->setToInline();
 
             // Next set the instruction that the instrumentation point will
             // be going back to
@@ -3228,7 +3234,7 @@ namespace EPAX {
                   getFunctionEntryInsn();
                 InstrumentationPoint* entryInstPt = NULL;
                 entryInstPt = instrumentInstruction(firstInstruction,
-                  InsnPosition_after, true);
+                  InsnPosition_after, false, true);
                 EPAXAssert(IS_VALID_PTR(entryInstPt), "Could not find an "
                   "instrumentation point for the entry to function");
 

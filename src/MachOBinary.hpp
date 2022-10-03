@@ -84,8 +84,8 @@ namespace EPAX {
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false) 
-              { ShouldNotArrive; }
+              InsnPosition pos, bool isInlined=false,
+              bool isRelocatedFunction=false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }

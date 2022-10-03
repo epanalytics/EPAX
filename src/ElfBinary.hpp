@@ -180,8 +180,8 @@ namespace EPAX {
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false)
-              { ShouldNotArrive; }
+              InsnPosition pos, bool isInlined = false,
+              bool isRelocatedFunction=false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }
@@ -261,7 +261,8 @@ namespace EPAX {
             std::string getRestoreJumpRegString(std::string reg);
             std::string getSaveJumpRegString(std::string reg);
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false);
+              InsnPosition pos, bool isInlined=false,
+              bool isRelocatedFunction=false);
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);

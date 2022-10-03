@@ -125,7 +125,7 @@ namespace EPAX {
           InstrumentationVariable* funcNameVar);
 
         InstrumentationPoint* instrumentInstruction(Instruction* insn, 
-          InsnPosition pos);
+          InsnPosition pos, bool isInlined);
     }; // class InstrumentedFunction
 
 } // namespace EPAX
