@@ -378,36 +378,7 @@ namespace EPAX {
 
     bool InstrumentedFunction::insnIsInstrumentable(Instruction* insn,
       InsnPosition pos) {
-        if (!IS_VALID_PTR(insn)) {
-            return false;
-        }
-        if (insn->isReturn() && pos != InsnPosition_after) {
-            return false;
-        }
-        if (insn->isCall() && pos != InsnPosition_after) {
-            return false;
-        }
-        std::vector<Instruction*> nextInsns;
-        if (insn->isCall()) {
-            if(insn->hasFallthrough()) {
-                Instruction* FTInsn = insn->getFunction()->findInstruction(
-                  insn->fallthroughTarget());
-                if (!IS_VALID_PTR(FTInsn)) {
-                    return false;
-                }
-                nextInsns.push_back(FTInsn);
-            }
-        } else {
-            nextInsns = insn->getFunction()->getNextInstructions(insn);
-            if (nextInsns.size() > 1) {
-                return false;
-            }
-            if (nextInsns.size() == 0 && !insn->isReturn()) {
-                return false;
-            }
-        } 
-
-        return true;
+        return getBinary()->insnIsInstrumentable(insn, pos);
     }
 
     void InstrumentedFunction::instrumentEntryWithSnippet(
@@ -417,7 +388,7 @@ namespace EPAX {
         }
         Instruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after, snippet->isInlined());
+          InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for " << getName() 
               << ". Returning.");
@@ -438,7 +409,7 @@ namespace EPAX {
             
             Instruction* exitInsn = (*it);
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after, snippet->isInlined());
+              InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -464,7 +435,7 @@ namespace EPAX {
                 continue;
             }
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after, snippet->isInlined());
+              InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -483,7 +454,7 @@ namespace EPAX {
 
         Instruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after, false);
+          InsnPosition_after);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for " << getName() 
               << ". Returning.");
@@ -536,7 +507,7 @@ namespace EPAX {
                 continue;
             }
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after, false);
+              InsnPosition_after);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -557,8 +528,8 @@ namespace EPAX {
     }
 
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
-      Instruction* insn, InsnPosition pos, bool isInlined) {
-        return getBinary()->instrumentInstruction(insn, pos, isInlined);
+      Instruction* insn, InsnPosition pos) {
+        return getBinary()->instrumentInstruction(insn, pos);
     }
 
 } // namespace EPAX

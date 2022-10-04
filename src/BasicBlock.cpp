@@ -230,6 +230,19 @@ namespace EPAX {
         //}
     }
 
+    bool InstrumentedBasicBlock::entryIsInstrumentable(InsnPosition pos) {
+        if (countInstructions() <= 0)
+            return false;
+
+        Instruction* entryInsn = head();
+        return insnIsInstrumentable(entryInsn, pos);
+    }
+
+    bool InstrumentedBasicBlock::insnIsInstrumentable(Instruction* insn,
+      InsnPosition pos) {
+        return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
+    }
+
     void InstrumentedBasicBlock::instrumentEntryWithSnippet(
       InstrumentationSnippet* snippet) {
         if (countInstructions() <= 0)
@@ -238,8 +251,8 @@ namespace EPAX {
         Instruction* entryInsn = head();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
-          instrumentInstruction(entryInsn, InsnPosition_after,
-          snippet->isInlined());
+          instrumentInstruction(entryInsn, InsnPosition_after);
+
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for block " << HEX(
               getMemoryAddress()) << ". Returning.");
