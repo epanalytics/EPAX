@@ -110,6 +110,14 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This loads a save register from the stack into the specified register
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister
+      origReg) {
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,
+          origReg);
+        instCommands->push_back(c);
+    }
+
     void InstrumentationPoint::clear() {
         instrumentedInsn = INVALID_PTR;
         trampolineBack = INVALID_PTR;
@@ -119,8 +127,9 @@ namespace EPAX {
 
     // Returns next address
     uint64_t InstrumentationPoint::createInsnsFromCommands(uint64_t startAddr) {
+        uint64_t idx = 0;
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
-          instCommands->begin(); it != instCommands->end(); it++) {
+          instCommands->begin(); it != instCommands->end(); it++, idx++) {
             InstrumentationCommand* c = (*it);
             startAddr = c->submitInstructions(startAddr);
         }
@@ -246,73 +255,29 @@ namespace EPAX {
         this->addSimpleCommand("mov x8, #64");
         this->addSimpleCommand("svc #0");
     }
-
     void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
-        uint32_t baseInt = (int)base;
-        std::string addOp = "";
-        // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 
-        int oldx0offset = 0;
-        // Stack modification values are being calculated from 
-        // InstrumentedElfBinary::generateRegisterSave, currently starting at
-        // line 1558
-        // starting at line 1562, we save x0 at that current SP so this is were
-        // we will start calculating from. The loop runs a total of 15 times
-        // and then one more after the loop, that is 16*16 (16 bytes subbed from
-        // sp 16 times) (we actually write to the modified SP value, but because
-        // there was the SP modification to save nzcv, it cancels out)
-#ifdef ASSUME_NOT_SVE
-        // if we fall into ASSUME_NOT_SVE, we get 6 more modifications of -16
-        // to SP. 6+16 = 22 modifications total of 16 bytes, 22*16
-        oldx0offset = 22*16;
-#else
-        // if we ARE doing sve, we still do that original 16*16 which is 256 or
-        // 0x100, the sp modifications we make are also all 256 or 0x100 and 
-        // there are 7 of them, so 0x100 + 6(0x100) = 0x700
-        oldx0offset = 0x700;
-#endif
-        addOp = "ldr x0, [sp, #"+std::to_string(oldx0offset)+"]";
-        this->addSimpleCommand(addOp);
-        // Stack has changed. Get original stack value
-        if (baseInt == ARM64_REG_SP) {
-            addOp = "mov x4, sp";
-            this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #" + std::to_string(disp);
-            this->addSimpleCommand(addOp);
-            // No matter if we are assuming sve or not, we always modify the
-            // stack by 0x190 bytes. This is 16*16 as like before but with the
-            // extra 128 bytes we used to preserve the working SP. 16*16 = 256
-            // + 128 = 384 + 16 for when we modified SP while saving nczv bits
-            // (which happens after the the #ifdef) giving us 400 or 0x190
-            int oldSpOffset = 0x190;
-#ifdef ASSUME_NOT_SVE
-            // Again if not SVE, 6 modifications of 16 bytes each will be added
-            // to the total
-            oldSpOffset += 6*16;
-#else
-            // else we modify sp 6 times by the amount of 256 bytes and add it
-            // to the total
-            oldSpOffset += 6*256;
-#endif
-            // and then we add it because we originally were subtracting from 
-            // SP
-            addOp = "add x4, x4, #" + std::to_string(oldSpOffset);
-            this->addSimpleCommand(addOp);
-            return;
+        //convert from arm64_reg to EPAXRegister
+        uint64_t insnAddrr = this->getInstrumentedInsn()->getAddr();
+        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
+          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
+          (base != ARM64_REG_LR)) ) {
+            // error condition
+            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
         }
-        uint32_t scaledDown = baseInt;
-        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
-            scaledDown = baseInt - ARM64_REG_X0;
+        EPAXRegister epaxBase;
+        if (base == ARM64_REG_SP) {
+            epaxBase = EPAXRegister_sp;
+        } else if (base == ARM64_REG_FP) {
+            epaxBase = EPAXRegister_x29;
+        } else if (base == ARM64_REG_LR) {
+            epaxBase = EPAXRegister_x30;
+        } else {
+            uint64_t scaledDown = base - ARM64_REG_X0;
+            epaxBase = (EPAXRegister) scaledDown;
         }
-        if (baseInt == ARM64_REG_FP) {
-            scaledDown = 29;
-        }
-        if (baseInt == ARM64_REG_LR) {
-            scaledDown = 30;
-        }
-        addOp = "add x4, x" + std::to_string(scaledDown) 
-          + ", #" + std::to_string(disp);
-        this->addSimpleCommand(addOp);
+        this->restoreFromStack(EPAXRegister_x4, epaxBase);
+        this->addSimpleCommand("mov x5, #" + std::to_string(disp));
+        this->addSimpleCommand("add x4, x4, x5");
     }
 
     void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
@@ -375,6 +340,57 @@ namespace EPAX {
         // orr x4 x4 x5
         op = "orr x4, x4, x5";
         this->addSimpleCommand(op);
+    }
+
+    void InstrumentationPoint::instrumentMemOpMemReg(int64_t base, int64_t index,
+      int64_t shift) {
+        // logic check
+        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
+          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
+          (base != ARM64_REG_LR)) ) {
+            // error condition
+            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
+        }
+        // convert from capstone reg enum to epax reg enum
+        EPAXRegister epaxBase;
+        if (base == ARM64_REG_SP) {
+            epaxBase = EPAXRegister_sp;
+        } else if (base == ARM64_REG_FP) {
+            epaxBase = EPAXRegister_x29;
+        } else if (base == ARM64_REG_LR) {
+            epaxBase = EPAXRegister_x30;
+        } else {
+            uint64_t scaledDown = base - ARM64_REG_X0;
+            epaxBase = (EPAXRegister) scaledDown;
+        }
+        // repeat for index
+        if ( (index > ARM64_REG_X30 || index < ARM64_REG_X0) &&
+          !((index != ARM64_REG_SP) || (index != ARM64_REG_FP) || 
+          (index != ARM64_REG_LR)) ) {
+            // error condition
+            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
+        }
+        // convert from capstone reg enum to epax reg enum
+        EPAXRegister epaxIndex;
+        if (index == ARM64_REG_SP) {
+            epaxIndex = EPAXRegister_sp;
+        } else if (index == ARM64_REG_FP) {
+            epaxIndex = EPAXRegister_x29;
+        } else if (index == ARM64_REG_LR) {
+            epaxIndex = EPAXRegister_x30;
+        } else {
+            uint64_t scaledDown = index - ARM64_REG_X0;
+            epaxIndex = (EPAXRegister) scaledDown;
+        }
+        // restore base into x4
+        // restore index into x5
+        // x5 lsl shift
+        // add x4 to x5 into x4
+        this->restoreFromStack(EPAXRegister_x4, epaxBase);
+        this->restoreFromStack(EPAXRegister_x5, epaxIndex);
+        std::string op = "lsl x5, x5, #" + std::to_string(shift);
+        this->addSimpleCommand(op);
+        this->addSimpleCommand("add x4, x4, x5");
     }
 
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,

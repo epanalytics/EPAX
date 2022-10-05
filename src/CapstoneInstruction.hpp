@@ -51,6 +51,8 @@ namespace EPAX {
 
         virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
           addressLocation, InstrumentationVariable* amountAccessed) = 0;
+        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
+          predBitsPtr) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
@@ -110,6 +112,7 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
@@ -150,6 +153,8 @@ namespace EPAX {
         void instrumentMemOp(Binary* binary, InstrumentationVariable* 
           addressLocation, InstrumentationVariable* amountAccessed) 
           { ShouldNotArrive; };
+        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
+          predBitsPtr) { ShouldNotArrive; };
 
         PredCondition getCondition();
 
@@ -206,6 +211,7 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
+        uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();
@@ -244,6 +250,8 @@ namespace EPAX {
 
         void instrumentMemOp(Binary* binary, InstrumentationVariable* 
           addressLocation, InstrumentationVariable* amountAccessed);
+        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
+          predBitsPtr);
 
         PredCondition getCondition();
 
@@ -302,6 +310,7 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits();
+        uint32_t getDestinationDatatypeSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();

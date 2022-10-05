@@ -1499,6 +1499,8 @@ namespace EPAX {
             insnStrs.push_back("msr NZCV, x0");
 
             // Restore saved vector registers
+            // debugging note ldr q10, [sp], #16 loads the value found at sp
+            // into q10 and then increment sp by #16
 #ifdef ASSUME_NOT_SVE
             insnStrs.push_back("ldr q10, [sp], #16");
             insnStrs.push_back("ldr q9, [sp], #16");
@@ -1537,6 +1539,28 @@ namespace EPAX {
                 insnStrs.push_back(stream.str());
             } 
 
+#ifdef ASSUME_NOT_SVE
+#else
+            // restore these last so we don't have to update restore from stack
+            // as much
+            insnStrs.push_back("0xe7038085"); //ldr p7, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe6038085"); //ldr p6, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe5038085"); //ldr p5, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe4038085"); //ldr p4, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe3038085"); //ldr p3, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe2038085"); //ldr p2, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe1038085"); //ldr p1, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+            insnStrs.push_back("0xe0038085"); //ldr p0, [sp]
+            insnStrs.push_back("add sp, sp, #32");
+#endif
+
             // Reset the stack
             insnStrs.push_back("add sp, sp, #128");
         }
@@ -1549,6 +1573,8 @@ namespace EPAX {
             // DANGER: instrumentMemOpMem currently relies on stack 
             // arithmetic. If this ever changes, that function will
             // need to be changed too
+            // RestoreFromStackCommand also relies on these stack
+            // calculations and would need to be updated as well
             // ****************************************************
 
             // Save x0-x31 (x31 is SP)
@@ -1556,6 +1582,29 @@ namespace EPAX {
             // But, in case the compiler is using the stack, skip 
             // 128 bytes first
             insnStrs.push_back("sub sp, sp, #128");
+
+#ifdef ASSUME_NOT_SVE
+#else
+            // to not have to modify restore from stack, we will be saving the
+            // predicate registers first 
+            // maximum size of predicate register is 32 bytes
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe00380e5"); //str p0 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe10380e5"); //str p1 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe20380e5"); //str p2 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe30380e5"); //str p3 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe40380e5"); //str p4 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe50380e5"); //str p5 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe60380e5"); //str p6 [sp]
+            insnStrs.push_back("sub sp, sp, #32");
+            insnStrs.push_back("0xe70380e5"); //str p7 [sp]
+#endif
  
             // Save the x registers
             std::stringstream stream;

@@ -69,7 +69,7 @@ namespace EPAX {
 	/**
 	 * Sets the length of the SVE Register
 	 * @param the bin that we are setting the sveLength register on
-	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	 * @param the length to use in bits. 128<length<2048 and length % 128 = 0
 	 */
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
@@ -665,6 +665,12 @@ namespace EPAX {
      */
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
       int64_t initValue);
+
+    extern void FUNC_initializeVariableAtOffsetWithDereference(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+
+    extern void FUNC_initializeVariableWithStructOffsetAddr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset);
 
     /**
      * Instruments a function (FUNC) entry with a counter
@@ -1651,6 +1657,14 @@ namespace EPAX {
     extern uint32_t INSN_destinationRegisterSizeInBits(INSN insn);
 
     /**
+     * Size of a destination data type in bits
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the destination data type
+     */
+    extern uint32_t INSN_destinationDatatypeSizeInBits(INSN insn);
+
+    /**
      * Size of a source register in bits
      *
      * @param insn an INSN object
@@ -1709,6 +1723,8 @@ namespace EPAX {
     extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
       VAR amntAccess);
 
+    extern void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr);
+
     extern void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg,
       VAR v);
 
@@ -1719,6 +1735,9 @@ namespace EPAX {
 
     extern void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var,
       VAR ptr, int64_t diffOffset);
+
+    extern void INSN_initializeVariableAtOffsetWithDereference(INSN insn,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
     
     /*
     // TODO: documentation/implementation needed starting here

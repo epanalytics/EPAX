@@ -67,6 +67,7 @@ namespace EPAX {
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
+        void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
@@ -86,6 +87,7 @@ namespace EPAX {
           InstrumentationVariable* fileDescVar);
         void instrumentMemOpMem(arm64_reg base, int32_t disp);
         void instrumentMemOpImm(int64_t dispSigned);
+        void instrumentMemOpMemReg(int64_t base, int64_t index, int64_t shift);
 
     }; // class InstrumentationPoint
 
@@ -95,7 +97,7 @@ namespace EPAX {
       public NameBase, public EPAXExport {
     protected:
         // Variable name a part of NameBase
-        uint64_t elementSize;
+        uint64_t elementSize; //in BYTES
         uint64_t numElements;
         uint64_t startAddr; //Address where the variable begins
         std::vector<uint8_t> initialBytes; // Set initialized bytes.

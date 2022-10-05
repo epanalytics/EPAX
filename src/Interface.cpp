@@ -766,6 +766,29 @@ namespace EPAX {
         InitializeVariableWithIntSnippet* snippet = new 
           InitializeVariableWithIntSnippet(var, 0, initValue);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        
+    }
+
+    void FUNC_initializeVariableAtOffsetWithDereference(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset) {
+        fprintf(stderr, "FUNC_initializeVariableAtOffsetWithDereference\n");
+        fprintf(stderr, "\tEEO 2\n");
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeVariableWithDerefSnippet* snippet = new
+          InitializeVariableWithDerefSnippet(dest, destOffset, src, srcOffset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+    }
+
+    void FUNC_initializeVariableWithStructOffsetAddr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeVariableWithStructOffsetAddrSnippet* snippet = new
+          InitializeVariableWithStructOffsetAddrSnippet(dest, 0, src, srcOffset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar, int64_t 
@@ -1544,6 +1567,11 @@ namespace EPAX {
         return insn->getDestinationRegisterSizeInBits();
     }
 
+    uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->getDestinationDatatypeSizeInBits();
+    }
+
     uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getSourceRegisterSizeInBits();
@@ -1579,6 +1607,12 @@ namespace EPAX {
         insn->instrumentMemOp(bin, addrAccess, amntAccess);
     }
 
+    void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(VAR, predBitsPtr);
+        insn->instrumentSveMemOp(bin, predBitsPtr);
+    }
+
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
       VAR v) {
         EPAXVerifyType(INSN, insn);
@@ -1602,6 +1636,16 @@ namespace EPAX {
         EPAXVerifyType(VAR, ptr);
         InitializeVariableWithPtrSnippet* snippet = new
           InitializeVariableWithPtrSnippet(var, offset, ptr);
+        insn->instrumentWithSnippet(snippet);
+    }
+
+    void INSN_initializeVariableAtOffsetWithDereference(INSN insn, VAR dest,
+      int64_t destOffset, VAR src, int64_t srcOffset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeVariableWithDerefSnippet* snippet = new
+          InitializeVariableWithDerefSnippet(dest, destOffset, src, srcOffset);
         insn->instrumentWithSnippet(snippet);
     }
 

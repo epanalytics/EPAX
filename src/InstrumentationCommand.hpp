@@ -99,6 +99,23 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
+    class RestoreFromStackCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister dest;
+        EPAXRegister origReg;
+    public:
+        RestoreFromStackCommand(InstrumentationPoint* instPoint,
+          EPAXRegister dest, EPAXRegister origReg);
+        virtual ~RestoreFromStackCommand() {}
+
+        void print();
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset, 
+          EPAXRegister dest);
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset, 
+          EPAXRegister dest);
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class RestoreFromStackCommand
+
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
     public:
@@ -217,6 +234,36 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InitializeVariableWithPtrSnippet
+
+    // Initialize an instrumentationVariable with the value stored at a pointers
+    // location (stored in an instrumentation variable)
+    class InitializeVariableWithDerefSnippet : 
+      public InitializeVariableWithPtrSnippet {
+    protected:
+        int64_t srcOffset;
+    public:
+        InitializeVariableWithDerefSnippet(InstrumentationVariable* dest,
+          int64_t destOffset, InstrumentationVariable* src, int64_t srcOffset) :
+          InitializeVariableWithPtrSnippet(dest, destOffset, src), 
+          srcOffset(srcOffset) {}
+        virtual ~InitializeVariableWithDerefSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithDerefSnipppet
+    
+    // Initialize an instrumentationVariable with the address of a specific
+    // field of a struct for an instrumentation variable
+    class InitializeVariableWithStructOffsetAddrSnippet:
+      public InitializeVariableWithDerefSnippet {
+    public: 
+        InitializeVariableWithStructOffsetAddrSnippet(
+          InstrumentationVariable* dest, int64_t destOffset, 
+          InstrumentationVariable* src, int64_t srcOffset) :
+          InitializeVariableWithDerefSnippet(dest, destOffset, src, srcOffset){}
+        virtual ~InitializeVariableWithStructOffsetAddrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithStructOffsetAddrSnippet
 
     // Place a nop
     class NopSnippet : public InstrumentationSnippet {
