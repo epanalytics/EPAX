@@ -6786,9 +6786,13 @@ namespace EPAX {
             if (numNewEntries == 0)
                 return getSizeOfTable();
 
-            // Set new values
+            // Set new values -- only change number of buckets if it makes 
+            // sense to
             numberOfEntries += numNewEntries;
-            numberOfBuckets = (numberOfEntries / 2) + numberOfBloomFilters - 1;
+            int64_t newBuckets = (numberOfEntries / 2) + numberOfBloomFilters 
+              - 1;
+            if (newBuckets > numberOfBuckets)
+                numberOfBuckets = newBuckets;
             EPAXAssert(numberOfBuckets > 0, "Issue calculating number of "
               "buckets.");
 
