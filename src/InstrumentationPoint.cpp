@@ -310,8 +310,11 @@ namespace EPAX {
         if (baseInt == ARM64_REG_LR) {
             scaledDown = 30;
         }
-        addOp = "add x4, x" + std::to_string(scaledDown) 
-          + ", #" + std::to_string(disp);
+        addOp = "mov x4, x" + std::to_string(scaledDown);
+        this->addSimpleCommand(addOp);
+        addOp = "mov x5, #" + std::to_string(disp);
+        this->addSimpleCommand(addOp);
+        addOp = "add x4, x4, x5";
         this->addSimpleCommand(addOp);
     }
 
