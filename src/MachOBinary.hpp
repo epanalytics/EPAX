@@ -83,8 +83,10 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
+              { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false) 
+              InsnPosition pos, bool isRelocatedFunction=false)
               { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }

@@ -378,36 +378,7 @@ namespace EPAX {
 
     bool InstrumentedFunction::insnIsInstrumentable(Instruction* insn,
       InsnPosition pos) {
-        if (!IS_VALID_PTR(insn)) {
-            return false;
-        }
-        if (insn->isReturn() && pos != InsnPosition_after) {
-            return false;
-        }
-        if (insn->isCall() && pos != InsnPosition_after) {
-            return false;
-        }
-        std::vector<Instruction*> nextInsns;
-        if (insn->isCall()) {
-            if(insn->hasFallthrough()) {
-                Instruction* FTInsn = insn->getFunction()->findInstruction(
-                  insn->fallthroughTarget());
-                if (!IS_VALID_PTR(FTInsn)) {
-                    return false;
-                }
-                nextInsns.push_back(FTInsn);
-            }
-        } else {
-            nextInsns = insn->getFunction()->getNextInstructions(insn);
-            if (nextInsns.size() > 1) {
-                return false;
-            }
-            if (nextInsns.size() == 0 && !insn->isReturn()) {
-                return false;
-            }
-        } 
-
-        return true;
+        return getBinary()->insnIsInstrumentable(insn, pos);
     }
 
     void InstrumentedFunction::instrumentEntryWithSnippet(

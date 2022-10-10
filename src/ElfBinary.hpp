@@ -179,6 +179,8 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
+              { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
               InsnPosition pos, bool isRelocatedFunction=false)
               { ShouldNotArrive; }
@@ -260,6 +262,7 @@ namespace EPAX {
             uint64_t getInstrumentedTextStartOffset();
             std::string getRestoreJumpRegString(std::string reg);
             std::string getSaveJumpRegString(std::string reg);
+            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
               InsnPosition pos, bool isRelocatedFunction=false);
             bool isGlobalVariable(std::string varName);

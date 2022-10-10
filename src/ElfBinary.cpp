@@ -55,6 +55,7 @@ namespace EPAX {
 #define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
 #define MAX_JUMP 3
+//#define NO_RELOCATION
 
         static uint32_t elf_sysv_hash(const char* name) {
             uint32_t h = 0, g;
@@ -1716,29 +1717,16 @@ namespace EPAX {
             return stream.str();
         }
 
-        // Include bool for relocated functions since these get added to a 
-        // different data structure. Since this should *really* only be used 
-        // by ElfBinary, this is set as false by default.
-        InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          Instruction* insn, InsnPosition pos, bool isRelocatedFunction) {
+        bool InstrumentedElfBinary::insnIsInstrumentable(Instruction* insn,
+          InsnPosition pos) {
+            if (!IS_VALID_PTR(insn))
+                return false;
+            #ifdef NO_RELOCATION
+            if (insn->isReturn() && pos != InsnPosition_after)
+                return false;
+            if (insn->isCall() && pos != InsnPosition_after)
+                return false;
 
-            EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
-              "instruction.");
-        
-            if (insn->isReturn() && pos != InsnPosition_after) {
-                EPAXWarn("    Instrumenting instruction @ " 
-                  << insn->getMemoryAddress() << " which is a return. "
-                  "Instrumentation instructions must be executed before the "
-                  "return...skipping it.");
-                return INVALID_PTR;
-            }
-            if (insn->isCall() && pos != InsnPosition_after) {
-                EPAXWarn("    Instrumenting instruction @ " 
-                  << insn->getMemoryAddress() << " which is a function call. "
-                  "Instrumentation instructions must be executed before the "
-                  "function call...skipping it.");
-                return INVALID_PTR;
-            }
             std::vector<Instruction*> nextInsns;
             // Branches can only be 1 MB apart...//TODO is there a better way to
             // handle this?
@@ -1753,23 +1741,84 @@ namespace EPAX {
                     Instruction* FTInsn = insn->getFunction()->findInstruction(
                       insn->fallthroughTarget());
                     if (!IS_VALID_PTR(FTInsn)) {
-                      EPAXOut("  Could not find fallthrough instruction for "
-                        "the instrumented function call @ " << 
-                        insn->getMemoryAddress() << "... skipping...");
-                      return INVALID_PTR;
+                          return false;
                     }
                     nextInsns.push_back(FTInsn);
                 }
             } else {
                 nextInsns = insn->getFunction()->getNextInstructions(insn);
             }
-            if (nextInsns.size() > 1) {
-                return INVALID_PTR;
-            }
+            if (nextInsns.size() > 1)
+                return false;
             if (nextInsns.size() == 0 && !insn->isReturn()) {
-                EPAXOut("  Insn has 0 next insn and is not a return..."
-                  "skipping...");
-                return INVALID_PTR;
+                return false;
+            }
+            #endif
+
+            return true;
+        }
+
+        // Include bool for relocated functions since these get added to a
+        // different data structure. Since this should *really* only be used
+        // by ElfBinary, this is set as false by default.
+        InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
+          Instruction* insn, InsnPosition pos, bool isRelocatedFunction) {
+
+            EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
+              "instruction.");
+
+            #ifdef NO_RELOCATION
+            bool usingRelocation = false;
+            #else
+            bool usingRelocation = true;
+            #endif
+            // This should look exactly like insnIsInstrumentable but with
+            // warnings
+            if (!usingRelocation) {
+                if (insn->isReturn() && pos != InsnPosition_after) {
+                    EPAXWarn("    Instrumenting instruction @ "
+                      << insn->getMemoryAddress() << " which is a return. "
+                      "Instrumentation instructions must be executed before "
+                      "the return...skipping it.");
+                    return INVALID_PTR;
+                }
+                if (insn->isCall() && pos != InsnPosition_after) {
+                    EPAXWarn("    Instrumenting instruction @ "
+                      << insn->getMemoryAddress() << " which is a function "
+                      "call. Instrumentation instructions must be executed "
+                      "before the function call...skipping it.");
+                    return INVALID_PTR;
+                }
+            }
+            std::vector<Instruction*> nextInsns;
+            if (!usingRelocation) {
+            // Branches can only be 1 MB apart...//TODO is there a better way to
+            // handle this?
+                if (insn->isCall()) {
+                    // Conditional branches will either leave or go to the
+                    // fallthrough instruction
+                    if (insn->hasFallthrough()) {
+                        Instruction* FTInsn = insn->getFunction()->
+                          findInstruction(insn->fallthroughTarget());
+                        if (!IS_VALID_PTR(FTInsn)) {
+                          EPAXOut("  Could not find fallthrough instruction for "
+                            "the instrumented function call @ " <<
+                            insn->getMemoryAddress() << "... skipping...");
+                          return INVALID_PTR;
+                        }
+                        nextInsns.push_back(FTInsn);
+                    }
+                } else {
+                    nextInsns = insn->getFunction()->getNextInstructions(insn);
+                }
+                if (nextInsns.size() > 1) {
+                    return INVALID_PTR;
+                }
+                if (nextInsns.size() == 0 && !insn->isReturn()) {
+                    EPAXOut("  Insn has 0 next insn and is not a return..."
+                      "skipping...");
+                    return INVALID_PTR;
+                }
             }
  
             InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
@@ -1777,13 +1826,16 @@ namespace EPAX {
 
             // Next set the instruction that the instrumentation point will
             // be going back to
-            if (nextInsns.size() == 0) {
-                // TODO: handle case where functions end...weirdly
-                EPAXAssert(insn->isReturn(), "Currently can't handle 0 next "
-                  "instructions if original instruction isn't a return.");
-                instPt->setTrampolineBackInsn(INVALID_PTR);
-            } else {            
-                instPt->setTrampolineBackInsn(nextInsns.front());
+            if (!usingRelocation) {
+                if (nextInsns.size() == 0) {
+                    // TODO: handle case where functions end...weirdly
+                    EPAXAssert(insn->isReturn(), "Currently can't handle 0 "
+                      "next instructions if original instruction isn't a "
+                      "return.");
+                    instPt->setTrampolineBackInsn(INVALID_PTR);
+                } else {
+                    instPt->setTrampolineBackInsn(nextInsns.front());
+                }
             }
 
             if (isRelocatedFunction)
@@ -3057,7 +3109,11 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPoints(){
+            #ifdef NO_RELOCATION
+            setUpInstrumentationPointsWithTrampolines();
+            #else
             setUpInstrumentationPointsWithRelocation();
+            #endif
         }
 
 // Merge instrumentation points
@@ -6730,9 +6786,13 @@ namespace EPAX {
             if (numNewEntries == 0)
                 return getSizeOfTable();
 
-            // Set new values
+            // Set new values -- only change number of buckets if it makes 
+            // sense to
             numberOfEntries += numNewEntries;
-            numberOfBuckets = (numberOfEntries / 2) + numberOfBloomFilters - 1;
+            int64_t newBuckets = (numberOfEntries / 2) + numberOfBloomFilters 
+              - 1;
+            if (newBuckets > numberOfBuckets)
+                numberOfBuckets = newBuckets;
             EPAXAssert(numberOfBuckets > 0, "Issue calculating number of "
               "buckets.");
 
