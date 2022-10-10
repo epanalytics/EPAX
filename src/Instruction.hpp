@@ -32,6 +32,7 @@ namespace EPAX {
 
     class BasicBlock;
     class Function;
+    class InstrumentationSnippet;
 
     typedef enum {
         PredCondition_EQ = 0,
@@ -100,7 +101,7 @@ namespace EPAX {
         uint64_t getAddr() { return addr; }
 
         virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar) = 0;
+          addressLocation, InstrumentationVariable* amountAccessed) = 0;
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
@@ -207,6 +208,7 @@ namespace EPAX {
         static Instruction* createInstrumentationInstruction(Instruction* insn,
           std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
+        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet);
         //void createInstrumentationInstructions(Function* func);
     }; // class Instruction
 

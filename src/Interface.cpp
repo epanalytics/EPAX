@@ -1571,10 +1571,47 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
+    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
+      VAR amntAccess) {
         EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(VAR, fd);
-        insn->instrumentMemOp(bin, fd);
+        EPAXVerifyType(VAR, addrAccess);
+        EPAXVerifyType(VAR, amntAccess);
+        insn->instrumentMemOp(bin, addrAccess, amntAccess);
+    }
+
+    void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
+      VAR v) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, v);
+        AssignFunctionArgumentSnippet* snippet = new 
+          AssignFunctionArgumentSnippet(v, arg, false);
+        insn->instrumentWithSnippet(snippet);
+    }
+
+    void INSN_callLibraryFunction(INSN insn, IFUNC ifunc) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(INSTFUNC, ifunc);
+        CallFunctionSnippet* snippet = new CallFunctionSnippet(ifunc);
+        insn->instrumentWithSnippet(snippet);
+    }
+
+    void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var, 
+      VAR ptr, int64_t offset = 0) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        EPAXVerifyType(VAR, ptr);
+        InitializeVariableWithPtrSnippet* snippet = new
+          InitializeVariableWithPtrSnippet(var, offset, ptr);
+        insn->instrumentWithSnippet(snippet);
+    }
+
+    void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, int64_t val,
+      int64_t offset = 0) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        InitializeVariableWithIntSnippet* snippet = new
+          InitializeVariableWithIntSnippet(var, offset, val);
+        insn->instrumentWithSnippet(snippet);
     }
 
 } // namespace EPAX
