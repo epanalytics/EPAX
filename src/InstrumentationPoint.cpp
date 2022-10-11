@@ -110,6 +110,14 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This loads a save register from the stack into the specified register              
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister           
+      origReg) {                                                                          
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,              
+          origReg);                                                                       
+        instCommands->push_back(c);                                                       
+    }
+
     void InstrumentationPoint::clear() {
         instrumentedInsn = INVALID_PTR;
         trampolineBack = INVALID_PTR;
@@ -247,7 +255,7 @@ namespace EPAX {
         this->addSimpleCommand("svc #0");
     }
 
-    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
+    /*void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
         uint32_t baseInt = (int)base;
         std::string addOp = "";
         // incase we are using x0 lets restore x0 from the stack without
@@ -316,6 +324,31 @@ namespace EPAX {
         this->addSimpleCommand(addOp);
         addOp = "add x4, x4, x5";
         this->addSimpleCommand(addOp);
+    }*/
+
+    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){          
+        //convert from arm64_reg to EPAXRegister                                          
+        uint64_t insnAddrr = this->getInstrumentedInsn()->getAddr();                      
+        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&                             
+          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) ||                           
+          (base != ARM64_REG_LR)) ) {                                                     
+            // error condition                                                            
+            EPAXAssert(false, "memop is not instrumenting an x register or sp.");         
+        }                                                                                 
+        EPAXRegister epaxBase;                                                            
+        if (base == ARM64_REG_SP) {                                                       
+            epaxBase = EPAXRegister_sp;                                                   
+        } else if (base == ARM64_REG_FP) {                                                
+            epaxBase = EPAXRegister_x29;                                                  
+        } else if (base == ARM64_REG_LR) {                                                
+            epaxBase = EPAXRegister_x30;                                                  
+        } else {                                                                          
+            uint64_t scaledDown = base - ARM64_REG_X0;                                    
+            epaxBase = (EPAXRegister) scaledDown;                                         
+        }                                                                                 
+        this->restoreFromStack(EPAXRegister_x4, epaxBase);                                
+        this->addSimpleCommand("mov x5, #" + std::to_string(disp));                       
+        this->addSimpleCommand("add x4, x4, x5");                                         
     }
 
     void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {

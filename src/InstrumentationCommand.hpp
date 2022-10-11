@@ -99,6 +99,23 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
+    class RestoreFromStackCommand : public InstrumentationCommand {                          
+    protected:                                                                               
+        EPAXRegister dest;                                                                   
+        EPAXRegister origReg;                                                                
+    public:                                                                                  
+        RestoreFromStackCommand(InstrumentationPoint* instPoint,                             
+          EPAXRegister dest, EPAXRegister origReg);                                          
+        virtual ~RestoreFromStackCommand() {}                                                
+                                                                                             
+        void print();                                                                        
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset,                   
+          EPAXRegister dest);                                                                
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset,                    
+          EPAXRegister dest);                                                                
+        uint64_t submitInstructions(uint64_t startAddr);                                     
+    }; // class RestoreFromStackCommand 
+
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
     public:

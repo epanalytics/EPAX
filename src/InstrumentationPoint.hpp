@@ -67,6 +67,7 @@ namespace EPAX {
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
+        void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
