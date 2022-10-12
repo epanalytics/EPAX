@@ -771,8 +771,6 @@ namespace EPAX {
 
     void FUNC_initializeVariableAtOffsetWithDereference(FUNC func,
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset) {
-        fprintf(stderr, "FUNC_initializeVariableAtOffsetWithDereference\n");
-        fprintf(stderr, "\tEEO 2\n");
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, dest);
         EPAXVerifyType(VAR, src);

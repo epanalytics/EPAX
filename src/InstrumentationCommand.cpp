@@ -439,16 +439,10 @@ lowMemAddr  NZCV    sp
             // odd numbers are 8 higher, additional additionalCharges may apply
             uint64_t additionalCharges = 16+(256*6);
             if ((scaledDown % 2) == 1) {
-            //if ((scaledDown % 2) == 0) {
-                fprintf(stderr, "\tadditionalCharges\n");
                 additionalCharges = additionalCharges + 8;
             }
             uint64_t finalOffset = prelimOffset + additionalCharges;
             // load from sp+finalOffset
-            if (origReg == EPAXRegister_x2) {
-                fprintf(stderr, "EEO EEO\n");
-                fprintf(stderr, "\tfinalOffset: %u\n", finalOffset);
-            }
             return loadSPFromOffsetInto(startAddr, finalOffset, dest);
         }
         if (origReg == EPAXRegister_sp) {
