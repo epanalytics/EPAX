@@ -650,6 +650,7 @@ namespace EPAX {
             for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
                 Function* f = (*it);
                 f->disassemble();
+                f->computeLiveness();
             }
 
 
@@ -1395,8 +1396,9 @@ namespace EPAX {
             return newBytesWritten;
         }
 
-        void InstrumentedElfBinary::generateJump(std::vector<std::string>&
-          insnStrs, uint64_t jumpFromAddr, uint64_t jumpToAddr, bool saveReg) {
+        bool InstrumentedElfBinary::generateJump(std::vector<std::string>&
+          insnStrs, uint64_t jumpFromAddr, uint64_t jumpToAddr,
+          std::string regName) {
 
             EPAXAssert(insnStrs.empty(), "Generating jump but there are "
               "already strings in the instruction vector.");
@@ -1404,27 +1406,25 @@ namespace EPAX {
             int64_t jumpMax = 0x8000000;
             int64_t jumpDistance = jumpToAddr - jumpFromAddr;
             std::stringstream stream;
+            bool longJump = false;
 
             // If within 128MB, do simple jump
             if (jumpDistance < jumpMax && jumpDistance > (-1 * jumpMax)) {
                 stream.str("");
                 stream << "B " << HEX(jumpToAddr);
                 insnStrs.push_back(stream.str());
-            // Otherwise, branch to a register (x8)
+            // Otherwise, branch to a register
             } else {
+                longJump = true;
                 uint32_t jumpPage = jumpToAddr - (jumpToAddr % 4096);
                 uint32_t jumpOffset = jumpToAddr - jumpPage;
 
-                // [str x8]
                 // adrp x8, <jumpToAddr page>
                 // add x8, x8, <offset>
                 // br x8
-                // [ldr x8]    
-                
-                if (saveReg) {
-                    insnStrs.push_back(getSaveJumpRegString());
-                    jumpFromAddr += 4;
-                }
+
+                EPAXAssert(regName != "", "generateJump requires a register "
+                  "to jump to");
 
                 // adrp is PC relative offset
                 int64_t pcOffset = jumpFromAddr >> 12;
@@ -1432,24 +1432,22 @@ namespace EPAX {
                 pcOffset = jumpPage - pcOffset;
 
                 stream.str("");
-                stream << "adrp x8, " << HEX(pcOffset);
+                stream << "adrp " << regName << ", " << HEX(pcOffset);
                 insnStrs.push_back(stream.str());
 
                 stream.str("");
-                stream << "add x8, x8, #" << DEC(jumpOffset);
+                stream << "add " << regName << ", " << regName << ", #" << 
+                  DEC(jumpOffset);
                 insnStrs.push_back(stream.str());
 
                 stream.str("");
-                stream << "br x8";
+                stream << "br " << regName;
                 insnStrs.push_back(stream.str());
-
-                if (saveReg)
-                    insnStrs.push_back(getRestoreJumpRegString());
             }
 
-            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3 || 
-              insnStrs.size() == 5, "Generating jump produced the wrong "
-              "number of instructions.");
+            EPAXAssert(insnStrs.size() == 1 || insnStrs.size() == 3,
+              "Generating jump produced the wrong number of instructions.");
+            return longJump;
         }
 
         void InstrumentedElfBinary::generatePLTStub(std::vector<std::string>& 
@@ -1509,22 +1507,22 @@ namespace EPAX {
 #else
             // ldr z10, [sp]
             insnStrs.push_back("0xea438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z9, [sp]
             insnStrs.push_back("0xe9438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z3, [sp]
             insnStrs.push_back("0xe3438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z2, [sp]
             insnStrs.push_back("0xe2438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z1, [sp]
             insnStrs.push_back("0xe1438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z0, [sp]
             insnStrs.push_back("0xe0438085");
-            insnStrs.push_back("add sp, sp, #256");
+            insnStrs.push_back("add sp, sp, #0x100");
 #endif
 
             // Restore the x registers
@@ -1538,7 +1536,7 @@ namespace EPAX {
             } 
 
             // Reset the stack
-            insnStrs.push_back("add sp, sp, #128");
+            insnStrs.push_back("add sp, sp, #0x80");
         }
 
         void InstrumentedElfBinary::generateRegisterSave(
@@ -1554,15 +1552,33 @@ namespace EPAX {
             // Save x0-x31 (x31 is SP)
             // Then save first 30 registers (x registers)
             // But, in case the compiler is using the stack, skip 
-            // 128 bytes first
-            insnStrs.push_back("sub sp, sp, #128");
+            // 128 bytes first (0x80)
+            // Keystone had an error assembling this string with decimal 
+            // (not always...just as a weird fluke)
+            insnStrs.push_back("sub sp, sp, #0x80");
  
             // Save the x registers
             std::stringstream stream;
-            for (uint32_t regNum = 0; regNum < 30; regNum = regNum + 2) {
+            // str x0, x1, [sp, #-16]!
+            insnStrs.push_back("0xe007bfa9");
+            // str x2, x3, [sp, #-16]!
+            insnStrs.push_back("0xe20fbfa9");
+            for (uint32_t regNum = 4; regNum < 18; regNum = regNum + 2) {
                 stream.str("");
                 stream << "stp x" << regNum << ", x" << (regNum + 1)
-                  << ", [sp, #-16]!" << ENDL;
+                  << ", [sp, #-16]!";
+                insnStrs.push_back(stream.str());
+            }
+            // str x18, x19, [sp, #-16]!
+            insnStrs.push_back("0xf24fbfa9");
+            // str x20, x21, [sp, #-16]!
+            insnStrs.push_back("0xf457bfa9");
+            // str x22, x23, [sp, #-16]!
+            insnStrs.push_back("0xf65fbfa9");
+            for (uint32_t regNum = 24; regNum < 30; regNum = regNum + 2) {
+                stream.str("");
+                stream << "stp x" << regNum << ", x" << (regNum + 1)
+                  << ", [sp, #-16]!";
                 insnStrs.push_back(stream.str());
             }
             insnStrs.push_back("str x30, [sp,#-16]!");
@@ -1576,22 +1592,22 @@ namespace EPAX {
             insnStrs.push_back("str q9, [sp, #-16]!");
             insnStrs.push_back("str q10, [sp, #-16]!");
 #else
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z0, [sp]
             insnStrs.push_back("0xe04380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z1, [sp]
             insnStrs.push_back("0xe14380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z2, [sp]
             insnStrs.push_back("0xe24380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z3, [sp]
             insnStrs.push_back("0xe34380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z9, [sp]
             insnStrs.push_back("0xe94380e5");
-            insnStrs.push_back("sub sp, sp, #256");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z10, [sp]
             insnStrs.push_back("0xea4380e5");
 #endif
@@ -1629,6 +1645,22 @@ namespace EPAX {
 
         uint64_t InstrumentedElfBinary::getInstrumentedTextStartOffset() {
             return instTextStartOffset;
+        }
+
+        std::string InstrumentedElfBinary::getRestoreJumpRegString(
+          std::string reg) {
+            std::stringstream stream;
+            stream.str("");
+            stream << "ldr " << reg << ", [sp],#128"; 
+            return stream.str();
+        }
+
+        std::string InstrumentedElfBinary::getSaveJumpRegString(
+          std::string reg) { 
+            std::stringstream stream;
+            stream.str("");
+            stream << "str " << reg << ", [sp,#-128]!"; 
+            return stream.str();
         }
 
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
@@ -2773,6 +2805,16 @@ namespace EPAX {
             }
             pltTable->addRelocationsToTable(newRelocations);
             pltTable->setFileSize(pltTableHeader->getSize());
+            for (uint32_t dynIdx = 0; dynIdx < dynamicTable->countDynamics();
+              dynIdx++) {
+                ElfDynamic* dyn = (ElfDynamic*)dynamicTable->getDynamic(dynIdx);
+                EPAXAssert(IS_VALID_PTR(dyn), "Could not find dynamic table "
+                  "entry.");
+                if (dyn->isPLTRelSz()) {
+                    dyn->setAddrValue(pltTableHeader->getSize());
+                }
+            }
+
 
             // Set symbols for each relocation
             pltTable->setSymbols(dynamicSymbolTable);
@@ -2887,30 +2929,55 @@ namespace EPAX {
                   getBasicBlock();
 
                 Function* instrumentedFunc = instrumentedBlock->getFunction();
-                if (instrumentedFunc->isName("_fini") || 
-                    instrumentedFunc->isName("_start")) {
+                // Dead reg analysis - I don't think these are necessary anymore
+                // since we should be able to get a dead reg...but keeping 
+                // these for now. In case we find that we still need them
+                //if (instrumentedFunc->isName("_fini") || 
+                //    instrumentedFunc->isName("_start")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Finalize") || 
+                //  instrumentedFunc->isName("mpi_finalize_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_rank") || 
+                //  instrumentedFunc->isName("mpi_comm_rank_")) {
+                //    saveReg = false;
+                //} else if (instrumentedFunc->isName("MPI_Comm_size") || 
+                //  instrumentedFunc->isName("mpi_comm_size_")) {
+                //    saveReg = false;
+                //}
+
+                // Get a dead register for jumping *to* the instrumentation pt
+                bool saveRegTo = true;
+                std::string deadRegToName = "";
+                deadRegToName = instPt->getInstrumentedInsn()->getDeadGPR(true);
+
+                std::string regToJumpTo = "";
+                if (deadRegToName != "") {
                     saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Finalize") || 
-                  instrumentedFunc->isName("mpi_finalize_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_rank") || 
-                  instrumentedFunc->isName("mpi_comm_rank_")) {
-                    saveReg = false;
-                } else if (instrumentedFunc->isName("MPI_Comm_size") || 
-                  instrumentedFunc->isName("mpi_comm_size_")) {
-                    saveReg = false;
-                } 
+                    saveRegTo = false;
+                    regToJumpTo = deadRegToName;
+                } else
+                    regToJumpTo = "x8";
+                EPAXAssert(regToJumpTo != "", "Need a register to jump to.")
 
                 // Going from instrumented insn to instrumentation address
                 std::vector<std::string> jumpInsns;
                 jumpInsns.clear();
-                generateJump(jumpInsns, instPt->getInstrumentedInsn()->
-                  getMemoryAddress(), currInstAddr, saveReg);
+                bool longJumpTo = generateJump(jumpInsns, 
+                  instPt->getInstrumentedInsn()->getMemoryAddress(), 
+                  currInstAddr, regToJumpTo);
 
-                // If only one instruction is used, then we aren't saving 
-                // registers
-                if (jumpInsns.size() == 1)
-                    saveReg = false;
+                if (longJumpTo) {
+                    EPAXAssert(jumpInsns.size() == 3, "Long jump created with "
+                      "!= 3 insns");
+                } else
+                    saveRegTo = false;
+
+                // If we are saving a register to jump to the inst pt, add this
+                // instruction to the jump instructions
+                if (saveRegTo)
+                    jumpInsns.insert(jumpInsns.begin(), getSaveJumpRegString(
+                      regToJumpTo));
 
                 // Check that we have enough room to set up the trampoline
                 // If the trampoline is going to overwrite branches or 
@@ -2949,6 +3016,79 @@ namespace EPAX {
                     continue;
                 }
 
+                // We're going to need a register (if possible, a dead one) for 
+                // trampolining back *from* the instrumentation point
+                bool saveRegFrom = true;
+                std::string deadRegFromName = "";
+                std::string regToJumpBack = "";
+
+                // If we did a long jump to the inst pt, we'll need a long jump 
+                // back. So get a dead "out" register from the last instruction
+                // that will be replaced. In this case, the last insn is the 3rd
+                // if no reg was saved coming in and 4th if a reg was saved
+                if (longJumpTo) {
+                    Instruction* lastInsnToReplace;
+                    if (saveRegTo)
+                        lastInsnToReplace = instrumentedBlock->
+                          getInstruction(indexInBBL + 3);
+                    else
+                        lastInsnToReplace = instrumentedBlock->
+                          getInstruction(indexInBBL + 2);
+
+                    deadRegFromName = lastInsnToReplace->getDeadGPR(false);
+
+                    if (deadRegFromName != "") {
+                        saveRegFrom = false;
+                        regToJumpBack = deadRegFromName;
+                    } else
+                        regToJumpBack = "x8";
+                // Didn't need long jump there *probably* won't need it back
+                // Use x8 as a placeholder
+                } else {
+                    saveRegFrom = false;
+                    regToJumpBack = "x8";
+                }
+                EPAXAssert(regToJumpBack != "", "Need a register to jump back.")
+
+                // If we are going to have a restore, add this instruction to
+                // the jump instructions
+                if (saveRegFrom) {
+                    jumpInsns.push_back(getRestoreJumpRegString(regToJumpBack));
+
+                    // Check that we have enough room to set up the trampoline
+                    // If the trampoline is going to overwrite branches or 
+                    // accesses to memory too far away, skip for now
+                    numInsnsNeeded = jumpInsns.size();
+
+                    if (numInsnsLeft < numInsnsNeeded) {
+                        EPAXWarn("Instruction at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " does not have enough space to instrument ("
+                          << (numInsnsNeeded) << " or more"
+                          << " insns needed), bbl only has " 
+                          << DEC(numInsnsLeft) << ", continuing"); 
+                        continue;
+                    }
+
+                    if (instPt->isFarLdSt(currInstAddr, numInsnsNeeded)) {
+                        EPAXWarn("Instructions at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " have a load or a store that attempts to access "
+                          << "memory from more than 12 bits away, can not handle"
+                          << " currently, skipping");
+                        continue;
+                    }
+
+                    if (instPt->isBranch(currInstAddr, numInsnsNeeded)) {
+                        EPAXWarn("Instructions at " << HEX(instPt->
+                          getMemoryAddress())
+                          << " have a branch that jumps to nearby "
+                          << "memory from more than we can handle"
+                          << " currently, skipping");
+                        continue;
+                    }
+                }
+
                 // Set the file offset and start address for this
                 // instrumentation section
                 instPt->setStartAddr(currInstAddr);
@@ -2963,28 +3103,25 @@ namespace EPAX {
                 Instruction* currInsn;
                 std::stringstream stream;
 
-                // TODO If multiple instructions are replaced, then the 
-                // instrumentation is going to be a bit further down than 
-                // expected.
+
                 // If instruction is supposed to be executed first, add it
                 if (instPt->executeInsnBefore()) {
-                    if (saveReg) { 
+                    // Restore the register that is saved to trampoline here
+                    if (saveRegTo) { 
                         Instruction* restoreRegInsn = 
                           Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(), currInstAddr,
-                          instPt, this);
+                          nullptr, getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
 
                     std::vector<uint8_t> insnBytes;
+                    uint32_t numJumpInsns = jumpInsns.size();
+                    bool needsTrampolineBack = longJumpTo;
 
                     // Go through instructions and replace them
-                    bool needsTrampolineBack = true;
-                    if (jumpInsns.size() <= 1)
-                        needsTrampolineBack = false;
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
-                      jidx++) {
+                    for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
                         Instruction* original = instrumentedBlock->
@@ -3016,9 +3153,9 @@ namespace EPAX {
 
 
                     // Trampoline back currently set to the last jump insn
-                    // This is only accurate if we're saving a register.
+                    // This is only accurate if we're restoring a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg && needsTrampolineBack) {
+                    if (!saveRegFrom && needsTrampolineBack) {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
@@ -3080,23 +3217,22 @@ namespace EPAX {
                     EPAXAssert(instInsnCopies.empty(), "Already created "
                     "copies of the instrumented instruction!");
 
-                    if (saveReg) { 
+                    if (saveRegTo) { 
                         Instruction* restoreRegInsn = 
                           Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(), currInstAddr,
+                          nullptr, getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr,
                           instPt, this);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
 
                     std::vector<uint8_t> insnBytes;
+                    uint32_t numJumpInsns = jumpInsns.size();
+                    bool needsTrampolineBack = longJumpTo;
 
                     // Go through instructions and replace them
-                    bool needsTrampolineBack = true;
-                    if (jumpInsns.size() <= 1)
-                        needsTrampolineBack = false;
-                    for (uint32_t jidx = 0; jidx < jumpInsns.size(); 
-                      jidx++) {
+                    for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
                         Instruction* original = instrumentedBlock->
@@ -3129,7 +3265,7 @@ namespace EPAX {
                     // Trampoline back currently set to the last jump insn
                     // This is only accurate if we're saving a register.
                     // Otherwise, its the next instruction
-                    if (!saveReg && needsTrampolineBack) {
+                    if (!saveRegFrom && needsTrampolineBack) {
                         Instruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
                         Instruction* nextInsn = instrumentedFunc->
@@ -3151,10 +3287,11 @@ namespace EPAX {
                   "copy of the instrumented instruction! Abort!");
 
                 // Save the jump register if we restored it
-                if (saveReg) { 
+                if (saveRegFrom) { 
                     Instruction* saveRegInsn = 
                       Instruction::createInstrumentationInstruction(nullptr,
-                      getSaveJumpRegString(), currInstAddr, instPt, this);
+                      getSaveJumpRegString(regToJumpBack), currInstAddr, 
+                      instPt, this);
                     instPt->addInstrumentationInsn(saveRegInsn);
                     currInstAddr += saveRegInsn->getNumBytes();
                 }
@@ -3176,8 +3313,12 @@ namespace EPAX {
                   trampolineBack->getMemoryAddress();
 
                 jumpInsns.clear();
-                generateJump(jumpInsns, currInstAddr, trampolineBackAddress, 
-                  false);
+                bool longJumpBack = generateJump(jumpInsns, currInstAddr, 
+                  trampolineBackAddress,  regToJumpBack);
+
+                EPAXAssert(longJumpTo == longJumpBack, "This algorithm "
+                  "assumes that we will only long jump back if we long "
+                  "jumped to the inst pt!");
 
                 // Add jumpInsns to inst pt
                 for (auto jumpInsn = jumpInsns.begin(); jumpInsn !=
@@ -5183,6 +5324,10 @@ namespace EPAX {
 
         bool ElfDynamic::isPLTGOT() {
             return(getTag() == DT_PLTGOT);
+        }
+
+        bool ElfDynamic::isPLTRelSz() {
+            return(getTag() == DT_PLTRELSZ);
         }
 
         bool ElfDynamic::isRel(){
