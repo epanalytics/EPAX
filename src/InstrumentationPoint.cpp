@@ -255,6 +255,7 @@ namespace EPAX {
         this->addSimpleCommand("mov x8, #64");
         this->addSimpleCommand("svc #0");
     }
+
     void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
         //convert from arm64_reg to EPAXRegister
         uint64_t insnAddrr = this->getInstrumentedInsn()->getAddr();

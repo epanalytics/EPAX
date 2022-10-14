@@ -280,7 +280,7 @@ lowMemAddr  NZCV    sp
             q1      sp+16*5
             q0      sp+16*6
             x30     sp+16*7 // x30 is sp+(16*7)
-            x28,x29 sp+16*8 // x28 is sp+(16*8), x29 is sp+(16*8)+4
+            x28,x29 sp+16*8 // x28 is sp+(16*8), x29 is sp+(16*8)+8
             x26,x27 sp+16*9
             x24,x25 sp+16*10
             x22,x23 sp+16*11
@@ -330,14 +330,14 @@ lowMemAddr  NZCV    sp
         if (origReg >= ARM64_REG_X0 && origReg >= ARM64_REG_X29) {
             // very similar to q0-q3, a little more tricky with the pairs
             uint64_t scaledDown = origReg - ARM64_REG_X0;
-            // luckily with the way they are stack this next part the math
+            // luckily with the way they are stacked this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
             uint64_t multiple = 14 - (scaledDown/2);
             // x28 >> 14-(28/2)=0;0+8=8; :) x0 >> 14-(0/2)=14;14+8=22; :)
             multiple = multiple + 8;
             uint64_t prelimOffset = 16 * multiple;
-            // odd numbers are 4 higher so additionalCharges may apply
+            // odd numbers are 8 higher so additionalCharges may apply
             uint64_t additionalCharges = 0;
             if ((scaledDown % 2) == 1) {
                 additionalCharges = 8;
@@ -363,7 +363,7 @@ lowMemAddr  NZCV    sp
             z1      sp+16+(256*4)
             z0      sp+16+(256*5)
             x30     sp+16+(256*6)
-            x28,x29 sp+16+(256*6)+(16*1) (<< is x28) (<<x29 is +4)
+            x28,x29 sp+16+(256*6)+(16*1) (<< is x28) (<<x29 is +8)
             x26,x27 sp+16+(256*6)+(16*2)
             x24,x25 sp+16+(256*6)+(16*3)
             x22,x23 sp+16+(256*6)+(16*4)
