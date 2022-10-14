@@ -841,11 +841,13 @@ namespace EPAX {
 
         /*fprintf(stderr, "\tARM64_OP_MEM: %u\n", ARM64_OP_MEM);
         fprintf(stderr, "\trightReg.type: %u\n", rightReg.type);*/
-        if (rightReg.type == ARM64_OP_MEM && op != 0) {
+        if (rightReg.type == ARM64_OP_MEM 
+          && rightReg.shift.type == ARM64_SFT_INVALID) {
             instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
         } else if (rightReg.type == ARM64_OP_IMM) {
             instPt->instrumentMemOpImm(rightReg.imm);
-        } else if (rightReg.type == ARM64_OP_MEM && op == 0) {
+        } else if (rightReg.type == ARM64_OP_MEM 
+          && rightReg.shift.type == ARM64_SFT_LSL) {
             instPt->instrumentMemOpMemReg(rightReg.mem.base, rightReg.mem.index,
               rightReg.shift.value);
         } else {
