@@ -76,7 +76,7 @@ private:
     }
 
     // initialize threaddata hashtable for this image/thread
-    uint64_t SetThreadData(image_key_t iid, thread_key_t tid, uint32_t typ){
+    void SetThreadData(image_key_t iid, thread_key_t tid, uint32_t typ){
         uint32_t h = 0;
         //if (typ != ImageType)
           h = HashThread(tid);
@@ -117,7 +117,7 @@ private:
       exit(-1);
         }
         assert(actual == h);
-        return td[actual].data;
+        //return td[actual].data;
     }
 
     void RemoveThreadData(image_key_t iid, thread_key_t tid){
