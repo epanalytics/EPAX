@@ -178,6 +178,17 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
 
+    // Increment a given thread-safe counter by 1
+    class ThreadSafeCounterSnippet : public CounterSnippet {
+    protected:
+    public:
+        ThreadSafeCounterSnippet(InstrumentationVariable* threadVar,
+          int64_t offset) : CounterSnippet(threadVar, offset) {}
+        virtual ~ThreadSafeCounterSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class ThreadSafeCounterSnippet
+
     // Initialize an instrumentation variable (base class)
     class InitializeVariableSnippet : public InstrumentationSnippet {
     protected:
