@@ -364,7 +364,16 @@ namespace EPAX {
             uint64_t scaledDown = base - ARM64_REG_X0;
             epaxBase = (EPAXRegister) scaledDown;
         }
+        // check if index is a w register and promote to x reg if so
         // repeat for index
+        
+        if( (index >= ARM64_REG_W0) && (index <= ARM64_REG_W30) ) {
+            index += ARM64_REG_X0 - ARM64_REG_W0;
+            EPAXWarn("promoting w reg to x reg without regard to extend or "
+              "shift type at addr: " << std::hex << 
+              this->getInstrumentedInsn()->getAddr());
+        } 
+
         if ( (index > ARM64_REG_X30 || index < ARM64_REG_X0) &&
           !((index != ARM64_REG_SP) || (index != ARM64_REG_FP) || 
           (index != ARM64_REG_LR)) ) {
