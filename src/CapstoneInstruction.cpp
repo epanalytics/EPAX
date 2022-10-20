@@ -728,11 +728,23 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ) {
                     amount = 8;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ) { 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ) { 
                     amount = 4;
-                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
-                  ARM64_REG_D28) {
+                } else if (op0->reg >= ARM64_REG_Q0 && op0->reg <= 
+                  ARM64_REG_Q31) {
                     amount = 16;
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
+                  ARM64_REG_D31) {
+                    amount = 8;
+                } else if (op0->reg >= ARM64_REG_S0 && op0->reg <= 
+                  ARM64_REG_S31) {
+                    amount = 4;
+                } else if (op0->reg >= ARM64_REG_H0 && op0->reg <= 
+                  ARM64_REG_H31) {
+                    amount = 2;
+                } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
+                  ARM64_REG_B31) {
+                    amount = 1;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
                       "] Unknown register in stxr: " << DEC(op0->reg));
