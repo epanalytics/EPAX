@@ -666,9 +666,35 @@ namespace EPAX {
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
       int64_t initValue);
 
+
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalnt to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
     extern void FUNC_initializeVariableAtOffsetWithDereference(FUNC func,
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
-
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalnt to
+     * dest[0] = src[srcOffset] or *dest = src[srcOffset
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
     extern void FUNC_initializeVariableWithStructOffsetAddr(FUNC func, VAR dest,
       VAR src, int64_t srcOffset);
 
@@ -1706,13 +1732,8 @@ namespace EPAX {
     extern uint32_t INSN_groupCount(INSN insn);
 
     /**
-     * Instruments a memory op instruction (INSN) to write the memory address
-     * accessed to a file. NOTE: This uses the underlying "write"
-     * system call. This means that a file descriptor with the 
-     * value of 1 can be used to write to stdout. It also means that
-     * any non-char variable will be written as a string (so ASCII).
-     * To convert back, go char by char in reverse, converting the
-     * ASCII value back to the int. 
+     * Instruments a memory op instruction (INSN) to read the address of memory
+     * accessed and also the amount of memory accessed 
      *
      * @param insn a memory op instruction to trace
      * @param bin the base binary that we are working with
@@ -1723,19 +1744,80 @@ namespace EPAX {
     extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
       VAR amntAccess);
 
+    /**
+     * The additional code necessary to instrument an SVE memory operation.
+     * Essentially reads the predicate bytes to know which instructions we are
+     * actually accessing
+     *
+     * @param insn a memory op instruction that has a predicate register
+     * @param bin the base binary that we are working with
+     * @param predBitsPtr address of where we wiill write the predicate bytes
+     *   to when we read them.
+     */
     extern void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr);
 
+    
+    /**
+     * Set the Var to be passed as the Nth (arg) parameter in preperation for
+     * a function call at the specified insn
+     *
+     * @param insn the INSN object where we will be doing the work
+     * @param arg the argument number we are setting (1 indexed)
+     * @param VAR the variable we want to pass to the IFUNC that will be called 
+     *   soon
+     */
     extern void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg,
       VAR v);
 
+    /**
+     * Instruments an instruction with a call to a given 
+     * instrumentation library function
+     *
+     * @param insn a INSN object to instrument
+     * @param ifunc the IFUNC to call
+     */
     extern void INSN_callLibraryFunction(INSN insn, IFUNC ifunc);
 
+    /**
+     * Initialize a variable at an offset with an int at the indicated
+     * Instruction (INSN) functionaly equivlant to
+     * myVar[diffOffset] = myVal
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR that will hold the value
+     * @param val the intereger value that we are saving
+     * @param diffOffset the offset into  var to save the value
+     */
     extern void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, 
       int64_t val, int64_t diffOffset);
 
+    /**
+     * Initializes a variable at an offset with the address value of a ptr at 
+     * the indicated Instruction (INSN) functionaly equivalant to
+     * myVar[diffOffset] = myPtr (myPtr is a pointer)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR object we will be storing the pointer at
+     * @param ptr the pointer (of type VAR) we will be storing
+     * @param diffOffset, the offset into var we will be storing the pointer 
+     */
     extern void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var,
       VAR ptr, int64_t diffOffset);
 
+    /**
+     * Initializes an instrumentation variable by instrumenting an
+     * instruction (INSN) functionally equivalnt to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
     extern void INSN_initializeVariableAtOffsetWithDereference(INSN insn,
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
     
