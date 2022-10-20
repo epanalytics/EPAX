@@ -253,6 +253,9 @@ namespace EPAX {
     
     // Initialize an instrumentationVariable with the address of a specific
     // field of a struct for an instrumentation variable
+    // We are inheriting from InitializeVariableWithDerefSnippet because we use
+    // the same member variables as InitializeVariableWithDerefSnippet but with
+    // a different use for them.
     class InitializeVariableWithStructOffsetAddrSnippet:
       public InitializeVariableWithDerefSnippet {
     public: 

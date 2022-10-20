@@ -127,9 +127,8 @@ namespace EPAX {
 
     // Returns next address
     uint64_t InstrumentationPoint::createInsnsFromCommands(uint64_t startAddr) {
-        uint64_t idx = 0;
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
-          instCommands->begin(); it != instCommands->end(); it++, idx++) {
+          instCommands->begin(); it != instCommands->end(); it++) {
             InstrumentationCommand* c = (*it);
             startAddr = c->submitInstructions(startAddr);
         }
@@ -370,7 +369,7 @@ namespace EPAX {
         if( (index >= ARM64_REG_W0) && (index <= ARM64_REG_W30) ) {
             index += ARM64_REG_X0 - ARM64_REG_W0;
             EPAXWarn("promoting w reg to x reg without regard to extend or "
-              "shift type at addr: " << std::hex << 
+              "shift type at addr: 0x" << std::hex << 
               this->getInstrumentedInsn()->getAddr());
         } 
 

@@ -950,20 +950,22 @@ namespace EPAX {
         instPt->addLoadAddrCommand(EPAXRegister_x2, predBitsPtr);
         instPt->addSimpleCommand("ldr x1, [x2]");
 
-        //fprintf(stderr, "\t0xe5800020: 0x%llx\n", 0xe5800020);
-        uint64_t strPredBits = 0xe5800020 | predRegNum;
-        /*fprintf(stderr, "\tstrPredBits: 0x%llx\n", strPredBits);
-        fprintf(stderr, "\tpredRegNum: %u, 0x%llx\n", predRegNum, predRegNum);*/
-        std::stringstream stream1;
-        stream1 << "0x" << std::hex << strPredBits;
-        std::string stringthing1 = stream1.str();
-        std::stringstream stream2;
+        // the hexadecimal representation of str Pred bits from reg N
+        // at reg x1 with an offset of 0. The last 4 bits indicate the predicate
+        // register so we can OR the below hexadecimal with the predacite reg
+        // number to get the bytes (in big endian) 
+        uint64_t storePredBits = 0xe5800020 | predRegNum;
+        std::stringstream bigEndianStream;
+        bigEndianStream << "0x" << std::hex << storePredBits;
+        std::string bigEndianString = bigEndianStream.str();
+        std::stringstream littleEndianStream;
         // flip the endianess eg 0xb4b3b2b1 >> 0xb1b2b3b4
-        stream2 << "0x" << stringthing1.substr(8,2) << stringthing1.substr(6,2) 
-          << stringthing1.substr(4,2) << stringthing1.substr(2,2) << "\n";
-        std::string stringthing2 = stream2.str();
-        std::cerr << "stringthing2: " << stringthing2 << "\n";
-        instPt->addSimpleCommand(stringthing2);
+        littleEndianStream << "0x" << bigEndianString.substr(8,2) 
+          << bigEndianString.substr(6,2) 
+          << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
+        std::string littleEndianString = littleEndianStream.str();
+        //std::cerr << "littleEndianString: " << littleEndianString << "\n";
+        instPt->addSimpleCommand(littleEndianString);
 
         // thats it folks
         // need to double check bits are coming in the correct order
@@ -1843,10 +1845,18 @@ namespace EPAX {
             cs_arm64_op* op = getOperandV8(info, 0);
             if (op->type == ARM64_OP_REG){
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    // This seems like it should be updated to be more robust.
+                    // If we are looking at a P reg we should be trying to find
+                    // out if there is a different register that we are actually
+                    // looking at to get the size of the destination datatype
+                    // If just P regs in instruction, there is no explicit data
+                    // type that can be found from the instruction so return 0
+                    // indicating there is no element size
+                    // TODO harden this section of code
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-                    // TODO is this right? make sure this gets tested
+                    // TODO harden this section of code
                     // if this returns 256, we are signifying that we want to 
                     // return the sve register length, anything else is assumed
                     // to be the value we actually want to return
