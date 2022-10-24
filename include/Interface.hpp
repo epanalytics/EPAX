@@ -650,11 +650,30 @@ namespace EPAX {
     extern void FUNC_getRankNumber(FUNC func, FUNC commRank, 
       VAR worldVar, VAR var, VAR errVar);
 
-    extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param ptr a VAR who's address we want to save
+     * @param offset the offset of the field into var
+     */
+    extern void FUNC_initializeFieldWithVariablePtr(FUNC func, VAR var, 
       VAR ptr, int64_t offset);
 
-    extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param offset the offset of the field into var
+     */
+    extern void FUNC_initializeFieldWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset);
+
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -681,12 +700,11 @@ namespace EPAX {
      * @param srcOffset a signed int for the offset into source from which to
      *   grab the value
      */
-    extern void FUNC_initializeVariableAtOffsetWithDereference(FUNC func,
+    extern void FUNC_initializeFieldWithField(FUNC func,
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry, functionally equivalnt to
-     * dest[0] = src[srcOffset] or *dest = src[srcOffset
      *
      * @param func the FUNC object who's entry we will be instrumenting
      * @param dest a VAR object to initialize
@@ -695,7 +713,7 @@ namespace EPAX {
      * @param srcOffset a signed int for the offset into source from which to
      *   grab the value
      */
-    extern void FUNC_initializeVariableWithStructOffsetAddr(FUNC func, VAR dest,
+    extern void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
       VAR src, int64_t srcOffset);
 
     /**
@@ -1788,21 +1806,8 @@ namespace EPAX {
      * @param val the intereger value that we are saving
      * @param diffOffset the offset into  var to save the value
      */
-    extern void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, 
+    extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
       int64_t val, int64_t diffOffset);
-
-    /**
-     * Initializes a variable at an offset with the address value of a ptr at 
-     * the indicated Instruction (INSN) functionaly equivalant to
-     * myVar[diffOffset] = myPtr (myPtr is a pointer)
-     *
-     * @param insn the INSN object where this initialization will occur at
-     * @param var the VAR object we will be storing the pointer at
-     * @param ptr the pointer (of type VAR) we will be storing
-     * @param diffOffset, the offset into var we will be storing the pointer 
-     */
-    extern void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var,
-      VAR ptr, int64_t diffOffset);
 
     /**
      * Initializes an instrumentation variable by instrumenting an
@@ -1818,8 +1823,21 @@ namespace EPAX {
      * @param srcOffset a signed int for the offset into source from which to
      *   grab the value
      */
-    extern void INSN_initializeVariableAtOffsetWithDereference(INSN insn,
+    extern void INSN_initializeFieldWithField(INSN insn,
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+
+    /**
+     * Initializes a variable at an offset with the address value of a ptr at 
+     * the indicated Instruction (INSN) functionaly equivalant to
+     * myVar[diffOffset] = myPtr (myPtr is a pointer)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR object we will be storing the pointer at
+     * @param ptr the pointer (of type VAR) we will be storing
+     * @param diffOffset, the offset into var we will be storing the pointer 
+     */
+    extern void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var,
+      VAR ptr, int64_t diffOffset);
     
     /*
     // TODO: documentation/implementation needed starting here

@@ -195,78 +195,73 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
 
-    // Initialize an instrumentation variable (base class)
-    class InitializeVariableSnippet : public InstrumentationSnippet {
+    // Initialize an instrumentation variable field (base class)
+    class InitializeFieldSnippet : public InstrumentationSnippet {
     protected:
-        InstrumentationVariable* variableToInitialize;
-        int64_t variableOffset;
+        InstrumentationVariable* destVar;
+        int64_t destOffset;
     public:
-        InitializeVariableSnippet(InstrumentationVariable* var, int64_t offset)
-          : variableToInitialize(var), variableOffset(offset) {}
-        virtual ~InitializeVariableSnippet() {}
+        InitializeFieldSnippet(InstrumentationVariable* destVar, 
+          int64_t destOffset) : destVar(destVar), destOffset(destOffset) {}
+        virtual ~InitializeFieldSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt) { ShouldNotArrive; }
-    }; // class InitializeVariableSnippet
+    }; // class InitializeFieldSnippet
 
-    // Initialize an instrumentation variable with an integer value
-    class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
+    // Initialize an instrumentation variable field with an integer value
+    class InitializeFieldWithIntSnippet : public InitializeFieldSnippet {
     protected:
-        int64_t initialValue;
+        int64_t srcVal;
     public:
-        InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
-          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
-          initialValue(val) {}
-        virtual ~InitializeVariableWithIntSnippet() {}
+        InitializeFieldWithIntSnippet(InstrumentationVariable* destVar, 
+          int64_t destOffset, int64_t srcVal) : InitializeFieldSnippet(destVar, 
+          destOffset), srcVal(srcVal) {}
+        virtual ~InitializeFieldWithIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithIntSnippet
+    }; // class InitializeFieldWithIntSnippet
 
-    // Initialize an instrumentation variable with a pointer (stored in an
-    // instrumentation variable)
-    class InitializeVariableWithPtrSnippet : public InitializeVariableSnippet {
+    // Initialize an instrumentationVariable (dest with offset) with the value
+    // of another InstrumentationVariable (src with offset).
+    class InitializeFieldWithFieldSnippet : public InitializeFieldSnippet {
     protected:
-        InstrumentationVariable* initialPtr;
-    public:
-        InitializeVariableWithPtrSnippet(InstrumentationVariable* var, 
-          int64_t offset, InstrumentationVariable* val) : 
-          InitializeVariableSnippet(var, offset), initialPtr(val) {}
-        virtual ~InitializeVariableWithPtrSnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithPtrSnippet
-
-    // Initialize an instrumentationVariable with the value stored at a pointers
-    // location (stored in an instrumentation variable)
-    class InitializeVariableWithDerefSnippet : 
-      public InitializeVariableWithPtrSnippet {
-    protected:
+        InstrumentationVariable* srcVar;
         int64_t srcOffset;
     public:
-        InitializeVariableWithDerefSnippet(InstrumentationVariable* dest,
-          int64_t destOffset, InstrumentationVariable* src, int64_t srcOffset) :
-          InitializeVariableWithPtrSnippet(dest, destOffset, src), 
-          srcOffset(srcOffset) {}
-        virtual ~InitializeVariableWithDerefSnippet() {}
+        InitializeFieldWithFieldSnippet(InstrumentationVariable* destVar,
+          int64_t destOffset, InstrumentationVariable* srcVar, 
+          int64_t srcOffset) : InitializeFieldSnippet(destVar, destOffset),
+          srcVar(srcVar), srcOffset(srcOffset) {}
+        virtual ~InitializeFieldWithFieldSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithDerefSnipppet
-    
-    // Initialize an instrumentationVariable with the address of a specific
-    // field of a struct for an instrumentation variable
-    // We are inheriting from InitializeVariableWithDerefSnippet because we use
-    // the same member variables as InitializeVariableWithDerefSnippet but with
-    // a different use for them.
-    class InitializeVariableWithStructOffsetAddrSnippet:
-      public InitializeVariableWithDerefSnippet {
+    }; // class InitializeFieldWithFieldSnippet
+
+    // Initialize an instrumentation variable's field (dest with offset) with 
+    // the address of another instrumentation variable (src, no offset)
+    class InitializeFieldWithVariablePtrSnippet : 
+      public InitializeFieldWithFieldSnippet {
     public: 
-        InitializeVariableWithStructOffsetAddrSnippet(
-          InstrumentationVariable* dest, int64_t destOffset, 
-          InstrumentationVariable* src, int64_t srcOffset) :
-          InitializeVariableWithDerefSnippet(dest, destOffset, src, srcOffset){}
-        virtual ~InitializeVariableWithStructOffsetAddrSnippet() {}
+        InitializeFieldWithVariablePtrSnippet( InstrumentationVariable* destVar, 
+          int64_t destOffset, InstrumentationVariable* srcVar) :
+          InitializeFieldWithFieldSnippet(destVar, destOffset, srcVar, 0) {}
+        virtual ~InitializeFieldWithVariablePtrSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithStructOffsetAddrSnippet
+    }; // class InitializeFieldWithVariablePtrSnippet
+
+    // Initialize an instrumentation variable (dest, no offset) with the 
+    // address of another instrumentation variable's offset (src with offset)
+    class InitializeVariableWithFieldPtrSnippet :
+      public InitializeFieldWithFieldSnippet {
+    public:
+        InitializeVariableWithFieldPtrSnippet( InstrumentationVariable* destVar,
+          InstrumentationVariable* srcVar, int64_t srcOffset) :
+          InitializeFieldWithFieldSnippet(destVar, 0, srcVar, srcOffset) {}
+        virtual ~InitializeVariableWithFieldPtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithFieldPtrSnippet
 
     // Place a nop
     class NopSnippet : public InstrumentationSnippet {

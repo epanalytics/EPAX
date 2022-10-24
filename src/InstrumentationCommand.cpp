@@ -181,6 +181,7 @@ namespace EPAX {
           "than the start of the instrumentation variables. Must have wrong "
           " address. Aborting.");
 
+        // mov reg, #StartOfVars
         // mov reg, addr
         std::stringstream movStringStream;
         movStringStream << "mov " << EPAXRegisterString[loadReg] << ", "
@@ -190,7 +191,8 @@ namespace EPAX {
         instPoint->addInstrumentationInsn(movInsn);
         startAddr = startAddr + movInsn->getNumBytes();
 
-        // add reg, reg, offset
+        // while varAddress - #StartOfVars > 4095
+        // add reg, reg, #4095
         uint64_t offset = varAddress - startOfAllVars;
         offset += loadOffset;
         while (offset > 4095) {
@@ -204,6 +206,7 @@ namespace EPAX {
             startAddr = startAddr + addInsn->getNumBytes();
             offset = offset - 4095;
         }
+        // add reg, reg, #LastOffset
         std::stringstream addStringStream;
         addStringStream << "add " << EPAXRegisterString[loadReg] << ", "
           << EPAXRegisterString[loadReg] << ", " 
@@ -555,25 +558,26 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("str x1, [x2]");
     }
 
-    void InitializeVariableWithIntSnippet::insertInstructions(
+    void InitializeFieldWithIntSnippet::insertInstructions(
       InstrumentationPoint* pt) {
         /* Initializing a variable:
          *    x1 <-- initial value
-         *    x2 <-- address of variable
+         *    x2 <-- address of field (&Var + field/dest offset) 
          *    store x1 at x2 (var + offset)
+         *    dest var now holds an int
          */
        
         // First create string to store initial value
         // mov x1, initValue
         std::stringstream initStream;
-        if (initialValue <= 0xffff) {
-            initStream << "mov x1, " << initialValue;
+        if (srcVal <= 0xffff) {
+            initStream << "mov x1, " << srcVal;
             pt->addSimpleCommand(initStream.str());
-        } else if (initialValue <= 0xffffffff) {
+        } else if (srcVal <= 0xffffffff) {
             // FIXME
             // Much better to use ADRP here, but don't have insn PC yet
-            uint16_t top = initialValue >> 16;
-            uint16_t bottom = initialValue & 0xffff;
+            uint16_t top = srcVal >> 16;
+            uint16_t bottom = srcVal & 0xffff;
             initStream << "movz x1, #0x" << std::hex << top << ", LSL #16";
             pt->addSimpleCommand(initStream.str());
             initStream.str("");
@@ -581,52 +585,56 @@ lowMemAddr  NZCV    sp
             pt->addSimpleCommand(initStream.str());
         } else {
             EPAXAssert(false, "Need to implement value 0x" << std::hex 
-              << initialValue);
+              << srcVal);
         }
-        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize,
-          variableOffset);
+        pt->addLoadAddrCommand(EPAXRegister_x2, destVar, destOffset);
         pt->addSimpleCommand("str x1, [x2]");
     }
 
-    void InitializeVariableWithPtrSnippet::insertInstructions(
+    void InitializeFieldWithFieldSnippet::insertInstructions(
+      InstrumentationPoint* pt) {
+        /* srcVar[srcOffset] or srcVar.field or *((&srcVar)+srcOffset)
+         * x2 <-- (&srcVar) + srcOffset 
+         * load x2 into x1  // x1 now has underlying value
+         * x2 <-- (&destVar) + destOffset
+         * destVar[destOffset] = srcVar[srcOffset]
+         * *((&destVar)+destOffset) = *((&srcVar)+srcOffset)
+         * store x1 into x2
+         * dest var now has the same underlying value as src var
+         */
+
+        pt->addLoadAddrCommand(EPAXRegister_x2, srcVar, srcOffset);
+        pt->addSimpleCommand("ldr x1, [x2]"); 
+        pt->addLoadAddrCommand(EPAXRegister_x2, destVar, destOffset);
+        pt->addSimpleCommand("str x1, [x2]");
+    }
+
+    void InitializeFieldWithVariablePtrSnippet::insertInstructions(
       InstrumentationPoint* pt) {
         /* Initializing a variable:
-         *    x1 <-- address of ptr
-         *    x2 <-- address of variable
+         *    x1 <-- (&srcVar) + 0
+         *    x2 <-- (&destVar) + destOffset
          *    store x1 at x2 (var + offset)
+         *    dest Var now holds a ptr to srcVar
          */
 
-        pt->addLoadAddrCommand(EPAXRegister_x1, initialPtr);
-        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize, 
-          variableOffset);
+        pt->addLoadAddrCommand(EPAXRegister_x1, srcVar);
+        pt->addLoadAddrCommand(EPAXRegister_x2, destVar, destOffset);
         pt->addSimpleCommand("str x1, [x2]");
     }
 
-    void InitializeVariableWithDerefSnippet::insertInstructions(
+    void InitializeVariableWithFieldPtrSnippet::insertInstructions(
       InstrumentationPoint* pt) {
-        /* x2 <-- address of ptr + offset (src)
-         * load x2 into x1
-         * x2 <-- address of variable + offset (dest)
-         * store x1 into x2
+        /* Initializing a variable:
+         * x1 <-- (&srcVar) + srcOffset
+         * x2 <-- (&destVar) + 0
+         * store x1 at x2 (var + 0)
+         * destVar now holds a ptr to srcVar + offset
          */
-        uint64_t addrr = pt->getInstrumentedInsn()->getAddr();
-        pt->addLoadAddrCommand(EPAXRegister_x2, initialPtr, srcOffset);
-        pt->addSimpleCommand("ldr x1, [x2]"); 
-        pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize, 
-          variableOffset);
-        pt->addSimpleCommand("str x1, [x2]");
-    }
 
-    void InitializeVariableWithStructOffsetAddrSnippet::insertInstructions(
-      InstrumentationPoint* pt) {
-        /* x2 <-- address of ptr + offset (src)
-         * x1 <-- address of variable
-         * store x2 into x1
-         */
-        uint64_t addr = pt->getInstrumentedInsn()->getAddr();
-        pt->addLoadAddrCommand(EPAXRegister_x2, initialPtr, srcOffset);
-        pt->addLoadAddrCommand(EPAXRegister_x1, variableToInitialize, 0);
-        pt->addSimpleCommand("str x2, [x1]");
+        pt->addLoadAddrCommand(EPAXRegister_x1, srcVar, srcOffset);
+        pt->addLoadAddrCommand(EPAXRegister_x2, destVar);
+        pt->addSimpleCommand("str x1, [x2]");
     }
 
     void NopSnippet::insertInstructions(InstrumentationPoint* pt) {
