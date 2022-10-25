@@ -1257,28 +1257,26 @@ namespace EPAX {
     void CapstoneInstructionV8::setBranchTarget(uint64_t t){
         // TODO: Handle addresses from registers
         EPAXAssert(isBranch(), "Cannot call this on a non-branch");
-
-        uint32_t op_cnt = getOpCount();
         // Unsure how to handle returns. Warn the user for now. 
-        if (!isReturn()) {
-            EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1"
-              " 2, or 3 operands to branch instruction");
-  
-            cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
-            switch (op->type){
-            case ARM64_OP_IMM:
-                // need to replace op_str for branches that don't use relative
-                // offset
-                if (!generatesPCRelativeOffset())
-                    replaceImmediateInOpStr(op, t);
-                op->imm = t;
-                break;
-            default:
-                return;
-            }
-        } else {
+        if (isReturn()) {
             EPAXWarn("Attempting to set the target of a return to " << 
               HEX(t) << ". Not sure what to do with that. Skipping.");
+            return;
+        }
+
+        uint32_t op_cnt = getOpCount();
+        EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1"
+          " 2, or 3 operands to branch instruction");
+  
+        cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
+        switch (op->type) {
+        case ARM64_OP_IMM:
+            // need to replace op_str for branches that don't use relative
+            // offset
+            if (!generatesPCRelativeOffset())
+                replaceImmediateInOpStr(op, t);
+            op->imm = t;
+            break;
         }
     }
 
@@ -2005,12 +2003,8 @@ namespace EPAX {
         // 0x425ed4: br x2
         // 0x425ed8: nop
         // ...
-        if (info->id == ARM64_INS_ADR) {
-            if (hasImmediate()) {
-                return false;
-            }
-        }
-        return true;
+        // return false if ADR/L instruction that has an immediate
+        return (info->id == ARM64_INS_ADR && hasImmediate()) ? false : true;
     }
 
     uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){

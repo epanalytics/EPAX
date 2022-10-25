@@ -510,7 +510,7 @@ namespace EPAX {
                 return;
             }
             double ts, te;
-            ts = EPAX::timer();
+            ts = EPAX::getTimeStamp();
 
             this->openCapstoneHandle();
             findSymbols();
@@ -675,7 +675,7 @@ namespace EPAX {
 
             // Update Links
             updateLinks();
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: find functions: " << DEC(te - ts));
         }
     
@@ -1153,7 +1153,7 @@ namespace EPAX {
                 return;
             }
             double ts, te; // timers (start and end)
-            ts = EPAX::timer();
+            ts = EPAX::getTimeStamp();
  
             // First, analyze the original binary
             original->findFunctions();
@@ -1225,7 +1225,7 @@ namespace EPAX {
             }
 
             updateLinks();
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: inst find functions: " << DEC(te - ts));
         }
 
@@ -1981,9 +1981,11 @@ namespace EPAX {
             pltStubFunction->emit();
 
             // Emit Relocated Functions
-            // NOTE: This MUST happen before the instrumentation points, since 
-            // inlined instrumentation points will overwrite parts of the 
-            // relocated functions
+            // NOTE: Relocated functions MUST be emitted before instrumentation
+            // points since inlined instrumentation points will overwrite nops
+            // in the relocated functions. (Emitting instrumentation points 
+            // first would overwrite the inlined instrumentation points with 
+            // nops)
             for (std::vector<InstrumentationPoint*>::const_iterator it =
               relocatedFunctions->begin();
               it != relocatedFunctions->end(); it++) {
@@ -3174,11 +3176,11 @@ namespace EPAX {
 //       set the l child to r
         void InstrumentedElfBinary::setUpInstrumentationPointsWithRelocation() {
             double ts, te; // timers (start and end)
-            ts = EPAX::timer();
+            ts = EPAX::getTimeStamp();
             // User may have instrumented same point multiple times. Merge
             // the information into one point 
             mergeSameInstrumentationPoints();
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: merge inst pts: " << DEC(te - ts));
             ts = te;
 
@@ -3220,7 +3222,7 @@ namespace EPAX {
             uint64_t newBytes = fixPLTStubs(currRelocationAddr, currInstOffset);
             currRelocationAddr += newBytes;
             currInstOffset += newBytes;
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: fix plt stubs: " << DEC(te - ts));
             ts = te;
 
@@ -3259,7 +3261,7 @@ namespace EPAX {
                     linksPerAddress[l->getLinkAddress()].push_back(l);
                 }
             }
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: gather info by function " << DEC(te - ts));
             ts = te;
 
@@ -3868,12 +3870,12 @@ namespace EPAX {
                 } else
                     currInstPtAddr = currRelocationAddr;
             } // for each instrumented function
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: relocate all functions: " << DEC(te - ts));
             ts = te;
 
             regenerateLinkedInstructions();
-            te = EPAX::timer();
+            te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: regenerate links: " << DEC(te - ts));
             ts = te;
 

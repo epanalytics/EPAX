@@ -40,7 +40,7 @@ namespace EPAX {
     #include <sys/time.h>
     #include <sys/types.h>
     #include <sys/unistd.h>
-    double timer() {
+    double getTimeStamp() {
         struct timeval timestr;
         struct timezone* tzp = 0;
         gettimeofday(&timestr, tzp);

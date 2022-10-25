@@ -50,14 +50,14 @@ namespace EPAX {
 
     Binary::~Binary(){
         double t1, t2; 
-        t1 = EPAX::timer();
+        t1 = EPAX::getTimeStamp();
         if (IS_VALID_PTR(binary)){
             delete binary;
         }
         if (IS_VALID_PTR(lineinfo)){
             delete lineinfo;
         }
-        t2 = EPAX::timer();
+        t2 = EPAX::getTimeStamp();
         EPAXOut("EPAX Timing: destroy bin: " << DEC(t2 - t1));
     }
 
@@ -94,9 +94,9 @@ namespace EPAX {
 
     void Binary::printBinaryToFile(){
         double t1, t2; 
-        t1 = EPAX::timer();
+        t1 = EPAX::getTimeStamp();
         binary->emit();
-        t2 = EPAX::timer();
+        t2 = EPAX::getTimeStamp();
         EPAXOut("EPAX Timing: print bin to file: " << DEC(t2 - t1));
     }
 
@@ -373,23 +373,23 @@ namespace EPAX {
         EPAXOut("Finalizing Instrumentation");
         // First, make room in the binary for the instrumented code
         double t1, t2;
-        t1 = EPAX::timer();
+        t1 = EPAX::getTimeStamp();
         binary->makeRoomForInstrumentation();
 
         binary->setUpInstrumentationLibraries();
         binary->setUpInstrumentationFunctions();
-        t2 = EPAX::timer();
+        t2 = EPAX::getTimeStamp();
         EPAXOut("EPAX Timing: set up ELF: " << DEC(t2 - t1));
         t1 = t2;
 
         // Next, set up instrumentation variables and points
         // Variables must come first!
         binary->setUpInstrumentationVariables();
-        t2 = EPAX::timer();
+        t2 = EPAX::getTimeStamp();
         EPAXOut("EPAX Timing: set up inst vars: " << DEC(t2 - t1));
         t1 = t2;
         binary->setUpInstrumentationPoints();
-        t2 = EPAX::timer();
+        t2 = EPAX::getTimeStamp();
         EPAXOut("EPAX Timing: set up inst pts (total time): " 
           << DEC(t2 - t1));
         t1 = t2;
