@@ -51,6 +51,7 @@ namespace EPAX {
         InsnPosition insnPosition;
         bool trampolineCreated;
         uint64_t instrumentationAddr;
+        std::vector<void*> handlers;
         // State to save?
         
     public:
@@ -67,6 +68,7 @@ namespace EPAX {
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
+        void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 

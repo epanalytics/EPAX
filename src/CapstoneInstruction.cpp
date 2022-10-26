@@ -196,6 +196,8 @@ namespace EPAX {
           0, &csInsn);
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
+        instPt->addToHandlers((void*)csInsn);
+        instPt->addToHandlers((void*)csCount);
         delete[] buf;
 
         if (binary->is64Bit()) {
