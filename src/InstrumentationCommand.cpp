@@ -482,7 +482,6 @@ lowMemAddr  NZCV    sp
         std::stringstream storeStr;
         storeStr << "str " << EPAXRegisterString[srcReg] << ", [" <<
           EPAXRegisterString[destReg] << "]";
-        fprintf(stderr, "\tB\n");
         Instruction* storeInsn = Instruction::createInstrumentationInstruction(
           nullptr, storeStr.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(storeInsn);
