@@ -55,8 +55,8 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* dest, 
+          int64_t destOffset) = 0;
         virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
           predBitsPtr) = 0;
 
@@ -66,6 +66,7 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         std::string getDeadGPR(bool in) = 0;
+        virtual uint8_t getWriteSize() = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
@@ -161,8 +162,7 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) 
+        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset)
           { ShouldNotArrive; };
         virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
           predBitsPtr) { ShouldNotArrive; };
@@ -173,6 +173,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
@@ -264,8 +265,7 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed);
+        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset);
         virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
           predBitsPtr);
 
@@ -273,6 +273,7 @@ namespace EPAX {
 
         uint32_t getOpCount();
         void printOperandTypes();
+        // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
         uint64_t getOperand(int id);
 

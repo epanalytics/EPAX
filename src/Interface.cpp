@@ -31,6 +31,7 @@
 #include "ControlFlow.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -1597,12 +1598,17 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
-      VAR amntAccess) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(VAR, addrAccess);
-        EPAXVerifyType(VAR, amntAccess);
-        insn->instrumentMemOp(bin, addrAccess, amntAccess);
+    uint32_t INSN_getWriteSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        // TODO verify insn is a memop?
+        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        return count;
+    }
+
+    void INSN_instrumentMemOp(INSN insn, VAR var, int64_t offset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        insn->instrumentMemOp(var, offset);
     }
 
     void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr) {

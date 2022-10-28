@@ -39,6 +39,7 @@ namespace EPAX {
     class Loop;
     class BasicBlock;
     class Instruction;
+    class CapstoneInstruction;
     class Symbol;
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
@@ -1750,17 +1751,24 @@ namespace EPAX {
     extern uint32_t INSN_groupCount(INSN insn);
 
     /**
+     * The number of bytes that are accessed from this insn
+     *
+     * @param insn an INSN object, this should only be called on memops
+     * @return the number of bytes accessed by this insn
+     */
+    extern uint32_t INSN_getWriteSize(INSN insn);
+
+    /**
      * Instruments a memory op instruction (INSN) to read the address of memory
      * accessed and also the amount of memory accessed 
      *
      * @param insn a memory op instruction to trace
-     * @param bin the base binary that we are working with
      * @param addrAccess address were we are storing the memop addr to
-     * @param amntAccess address were we are storing the amount accessed to
+     * @param dest InstrumentationVariable we will be storing the address too
+     * @param offset offset into the InstrumentationVariable dest that we will
+     *   be storing too
      */
-    // TODO update comment
-    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
-      VAR amntAccess);
+    extern void INSN_instrumentMemOp(INSN insn, VAR dest, int64_t offset);
 
     /**
      * The additional code necessary to instrument an SVE memory operation.

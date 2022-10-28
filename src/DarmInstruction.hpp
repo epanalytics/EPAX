@@ -47,7 +47,8 @@ namespace EPAX {
 
         PredCondition getCondition();
 
-        void instrumentMemOp() { ShouldNotArrive }
+        void instrumentMemOp(InstrumentationVariable* var, int64_t offset) 
+          { ShouldNotArrive }
 
         void printOperandTypes() { ShouldNotArrive; }
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }

@@ -110,6 +110,16 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This Function creates a StoreRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands.
+    void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        // TODO implement me!
+        StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
     // This loads a save register from the stack into the specified register
     void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister
       origReg) {
@@ -253,153 +263,6 @@ namespace EPAX {
         this->addSimpleCommand(movOp);
         this->addSimpleCommand("mov x8, #64");
         this->addSimpleCommand("svc #0");
-    }
-
-    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
-        //convert from arm64_reg to EPAXRegister
-        uint64_t insnAddrr = this->getInstrumentedInsn()->getAddr();
-        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
-          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
-          (base != ARM64_REG_LR)) ) {
-            // error condition
-            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-        }
-        EPAXRegister epaxBase;
-        if (base == ARM64_REG_SP) {
-            epaxBase = EPAXRegister_sp;
-        } else if (base == ARM64_REG_FP) {
-            epaxBase = EPAXRegister_x29;
-        } else if (base == ARM64_REG_LR) {
-            epaxBase = EPAXRegister_x30;
-        } else {
-            uint64_t scaledDown = base - ARM64_REG_X0;
-            epaxBase = (EPAXRegister) scaledDown;
-        }
-        this->restoreFromStack(EPAXRegister_x4, epaxBase);
-        this->addSimpleCommand("mov x5, #" + std::to_string(disp));
-        this->addSimpleCommand("add x4, x4, x5");
-    }
-
-    void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
-        uint64_t disp = static_cast<uint64_t>(dispSigned);
-        // zero x4
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-
-        // zero x4
-        std::string op = "mov x4, xzr";
-        this->addSimpleCommand(op);
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        uint64_t top16 = disp >> 48;
-        top16 = top16 & 0xffff;
-        op = "movz x5, #" + std::to_string(top16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        uint64_t second16 = disp >> 32;
-        second16 = second16 & 0xffff;
-        op = "movz x5, #" + std::to_string(second16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        uint64_t third16 = disp >> 16;
-        third16 = third16 & 0xffff;
-        op = "movz x5, #" + std::to_string(third16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp into x5
-        // and x5 x5 0xffff
-        uint64_t bottom16 = disp & 0xffff;
-        op = "movz x5, #" + std::to_string(bottom16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        op = "orr x4, x4, x5";
-        this->addSimpleCommand(op);
-    }
-
-    void InstrumentationPoint::instrumentMemOpMemReg(int64_t base, int64_t index,
-      int64_t shift) {
-        // logic check
-        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
-          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
-          (base != ARM64_REG_LR)) ) {
-            // error condition
-            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-        }
-        // convert from capstone reg enum to epax reg enum
-        EPAXRegister epaxBase;
-        if (base == ARM64_REG_SP) {
-            epaxBase = EPAXRegister_sp;
-        } else if (base == ARM64_REG_FP) {
-            epaxBase = EPAXRegister_x29;
-        } else if (base == ARM64_REG_LR) {
-            epaxBase = EPAXRegister_x30;
-        } else {
-            uint64_t scaledDown = base - ARM64_REG_X0;
-            epaxBase = (EPAXRegister) scaledDown;
-        }
-        // check if index is a w register and promote to x reg if so
-        // repeat for index
-        
-        if( (index >= ARM64_REG_W0) && (index <= ARM64_REG_W30) ) {
-            index += ARM64_REG_X0 - ARM64_REG_W0;
-            EPAXWarn("promoting w reg to x reg without regard to extend or "
-              "shift type at addr: 0x" << std::hex << 
-              this->getInstrumentedInsn()->getAddr());
-        } 
-
-        if ( (index > ARM64_REG_X30 || index < ARM64_REG_X0) &&
-          !((index != ARM64_REG_SP) || (index != ARM64_REG_FP) || 
-          (index != ARM64_REG_LR)) ) {
-            // error condition
-            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-        }
-        // convert from capstone reg enum to epax reg enum
-        EPAXRegister epaxIndex;
-        if (index == ARM64_REG_SP) {
-            epaxIndex = EPAXRegister_sp;
-        } else if (index == ARM64_REG_FP) {
-            epaxIndex = EPAXRegister_x29;
-        } else if (index == ARM64_REG_LR) {
-            epaxIndex = EPAXRegister_x30;
-        } else {
-            uint64_t scaledDown = index - ARM64_REG_X0;
-            epaxIndex = (EPAXRegister) scaledDown;
-        }
-        // restore base into x4
-        // restore index into x5
-        // x5 lsl shift
-        // add x4 to x5 into x4
-        this->restoreFromStack(EPAXRegister_x4, epaxBase);
-        this->restoreFromStack(EPAXRegister_x5, epaxIndex);
-        std::string op = "lsl x5, x5, #" + std::to_string(shift);
-        this->addSimpleCommand(op);
-        this->addSimpleCommand("add x4, x4, x5");
     }
 
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,

@@ -100,8 +100,8 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
         virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
           predBitsPtr) = 0;
 

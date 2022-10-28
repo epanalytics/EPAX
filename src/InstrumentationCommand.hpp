@@ -116,6 +116,19 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
 
+    class StoreRegAtRegCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister srcReg;
+        EPAXRegister destReg;
+    public: 
+        StoreRegAtRegCommand(InstrumentationPoint* instPoint,
+          EPAXRegister srcReg, EPAXRegister destReg);
+        virtual ~StoreRegAtRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class StoreRegAtRegCommand
+
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
     public:
@@ -262,6 +275,67 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InitializeVariableWithFieldPtrSnippet
+
+    // Instrument a memory op instruction
+    class InitializeFieldWithRegSnippet : public InitializeFieldSnippet {
+    protected:
+        EPAXRegister srcReg;
+    public:
+        InitializeFieldWithRegSnippet(EPAXRegister srcReg, 
+          InstrumentationVariable* destVar, int64_t destOffset) : 
+          InitializeFieldSnippet(destVar, destOffset), srcReg(srcReg) {}
+        virtual ~InitializeFieldWithRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeFieldWithRegSnippet
+
+    // Instrument a memory op that reads from a single address
+    class InstrumentMemOpMemSnippet : public InstrumentationSnippet {
+    protected:
+        arm64_reg base; //int64_t??
+        int32_t disp;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpMemSnippet(arm64_reg base, int32_t disp, EPAXRegister
+          destReg, EPAXRegister scratchReg) : base(base), disp(disp), destReg(
+          destReg), scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpMemSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpMemSnippet
+
+    // Instrument a memory op that reads from an immidiate value
+    class InstrumentMemOpImmSnippet : public InstrumentationSnippet {
+    protected:
+        int64_t dispSigned;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpImmSnippet(int64_t dispSigned, EPAXRegister destReg,
+          EPAXRegister scratchReg) : dispSigned(dispSigned), destReg(destReg),
+          scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpImmSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpImmSnippet
+
+    // Instrument a memory op that reads from two registers and a possible shift
+    class InstrumentMemOpRegSnippet : public InstrumentationSnippet {
+    protected:
+        int64_t base;
+        int64_t index;
+        int64_t shift;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpRegSnippet(int64_t base, int64_t index, int64_t shift,
+          EPAXRegister destReg, EPAXRegister scratchReg) : base(base), 
+          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpRegSnippet
 
     // Place a nop
     class NopSnippet : public InstrumentationSnippet {
