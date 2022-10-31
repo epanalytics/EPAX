@@ -2694,6 +2694,11 @@ namespace EPAX {
             std::vector<InstrumentationPoint*> pointsToKeep;
             std::vector<InstrumentationPoint*> pointsToDelete;
 
+            bool useRelocation = true;
+#ifdef NO_RELOCATION
+            useRelocation = false;
+#endif
+
             // Find same inst points
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); ) {
                 // Add check just in case the for loop gets optimized poorly
@@ -2711,7 +2716,7 @@ namespace EPAX {
                         break;
                     }
                     // Don't merge other points into an inlined inst point
-                    if (pointToKeep->isInlined())
+                    if (pointToKeep->isInlined() && useRelocation)
                         break;
                     InstrumentationPoint* nextPoint = 
                       instrumentationPoints->at(nIdx);
@@ -2724,9 +2729,8 @@ namespace EPAX {
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
-
                     // If the next point is inlined, don't merge
-                    if (nextPoint->isInlined())
+                    if (nextPoint->isInlined() && useRelocation)
                         pointsToKeep.push_back(nextPoint);
                     // If the next point is not inlined, then merge
                     else {
@@ -3938,9 +3942,9 @@ namespace EPAX {
                     InstrumentationPoint* prevInstPt = instrumentationPoints->
                       at(idx-1);
                     EPAXAssert(instPt->getMemoryAddress() != prevInstPt->
-                      getMemoryAddress(), "Instruction at " << instPt->
-                      getMemoryAddress() << " was instrumented than once but "
-                      "not merged");
+                      getMemoryAddress(), "Instruction at " << std::hex <<
+                      instPt->getMemoryAddress() << " was instrumented than "
+                      << "once but not merged");
                 }
 
                 // Generate instructions for jump

@@ -169,7 +169,8 @@ namespace EPAX {
             insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
-        } else if (insn && !insn->generatesPCRelativeOffset()) {
+        } else if (insn && !insn->generatesPCRelativeOffset() &&
+          !insn->isBranch()) {
             insn->getBytes(insnBytes);
         } else {
             Instruction::assembleFromString(insnBytes, insnString, insnAddr);
@@ -1103,7 +1104,7 @@ namespace EPAX {
             return true;
             break;
         case ARM64_INS_B:
-            if (getCondition() == PredCondition_AL || 
+            if (getCondition() == PredCondition_AL ||
               getCondition() == PredCondition_INVALID) {
                   return false;
             } else {
