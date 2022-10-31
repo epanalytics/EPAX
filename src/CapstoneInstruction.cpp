@@ -1011,41 +1011,14 @@ namespace EPAX {
         this->instrumentWithSnippet(snippet);
     }
 
-    void CapstoneInstructionV8::instrumentSveMemOp(Binary* binary,
-      InstrumentationVariable* predBitsPtr) {
+    void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 
+      dest, int64_t destOffset) {
+
         // x1 <-- predBitsPtr (should hold &(addressRangeStruct.predBits))
-        // store pred reg to x1
-        // basic checks
-        EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
-
-        BaseBinary* baseBinary = binary->getBaseBinary();
-
-        // create instPt 
-        InstrumentationPoint* instPt = new InstrumentationPoint(baseBinary, 
-          this, InsnPosition_after);
-
-        // set bounce back point
-        Function* func = getFunction();
-        std::vector<Instruction*> nextIns = func->getNextInstructions(this);
-        Instruction* nextInsn;
-        if (nextIns.size() == 0) {
-            EPAXErr << "Instrumented last instruction of a function that "
-              << "doesn't have a ret, insn in question: " 
-              << HEX(getMemoryAddress());
-            EPAXDie("Can't handle non returning function");
-        } else {
-            nextInsn = nextIns.at(0);
-        }
-        instPt->setTrampolineBackInsn(nextInsn);
-
-        //add to binary
-        baseBinary->addInstrumentationPoint(instPt);
-
+        // store pred reg bits to x1
+        
         // we need to grab pred bits
-        // get predicate Register
- 
-        // store predicate Register to memory addr A 
-        // (our addressRange[predBits])
+        // get predicate Register number
         uint64_t predRegNum;
         cs_arm64_op predReg = info->detail->arm64.operands[1];
         if (predReg.type != ARM64_OP_REG) {
@@ -1062,10 +1035,6 @@ namespace EPAX {
                 predRegNum = opInt - ARM64_REG_P0;
             }
         }
-
-        instPt->addLoadAddrCommand(EPAXRegister_x2, predBitsPtr);
-        instPt->addSimpleCommand("ldr x1, [x2]");
-
         // the hexadecimal representation of str Pred bits from reg N
         // at reg x1 with an offset of 0. The last 4 bits indicate the predicate
         // register so we can OR the below hexadecimal with the predacite reg
@@ -1080,8 +1049,12 @@ namespace EPAX {
           << bigEndianString.substr(6,2) 
           << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
         std::string littleEndianString = littleEndianStream.str();
-        //std::cerr << "littleEndianString: " << littleEndianString << "\n";
-        instPt->addSimpleCommand(littleEndianString);
+
+        // this needs to load dest, destOffset into x1, and then create an
+        // instruction with littlEndianString
+        InstrumentSveMemOpSnippet* snippet = new InstrumentSveMemOpSnippet(
+          dest, destOffset, littleEndianString);
+        this->instrumentWithSnippet(snippet);
 
         // thats it folks
         // need to double check bits are coming in the correct order

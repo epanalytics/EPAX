@@ -1611,10 +1611,9 @@ namespace EPAX {
         insn->instrumentMemOp(var, offset);
     }
 
-    void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(VAR, predBitsPtr);
-        insn->instrumentSveMemOp(bin, predBitsPtr);
+    void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset) {
+        EPAXVerifyType(VAR, var);
+        insn->instrumentSveMemOp(var, offset);
     }
 
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 

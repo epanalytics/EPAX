@@ -1773,14 +1773,15 @@ namespace EPAX {
     /**
      * The additional code necessary to instrument an SVE memory operation.
      * Essentially reads the predicate bytes to know which instructions we are
-     * actually accessing
+     * actually accessing.
      *
-     * @param insn a memory op instruction that has a predicate register
-     * @param bin the base binary that we are working with
-     * @param predBitsPtr address of where we wiill write the predicate bytes
-     *   to when we read them.
+     * @param insn a memory op instruction that has a predicate register.
+     * @param var the variable that holds where we want to store the pred bits
+     *   array at.
+     * @param offset the offset into var where we will specifically saving the
+     *   pred bits array to.
      */
-    extern void INSN_instrumentSveMemOp(INSN insn, BIN bin, VAR predBitsPtr);
+    extern void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset);
 
     
     /**

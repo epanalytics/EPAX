@@ -337,6 +337,22 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InstrumentMemOpRegSnippet
 
+    // Instrument an SVE memory op to read the predicate register and store it
+    // at the indicated destination + offset
+    class InstrumentSveMemOpSnippet : public InstrumentationSnippet {
+    protected: 
+        InstrumentationVariable* dest;
+        int64_t destOffset;
+        std::string storePredString;
+    public:
+        InstrumentSveMemOpSnippet(InstrumentationVariable* dest, int64_t 
+          destOffset, std::string storePredString) : dest(dest), 
+          destOffset(destOffset), storePredString(storePredString) {}
+        virtual ~InstrumentSveMemOpSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentSveMemOpSnippet
+
     // Place a nop
     class NopSnippet : public InstrumentationSnippet {
     public:

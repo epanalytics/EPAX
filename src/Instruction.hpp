@@ -102,8 +102,8 @@ namespace EPAX {
 
         virtual void instrumentMemOp(InstrumentationVariable* dest, int64_t
           destOffset) = 0;
-        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
-          predBitsPtr) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;

@@ -844,6 +844,13 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("add " + drStr + ", " + drStr + ", " + srStr);
     }
 
+    void InstrumentSveMemOpSnippet::insertInstructions(
+      InstrumentationPoint* pt) {
+        // x1 <-- predBitsPtr (should hold &(addressRangeStruct.predBits))
+        pt->addLoadAddrCommand(EPAXRegister_x1, dest, destOffset);
+        pt->addSimpleCommand(storePredString);
+    }
+
     void NopSnippet::insertInstructions(InstrumentationPoint* pt) {
         pt->addSimpleCommand("nop");
     }

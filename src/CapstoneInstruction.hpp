@@ -57,8 +57,8 @@ namespace EPAX {
 
         virtual void instrumentMemOp(InstrumentationVariable* dest, 
           int64_t destOffset) = 0;
-        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
-          predBitsPtr) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
@@ -164,8 +164,8 @@ namespace EPAX {
 
         void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset)
           { ShouldNotArrive; };
-        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
-          predBitsPtr) { ShouldNotArrive; };
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) { ShouldNotArrive; };
 
         PredCondition getCondition();
 
@@ -266,8 +266,8 @@ namespace EPAX {
         bool isArmV8() { return true; };
 
         void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset);
-        virtual void instrumentSveMemOp(Binary* binary, InstrumentationVariable*
-          predBitsPtr);
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset);
 
         PredCondition getCondition();
 
