@@ -706,6 +706,7 @@ namespace EPAX {
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry, functionally equivalent to
+     * dest = src[srcOffset]
      *
      * @param func the FUNC object who's entry we will be instrumenting
      * @param dest a VAR object to initialize
@@ -1807,12 +1808,12 @@ namespace EPAX {
 
     /**
      * Initialize a variable at an offset with an int at the indicated
-     * Instruction (INSN) functionally equivlant to
+     * Instruction (INSN) functionally equivalent to
      * myVar[diffOffset] = myVal
      *
      * @param insn the INSN object where this initialization will occur at
      * @param var the VAR that will hold the value
-     * @param val the intereger value that we are saving
+     * @param val the integer value that we are saving
      * @param diffOffset the offset into  var to save the value
      */
     extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
@@ -1820,7 +1821,7 @@ namespace EPAX {
 
     /**
      * Initializes an instrumentation variable by instrumenting an
-     * instruction (INSN) functionally equivalnt to
+     * instruction (INSN) functionally equivalent to
      * dest[destOffset] = src[srcOffset]
      *
      * @param func the FUNC object who's entry we will be instrumenting
