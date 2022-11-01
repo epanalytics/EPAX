@@ -3498,8 +3498,8 @@ namespace EPAX {
                             Link* linkToOriginal = (*litr);
                             // If the latest instrumentation pt instrumented  
                             // this insn, then link to the inst pt
-                            if (prevInstPt->getInstrumentedInsn() == original &&
-                              IS_VALID_PTR(prevInstPt))
+                            if (IS_VALID_PTR(prevInstPt) &&
+                              prevInstPt->getInstrumentedInsn() == original)
                                 linkToOriginal->setRelocatedInstruction(
                                   startOfPrevInstPt);
                             // Otherwise, link to the insn
