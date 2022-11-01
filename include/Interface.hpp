@@ -689,7 +689,7 @@ namespace EPAX {
 
     /**
      * Initializes an instrumentation variable by instrumenting a
-     * function (FUNC) entry, functionally equivalnt to
+     * function (FUNC) entry, functionally equivalent to
      * dest[destOffset] = src[srcOffset]
      *
      * @param func the FUNC object who's entry we will be instrumenting
@@ -705,7 +705,7 @@ namespace EPAX {
       VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
     /**
      * Initializes an instrumentation variable by instrumenting a
-     * function (FUNC) entry, functionally equivalnt to
+     * function (FUNC) entry, functionally equivalent to
      *
      * @param func the FUNC object who's entry we will be instrumenting
      * @param dest a VAR object to initialize
@@ -1807,7 +1807,7 @@ namespace EPAX {
 
     /**
      * Initialize a variable at an offset with an int at the indicated
-     * Instruction (INSN) functionaly equivlant to
+     * Instruction (INSN) functionally equivlant to
      * myVar[diffOffset] = myVal
      *
      * @param insn the INSN object where this initialization will occur at
@@ -1837,7 +1837,7 @@ namespace EPAX {
 
     /**
      * Initializes a variable at an offset with the address value of a ptr at 
-     * the indicated Instruction (INSN) functionaly equivalant to
+     * the indicated Instruction (INSN) functionally equivalent to
      * myVar[diffOffset] = myPtr (myPtr is a pointer)
      *
      * @param insn the INSN object where this initialization will occur at

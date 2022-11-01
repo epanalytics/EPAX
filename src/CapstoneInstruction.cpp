@@ -961,25 +961,19 @@ namespace EPAX {
             EPAXDie("Insn was not a single or double memory access operation");
         }
 
-        /*fprintf(stderr, "\tARM64_OP_MEM: %u\n", ARM64_OP_MEM);
-        fprintf(stderr, "\trightReg.type: %u\n", rightReg.type);*/
         EPAXRegister destReg = EPAXRegister_x4;
         EPAXRegister scratchReg = EPAXRegister_x5;
         if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_INVALID) {
-            // instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
             InstrumentMemOpMemSnippet* snippet = new InstrumentMemOpMemSnippet(
               rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg);
             this->instrumentWithSnippet(snippet);
         } else if (rightReg.type == ARM64_OP_IMM) {
-            //instPt->instrumentMemOpImm(rightReg.imm);
             InstrumentMemOpImmSnippet* snippet = new InstrumentMemOpImmSnippet(
               rightReg.imm, destReg, scratchReg);
             this->instrumentWithSnippet(snippet);
         } else if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_LSL) {
-            //instPt->instrumentMemOpMemReg(rightReg.mem.base, rightReg.mem.index,
-              //rightReg.shift.value);
             InstrumentMemOpRegSnippet* snippet = new InstrumentMemOpRegSnippet(
               rightReg.mem.base, rightReg.mem.index, rightReg.shift.value, 
               destReg, scratchReg);
@@ -1000,8 +994,6 @@ namespace EPAX {
          *    x2 <-- address of variable
          *    store x4 at x2 (var + offset)
          */
-        //instPt->addLoadAddrCommand(EPAXRegister_x2, accessLocation);
-        //instPt->addSimpleCommand("str x4, [x2]");
         // It was the destination register in the above snippets, it is now the
         // src register in the below snippet, doing this to make looking at 
         // function definitions and implementations easier to follow
@@ -1802,6 +1794,8 @@ namespace EPAX {
         return rgbits;
     }
 
+    // TODO clean up and comment this function.
+    // TODO verify use case for this function, if there is one.
     uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){
         if (getOpCount() > 0){
             cs_detail* detail = info->detail;
