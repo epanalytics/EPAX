@@ -4,10 +4,12 @@
 # Capstone vars
 BUILD_CAPSTONE = @BUILD_CAPSTONE@
 CAPSTONE_HOME = @CAPSTONE_HOME@
+CAPSTONE_LIB = $(CAPSTONE_HOME)/libcapstone.so.5
 
 # Keystone vars
 BUILD_KEYSTONE = @BUILD_KEYSTONE@
 KEYSTONE_BUILD = @KEYSTONE_BUILD@
+KEYSTONE_LIB = $(KEYSTONE_BUILD)/lib/libkeystone.so
 
 # Tools
 BUILD_EPAX_TOOLS = @BUILD_EPAX_TOOLS@
@@ -18,11 +20,11 @@ EPAX_TOOLS_HOME = @EPAX_TOOLS_HOME@
 PREREQS = interface
 VERYCLEANS = clean
 ifeq ($(BUILD_CAPSTONE),yes)
-		PREREQS += capstone
+		PREREQS += $(CAPSTONE_LIB)
 		VERYCLEANS += clean-capstone
 endif
 ifeq ($(BUILD_KEYSTONE),yes)
-		PREREQS += keystone
+		PREREQS += $(KEYSTONE_LIB)
 		VERYCLEANS += clean-keystone
 endif
 TOOLS = 
@@ -60,13 +62,13 @@ docs:
 depend: interface
 	$(MAKE) -C src/ depend
 
-capstone:
+$(CAPSTONE_LIB):
 	./scripts/build-capstone.sh $(CAPSTONE_HOME)
 
 clean-capstone:
 	$(MAKE) -C $(CAPSTONE_HOME) clean
 
-keystone:
+$(KEYSTONE_LIB):
 	./scripts/build-keystone.sh $(KEYSTONE_BUILD)
 
 clean-keystone:
