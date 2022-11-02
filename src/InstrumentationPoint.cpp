@@ -110,12 +110,22 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    // This loads a save register from the stack into the specified register              
-    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister           
-      origReg) {                                                                          
-        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,              
-          origReg);                                                                       
-        instCommands->push_back(c);                                                       
+    // This Function creates a StoreRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands.
+    void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        // TODO implement me!
+        StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This loads a save register from the stack into the specified register
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister
+      origReg) {
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,
+          origReg);
+        instCommands->push_back(c);
     }
 
     void InstrumentationPoint::clear() {
@@ -253,164 +263,6 @@ namespace EPAX {
         this->addSimpleCommand(movOp);
         this->addSimpleCommand("mov x8, #64");
         this->addSimpleCommand("svc #0");
-    }
-
-    /*void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
-        uint32_t baseInt = (int)base;
-        std::string addOp = "";
-        // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 
-        int oldx0offset = 0;
-        // Stack modification values are being calculated from 
-        // InstrumentedElfBinary::generateRegisterSave, currently starting at
-        // line 1558
-        // starting at line 1562, we save x0 at that current SP so this is were
-        // we will start calculating from. The loop runs a total of 15 times
-        // and then one more after the loop, that is 16*16 (16 bytes subbed from
-        // sp 16 times) (we actually write to the modified SP value, but because
-        // there was the SP modification to save nzcv, it cancels out)
-#ifdef ASSUME_NOT_SVE
-        // if we fall into ASSUME_NOT_SVE, we get 6 more modifications of -16
-        // to SP. 6+16 = 22 modifications total of 16 bytes, 22*16
-        oldx0offset = 22*16;
-#else
-        // if we ARE doing sve, we still do that original 16*16 which is 256 or
-        // 0x100, the sp modifications we make are also all 256 or 0x100 and 
-        // there are 7 of them, so 0x100 + 6(0x100) = 0x700
-        oldx0offset = 0x700;
-#endif
-        addOp = "ldr x0, [sp, #"+std::to_string(oldx0offset)+"]";
-        this->addSimpleCommand(addOp);
-        // Stack has changed. Get original stack value
-        if (baseInt == ARM64_REG_SP) {
-            addOp = "mov x4, sp";
-            this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #" + std::to_string(disp);
-            this->addSimpleCommand(addOp);
-            // No matter if we are assuming sve or not, we always modify the
-            // stack by 0x190 bytes. This is 16*16 as like before but with the
-            // extra 128 bytes we used to preserve the working SP. 16*16 = 256
-            // + 128 = 384 + 16 for when we modified SP while saving nczv bits
-            // (which happens after the the #ifdef) giving us 400 or 0x190
-            int oldSpOffset = 0x190;
-#ifdef ASSUME_NOT_SVE
-            // Again if not SVE, 6 modifications of 16 bytes each will be added
-            // to the total
-            oldSpOffset += 6*16;
-#else
-            // else we modify sp 6 times by the amount of 256 bytes and add it
-            // to the total
-            oldSpOffset += 6*256;
-#endif
-            // and then we add it because we originally were subtracting from 
-            // SP
-            addOp = "add x4, x4, #" + std::to_string(oldSpOffset);
-            this->addSimpleCommand(addOp);
-            return;
-        }
-        uint32_t scaledDown = baseInt;
-        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
-            scaledDown = baseInt - ARM64_REG_X0;
-        }
-        if (baseInt == ARM64_REG_FP) {
-            scaledDown = 29;
-        }
-        if (baseInt == ARM64_REG_LR) {
-            scaledDown = 30;
-        }
-        addOp = "mov x4, x" + std::to_string(scaledDown);
-        this->addSimpleCommand(addOp);
-        addOp = "mov x5, #" + std::to_string(disp);
-        this->addSimpleCommand(addOp);
-        addOp = "add x4, x4, x5";
-        this->addSimpleCommand(addOp);
-    }*/
-
-    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){          
-        //convert from arm64_reg to EPAXRegister                                          
-        uint64_t insnAddrr = this->getInstrumentedInsn()->getAddr();                      
-        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&                             
-          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) ||                           
-          (base != ARM64_REG_LR)) ) {                                                     
-            // error condition                                                            
-            EPAXAssert(false, "memop is not instrumenting an x register or sp.");         
-        }                                                                                 
-        EPAXRegister epaxBase;                                                            
-        if (base == ARM64_REG_SP) {                                                       
-            epaxBase = EPAXRegister_sp;                                                   
-        } else if (base == ARM64_REG_FP) {                                                
-            epaxBase = EPAXRegister_x29;                                                  
-        } else if (base == ARM64_REG_LR) {                                                
-            epaxBase = EPAXRegister_x30;                                                  
-        } else {                                                                          
-            uint64_t scaledDown = base - ARM64_REG_X0;                                    
-            epaxBase = (EPAXRegister) scaledDown;                                         
-        }                                                                                 
-        this->restoreFromStack(EPAXRegister_x4, epaxBase);                                
-        this->addSimpleCommand("mov x5, #" + std::to_string(disp));                       
-        this->addSimpleCommand("add x4, x4, x5");                                         
-    }
-
-    void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
-        uint64_t disp = static_cast<uint64_t>(dispSigned);
-        // zero x4
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-
-        // zero x4
-        std::string op = "mov x4, xzr";
-        this->addSimpleCommand(op);
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        uint64_t top16 = disp >> 48;
-        top16 = top16 & 0xffff;
-        op = "movz x5, #" + std::to_string(top16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        uint64_t second16 = disp >> 32;
-        second16 = second16 & 0xffff;
-        op = "movz x5, #" + std::to_string(second16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        uint64_t third16 = disp >> 16;
-        third16 = third16 & 0xffff;
-        op = "movz x5, #" + std::to_string(third16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp into x5
-        // and x5 x5 0xffff
-        uint64_t bottom16 = disp & 0xffff;
-        op = "movz x5, #" + std::to_string(bottom16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        op = "orr x4, x4, x5";
-        this->addSimpleCommand(op);
     }
 
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,

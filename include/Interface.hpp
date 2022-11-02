@@ -39,6 +39,7 @@ namespace EPAX {
     class Loop;
     class BasicBlock;
     class Instruction;
+    class CapstoneInstruction;
     class Symbol;
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
@@ -69,7 +70,7 @@ namespace EPAX {
 	/**
 	 * Sets the length of the SVE Register
 	 * @param the bin that we are setting the sveLength register on
-	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	 * @param the length to use in bits. 128<length<2048 and length % 128 = 0
 	 */
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
@@ -650,11 +651,30 @@ namespace EPAX {
     extern void FUNC_getRankNumber(FUNC func, FUNC commRank, 
       VAR worldVar, VAR var, VAR errVar);
 
-    extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param ptr a VAR who's address we want to save
+     * @param offset the offset of the field into var
+     */
+    extern void FUNC_initializeFieldWithVariablePtr(FUNC func, VAR var, 
       VAR ptr, int64_t offset);
 
-    extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param offset the offset of the field into var
+     */
+    extern void FUNC_initializeFieldWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset);
+
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -665,6 +685,38 @@ namespace EPAX {
      */
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
       int64_t initValue);
+
+
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalent to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void FUNC_initializeFieldWithField(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalent to
+     * dest = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset);
 
     /**
      * Instruments a function (FUNC) entry with a counter
@@ -1651,6 +1703,14 @@ namespace EPAX {
     extern uint32_t INSN_destinationRegisterSizeInBits(INSN insn);
 
     /**
+     * Size of a destination data type in bits
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the destination data type
+     */
+    extern uint32_t INSN_destinationDatatypeSizeInBits(INSN insn);
+
+    /**
      * Size of a source register in bits
      *
      * @param insn an INSN object
@@ -1692,32 +1752,101 @@ namespace EPAX {
     extern uint32_t INSN_groupCount(INSN insn);
 
     /**
-     * Instruments a memory op instruction (INSN) to write the memory address
-     * accessed to a file. NOTE: This uses the underlying "write"
-     * system call. This means that a file descriptor with the 
-     * value of 1 can be used to write to stdout. It also means that
-     * any non-char variable will be written as a string (so ASCII).
-     * To convert back, go char by char in reverse, converting the
-     * ASCII value back to the int. 
+     * The number of bytes that are accessed from this insn
+     *
+     * @param insn an INSN object, this should only be called on memops
+     * @return the number of bytes accessed by this insn
+     */
+    extern uint32_t INSN_getWriteSize(INSN insn);
+
+    /**
+     * Instruments a memory op instruction (INSN) to read the address of memory
+     * accessed and also the amount of memory accessed 
      *
      * @param insn a memory op instruction to trace
-     * @param bin the base binary that we are working with
      * @param addrAccess address were we are storing the memop addr to
-     * @param amntAccess address were we are storing the amount accessed to
+     * @param dest InstrumentationVariable we will be storing the address too
+     * @param offset offset into the InstrumentationVariable dest that we will
+     *   be storing too
      */
-    // TODO update comment
-    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
-      VAR amntAccess);
+    extern void INSN_instrumentMemOp(INSN insn, VAR dest, int64_t offset);
 
+    /**
+     * The additional code necessary to instrument an SVE memory operation.
+     * Essentially reads the predicate bytes to know which instructions we are
+     * actually accessing.
+     *
+     * @param insn a memory op instruction that has a predicate register.
+     * @param var the variable that holds where we want to store the pred bits
+     *   array at.
+     * @param offset the offset into var where we will specifically saving the
+     *   pred bits array to.
+     */
+    extern void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset);
+
+    
+    /**
+     * Set the Var to be passed as the Nth (arg) parameter in preperation for
+     * a function call at the specified insn
+     *
+     * @param insn the INSN object where we will be doing the work
+     * @param arg the argument number we are setting (1 indexed)
+     * @param VAR the variable we want to pass to the IFUNC that will be called 
+     *   soon
+     */
     extern void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg,
       VAR v);
 
+    /**
+     * Instruments an instruction with a call to a given 
+     * instrumentation library function
+     *
+     * @param insn a INSN object to instrument
+     * @param ifunc the IFUNC to call
+     */
     extern void INSN_callLibraryFunction(INSN insn, IFUNC ifunc);
 
-    extern void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, 
+    /**
+     * Initialize a variable at an offset with an int at the indicated
+     * Instruction (INSN) functionally equivalent to
+     * myVar[diffOffset] = myVal
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR that will hold the value
+     * @param val the integer value that we are saving
+     * @param diffOffset the offset into  var to save the value
+     */
+    extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
       int64_t val, int64_t diffOffset);
 
-    extern void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var,
+    /**
+     * Initializes an instrumentation variable by instrumenting an
+     * instruction (INSN) functionally equivalent to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void INSN_initializeFieldWithField(INSN insn,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+
+    /**
+     * Initializes a variable at an offset with the address value of a ptr at 
+     * the indicated Instruction (INSN) functionally equivalent to
+     * myVar[diffOffset] = myPtr (myPtr is a pointer)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR object we will be storing the pointer at
+     * @param ptr the pointer (of type VAR) we will be storing
+     * @param diffOffset, the offset into var we will be storing the pointer 
+     */
+    extern void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var,
       VAR ptr, int64_t diffOffset);
     
     /*

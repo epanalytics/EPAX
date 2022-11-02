@@ -100,8 +100,10 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
@@ -172,6 +174,7 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;

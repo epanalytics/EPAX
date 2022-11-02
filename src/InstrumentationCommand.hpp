@@ -99,22 +99,35 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
-    class RestoreFromStackCommand : public InstrumentationCommand {                          
-    protected:                                                                               
-        EPAXRegister dest;                                                                   
-        EPAXRegister origReg;                                                                
-    public:                                                                                  
-        RestoreFromStackCommand(InstrumentationPoint* instPoint,                             
-          EPAXRegister dest, EPAXRegister origReg);                                          
-        virtual ~RestoreFromStackCommand() {}                                                
-                                                                                             
-        void print();                                                                        
-        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset,                   
-          EPAXRegister dest);                                                                
-        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset,                    
-          EPAXRegister dest);                                                                
-        uint64_t submitInstructions(uint64_t startAddr);                                     
-    }; // class RestoreFromStackCommand 
+    class RestoreFromStackCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister dest;
+        EPAXRegister origReg;
+    public:
+        RestoreFromStackCommand(InstrumentationPoint* instPoint,
+          EPAXRegister dest, EPAXRegister origReg);
+        virtual ~RestoreFromStackCommand() {}
+
+        void print();
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset, 
+          EPAXRegister dest);
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset, 
+          EPAXRegister dest);
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class RestoreFromStackCommand
+
+    class StoreRegAtRegCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister srcReg;
+        EPAXRegister destReg;
+    public: 
+        StoreRegAtRegCommand(InstrumentationPoint* instPoint,
+          EPAXRegister srcReg, EPAXRegister destReg);
+        virtual ~StoreRegAtRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class StoreRegAtRegCommand
 
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
@@ -195,45 +208,150 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
 
-    // Initialize an instrumentation variable (base class)
-    class InitializeVariableSnippet : public InstrumentationSnippet {
+    // Initialize an instrumentation variable field (base class)
+    class InitializeFieldSnippet : public InstrumentationSnippet {
     protected:
-        InstrumentationVariable* variableToInitialize;
-        int64_t variableOffset;
+        InstrumentationVariable* destVar;
+        int64_t destOffset;
     public:
-        InitializeVariableSnippet(InstrumentationVariable* var, int64_t offset)
-          : variableToInitialize(var), variableOffset(offset) {}
-        virtual ~InitializeVariableSnippet() {}
+        InitializeFieldSnippet(InstrumentationVariable* destVar, 
+          int64_t destOffset) : destVar(destVar), destOffset(destOffset) {}
+        virtual ~InitializeFieldSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt) { ShouldNotArrive; }
-    }; // class InitializeVariableSnippet
+    }; // class InitializeFieldSnippet
 
-    // Initialize an instrumentation variable with an integer value
-    class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
+    // Initialize an instrumentation variable field with an integer value
+    class InitializeFieldWithIntSnippet : public InitializeFieldSnippet {
     protected:
-        int64_t initialValue;
+        int64_t srcVal;
     public:
-        InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
-          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
-          initialValue(val) {}
-        virtual ~InitializeVariableWithIntSnippet() {}
+        InitializeFieldWithIntSnippet(InstrumentationVariable* destVar, 
+          int64_t destOffset, int64_t srcVal) : InitializeFieldSnippet(destVar, 
+          destOffset), srcVal(srcVal) {}
+        virtual ~InitializeFieldWithIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithIntSnippet
+    }; // class InitializeFieldWithIntSnippet
 
-    // Initialize an instrumentation variable with a pointer (stored in an
-    // instrumentation variable)
-    class InitializeVariableWithPtrSnippet : public InitializeVariableSnippet {
+    // Initialize an instrumentationVariable (dest with offset) with the value
+    // of another InstrumentationVariable (src with offset).
+    class InitializeFieldWithFieldSnippet : public InitializeFieldSnippet {
     protected:
-        InstrumentationVariable* initialPtr;
+        InstrumentationVariable* srcVar;
+        int64_t srcOffset;
     public:
-        InitializeVariableWithPtrSnippet(InstrumentationVariable* var, 
-          int64_t offset, InstrumentationVariable* val) : 
-          InitializeVariableSnippet(var, offset), initialPtr(val) {}
-        virtual ~InitializeVariableWithPtrSnippet() {}
+        InitializeFieldWithFieldSnippet(InstrumentationVariable* destVar,
+          int64_t destOffset, InstrumentationVariable* srcVar, 
+          int64_t srcOffset) : InitializeFieldSnippet(destVar, destOffset),
+          srcVar(srcVar), srcOffset(srcOffset) {}
+        virtual ~InitializeFieldWithFieldSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class InitializeVariableWithPtrSnippet
+    }; // class InitializeFieldWithFieldSnippet
+
+    // Initialize an instrumentation variable's field (dest with offset) with 
+    // the address of another instrumentation variable (src, no offset)
+    class InitializeFieldWithVariablePtrSnippet : 
+      public InitializeFieldWithFieldSnippet {
+    public: 
+        InitializeFieldWithVariablePtrSnippet( InstrumentationVariable* destVar, 
+          int64_t destOffset, InstrumentationVariable* srcVar) :
+          InitializeFieldWithFieldSnippet(destVar, destOffset, srcVar, 0) {}
+        virtual ~InitializeFieldWithVariablePtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeFieldWithVariablePtrSnippet
+
+    // Initialize an instrumentation variable (dest, no offset) with the 
+    // address of another instrumentation variable's offset (src with offset)
+    class InitializeVariableWithFieldPtrSnippet :
+      public InitializeFieldWithFieldSnippet {
+    public:
+        InitializeVariableWithFieldPtrSnippet( InstrumentationVariable* destVar,
+          InstrumentationVariable* srcVar, int64_t srcOffset) :
+          InitializeFieldWithFieldSnippet(destVar, 0, srcVar, srcOffset) {}
+        virtual ~InitializeVariableWithFieldPtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithFieldPtrSnippet
+
+    // Instrument a memory op instruction
+    class InitializeFieldWithRegSnippet : public InitializeFieldSnippet {
+    protected:
+        EPAXRegister srcReg;
+    public:
+        InitializeFieldWithRegSnippet(EPAXRegister srcReg, 
+          InstrumentationVariable* destVar, int64_t destOffset) : 
+          InitializeFieldSnippet(destVar, destOffset), srcReg(srcReg) {}
+        virtual ~InitializeFieldWithRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeFieldWithRegSnippet
+
+    // Instrument a memory op that reads from a single address
+    class InstrumentMemOpMemSnippet : public InstrumentationSnippet {
+    protected:
+        arm64_reg base; //int64_t??
+        int32_t disp;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpMemSnippet(arm64_reg base, int32_t disp, EPAXRegister
+          destReg, EPAXRegister scratchReg) : base(base), disp(disp), destReg(
+          destReg), scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpMemSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpMemSnippet
+
+    // Instrument a memory op that reads from an immidiate value
+    class InstrumentMemOpImmSnippet : public InstrumentationSnippet {
+    protected:
+        int64_t dispSigned;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpImmSnippet(int64_t dispSigned, EPAXRegister destReg,
+          EPAXRegister scratchReg) : dispSigned(dispSigned), destReg(destReg),
+          scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpImmSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpImmSnippet
+
+    // Instrument a memory op that reads from two registers and a possible shift
+    class InstrumentMemOpRegSnippet : public InstrumentationSnippet {
+    protected:
+        int64_t base;
+        int64_t index;
+        int64_t shift;
+        EPAXRegister destReg;
+        EPAXRegister scratchReg;
+    public:
+        InstrumentMemOpRegSnippet(int64_t base, int64_t index, int64_t shift,
+          EPAXRegister destReg, EPAXRegister scratchReg) : base(base), 
+          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg) {}
+        virtual ~InstrumentMemOpRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentMemOpRegSnippet
+
+    // Instrument an SVE memory op to read the predicate register and store it
+    // at the indicated destination + offset
+    class InstrumentSveMemOpSnippet : public InstrumentationSnippet {
+    protected: 
+        InstrumentationVariable* dest;
+        int64_t destOffset;
+        std::string storePredString;
+    public:
+        InstrumentSveMemOpSnippet(InstrumentationVariable* dest, int64_t 
+          destOffset, std::string storePredString) : dest(dest), 
+          destOffset(destOffset), storePredString(storePredString) {}
+        virtual ~InstrumentSveMemOpSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InstrumentSveMemOpSnippet
 
     // Place a nop
     class NopSnippet : public InstrumentationSnippet {

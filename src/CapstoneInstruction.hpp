@@ -55,8 +55,10 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* dest, 
+          int64_t destOffset) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
@@ -64,6 +66,7 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         std::string getDeadGPR(bool in) = 0;
+        virtual uint8_t getWriteSize() = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
@@ -121,6 +124,7 @@ namespace EPAX {
         virtual bool isNop() = 0;
 
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
@@ -158,9 +162,10 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed) 
+        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset)
           { ShouldNotArrive; };
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset) { ShouldNotArrive; };
 
         PredCondition getCondition();
 
@@ -168,6 +173,7 @@ namespace EPAX {
         void printOperandTypes() { ShouldNotArrive; };
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
@@ -222,6 +228,7 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
+        uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();
@@ -258,13 +265,15 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          addressLocation, InstrumentationVariable* amountAccessed);
+        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset);
+        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
+          destOffset);
 
         PredCondition getCondition();
 
         uint32_t getOpCount();
         void printOperandTypes();
+        // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
         uint64_t getOperand(int id);
 
@@ -326,6 +335,7 @@ namespace EPAX {
         bool isNop();
 
         uint32_t getDestinationRegisterSizeInBits();
+        uint32_t getDestinationDatatypeSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();

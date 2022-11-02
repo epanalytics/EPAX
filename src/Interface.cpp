@@ -31,6 +31,7 @@
 #include "ControlFlow.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -741,30 +742,51 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
-    void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
-      VAR ptr, int64_t offset = 0) {
+    void FUNC_initializeFieldWithVariablePtr(FUNC func, VAR var, 
+      VAR ptr, int64_t offset = 0) { // offset is destOffset
         EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, var);
-        EPAXVerifyType(VAR, ptr);
-        InitializeVariableWithPtrSnippet* snippet = new 
-          InitializeVariableWithPtrSnippet(var, offset, ptr);
+        EPAXVerifyType(VAR, var); // dest
+        EPAXVerifyType(VAR, ptr); // src
+        InitializeFieldWithVariablePtrSnippet* snippet = new 
+          InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
-    void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+    void FUNC_initializeFieldWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset = 0) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeVariableWithIntSnippet* snippet = new 
-          InitializeVariableWithIntSnippet(var, offset, initValue);
+        InitializeFieldWithIntSnippet* snippet = new 
+          InitializeFieldWithIntSnippet(var, offset, initValue);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
     void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeVariableWithIntSnippet* snippet = new 
-          InitializeVariableWithIntSnippet(var, 0, initValue);
+        InitializeFieldWithIntSnippet* snippet = new 
+          InitializeFieldWithIntSnippet(var, 0, initValue);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        
+    }
+
+    void FUNC_initializeFieldWithField(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeFieldWithFieldSnippet* snippet = new
+          InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+    }
+
+    void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeVariableWithFieldPtrSnippet* snippet = new
+          InitializeVariableWithFieldPtrSnippet(dest, src, srcOffset);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
     }
 
@@ -1544,6 +1566,11 @@ namespace EPAX {
         return insn->getDestinationRegisterSizeInBits();
     }
 
+    uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->getDestinationDatatypeSizeInBits();
+    }
+
     uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getSourceRegisterSizeInBits();
@@ -1571,12 +1598,22 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR addrAccess, 
-      VAR amntAccess) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(VAR, addrAccess);
-        EPAXVerifyType(VAR, amntAccess);
-        insn->instrumentMemOp(bin, addrAccess, amntAccess);
+    uint32_t INSN_getWriteSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        // TODO verify insn is a memop?
+        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        return count;
+    }
+
+    void INSN_instrumentMemOp(INSN insn, VAR var, int64_t offset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        insn->instrumentMemOp(var, offset);
+    }
+
+    void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset) {
+        EPAXVerifyType(VAR, var);
+        insn->instrumentSveMemOp(var, offset);
     }
 
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
@@ -1595,22 +1632,32 @@ namespace EPAX {
         insn->instrumentWithSnippet(snippet);
     }
 
-    void INSN_initializeVariableAtOffsetWithAddress(INSN insn, VAR var, 
+    void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var, 
       VAR ptr, int64_t offset = 0) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
         EPAXVerifyType(VAR, ptr);
-        InitializeVariableWithPtrSnippet* snippet = new
-          InitializeVariableWithPtrSnippet(var, offset, ptr);
+        InitializeFieldWithVariablePtrSnippet* snippet = new
+          InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
         insn->instrumentWithSnippet(snippet);
     }
 
-    void INSN_initializeVariableAtOffsetWithInt(INSN insn, VAR var, int64_t val,
+    void INSN_initializeFieldWithField(INSN insn, VAR dest,
+      int64_t destOffset, VAR src, int64_t srcOffset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeFieldWithFieldSnippet* snippet = new
+          InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
+        insn->instrumentWithSnippet(snippet);
+    }
+
+    void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
       int64_t offset = 0) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
-        InitializeVariableWithIntSnippet* snippet = new
-          InitializeVariableWithIntSnippet(var, offset, val);
+        InitializeFieldWithIntSnippet* snippet = new
+          InitializeFieldWithIntSnippet(var, offset, val);
         insn->instrumentWithSnippet(snippet);
     }
 

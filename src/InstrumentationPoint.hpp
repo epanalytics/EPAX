@@ -67,6 +67,7 @@ namespace EPAX {
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
+        void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void clear();
         // returns next address
@@ -85,8 +86,6 @@ namespace EPAX {
         void setTrampolineBackInsn(Instruction* insn);
         void writeSPToFile(uint32_t numBytesToWrite, 
           InstrumentationVariable* fileDescVar);
-        void instrumentMemOpMem(arm64_reg base, int32_t disp);
-        void instrumentMemOpImm(int64_t dispSigned);
 
     }; // class InstrumentationPoint
 
@@ -96,7 +95,7 @@ namespace EPAX {
       public NameBase, public EPAXExport {
     protected:
         // Variable name a part of NameBase
-        uint64_t elementSize;
+        uint64_t elementSize; //in BYTES
         uint64_t numElements;
         uint64_t startAddr; //Address where the variable begins
         std::vector<uint8_t> initialBytes; // Set initialized bytes.
