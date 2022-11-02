@@ -55,7 +55,7 @@ namespace EPAX {
 #define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
 #define MAX_JUMP 3
-//#define NO_RELOCATION
+#define NO_RELOCATION
 
         static uint32_t elf_sysv_hash(const char* name) {
             uint32_t h = 0, g;
@@ -3445,6 +3445,7 @@ namespace EPAX {
                 std::vector<uint8_t> insnBytes;
                 InstrumentationPoint* prevInstPt = INVALID_PTR;
                 Instruction* startOfPrevInstPt = INVALID_PTR;
+                bool resetStartOfPrevInstPt = false;
                 uint32_t jumpIndex = 0;
 
                 // Get the first inst pt and first insn
@@ -3563,7 +3564,17 @@ namespace EPAX {
                         EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
                           "an inst pt to the relocated function but there are "
                           "no more left.");
-                         prevInstPt = nextInstPt;
+                        // If we already instrumented this insn, then do not 
+                        // change the start of the previous inst point. This 
+                        // will be used for links to these inst pts.
+                        if (IS_VALID_PTR(prevInstPt) && 
+                          prevInstPt->getInstrumentedInsn() == 
+                          nextInstPt->getInstrumentedInsn())
+                            resetStartOfPrevInstPt = false;
+                        else
+                            resetStartOfPrevInstPt = true;
+
+                        prevInstPt = nextInstPt;
 
                         nextInstPt->setStartAddr(currRelocationAddr);
                         uint64_t currInstPtOffset =
@@ -3587,7 +3598,7 @@ namespace EPAX {
                               this);
                             entryInstPt->addInstrumentationInsn(currInsn);
                             currRelocationAddr += currInsn->getNumBytes();
-                            if (firstNop)
+                            if (firstNop && resetStartOfPrevInstPt)
                                 startOfPrevInstPt = currInsn;
                             firstNop = false;
                         }
@@ -3608,6 +3619,16 @@ namespace EPAX {
                         EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
                           "an inst pt to the relocated function but there are "
                           "no more left.");
+                        // If we already instrumented this insn, then do not 
+                        // change the start of the previous inst point. This 
+                        // will be used for links to these inst pts.
+                        if (IS_VALID_PTR(prevInstPt) && 
+                          prevInstPt->getInstrumentedInsn() == 
+                          nextInstPt->getInstrumentedInsn())
+                            resetStartOfPrevInstPt = false;
+                        else
+                            resetStartOfPrevInstPt = true;
+
                          prevInstPt = nextInstPt;
 
                         // Get a dead register for jumping *to* the 
@@ -3698,7 +3719,7 @@ namespace EPAX {
                               entryInstPt, this);
                             entryInstPt->addInstrumentationInsn(jumpInsn);
                             currRelocationAddr += jumpInsn->getNumBytes();
-                            if (jidx == 0)
+                            if (jidx == 0 && resetStartOfPrevInstPt)
                                 startOfPrevInstPt = jumpInsn;
                             trampolineBack = jumpInsn;
                         }
