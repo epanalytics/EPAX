@@ -55,7 +55,7 @@ namespace EPAX {
 #define RELA64_ENTRY  ((Elf64_Rela*)entry)
 
 #define MAX_JUMP 3
-#define NO_RELOCATION
+//#define NO_RELOCATION
 
         static uint32_t elf_sysv_hash(const char* name) {
             uint32_t h = 0, g;
