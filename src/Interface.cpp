@@ -776,15 +776,6 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
-    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar,
-      int64_t offset) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(BBL, bbl);
-        EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
-    }
-
     void FUNC_instrumentEntryWithNop(FUNC func) {
         EPAXVerifyType(FUNC, func);
         NopSnippet snippet = NopSnippet();
@@ -1084,6 +1075,24 @@ namespace EPAX {
     uint32_t LOOP_depth(LOOP loop){
         EPAXVerifyType(LOOP, loop);
         return loop->getDepth();
+    }
+
+    bool BBL_entryIsInstrumentable(BBL bbl, bool after) {
+        EPAXVerifyType(BBL, bbl);
+        if (after) {
+          return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+            InsnPosition_after);
+        }
+        return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+          InsnPosition_before);
+    }
+
+    void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
     bool BBL_isHead(BBL bbl, INSN insn){

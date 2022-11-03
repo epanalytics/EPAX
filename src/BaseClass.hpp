@@ -249,6 +249,8 @@ namespace EPAX {
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
 
+        virtual Instruction* findInstruction(uint64_t addr);
+
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;
         virtual void printProgramEntry(std::ostream& stream = std::cout) = 0;
@@ -266,10 +268,13 @@ namespace EPAX {
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
         virtual uint64_t getInstrumentedDataStartAddress() = 0;
+        virtual bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
+          = 0;
         virtual InstrumentationPoint* instrumentInstruction(Instruction* insn,
-          InsnPosition pos) = 0;
+          InsnPosition pos, bool isRelocatedFunction=false) = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
+        virtual void regenerateLinkedInstructions() = 0;
         virtual void setUpInstrumentationFunctions() = 0;
         virtual void setUpInstrumentationLibraries() = 0;
         virtual void setUpInstrumentationPoints() = 0;
@@ -278,6 +283,7 @@ namespace EPAX {
     }; // class BaseBinary
 
     extern bool compareMemory(MemoryBase* m1, MemoryBase* m2);
+    extern double getTimeStamp();
 
 
 } // namespace EPAX

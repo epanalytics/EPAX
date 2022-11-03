@@ -73,7 +73,6 @@ namespace EPAX {
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
-
         // if we have an sve op, we need to copy the raw bytes since keystone
         // doesn't play well with SVE
         if (insn && !insn->isAssemblable()) {
@@ -112,11 +111,6 @@ namespace EPAX {
             insnString = insn->stringForAssembly(insnAddr);
         } else {
             insnString = insn->stringForAssembly(insn->getMemoryAddress());
-        }
-        if (insn->isConditionalBranch()) {
-            EPAXOut("ALLYSONC: creating instrumentation insn of conditional "
-              "branch @ " << insn->getMemoryAddress());
-            EPAXOut("ALLYSONC: using string " << insnString);
         }
         // LDR and STR only allows a label within 0x100000
         if (insn->isLoad() || insn->isStore()) {
@@ -175,6 +169,9 @@ namespace EPAX {
             insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
             insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
+        } else if (insn && !insn->generatesPCRelativeOffset() &&
+          !insn->isBranch()) {
+            insn->getBytes(insnBytes);
         } else {
             Instruction::assembleFromString(insnBytes, insnString, insnAddr);
         }
@@ -389,6 +386,43 @@ namespace EPAX {
     }
 
     CapstoneInstructionV8::~CapstoneInstructionV8(){
+    }
+
+    // Return if this insn has an immediate
+    bool CapstoneInstructionV8::hasImmediate() {
+        // go through operands and check for an immediate
+        for (uint32_t opIdx = 0; opIdx < getOpCount(); opIdx++) {
+            cs_arm64_op *op = &(info->detail->arm64.operands[opIdx]);
+            if (op->type == ARM64_OP_IMM)
+                return true;
+        }
+
+        // If we got this far, then there was no immediate
+        return false;
+    }
+
+    // Replace the operand in op_str with the given immediate
+    void CapstoneInstructionV8::replaceImmediateInOpStr(cs_arm64_op* 
+      opToReplace, uint64_t replacement) {
+        EPAXAssert(opToReplace->type == ARM64_OP_IMM, "replaceImmediateInOpStr "
+          "only replaces immediates");
+        // Create a string from op_str
+        std::string operandString(info->op_str);
+
+        // Create strings of the immediates
+        std::stringstream oldTarget;
+        oldTarget << std::hex << opToReplace->imm;
+        std::stringstream newTarget;
+        newTarget << std::hex << replacement;
+
+        // Find the first occurence of the oldTarget. Replace that string 
+        // with the newTarget
+        operandString.replace(operandString.find(oldTarget.str()),
+          (oldTarget.str()).size(), newTarget.str());
+
+        // Overwrite the old string with the new operand string
+        strncpy(info->op_str, operandString.c_str(), operandString.length());
+        info->op_str[operandString.length()] = '\0';
     }
 
     // TODO: Given a set of bytes, disassemble and replace the instruction
@@ -1072,7 +1106,7 @@ namespace EPAX {
             return true;
             break;
         case ARM64_INS_B:
-            if (getCondition() == PredCondition_AL || 
+            if (getCondition() == PredCondition_AL ||
               getCondition() == PredCondition_INVALID) {
                   return false;
             } else {
@@ -1219,6 +1253,34 @@ namespace EPAX {
         }
 
         return INVALID_ADDRESS;
+    }
+
+    // Sets a branch target, with the assumption that the last 
+    // operand is the target
+    void CapstoneInstructionV8::setBranchTarget(uint64_t t){
+        // TODO: Handle addresses from registers
+        EPAXAssert(isBranch(), "Cannot call this on a non-branch");
+        // Unsure how to handle returns. Warn the user for now. 
+        if (isReturn()) {
+            EPAXWarn("Attempting to set the target of a return to " << 
+              HEX(t) << ". Not sure what to do with that. Skipping.");
+            return;
+        }
+
+        uint32_t op_cnt = getOpCount();
+        EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1"
+          " 2, or 3 operands to branch instruction");
+  
+        cs_arm64_op* op = getOperandV8(info, op_cnt - 1);
+        switch (op->type) {
+        case ARM64_OP_IMM:
+            // need to replace op_str for branches that don't use relative
+            // offset
+            if (!generatesPCRelativeOffset())
+                replaceImmediateInOpStr(op, t);
+            op->imm = t;
+            break;
+        }
     }
 
     bool CapstoneInstruction::hasFallthrough(){
@@ -1928,6 +1990,24 @@ namespace EPAX {
         newFunction->addToHandlers((void*)csCount);
 
         return newInsn;
+    }
+
+    // Check if this instruction can be relocated
+    bool CapstoneInstructionV8::isRelocatable() {
+        // adr/l instructions cannot be relocated that load an immediate
+        // 0x425ec0: ...
+        // .
+        // .
+        // .
+        // 0x425ec4: put data ref in register x2 (via adr)
+        // 0x425ec8: load value from [x2 + index] (index unknown)
+        // 0x425ecc: x0 <-- 0x425ed8
+        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
+        // 0x425ed4: br x2
+        // 0x425ed8: nop
+        // ...
+        // return false if ADR/L instruction that has an immediate
+        return (info->id == ARM64_INS_ADR && hasImmediate()) ? false : true;
     }
 
     uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){
