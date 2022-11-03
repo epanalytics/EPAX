@@ -47,7 +47,8 @@ namespace EPAX {
           instCommands(INVALID_PTR),
           insnPosition(pos),
           trampolineCreated(false),
-          instrumentationAddr(0)
+          instrumentationAddr(0),
+          inlineCommands(false)
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
@@ -56,6 +57,7 @@ namespace EPAX {
     }
 
     InstrumentationPoint::~InstrumentationPoint() {
+        Instruction::freedisasm(handlers);
         if (IS_VALID_PTR(instrumentationInsns)) {
             while (instrumentationInsns->size()) {
                 delete instrumentationInsns->back();
@@ -145,6 +147,23 @@ namespace EPAX {
                 currentOffset += byteSize;
             }
         }
+    }
+
+    Instruction* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
+        if (idx >= instrumentationInsns->size())
+            return INVALID_PTR;
+        return instrumentationInsns->at(idx);
+    }
+
+    uint32_t InstrumentationPoint::getInstructionIndex(Instruction* insn) {
+        EPAXAssert(IS_VALID_PTR(insn), "Can't get an index for an invalid "
+          "instruction.");
+        for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
+            Instruction* check = instrumentationInsns->at(i);
+            if (check->getMemoryAddress() == insn->getMemoryAddress())
+                return i;
+        }
+        return (uint32_t)(-1);
     }
 
     Instruction* InstrumentationPoint::getInstrumentedInsn() {

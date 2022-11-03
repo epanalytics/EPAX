@@ -170,45 +170,33 @@ namespace EPAX {
         EPAXAssert(varAddress > 0, "Address not set. Must set address before "
           "submitting command instructions. (This is done with the finalize "
           "instrumentation function");
+        varAddress += loadOffset;
 
-        // Next find the start of the variables section. We will start with
-        // this address, and then add the offset
-        uint64_t startOfAllVars = 
-          instPoint->getBinary()->getInstrumentedDataStartAddress();
-        EPAXAssert(startOfAllVars > 0, "Could not find instrumentation "
-          "variables.");
-        EPAXAssert(startOfAllVars <= varAddress, "Variable address is lower "              "than the start of the instrumentation variables. Must have wrong "
-          " address. Aborting.");
+        // adrp reg, <varAddress page>
+        // add reg, reg, <offset>
+        uint32_t varPage = varAddress - (varAddress % 4096);
+        uint32_t varOffset = varAddress - varPage;
 
-        // mov reg, addr
-        std::stringstream movStringStream;
-        movStringStream << "mov " << EPAXRegisterString[loadReg] << ", "
-          << startOfAllVars;
-        Instruction* movInsn = Instruction::createInstrumentationInstruction(
-          nullptr, movStringStream.str(), startAddr, instPoint, instPoint->getBinary());
-        instPoint->addInstrumentationInsn(movInsn);
-        startAddr = startAddr + movInsn->getNumBytes();
+        // adrp is a PC relative offset
+        int64_t addrOffset = startAddr >> 12;
+        addrOffset = addrOffset << 12;
+        addrOffset = varPage - addrOffset;
+
+        std::stringstream stream;
+        stream.str("");
+        stream << "adrp " << EPAXRegisterString[loadReg] << ", "
+          << HEX(addrOffset);
+        Instruction* adrpInsn = Instruction::createInstrumentationInstruction(
+          nullptr, stream.str(), startAddr, instPoint, instPoint->getBinary());
+        instPoint->addInstrumentationInsn(adrpInsn);
+        startAddr = startAddr + adrpInsn->getNumBytes();
 
         // add reg, reg, offset
-        uint64_t offset = varAddress - startOfAllVars;
-        offset += loadOffset;
-        while (offset > 4095) {
-            std::stringstream addStringStream;
-            addStringStream << "add " << EPAXRegisterString[loadReg] << ", "
-              << EPAXRegisterString[loadReg] << ", " 
-              << 4095;
-            Instruction* addInsn = Instruction::createInstrumentationInstruction(
-              nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
-            instPoint->addInstrumentationInsn(addInsn);
-            startAddr = startAddr + addInsn->getNumBytes();
-            offset = offset - 4095;
-        }
-        std::stringstream addStringStream;
-        addStringStream << "add " << EPAXRegisterString[loadReg] << ", "
-          << EPAXRegisterString[loadReg] << ", " 
-          << offset;
+        stream.str("");
+        stream << "add " << EPAXRegisterString[loadReg] << ", "
+          << EPAXRegisterString[loadReg] << ", " << DEC(varOffset);
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
-          nullptr, addStringStream.str(), startAddr, instPoint, instPoint->getBinary());
+          nullptr, stream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
 
         return (startAddr + addInsn->getNumBytes());
@@ -301,11 +289,14 @@ namespace EPAX {
          *    x1 <-- increment by one
          *    store x1 at x2 (counterVar)
          */
+        pt->setToInline();
+        pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
         pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
           counterVariableOffset);
         pt->addSimpleCommand("ldr x1, [x2]");
         pt->addSimpleCommand("add x1, x1, 1");
         pt->addSimpleCommand("str x1, [x2]");
+        pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(
