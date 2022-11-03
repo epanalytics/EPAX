@@ -153,6 +153,8 @@ namespace EPAX {
             void setInstrumentationSegment(ProgramHeader* h) { 
               instrumentationSegment = h; }
 
+            void updateLinks();
+
             uint64_t vaddrToFile(uint64_t v);
             uint64_t functionEndAddress(Function* f, Function* nextf);
             struct addrRangeCompare {
@@ -177,13 +179,21 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
+            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
+              { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos) { ShouldNotArrive; }
+              InsnPosition pos, bool isRelocatedFunction=false)
+              { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
+            void regenerateLinkedInstructions() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
+            void setUpInstrumentationPointsWithRelocation() { 
+              ShouldNotArrive; }
+            void setUpInstrumentationPointsWithTrampolines() { 
+              ShouldNotArrive; }
             void setUpInstrumentationVariables() { ShouldNotArrive; }
 
 
@@ -204,6 +214,7 @@ namespace EPAX {
             // TODO verify that each instruction here is an instrumentation
             // instruction
             std::vector<Instruction*>* instrumentationInsns;
+            std::vector<InstrumentationPoint*>* relocatedFunctions;
 
             // Variables to marks certain sections
             uint64_t instDataStartAddr; // Where plt addrs + variables start
@@ -229,10 +240,14 @@ namespace EPAX {
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
+            void addRelocatedFunction(InstrumentationPoint* instPt);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
-            bool generateJump(std::vector<std::string>& insnsStrs, uint64_t
-              jumpFromAddr, uint64_t jumpToAddr, std::string deadReg);
+            bool generateJump(Instruction* jumpFromInsn, 
+              std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
+              uint64_t jumpToAddr, std::string deadReg);
+            bool generateUnconditionalJump(std::vector<std::string>& insnsStrs, 
+              uint64_t jumpFromAddr, uint64_t jumpToAddr, std::string deadReg);
             void generatePLTStub(std::vector<std::string>& insnStrs, uint64_t
               startInstAddr, uint64_t GOTAddr);
             void generateRegisterRestore(std::vector<std::string>& insnStrs);
@@ -247,8 +262,9 @@ namespace EPAX {
             uint64_t getInstrumentedTextStartOffset();
             std::string getRestoreJumpRegString(std::string reg);
             std::string getSaveJumpRegString(std::string reg);
+            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos);
+              InsnPosition pos, bool isRelocatedFunction=false);
             bool isGlobalVariable(std::string varName);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
@@ -263,9 +279,15 @@ namespace EPAX {
               uint64_t alignment);
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
+            void regenerateLinkedInstructions();
+            void relocateJump(Instruction* jumpFromInsn, 
+              std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
+              uint64_t jumpToAddr);
             void setUpInstrumentationFunctions();
             void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();
+            void setUpInstrumentationPointsWithRelocation();
+            void setUpInstrumentationPointsWithTrampolines();
             void setUpInstrumentationVariables();
             void updateSectionOffsets(SectionHeader* increasedSectionHeader);
 

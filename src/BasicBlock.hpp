@@ -95,6 +95,8 @@ namespace EPAX {
           orig);
         virtual ~InstrumentedBasicBlock();
 
+        bool entryIsInstrumentable(InsnPosition pos);
+        bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet);
 
     }; // class InstrumentedBasicBlock

@@ -207,6 +207,9 @@ namespace EPAX {
               "instruction at index " << origInsnIndex << " failed.");
             // Set the Insn BB:
             newInsn->setBasicBlock(this);
+            Link* insnLink = newInsn->generateLinkTo();
+            if (IS_VALID_PTR(insnLink))
+                f->addLink(insnLink);
             // Already set the memory size at the beginning of the function
             // No need to do it here
             addInstruction(newInsn, false);
@@ -227,6 +230,19 @@ namespace EPAX {
         //}
     }
 
+    bool InstrumentedBasicBlock::entryIsInstrumentable(InsnPosition pos) {
+        if (countInstructions() <= 0)
+            return false;
+
+        Instruction* entryInsn = head();
+        return insnIsInstrumentable(entryInsn, pos);
+    }
+
+    bool InstrumentedBasicBlock::insnIsInstrumentable(Instruction* insn,
+      InsnPosition pos) {
+        return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
+    }
+
     void InstrumentedBasicBlock::instrumentEntryWithSnippet(
       InstrumentationSnippet* snippet) {
         if (countInstructions() <= 0)
@@ -236,6 +252,7 @@ namespace EPAX {
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after);
+
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for block " << HEX(
               getMemoryAddress()) << ". Returning.");
