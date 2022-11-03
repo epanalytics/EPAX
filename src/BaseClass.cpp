@@ -37,6 +37,16 @@ namespace EPAX {
         return (m1->getMemoryAddress() < m2->getMemoryAddress());
     }
 
+    #include <sys/time.h>
+    #include <sys/types.h>
+    #include <sys/unistd.h>
+    double getTimeStamp() {
+        struct timeval timestr;
+        struct timezone* tzp = 0;
+        gettimeofday(&timestr, tzp);
+        return ((double)timestr.tv_sec + (1.0E-06*(double)timestr.tv_usec));
+    }
+
     std::string SymbolBase::getName(){
         if (IS_VALID_PTR(sym)){
             return sym->getName();
@@ -262,6 +272,17 @@ namespace EPAX {
         }
         EPAXDie("The given symbol was not found in getSymTabIndex");
         return 0;
+    }
+
+    Instruction* BaseBinary::findInstruction(uint64_t addr) {
+        Function* f = findFunctionAt(addr);
+        if (IS_VALID_PTR(f)) {
+            Instruction* i = f->findInstruction(addr);
+            if (IS_VALID_PTR(i))
+                return i;
+        }
+
+        return INVALID_PTR;
     }
 
     Function* BaseBinary::findFunctionAt(uint64_t addr){

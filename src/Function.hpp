@@ -52,16 +52,23 @@ namespace EPAX {
 
     class Function : public DetachedText, public SymbolBase, public EPAXExport {
     private:
-        bool isARMv8;
         ControlFlow* controlflow;
+        std::vector<Link*> insnLinks;  // Links that have a parent in this 
+        bool isARMv8;
+
         void disasm(std::vector<BasicBlock*>& bbs);
         DisasmMode disassembleMode();
+
+    protected:
+        bool relocatable;
 
     public:
         Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8);
         virtual ~Function();
 
         bool checkARMv8() { return isARMv8; } 
+        bool checkIfRelocatable();
+        virtual bool isRelocatable() { return relocatable; }
         void emit();
         void print(std::ostream& stream = std::cout);
         static void printHeader(std::ostream& stream = std::cout);
@@ -75,12 +82,20 @@ namespace EPAX {
         BasicBlock* findBasicBlock(uint64_t addr);
         BasicBlock* getBasicBlock(uint32_t idx);
 
+        uint32_t countBranches();
+
         uint32_t countInstructions(); 
         Instruction* findInstruction(uint64_t addr);
         Instruction* getFunctionEntryInsn();
         std::vector<Instruction*> getFunctionExitInsns();
         Instruction* getInstruction(uint32_t idx); // index begins at 0
+        Instruction* getLastInstruction();
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
+
+        void addLink(Link* l) { insnLinks.push_back(l); }
+        void clearLinks() { insnLinks.clear(); }
+        uint32_t countLinks() { return insnLinks.size(); }
+        Link* getLink(uint32_t idx) { return insnLinks[idx]; }
 
         void computeLiveness();
         void disassemble();
