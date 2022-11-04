@@ -306,8 +306,8 @@ namespace EPAX {
          *    x1 <-- thread id
          *    x1 <-- hash (thread id)
          *    x1 <-- hash * sizeof(ThreadData)  (16)
-         *    x1 <-- x1 + 8 (x1 is now index into threadData + 8 (data))
-         *    x2 <-- address of ThreadData
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
          *    x2 <-- address of ThreadData[hash].data
          *    x1 <-- value at x2 (counts)
          *    x2 <-- address of counts[counterOffset]
