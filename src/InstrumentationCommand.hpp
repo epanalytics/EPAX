@@ -101,11 +101,15 @@ namespace EPAX {
 
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
+    protected:
+        bool inlineThis;
     public:
-        InstrumentationSnippet() {}
+        InstrumentationSnippet() : inlineThis(false) {}
         virtual ~InstrumentationSnippet() {}
 
         virtual void insertInstructions(InstrumentationPoint* pt) = 0;
+
+        bool isInlined() { return inlineThis; }
     }; // class InstrumentationSnippet
 
     // Set the argument to a function call
@@ -172,7 +176,8 @@ namespace EPAX {
         int64_t counterVariableOffset;
     public:
         CounterSnippet(InstrumentationVariable* var, int64_t offset) :
-          counterVariable(var), counterVariableOffset(offset) {}
+          counterVariable(var), counterVariableOffset(offset) { 
+            inlineThis = true; }
         virtual ~CounterSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);

@@ -679,31 +679,11 @@ namespace EPAX {
      * Instruments a function (FUNC) entry with a thread-safe counter
      *
      * @param func a FUNC object
-     * @param threadDataBar VAR object that represents the ThreadData table
+     * @param threadDataVar VAR object that represents the ThreadData table
      *   which stores thread data
      * @param offset offset into counterVar (integer)
      */
     extern void FUNC_instrumentEntryWithThreadSafeCounter(FUNC func,
-      VAR threadDataVar, int64_t offset = 0);
-
-    /**
-     * Instruments a function (FUNC) entry with a counter
-     *
-     * @param func a FUNC object
-     * @param counterVar VAR object that will store count
-     */
-    extern void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR 
-      counterVar, int64_t offset = 0);
-
-    /**
-     * Instruments a function (FUNC) entry with a thread-safe counter
-     *
-     * @param func a FUNC object
-     * @param threadDataBar VAR object that represents the ThreadData table
-     *   which stores thread data
-     * @param offset offset into counterVar (integer)
-     */
-    extern void FUNC_instrumentEntryWithThreadSafeCounterBB(FUNC func, BBL bbl,
       VAR threadDataVar, int64_t offset = 0);
 
     /**
@@ -1100,6 +1080,38 @@ namespace EPAX {
      * @return the depth of loop
      */
     extern uint32_t LOOP_depth(LOOP loop);
+
+    /**
+     * Checks to see if a basic block's entry instruction would
+     * be instrumentable
+     *
+     * @param bbl a BBL object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the entry instruction is instrumentable
+     */
+    extern bool BBL_entryIsInstrumentable(BBL bbl, bool after);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a counter
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
 
     /**
      * Is an insn the head of a BBL
