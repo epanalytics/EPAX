@@ -299,6 +299,47 @@ namespace EPAX {
         pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
+    void ThreadSafeCounterSnippet::insertInstructions(InstrumentationPoint* pt){
+        EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
+          "of 8");
+        /* Incrementing a counter:
+         *    x1 <-- thread id
+         *    x1 <-- hash (thread id)
+         *    x1 <-- hash * sizeof(ThreadData)  (16)
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
+         *    x2 <-- address of ThreadData[hash].data
+         *    x1 <-- value at x2 (counts)
+         *    x2 <-- address of counts[counterOffset]
+         *    x1 <-- value at x2
+         *    x1 <-- increment by one
+         *    store x1 at x2 (counts[counterOffset])
+         */
+        std::stringstream addStream;
+        // x1 <-- thread ID
+        pt->addSimpleCommand("mrs x1, tpidr_el0");
+        pt->addSimpleCommand("sub x1, x1, #0x700");
+        // x1 <-- hash(threadID)
+        pt->addSimpleCommand("lsr x1, x1, #0x10");
+        pt->addSimpleCommand("and x1, x1, #0x3ffff");
+        // x1 <-- x1 * sizeof(ThreadData)
+        pt->addSimpleCommand("lsl x1, x1, #0x4");
+        // x1 <-- x1 + 8
+        pt->addSimpleCommand("add x1, x1, #0x8");
+        // x2 <-- address of ThreadData (stored in counterVariable)
+        pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 0);
+        // x2 <-- address of ThreadData[hash].data
+        pt->addSimpleCommand("add x2, x2, x1");
+        pt->addSimpleCommand("ldr x1, [x2]");
+        // x2 <-- address of counts[counterOffset]
+        addStream.str("");
+        addStream << "add x2, x1, #0x" << std::hex << counterVariableOffset;
+        pt->addSimpleCommand(addStream.str());
+        pt->addSimpleCommand("ldr x1, [x2]");
+        pt->addSimpleCommand("add x1, x1, 1");
+        pt->addSimpleCommand("str x1, [x2]");
+    }
+
     void InitializeVariableWithIntSnippet::insertInstructions(
       InstrumentationPoint* pt) {
         /* Initializing a variable:

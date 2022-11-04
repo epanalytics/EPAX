@@ -776,6 +776,15 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
+    void FUNC_instrumentEntryWithThreadSafeCounter(FUNC func, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+    }
+
     void FUNC_instrumentEntryWithNop(FUNC func) {
         EPAXVerifyType(FUNC, func);
         NopSnippet snippet = NopSnippet();

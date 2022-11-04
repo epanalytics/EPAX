@@ -676,6 +676,17 @@ namespace EPAX {
       int64_t offset = 0);
 
     /**
+     * Instruments a function (FUNC) entry with a thread-safe counter
+     *
+     * @param func a FUNC object
+     * @param threadDataBar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void FUNC_instrumentEntryWithThreadSafeCounter(FUNC func,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
      * Instruments a function (FUNC) entry with a nop
      *
      * @param func a FUNC object
