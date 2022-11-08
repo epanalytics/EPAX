@@ -4,13 +4,9 @@
 # Yann Rouillard (yann@pleiades.fr.eu.org)
 # This code is in the public domain
 #------------------------------------------------------------------------------
-try:
-    import unittest2 as unittest
-except ImportError:
-    import unittest
+import unittest
 import os
 
-from utils import setup_syspath; setup_syspath()
 from elftools.elf.elffile import ELFFile
 from elftools.elf.dynamic import DynamicSection, DynamicTag
 
@@ -22,9 +18,9 @@ class TestDoubleDynstrSections(unittest.TestCase):
     """
 
     reference_data = [
-        b'libz.so.1',
-        b'libc.so.6',
-        b'lib_versioned.so.1',
+        'libz.so.1',
+        'libc.so.6',
+        'lib_versioned.so.1',
     ]
 
     def _test_double_dynstr_section_generic(self, testfile):

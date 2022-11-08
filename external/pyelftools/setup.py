@@ -7,7 +7,7 @@
 # This code is in the public domain
 #-------------------------------------------------------------------------------
 import os, sys
-from distutils.core import setup
+from setuptools import setup
 
 
 try:
@@ -24,14 +24,13 @@ setup(
     description='Library for analyzing ELF files and DWARF debugging information',
     long_description=description,
     license='Public domain',
-    version='0.23',
+    version='0.29',
     author='Eli Bendersky',
     maintainer='Eli Bendersky',
     author_email='eliben@gmail.com',
     url='https://github.com/eliben/pyelftools',
     platforms='Cross Platform',
     classifiers = [
-        'Programming Language :: Python :: 2',
         'Programming Language :: Python :: 3',
         ],
 
@@ -41,6 +40,7 @@ setup(
         'elftools.elf',
         'elftools.common',
         'elftools.dwarf',
+        'elftools.ehabi',
         'elftools.construct', 'elftools.construct.lib',
         ],
 

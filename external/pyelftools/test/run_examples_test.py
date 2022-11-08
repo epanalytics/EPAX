@@ -9,12 +9,13 @@
 #-------------------------------------------------------------------------------
 import os, sys
 import logging
-from utils import setup_syspath; setup_syspath()
 from utils import run_exe, is_in_rootdir, dump_output_to_temp_files
 
+# Make it possible to run this file from the root dir of pyelftools without
+# installing pyelftools; useful for CI testing, etc.
+sys.path[0:0] = ['.']
 
 # Create a global logger object
-#
 testlog = logging.getLogger('run_examples_test')
 testlog.setLevel(logging.DEBUG)
 testlog.addHandler(logging.StreamHandler(sys.stdout))
@@ -35,7 +36,8 @@ def reference_output_path(example_path):
     """
     examples_root, example_name = os.path.split(example_path)
     example_noext, _ = os.path.splitext(example_name)
-    return os.path.join(examples_root, 'reference_output', example_noext + '.out')
+    return os.path.join(examples_root, 'reference_output',
+                        example_noext + '.out')
 
 
 def run_example_and_compare(example_path):
@@ -50,7 +52,8 @@ def run_example_and_compare(example_path):
         testlog.info('.......ERROR - reference output cannot be read! - %s' % e)
         return False
 
-    rc, example_out = run_exe(example_path, ['./examples/sample_exe64.elf'])
+    rc, example_out = run_exe(example_path, ['--test',
+                                             './examples/sample_exe64.elf'])
     if rc != 0:
         testlog.info('.......ERROR - example returned error code %s' % rc)
         return False
@@ -60,7 +63,7 @@ def run_example_and_compare(example_path):
         return True
     else:
         testlog.info('.......FAIL comparison')
-        dump_output_to_temp_files(testlog, example_out)
+        dump_output_to_temp_files(testlog, example_path, '', example_out, ref_str)
         return False
 
 
@@ -84,4 +87,3 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
-

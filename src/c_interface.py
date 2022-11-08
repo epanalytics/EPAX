@@ -33,15 +33,15 @@ def file_exists(f):
 
 def error_die(msg=''):
     if msg != '':
-        print 'error: ' + str(msg)
+        print('error: ' + str(msg))
     sys.exit(1)
 
 def print_usage(msg=''):
-    print 'usage: ' + str(sys.argv[0]) + ' <EPAX_C++_interface> <EPAX_C_interface>'
+    print('usage: ' + str(sys.argv[0]) + ' <EPAX_C++_interface> <EPAX_C_interface>')
     error_die(msg)
 
 def char_range(c1, c2):
-    for c in xrange(ord(c1), ord(c2)+1):
+    for c in range(ord(c1), ord(c2)+1):
         yield chr(c)
 
 def main():
@@ -53,7 +53,7 @@ def main():
 
     inp = open(sys.argv[1], 'r')
     outp = open(sys.argv[2], 'w')
-    outp.write('/* automatically generated via `' + string.join(sys.argv) + '\' */\n')
+    outp.write('/* automatically generated via `' + ' '.join(sys.argv) + '\' */\n')
     for line in inp:
         line = line.strip()
         toks = line.split()
@@ -69,10 +69,10 @@ def main():
 
         for o in objs:
             line = line.replace(o, 'EPAX_' + o.lower())
-        for k in other.keys():
+        for k in list(other.keys()):
             line = line.replace(k, other[k])
 
-        if remove.has_key(line):
+        if line in remove:
            continue
 
         if toks[0] == '//':
