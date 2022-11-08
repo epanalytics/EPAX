@@ -332,9 +332,20 @@ namespace EPAX {
         pt->addSimpleCommand("add x2, x2, x1");
         pt->addSimpleCommand("ldr x1, [x2]");
         // x2 <-- address of counts[counterOffset]
-        addStream.str("");
-        addStream << "add x2, x1, #0x" << std::hex << counterVariableOffset;
-        pt->addSimpleCommand(addStream.str());
+        if (counterVariableOffset <= 0xfff) {
+            // add only has range 0 - 4095
+            addStream.str("");
+            addStream << "add x2, x1, #" << HEX(counterVariableOffset);
+            pt->addSimpleCommand(addStream.str());
+        } else if (counterVariableOffset <= 0xffff) {
+            // can do a 16-bit mov instead
+            addStream.str("");
+            addStream << "movz x2, #" << HEX(counterVariableOffset);
+            pt->addSimpleCommand(addStream.str());
+            pt->addSimpleCommand("add x2, x1, x2");
+        } else {
+            EPAXAssert(false, "Not implemented yet");
+        }
         pt->addSimpleCommand("ldr x1, [x2]");
         pt->addSimpleCommand("add x1, x1, 1");
         pt->addSimpleCommand("str x1, [x2]");
