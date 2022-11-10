@@ -3236,12 +3236,19 @@ namespace EPAX {
             // We will add insns and inst pts to the instrumentation by 
             // function. To make this easier to manage, group the inst 
             // pts by function
+            // While we are going through the instrumentation points, we
+            // will check for the maximum "inlineLength" which will be
+            // used by the relocation algorithm to estimate how much room
+            // to allocate for an inlined instrumentation point
+            int maxInlineLength = MAX_JUMP;
             std::map< Function*, std::queue<InstrumentationPoint*> > 
               pointsPerFunc;
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
                 EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
                   "instrumentation point.");
+                if (instPt->getInlineLength() > maxInlineLength)
+                    maxInlineLength = instPt->getInlineLength();
                 Function* func = instPt->getInstrumentedInsn()->getBasicBlock()
                   ->getFunction();
                 // Add the inst pt to the queue for its function. If a queue
@@ -3435,8 +3442,7 @@ namespace EPAX {
                 //             maxJump [return]
                 uint64_t maxJump = MAX_JUMP * 4; // Size of insn is 4 bytes
                 currInstPtAddr = currRelocationAddr + (4 * insns.size());
-                //currInstPtAddr += (maxJump * instPts.size());
-                currInstPtAddr += (4 * 7 * instPts.size());
+                currInstPtAddr += (4 * maxInlineLength * instPts.size());
                 currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
