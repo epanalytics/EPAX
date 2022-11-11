@@ -187,7 +187,6 @@ namespace EPAX {
         } else {
             uint32_t immPage = immediate - (immediate % 4096);
             uint32_t immOffset = immediate - immPage;
-            EPAXAssert(false, "Not implemented yet");
 
             // adrp is a PC relative offset
             int64_t addrOffset = startAddr >> 12;
