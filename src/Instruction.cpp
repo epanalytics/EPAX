@@ -48,6 +48,11 @@ namespace EPAX {
         "INVALID"
     };
 
+    Instruction::~Instruction() {
+        if (IS_VALID_PTR(linkTo))
+            delete linkTo;
+    }
+
     // Take the given insn(s) and turn them into a series of bytes. Returns
     // the number of bytes. Needs a starting address
     // NOTE: Please see docs/keystoneAssemblerNotes for a guide on creating
