@@ -827,19 +827,19 @@ namespace EPAX {
           exitFunc, funcNameVar);
     }
 
-    void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar, int64_t 
+    void FUNC_instrumentEntryWithAssemblyTimer(FUNC func, VAR timerVar, int64_t 
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        AssemblyTimerSnippet snippet = AssemblyTimerSnippet(timerVar, offset);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
-    void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, int64_t
-      offset) {
+    void FUNC_instrumentReturnsWithAssemblyTimer(FUNC func, VAR timerVar,
+      int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        AssemblyTimerSnippet snippet = AssemblyTimerSnippet(timerVar, offset);
         ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 

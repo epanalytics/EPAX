@@ -611,7 +611,7 @@ namespace EPAX {
         pt->addSimpleCommand("str x0, [x1]");
     }
 
-    void TimerSnippet::insertInstructions(InstrumentationPoint* pt) { 
+    void AssemblyTimerSnippet::insertInstructions(InstrumentationPoint* pt) { 
         /* Call "clock_gettime()" and store the value in a timespec variable
          *    x1 <-- address of timespec variable (timerVar)
          *    x0 <-- pass CLOCK_REALTIME (0)
