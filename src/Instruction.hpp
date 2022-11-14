@@ -86,7 +86,7 @@ namespace EPAX {
               linkTo(INVALID_PTR)
         {}
 
-        virtual ~Instruction(){}
+        virtual ~Instruction();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) = 0;
