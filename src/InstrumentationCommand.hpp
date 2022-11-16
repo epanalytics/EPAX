@@ -227,10 +227,10 @@ namespace EPAX {
     class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
     protected:
         int64_t initialValue;
+        int64_t intSize;
     public:
         InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
-          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
-          initialValue(val) {}
+          int64_t offset, int64_t val, int64_t size);
         virtual ~InitializeVariableWithIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);

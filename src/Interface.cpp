@@ -742,7 +742,7 @@ namespace EPAX {
     }
 
     void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
-      VAR ptr, int64_t offset = 0) {
+      VAR ptr, int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         EPAXVerifyType(VAR, ptr);
@@ -752,19 +752,20 @@ namespace EPAX {
     }
 
     void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
-      int64_t initValue, int64_t offset = 0) {
+      int64_t initValue, int64_t offset, int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, offset, initValue);
+          InitializeVariableWithIntSnippet(var, offset, initValue, intSize);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
-    void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
+    void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue,
+      int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, 0, initValue);
+          InitializeVariableWithIntSnippet(var, 0, initValue, intSize);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
