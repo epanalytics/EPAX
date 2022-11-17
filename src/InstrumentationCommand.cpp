@@ -133,6 +133,95 @@ namespace EPAX {
         return (startAddr + callInsn->getNumBytes());
     }
 
+    AddRegImmCommand::AddRegImmCommand(InstrumentationPoint* pt, EPAXRegister 
+      dest, EPAXRegister source, EPAXRegister temp, int64_t imm)
+      : InstrumentationCommand(pt),
+        destinationReg(dest),
+        sourceReg(source),
+        tempReg(temp),
+        immediate(imm)
+    {
+    }
+
+    void AddRegImmCommand::print() {
+        EPAXOut("COMMAND: Add " << EPAXRegisterString[sourceReg] << " to "
+          << HEX(immediate) << " and store in "
+          << EPAXRegisterString[destinationReg] << " with help of "
+          << EPAXRegisterString[tempReg]);
+    }
+
+    uint64_t AddRegImmCommand::submitInstructions(uint64_t startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
+
+        std::stringstream stream;
+        Instruction* addInsn;
+        // add only has range 0 - 4095, otherwise we have to use the
+        // temporary register
+        // add dst, src, #0ximm
+        if (immediate <= 0xfff && immediate >= 0) {
+            stream.str("");
+            stream << "add " << EPAXRegisterString[destinationReg] << ", "
+              << EPAXRegisterString[sourceReg] << ", #" << HEX(immediate);
+        // can do a 16-bit mov instead
+        // mov tmp, #0ximm
+        // add dst, src, tmp
+        } else if (immediate <= 0xffff && immediate >= 0) {
+            stream.str("");
+            stream << "movz " << EPAXRegisterString[tempReg] << ", #"
+              << HEX(immediate);
+            Instruction* movInsn =
+              Instruction::createInstrumentationInstruction(nullptr,
+              stream.str(), startAddr, instPoint, instPoint->getBinary());
+            instPoint->addInstrumentationInsn(movInsn);
+            startAddr = startAddr + movInsn->getNumBytes();
+            stream.str("");
+            stream << "add " << EPAXRegisterString[destinationReg] << ", "
+              << EPAXRegisterString[sourceReg] << ", "
+              << EPAXRegisterString[tempReg];
+        // Otherwise use adrp
+        // adrp tmp, #0ximmPage
+        // add tmp, tmp, #0ximmOffset
+        // add dst, src, tmp
+        } else {
+            uint32_t immPage = immediate - (immediate % 4096);
+            uint32_t immOffset = immediate - immPage;
+
+            // adrp is a PC relative offset
+            int64_t addrOffset = startAddr >> 12;
+            addrOffset = addrOffset << 12;
+            addrOffset = immPage - addrOffset;
+
+            stream.str("");
+            stream << "adrp " << EPAXRegisterString[tempReg] << ", #"
+              << HEX(addrOffset);
+            Instruction* adrpInsn = 
+              Instruction::createInstrumentationInstruction(nullptr,
+                stream.str(), startAddr, instPoint, instPoint->getBinary());
+            instPoint->addInstrumentationInsn(adrpInsn);
+            startAddr = startAddr + adrpInsn->getNumBytes();
+
+            stream.str("");
+            stream << "add " << EPAXRegisterString[tempReg] << ", "
+              << EPAXRegisterString[tempReg] << ", #" << HEX(immOffset);
+            Instruction* addInsn = 
+              Instruction::createInstrumentationInstruction(nullptr,
+              stream.str(), startAddr, instPoint, instPoint->getBinary());
+            instPoint->addInstrumentationInsn(addInsn);
+            startAddr = startAddr + addInsn->getNumBytes();
+
+            stream.str("");
+            stream << "add " << EPAXRegisterString[destinationReg] << ", "
+              << EPAXRegisterString[sourceReg] << ", "
+              << EPAXRegisterString[tempReg];
+        }
+        addInsn = Instruction::createInstrumentationInstruction(nullptr,
+          stream.str(), startAddr, instPoint, instPoint->getBinary());
+        instPoint->addInstrumentationInsn(addInsn);
+        return (startAddr + addInsn->getNumBytes());
+    }
+
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
       InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var,
       int64_t offset)
@@ -191,10 +280,10 @@ namespace EPAX {
         instPoint->addInstrumentationInsn(adrpInsn);
         startAddr = startAddr + adrpInsn->getNumBytes();
 
-        // add reg, reg, offset
+        // add reg, reg, offset (offset is < 4096)
         stream.str("");
         stream << "add " << EPAXRegisterString[loadReg] << ", "
-          << EPAXRegisterString[loadReg] << ", " << DEC(varOffset);
+          << EPAXRegisterString[loadReg] << ", " << HEX(varOffset);
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
           nullptr, stream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
@@ -290,6 +379,7 @@ namespace EPAX {
          *    store x1 at x2 (counterVar)
          */
         pt->setToInline();
+        pt->setInlineLength(7);
         pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
         pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
           counterVariableOffset);
@@ -315,7 +405,10 @@ namespace EPAX {
          *    x1 <-- increment by one
          *    store x1 at x2 (counts[counterOffset])
          */
-        std::stringstream addStream;
+        pt->setToInline();
+        pt->setInlineLength(18);
+        // save x1 and x2
+        pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
         // x1 <-- thread ID
         pt->addSimpleCommand("mrs x1, tpidr_el0");
         pt->addSimpleCommand("sub x1, x1, #0x700");
@@ -332,12 +425,13 @@ namespace EPAX {
         pt->addSimpleCommand("add x2, x2, x1");
         pt->addSimpleCommand("ldr x1, [x2]");
         // x2 <-- address of counts[counterOffset]
-        addStream.str("");
-        addStream << "add x2, x1, #0x" << std::hex << counterVariableOffset;
-        pt->addSimpleCommand(addStream.str());
+        pt->addAddRegImmCommand(EPAXRegister_x2, EPAXRegister_x1,
+          EPAXRegister_x2, counterVariableOffset);
         pt->addSimpleCommand("ldr x1, [x2]");
         pt->addSimpleCommand("add x1, x1, 1");
         pt->addSimpleCommand("str x1, [x2]");
+        // restore x1 and x2
+        pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(

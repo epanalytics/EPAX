@@ -82,6 +82,22 @@ namespace EPAX {
       uint64_t submitInstructions(uint64_t startAddr);
     }; // class CallCommand
 
+    // Add a register and an immediate together
+    class AddRegImmCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister destinationReg;
+        EPAXRegister sourceReg;
+        EPAXRegister tempReg;   // Needed for adding immediates >= 0xfff
+        int64_t immediate;
+    public:
+        AddRegImmCommand(InstrumentationPoint* pt, EPAXRegister dest,
+          EPAXRegister source, EPAXRegister temp, int64_t imm);
+        virtual ~AddRegImmCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class AddRegImmCommand
+
     // Load the address for a user variable into a register
     class LoadAddressIntoRegCommand : public InstrumentationCommand {
     protected:

@@ -679,7 +679,7 @@ namespace EPAX {
      * Instruments a function (FUNC) entry with a thread-safe counter
      *
      * @param func a FUNC object
-     * @param threadDataBar VAR object that represents the ThreadData table
+     * @param threadDataVar VAR object that represents the ThreadData table
      *   which stores thread data
      * @param offset offset into counterVar (integer)
      */
@@ -1101,6 +1101,17 @@ namespace EPAX {
      */
     extern void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
       int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
 
     /**
      * Is an insn the head of a BBL

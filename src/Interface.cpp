@@ -1104,6 +1104,15 @@ namespace EPAX {
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
+    void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
     bool BBL_isHead(BBL bbl, INSN insn){
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(INSN, insn);
