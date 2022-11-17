@@ -456,11 +456,16 @@ namespace EPAX {
          */
 
         std::string x1Reg = "x1";
+        std::string strString = "str";
         switch (intSize) {
             case 8:
                 break;
             case 4:
                 x1Reg = "w1";
+                break;
+            case 1:
+                x1Reg = "w1";
+                strString = "strb";
                 break;
             default:
                 EPAXAssert(false, "Unsure how to initialize element size "
@@ -491,7 +496,7 @@ namespace EPAX {
         pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize,
           variableOffset);
         initStream.str("");
-        initStream << "str " << x1Reg << ", [x2]";
+        initStream << strString << " " << x1Reg << ", [x2]";
         pt->addSimpleCommand(initStream.str());
     }
 
