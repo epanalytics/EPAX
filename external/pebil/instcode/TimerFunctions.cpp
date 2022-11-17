@@ -81,6 +81,11 @@ inline uint64_t read_timestamp_counter(){
         unsigned low, high;
         __asm__ volatile ("rdtsc" : "=a" (low), "=d"(high));
         return ((unsigned long long)low | (((unsigned long long)high) << 32));
+    #elif defined(__aarch64__)
+        // borrowed from google's microbenchmark cycleclock.h
+        int64_t virtual_timer_value;
+        asm volatile("mrs %0, cntvct_el0" : "=r"(virtual_timer_value));
+        return (uint64_t)virtual_timer_value;
     #else
         struct timeval tv;
         gettimeofday(&tv, nullptr);
@@ -166,6 +171,8 @@ FunctionTimers* GenerateFunctionTimers(FunctionTimers* timers, uint32_t typ, ima
               << CLOCK_RATE_HZ << endl;
             timerCPUFreq=CLOCK_RATE_HZ;
         }
+    #elif defined(__aarch64__)
+        timerCPUFreq=100000000;
     #else
         timerCPUFreq=1000000;
     #endif
