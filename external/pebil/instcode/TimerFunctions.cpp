@@ -152,19 +152,23 @@ FunctionTimers* GenerateFunctionTimers(FunctionTimers* timers, uint32_t typ, ima
 
 
     // see if the FTIMER_CPU_FREQ env var is defined
-    char * ftimeCPU = getenv("FTIMER_CPU_FREQ");
-    if (ftimeCPU != NULL) {
+    #if defined(__x86_64__) || defined(__amd64__)
+        char * ftimeCPU = getenv("FTIMER_CPU_FREQ");
+        if (ftimeCPU != NULL) {
 
-        std::stringstream strStream;
-        strStream << ftimeCPU;
-        strStream >> timerCPUFreq;
-        inform << "Got custom FTIMER_CPU_FREQ ***(in Hz)** from the user :: " 
-          << timerCPUFreq << endl;
-    } else {
-        inform << "***Using the default CPU clock rate to calculate timings****"
-          << CLOCK_RATE_HZ << endl;
-        timerCPUFreq=CLOCK_RATE_HZ;
-    }
+            std::stringstream strStream;
+            strStream << ftimeCPU;
+            strStream >> timerCPUFreq;
+            inform << "Got custom FTIMER_CPU_FREQ ***(in Hz)** from the user :: " 
+              << timerCPUFreq << endl;
+        } else {
+            inform << "***Using the default CPU clock rate to calculate timings****"
+              << CLOCK_RATE_HZ << endl;
+            timerCPUFreq=CLOCK_RATE_HZ;
+        }
+    #else
+        timerCPUFreq=1000000;
+    #endif
 
     if(shutoffFunctionTimers) {
         if (!ReadEnvUint32("FTIMER_ITERS", &shutoffIters)){
