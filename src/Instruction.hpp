@@ -33,6 +33,7 @@ namespace EPAX {
     class BasicBlock;
     class Function;
     class InstrumentationSnippet;
+    class Link;
 
     typedef enum {
         PredCondition_EQ = 0,
@@ -73,16 +74,20 @@ namespace EPAX {
 
         Function* function;
         BasicBlock* basicblock;
+        Link* linkTo;                 // Link where this is a parent insn
+        std::vector<Link*> linkedBy;  // Links where this is a child insn
 
     public:
         Instruction(const uint64_t a, const rawbyte_t* r, Function* func)
             : MemoryBase(a, 0),
               IndexBase(0),
               EPAXExport(EPAXExportClass_INSN),
-              function(func)
+              function(func),
+              basicblock(INVALID_PTR),
+              linkTo(INVALID_PTR)
         {}
 
-        virtual ~Instruction(){}
+        virtual ~Instruction();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) = 0;
@@ -104,6 +109,8 @@ namespace EPAX {
           destOffset) = 0;
         virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
           destOffset) = 0;
+        void setFunction(Function* f) { function = f; }
+
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
@@ -127,6 +134,7 @@ namespace EPAX {
         virtual uint64_t fallthroughTarget() = 0;
         virtual uint64_t getBranchTarget() = 0;
         virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts) = 0;
+        virtual void setBranchTarget(uint64_t t) = 0;
 
         // Instruction Operations
         virtual bool isAlias() = 0;
@@ -191,6 +199,12 @@ namespace EPAX {
         // Workaround for insns that are not in the assembler yet
         virtual bool isAssemblable() = 0;
 
+        // Links
+        virtual Link* generateLinkTo();
+        virtual Link* getLinkTo() { return linkTo; }
+        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
+        virtual void setLinkTo(Link* l) { linkTo = l; }
+
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
@@ -213,6 +227,9 @@ namespace EPAX {
           InstrumentationPoint* instPt, BaseBinary* binary);
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet);
         //void createInstrumentationInstructions(Function* func);
+        virtual InstrumentationPoint* getInstrumentationPoint() { 
+          return INVALID_PTR; }
+        virtual bool isRelocatable() { ShouldNotArrive; };
     }; // class Instruction
 
 } // namespace EPAX

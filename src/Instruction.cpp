@@ -24,6 +24,7 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "Instruction.hpp"
+#include "Link.hpp"
 
 #include <keystone/keystone.h>
 
@@ -46,6 +47,11 @@ namespace EPAX {
         "AL",
         "INVALID"
     };
+
+    Instruction::~Instruction() {
+        if (IS_VALID_PTR(linkTo))
+            delete linkTo;
+    }
 
     // Take the given insn(s) and turn them into a series of bytes. Returns
     // the number of bytes. Needs a starting address
@@ -107,6 +113,21 @@ namespace EPAX {
 
     bool Instruction::isMemop(){
         return (isLoad() || isStore() || isPrefetch());
+    }
+
+    Link* Instruction::generateLinkTo() {
+        EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
+          "instruction");
+        if (isBranch()) {
+            uint64_t addr = getBranchTarget();
+            if (addr != 0) {
+                linkTo = new BranchLink(0);
+                linkTo->setParent(getMemoryAddress(), this);
+                linkTo->setLinkAddress(addr);
+            }
+        }
+
+        return linkTo;
     }
 
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){

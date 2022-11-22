@@ -50,7 +50,9 @@ namespace EPAX {
 
         InsnPosition insnPosition;
         bool trampolineCreated;
+        std::vector<void*> handlers;
         uint64_t instrumentationAddr;
+        bool inlineCommands;
         // State to save?
         
     public:
@@ -69,6 +71,7 @@ namespace EPAX {
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
+        void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
@@ -77,11 +80,15 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
+        Instruction* getInstructionAtIndex(uint32_t idx);
+        uint32_t getInstructionIndex(Instruction* insn);
         Instruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
+        bool isInlined() { return inlineCommands; }
+        void setToInline() { inlineCommands = true; }
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
         void writeSPToFile(uint32_t numBytesToWrite, 

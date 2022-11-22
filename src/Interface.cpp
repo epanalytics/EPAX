@@ -658,56 +658,56 @@ namespace EPAX {
       VAR v, int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
-        AssignFunctionArgumentSnippet* snippet = new 
-          AssignFunctionArgumentSnippet(v, arg, false);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg, false);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, uint64_t arg, 
       VAR v, int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
-        AssignFunctionArgumentSnippet* snippet = new 
-          AssignFunctionArgumentSnippet(v, arg, false);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(snippet);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg, false);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
     void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t arg, VAR v) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
-        AssignFunctionArgumentSnippet* snippet = new 
-          AssignFunctionArgumentSnippet(v, arg);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_assignArgumentWithVariableValueReturn(FUNC func, uint64_t arg, 
       VAR v) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
-        AssignFunctionArgumentSnippet* snippet = new 
-          AssignFunctionArgumentSnippet(v, arg);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(snippet);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
     void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(INSTFUNC, ifunc);
-        CallFunctionSnippet* snippet = new CallFunctionSnippet(ifunc);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(INSTFUNC, ifunc);
-        CallFunctionSnippet* snippet = new CallFunctionSnippet(ifunc);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(snippet);
+        CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
     void FUNC_closeFile(FUNC func, VAR fd) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, fd);
-        CloseFileSnippet* snippet = new CloseFileSnippet(fd);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        CloseFileSnippet snippet = CloseFileSnippet(fd);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     bool FUNC_entryIsInstrumentable(FUNC func, bool after) {
@@ -737,9 +737,9 @@ namespace EPAX {
         EPAXVerifyType(VAR, worldVar);
         EPAXVerifyType(VAR, var);
         EPAXVerifyType(VAR, errVar);
-        CallMPICommRankSnippet* snippet = new CallMPICommRankSnippet(commRank,
+        CallMPICommRankSnippet snippet = CallMPICommRankSnippet(commRank,
           worldVar, var, errVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_initializeFieldWithVariablePtr(FUNC func, VAR var, 
@@ -747,26 +747,26 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var); // dest
         EPAXVerifyType(VAR, ptr); // src
-        InitializeFieldWithVariablePtrSnippet* snippet = new 
+        InitializeFieldWithVariablePtrSnippet snippet =
           InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_initializeFieldWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset = 0) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeFieldWithIntSnippet* snippet = new 
+        InitializeFieldWithIntSnippet snippet =
           InitializeFieldWithIntSnippet(var, offset, initValue);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeFieldWithIntSnippet* snippet = new 
+        InitializeFieldWithIntSnippet snippet =
           InitializeFieldWithIntSnippet(var, 0, initValue);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
         
     }
 
@@ -775,9 +775,9 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, dest);
         EPAXVerifyType(VAR, src);
-        InitializeFieldWithFieldSnippet* snippet = new
+        InitializeFieldWithFieldSnippet snippet =
           InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
@@ -785,52 +785,41 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, dest);
         EPAXVerifyType(VAR, src);
-        InitializeVariableWithFieldPtrSnippet* snippet = new
+        InitializeVariableWithFieldPtrSnippet snippet =
           InitializeVariableWithFieldPtrSnippet(dest, src, srcOffset);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithCounter(FUNC func, VAR counterVar, int64_t 
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet* snippet = new CounterSnippet(counterVar, offset);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
-    }
-
-    void FUNC_instrumentEntryWithCounterBB(FUNC func, BBL bbl, VAR counterVar,
-      int64_t offset) {
-        EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(BBL, bbl);
-        EPAXVerifyType(VAR, counterVar);
-        CounterSnippet* snippet = new CounterSnippet(counterVar, offset);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(snippet);
-       // ((InstrumentedFunction*)func)->instrumentEntryWithCounterBB(bbl, 
-       //   counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithNop(FUNC func) {
         EPAXVerifyType(FUNC, func);
-        NopSnippet* snippet = new NopSnippet();
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        NopSnippet snippet = NopSnippet();
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentExitsWithNop(FUNC func) {
         EPAXVerifyType(FUNC, func);
-        NopSnippet* snippet = new NopSnippet();
-        ((InstrumentedFunction*)func)->instrumentExitsWithSnippet(snippet);
+        NopSnippet snippet = NopSnippet();
+        ((InstrumentedFunction*)func)->instrumentExitsWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithStateSquash(FUNC func) {
         EPAXVerifyType(FUNC, func);
-        StateSquasherSnippet* snippet = new StateSquasherSnippet();
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        StateSquasherSnippet snippet = StateSquasherSnippet();
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentExitsWithStateSquash(FUNC func) {
         EPAXVerifyType(FUNC, func);
-        StateSquasherSnippet* snippet = new StateSquasherSnippet();
-        ((InstrumentedFunction*)func)->instrumentExitsWithSnippet(snippet);
+        StateSquasherSnippet snippet = StateSquasherSnippet();
+        ((InstrumentedFunction*)func)->instrumentExitsWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithTauPrintEntry(FUNC func, FUNC entryFunc, 
@@ -855,16 +844,16 @@ namespace EPAX {
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet* snippet = new TimerSnippet(timerVar, offset);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, int64_t
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet* snippet = new TimerSnippet(timerVar, offset);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(snippet);
+        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithTimeDiff(FUNC func, VAR start, VAR end, 
@@ -873,9 +862,9 @@ namespace EPAX {
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
-        TimespecDifferenceSnippet* snippet = new TimespecDifferenceSnippet(
-          start, 0, end, 0, diff, diffOffset);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        TimespecDifferenceSnippet snippet = TimespecDifferenceSnippet(start, 0,
+          end, 0, diff, diffOffset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentReturnsWithTimeDiff(FUNC func, VAR start, VAR end, 
@@ -884,17 +873,17 @@ namespace EPAX {
         EPAXVerifyType(VAR, start);
         EPAXVerifyType(VAR, end);
         EPAXVerifyType(VAR, diff);
-        TimespecDifferenceSnippet* snippet = new TimespecDifferenceSnippet(
-          start, 0, end, 0, diff, diffOffset);
-        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(snippet);
+        TimespecDifferenceSnippet snippet = TimespecDifferenceSnippet(start, 0,
+          end, 0, diff, diffOffset);
+        ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
     void FUNC_openFileTrunc(FUNC func, VAR fileName, VAR fd) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, fileName);
         EPAXVerifyType(VAR, fd);
-        OpenFileSnippet* snippet = new OpenFileSnippet(fileName, fd);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        OpenFileSnippet snippet = OpenFileSnippet(fileName, fd);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_openFileTruncMPI(FUNC func, VAR fileName, VAR fd, VAR rankAddr, 
@@ -903,9 +892,9 @@ namespace EPAX {
         EPAXVerifyType(VAR, fileName);
         EPAXVerifyType(VAR, fd);
         EPAXVerifyType(VAR, rankAddr);
-        OpenFileForMPISnippet* snippet = new OpenFileForMPISnippet(fileName, 
-          fd, rankAddr, byteToOverwrite);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        OpenFileForMPISnippet snippet = OpenFileForMPISnippet(fileName, fd,
+          rankAddr, byteToOverwrite);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_printNonStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
@@ -914,9 +903,9 @@ namespace EPAX {
         EPAXVerifyType(FUNC, printFunc);
         EPAXVerifyType(VAR, formatStr);
         EPAXVerifyType(VAR, var);
-        PrintVariableSnippet* snippet = new PrintVariableSnippet(var, formatStr,
+        PrintVariableSnippet snippet = PrintVariableSnippet(var, formatStr,
           printFunc);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_printStringVariable(FUNC func, FUNC printFunc, VAR formatStr, 
@@ -925,26 +914,25 @@ namespace EPAX {
         EPAXVerifyType(FUNC, printFunc);
         EPAXVerifyType(VAR, formatStr);
         EPAXVerifyType(VAR, var);
-        PrintVariableSnippet* snippet = new PrintVariableSnippet(var, formatStr,
+        PrintVariableSnippet snippet = PrintVariableSnippet(var, formatStr,
           printFunc, true);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_storeMPIWorldAddress(FUNC func, VAR worldVar) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, worldVar);
-        StoreMPICommWorldSnippet* snippet = new StoreMPICommWorldSnippet(
-          worldVar);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        StoreMPICommWorldSnippet snippet = StoreMPICommWorldSnippet(worldVar);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_writeVarToFile(FUNC func, VAR fd, VAR var) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, fd);
         EPAXVerifyType(VAR, var);
-        WriteVariableToFileSnippet* snippet = new WriteVariableToFileSnippet(fd,
+        WriteVariableToFileSnippet snippet = WriteVariableToFileSnippet(fd,
           var);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     uint32_t CFG_countLoop(CFG cfg){
@@ -1109,6 +1097,24 @@ namespace EPAX {
     uint32_t LOOP_depth(LOOP loop){
         EPAXVerifyType(LOOP, loop);
         return loop->getDepth();
+    }
+
+    bool BBL_entryIsInstrumentable(BBL bbl, bool after) {
+        EPAXVerifyType(BBL, bbl);
+        if (after) {
+          return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+            InsnPosition_after);
+        }
+        return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+          InsnPosition_before);
+    }
+
+    void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
     bool BBL_isHead(BBL bbl, INSN insn){
