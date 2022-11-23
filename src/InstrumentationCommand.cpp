@@ -440,7 +440,6 @@ lowMemAddr  NZCV    sp
         }
 #endif
         // if we got here we encountered an unsupported register
-        // TODO fix assert
         EPAXAssert(false, "Attempting to restore from orignal reg " 
           << std::dec << origReg << " into reg " << dest << " but was not " 
           << "able to find the right reg. if using a sub register "

@@ -1042,7 +1042,7 @@ namespace EPAX {
     void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 
       dest, int64_t destOffset) {
 
-        // x1 <-- predBitsPtr (should hold &(addressRangeStruct.predBits))
+        // x1 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
         // store pred reg bits to x1
         
         // we need to grab pred bits
