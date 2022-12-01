@@ -120,6 +120,7 @@ namespace EPAX {
 
         virtual ~InstrumentationVariable();
         void emit();
+        uint64_t getElementSize() { return elementSize; }
         uint64_t getNumBytes() { return initialBytes.size(); }
         uint64_t getStartAddr() { return startAddr; }
         uint64_t getVariableSize() { return elementSize * numElements; }

@@ -583,7 +583,7 @@ namespace EPAX {
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
     extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
-      VAR v, int64_t offet = 0);
+      VAR v, int64_t offset = 0);
 
     extern void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, 
       uint64_t arg, VAR v, int64_t offet = 0);
@@ -651,10 +651,10 @@ namespace EPAX {
       VAR worldVar, VAR var, VAR errVar);
 
     extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
-      VAR ptr, int64_t offset);
+      VAR ptr, int64_t offset = 0);
 
     extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
-      int64_t initValue, int64_t offset);
+      int64_t initValue, int64_t offset, int64_t intSize = 0);
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -662,9 +662,11 @@ namespace EPAX {
      * @param func a FUNC object
      * @param var a VAR object to initialize
      * @param initValue decimal value to initialize variable to
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
      */
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
-      int64_t initValue);
+      int64_t initValue, int64_t intSize = 0);
 
     /**
      * Instruments a function (FUNC) entry with a counter
@@ -714,13 +716,13 @@ namespace EPAX {
       VAR funcNameVar);
 
     /**
-     * Instruments a function (FUNC) entry with a timer
+     * Instruments a function (FUNC) entry with an assembly timer
      *
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar, int64_t
-      offset = 0);
+    extern void FUNC_instrumentEntryWithAssemblyTimer(FUNC func, VAR timerVar,
+      int64_t offset = 0);
 
     /**
      * Instruments a function's (FUNC) exits with a nop
@@ -746,12 +748,12 @@ namespace EPAX {
     extern void FUNC_instrumentExitsWithStateSquash(FUNC func);
 
     /**
-     * Instruments a function's (FUNC) RETURNS with a timer
+     * Instruments a function's (FUNC) RETURNS with an assembly timer
      *
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, 
+    extern void FUNC_instrumentReturnsWithAssemblyTimer(FUNC func, VAR timerVar,
       int64_t offset = 0);
 
     /**

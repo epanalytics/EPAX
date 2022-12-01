@@ -295,7 +295,7 @@ namespace EPAX {
       InstrumentationPoint* pt) {
         EPAXAssert(argumentNumber > 0, "Don't know how to handle the arugment "
           "# " << argumentNumber);
-        EPAXAssert(argumentNumber < 3, "Have not tested other arguments");
+        EPAXAssert(argumentNumber < 4, "Have not tested other arguments");
 
         // If passing the value of the variable
         if (assignValue) {
@@ -319,6 +319,9 @@ namespace EPAX {
                     break;
                 case 2:
                     reg = EPAXRegister_x1;
+                    break;
+                case 3:
+                    reg = EPAXRegister_x2;
                     break;
                 default:
                     ShouldNotArrive;
@@ -434,6 +437,16 @@ namespace EPAX {
         pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
+    InitializeVariableWithIntSnippet::InitializeVariableWithIntSnippet(
+      InstrumentationVariable *var, int64_t offset, int64_t val, int64_t size) :
+      InitializeVariableSnippet(var, offset), initialValue(val) {
+        // For size <= 0, use var's element size
+        if (size <= 0)
+            intSize = variableToInitialize->getElementSize();
+        else
+            intSize = size;
+    }
+
     void InitializeVariableWithIntSnippet::insertInstructions(
       InstrumentationPoint* pt) {
         /* Initializing a variable:
@@ -441,22 +454,40 @@ namespace EPAX {
          *    x2 <-- address of variable
          *    store x1 at x2 (var + offset)
          */
+
+        std::string x1Reg = "x1";
+        std::string strString = "str";
+        switch (intSize) {
+            case 8:
+                break;
+            case 4:
+                x1Reg = "w1";
+                break;
+            case 1:
+                x1Reg = "w1";
+                strString = "strb";
+                break;
+            default:
+                EPAXAssert(false, "Unsure how to initialize element size "
+                  << intSize << " for var " << variableToInitialize->getName());
+        }
        
         // First create string to store initial value
         // mov x1, initValue
         std::stringstream initStream;
         if (initialValue <= 0xffff) {
-            initStream << "mov x1, " << initialValue;
+            initStream << "mov " << x1Reg << ", " << initialValue;
             pt->addSimpleCommand(initStream.str());
         } else if (initialValue <= 0xffffffff) {
             // FIXME
             // Much better to use ADRP here, but don't have insn PC yet
             uint16_t top = initialValue >> 16;
             uint16_t bottom = initialValue & 0xffff;
-            initStream << "movz x1, #0x" << std::hex << top << ", LSL #16";
+            initStream << "movz " << x1Reg << ", #0x" << std::hex << top
+              << ", LSL #16";
             pt->addSimpleCommand(initStream.str());
             initStream.str("");
-            initStream << "movk x1, #0x" << std::hex << bottom;
+            initStream << "movk " << x1Reg << ", #0x" << std::hex << bottom;
             pt->addSimpleCommand(initStream.str());
         } else {
             EPAXAssert(false, "Need to implement value 0x" << std::hex 
@@ -464,7 +495,9 @@ namespace EPAX {
         }
         pt->addLoadAddrCommand(EPAXRegister_x2, variableToInitialize,
           variableOffset);
-        pt->addSimpleCommand("str x1, [x2]");
+        initStream.str("");
+        initStream << strString << " " << x1Reg << ", [x2]";
+        pt->addSimpleCommand(initStream.str());
     }
 
     void InitializeVariableWithPtrSnippet::insertInstructions(
@@ -611,7 +644,7 @@ namespace EPAX {
         pt->addSimpleCommand("str x0, [x1]");
     }
 
-    void TimerSnippet::insertInstructions(InstrumentationPoint* pt) { 
+    void AssemblyTimerSnippet::insertInstructions(InstrumentationPoint* pt) { 
         /* Call "clock_gettime()" and store the value in a timespec variable
          *    x1 <-- address of timespec variable (timerVar)
          *    x0 <-- pass CLOCK_REALTIME (0)

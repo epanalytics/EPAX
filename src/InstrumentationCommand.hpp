@@ -227,10 +227,10 @@ namespace EPAX {
     class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
     protected:
         int64_t initialValue;
+        int64_t intSize;
     public:
         InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
-          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
-          initialValue(val) {}
+          int64_t offset, int64_t val, int64_t size);
         virtual ~InitializeVariableWithIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -329,17 +329,17 @@ namespace EPAX {
     }; // class StoreMPICommWorldSnippet
 
     // Call clock_gettime() and store the value in a given variable
-    class TimerSnippet : public InstrumentationSnippet {
+    class AssemblyTimerSnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* timeVariable;
         int64_t timeVariableOffset;
     public:
-        TimerSnippet(InstrumentationVariable* var, int64_t offset) :
+        AssemblyTimerSnippet(InstrumentationVariable* var, int64_t offset) :
           timeVariable(var), timeVariableOffset(offset) {}
-        virtual ~TimerSnippet() {}
+        virtual ~AssemblyTimerSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class TimerSnippet
+    }; // class AssemblyTimerSnippet
 
     // Calculate the difference between two timespecs and accumulate the time
     class TimespecDifferenceSnippet : public InstrumentationSnippet {
