@@ -138,7 +138,7 @@ namespace EPAX {
       int64_t offset)
       : InstrumentationCommand(pt),
         loadOffset(offset),
-        loadReg(reg),
+        loadReg(EPAXRegisterString[reg]),
         variable(var)
     {
     }
@@ -147,16 +147,26 @@ namespace EPAX {
       InstrumentationPoint* pt, EPAXRegister reg, std::string varName)
       : InstrumentationCommand(pt),
         loadOffset(0),
-        loadReg(reg),
+        loadReg(EPAXRegisterString[reg]),
         variable(INVALID_PTR)
     {
         EPAXAssert(instPoint->getBinary()->isGlobalVariable(varName), "Trying "
           "to load an address from an undefined variable.");
     }
 
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
+      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
+      int64_t offset)
+      : InstrumentationCommand(pt),
+        loadOffset(offset),
+        loadReg(reg),
+        variable(var)
+    {
+    }
+
     void LoadAddressIntoRegCommand::print() {
         EPAXOut("COMMAND: Load address of " << variable->getName() 
-          << " into " << EPAXRegisterString[loadReg]);
+          << " into " << loadReg);
     }
 
     uint64_t LoadAddressIntoRegCommand::submitInstructions(
@@ -184,8 +194,7 @@ namespace EPAX {
 
         std::stringstream stream;
         stream.str("");
-        stream << "adrp " << EPAXRegisterString[loadReg] << ", "
-          << HEX(addrOffset);
+        stream << "adrp " << loadReg << ", " << HEX(addrOffset);
         Instruction* adrpInsn = Instruction::createInstrumentationInstruction(
           nullptr, stream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(adrpInsn);
@@ -193,8 +202,8 @@ namespace EPAX {
 
         // add reg, reg, offset
         stream.str("");
-        stream << "add " << EPAXRegisterString[loadReg] << ", "
-          << EPAXRegisterString[loadReg] << ", " << DEC(varOffset);
+        stream << "add " << loadReg << ", " << loadReg << ", "
+          << DEC(varOffset);
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
           nullptr, stream.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
@@ -290,13 +299,37 @@ namespace EPAX {
          *    store x1 at x2 (counterVar)
          */
         pt->setToInline();
-        pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
-        pt->addLoadAddrCommand(EPAXRegister_x2, counterVariable, 
-          counterVariableOffset);
-        pt->addSimpleCommand("ldr x1, [x2]");
-        pt->addSimpleCommand("add x1, x1, 1");
-        pt->addSimpleCommand("str x1, [x2]");
-        pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+        // See if we have any dead registers. If not, store 2
+        std::queue<std::string> deadRegs;
+        pt->getDeadGPRs(deadRegs, 2);
+
+        bool saveRegs = true;
+        //bool saveRegs = false;
+        std::string reg1 = "x1";
+        std::string reg2 = "x2";
+        //if (deadRegs.size() < 2)
+        //    saveRegs = true;
+        //else {
+        //    reg1 = deadRegs.front();
+        //    deadRegs.pop();
+        //    reg2 = deadRegs.front();
+        //}
+
+        if (saveRegs)
+            pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
+        pt->addLoadAddrCommand(reg2, counterVariable, counterVariableOffset);
+        std::stringstream commandStream;
+        commandStream.str("");
+        commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
+        pt->addSimpleCommand(commandStream.str());
+        commandStream.str("");
+        commandStream << "add " << reg1 << ", " << reg1 << ", 1";
+        pt->addSimpleCommand(commandStream.str());
+        commandStream.str("");
+        commandStream << "str " << reg1 << ", [" << reg2 << "]";
+        pt->addSimpleCommand(commandStream.str());
+        if (saveRegs)
+            pt->addSimpleCommand("ldp x1, x2, [sp], #16");
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(
