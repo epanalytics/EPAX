@@ -303,17 +303,16 @@ namespace EPAX {
         std::queue<std::string> deadRegs;
         pt->getDeadGPRs(deadRegs, 2);
 
-        bool saveRegs = true;
-        //bool saveRegs = false;
+        bool saveRegs = false;
         std::string reg1 = "x1";
         std::string reg2 = "x2";
-        //if (deadRegs.size() < 2)
-        //    saveRegs = true;
-        //else {
-        //    reg1 = deadRegs.front();
-        //    deadRegs.pop();
-        //    reg2 = deadRegs.front();
-        //}
+        if (deadRegs.size() < 2)
+            saveRegs = true;
+        else {
+            reg1 = deadRegs.front();
+            deadRegs.pop();
+            reg2 = deadRegs.front();
+        }
 
         if (saveRegs)
             pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
@@ -330,6 +329,31 @@ namespace EPAX {
         pt->addSimpleCommand(commandStream.str());
         if (saveRegs)
             pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+    }
+
+    void DeadRegSquasherSnippet::insertInstructions(InstrumentationPoint* pt) {
+        std::stringstream sstream;
+        pt->setToInline();
+        // TODO: When merging with feature/threaded, need to set InlineLength
+        // probably to 32
+
+        // See if we have any dead registers
+        std::queue<std::string> deadRegs;
+        pt->getDeadGPRs(deadRegs, 32); // Get all 32 GPRs
+
+        // If there are no dead registers, inline a single nop
+        // If we try to inline no instructions, the relocation algorithm breaks
+        if (deadRegs.empty())
+            pt->addSimpleCommand("nop");
+
+        // Zero out all dead registers
+        while (!deadRegs.empty()) {
+            sstream.str("");
+            std::string regName = deadRegs.front();
+            sstream << "mov " << regName << ", 0" << ENDL;
+            pt->addSimpleCommand(sstream.str());
+            deadRegs.pop();
+        }
     }
 
     void InitializeVariableWithIntSnippet::insertInstructions(

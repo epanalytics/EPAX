@@ -185,6 +185,15 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
 
+    // For debugging: zero out registers that are presumed dead
+    class DeadRegSquasherSnippet : public InstrumentationSnippet {
+    public:
+        DeadRegSquasherSnippet() {}
+        virtual ~DeadRegSquasherSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class DeadRegSquasherSnippet
+
     // Initialize an instrumentation variable (base class)
     class InitializeVariableSnippet : public InstrumentationSnippet {
     protected:

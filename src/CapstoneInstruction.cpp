@@ -622,13 +622,30 @@ namespace EPAX {
         if (isComparisonOp()) {
             std::set<arm64_reg> moveRegs;
             for (auto itr = defdRegs.begin(); itr != defdRegs.end(); itr++) {
-                // Move any of the non-special regs
-                if (*itr >= ARM64_REG_B0)
-                    moveRegs.insert(*itr);
+                // Used to only move the non-special regs, but came across
+                // a cmp x30, x1 (the LR reg). So let's move all of them.
+                moveRegs.insert(*itr);
             }
             for (auto itr = moveRegs.begin(); itr != moveRegs.end(); itr++) {
                 defdRegs.erase(*itr);
                 usedRegs.insert(*itr);
+            }
+        }
+
+        // Capstone doesn't set the uses for "while*" instructions
+        if (isSVELoopInsn()) {
+            for (int i = 0; i < 3; i++) {
+                cs_arm64_op* op = getOperandV8(info, i);
+                if (op->type == ARM64_OP_REG) {
+                    if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15)
+                        usedRegs.insert(op->reg);
+                    else if (op->reg >= ARM64_REG_W0 && op->reg <=
+                      ARM64_REG_W30)
+                        usedRegs.insert(op->reg);
+                    else if (op->reg >= ARM64_REG_X0 && op->reg <=
+                      ARM64_REG_X28)
+                        usedRegs.insert(op->reg);
+                }
             }
         }
 
@@ -1952,6 +1969,19 @@ namespace EPAX {
         cs_arm64_op *op = getOperandV8(info, 1);
         if (op->type == ARM64_OP_IMM) {
             return true;
+        }
+        return false;
+    }
+
+    bool CapstoneInstructionV8::isSVELoopInsn() {
+        uint32_t id = getId();
+        switch (id) {
+            case ARM64_INS_WHILELE:
+            case ARM64_INS_WHILELO:
+            case ARM64_INS_WHILELS:
+            case ARM64_INS_WHILELT:
+                return true;
+                break;
         }
         return false;
     }

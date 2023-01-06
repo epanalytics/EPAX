@@ -133,6 +133,7 @@ namespace EPAX {
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
+        virtual bool isSVELoopInsn() = 0;
         virtual bool isSveOp() = 0;
 
         // Workaround for insns that are not in the assembler yet
@@ -239,6 +240,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate() { ShouldNotArrive; }
+        bool isSVELoopInsn() { ShouldNotArrive; }
         bool isSveOp() { ShouldNotArrive; }
 
         // Workaround for insns that are not in the assembler yet
@@ -345,6 +347,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate();
+        bool isSVELoopInsn();
         bool isSveOp();
 
         // Workaround for insns that are not in the assembler yet
