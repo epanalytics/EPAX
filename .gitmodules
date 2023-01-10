@@ -22,3 +22,7 @@
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
 	branch = feature/epax_integration
+[submodule "external/pyelftools"]
+	path = external/pyelftools
+	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
+	branch = master
