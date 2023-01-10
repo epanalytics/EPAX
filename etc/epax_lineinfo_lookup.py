@@ -28,7 +28,7 @@ g_ELFFile = None
 def load_modules(pathadd):
     global g_maxint, g_bytes2str, g_ELFFile
     sys.path[0:0] = [pathadd]
-    from elftools.common.py3compat import bytes2str
+    from elftools.common.utils import bytes2str
     from elftools.elf.elffile import ELFFile
     g_bytes2str, g_ELFFile = bytes2str, ELFFile
 
