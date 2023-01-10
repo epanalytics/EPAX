@@ -17,3 +17,4 @@
 [submodule "external/pyelftools"]
 	path = external/pyelftools
 	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
+	branch = master
