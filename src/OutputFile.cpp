@@ -27,27 +27,33 @@
 
 namespace EPAX {
 
-    OutputFile::OutputFile(std::string n)
-        : NameBase(n)
+    OutputFile::OutputFile(std::string fileName)
+        : NameBase(fileName)
     {
         // Currently assume that we are overwriting file
-        // TODO: Warn that a file is being overwritten if it already exists
         handle.open(getName().c_str(), std::ios::out | std::ios::binary 
           | std::ios::trunc);
 
         EPAXAssert(handle.is_open(), getName() << " is not a valid file.");
     }
 
-    OutputFile::~OutputFile(){
+    OutputFile::~OutputFile() {
         makeExecutable();
-        if (handle.is_open()){
+        if (handle.is_open()) {
             handle.close();
         }
     }
 
-    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer)    {
+    // Write to the output file
+    // Note: Be careful with the size! ofstream.write will write as much as
+    // possible from the buffer you give it, even if the buffer is smaller
+    // than the given size. Since we are using pointers, there is no way
+    // for us to double-check that the buffer being read from is big enough
+    // to accommodate the requested size
+    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t*
+      buffer) {
         std::streampos pos(offset);
-        if (handle.tellp() != pos){
+        if (handle.tellp() != pos) {
             handle.seekp(offset);
         }
         handle.write(buffer, size);
@@ -55,9 +61,9 @@ namespace EPAX {
           << offset << "," << (offset + size) << ") in " << getName() << ".");
     }
 
-    void OutputFile::makeExecutable()
-    {
-      chmod(getName().c_str(),0750);
+    // Set file permissions to executable
+    void OutputFile::makeExecutable() {
+        chmod(getName().c_str(), 0740);
     }
 
 } // namespace EPAX
