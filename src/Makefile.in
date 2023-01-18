@@ -64,6 +64,6 @@ $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
 	$(PYC) ./c_interface.py $@pp $@
 
 clean:
-	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h
+	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h CapstoneClassification.cpp
 
 -include .EPAX_DEPENDS
