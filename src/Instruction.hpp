@@ -27,6 +27,7 @@
 #define __EPAX_Instruction_hpp__
 
 #include "BaseClass.hpp"
+#include <queue>
 
 namespace EPAX {
 
@@ -117,6 +118,8 @@ namespace EPAX {
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         // Get dead GPR for insn (for in, in = true, for out, in = false)
         virtual std::string getDeadGPR(bool in) = 0;
+        virtual void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+          uint32_t numRegs) = 0;
         virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
