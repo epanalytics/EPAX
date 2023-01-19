@@ -25,6 +25,7 @@
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
 
+#include "Binary.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 //#include "Instruction.hpp"

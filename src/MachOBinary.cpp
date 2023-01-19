@@ -27,9 +27,9 @@
 
 #include "MachO/loader.h"
 
+#include "Binary.hpp"
 #include "InputFile.hpp"
 #include "MachOBinary.hpp"
-#include "BaseClass.hpp"
 
 namespace EPAX {
 

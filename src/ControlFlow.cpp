@@ -26,6 +26,7 @@
 #include "BaseClass.hpp"
 
 #include "BasicBlock.hpp"
+#include "Binary.hpp"
 #include "ControlFlow.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"

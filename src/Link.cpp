@@ -24,6 +24,7 @@
 
 #include "EPAXCommonInternal.hpp"
 
+#include "Binary.hpp"
 #include "Link.hpp"
 
 namespace EPAX {

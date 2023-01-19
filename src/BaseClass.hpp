@@ -26,8 +26,6 @@
 #ifndef __EPAX_BaseClass_hpp__
 #define __EPAX_BaseClass_hpp__
 
-#include "Binary.hpp"
-
 #if HAVE_CAPSTONE
 extern "C" {
 #include "capstone.h"
@@ -35,6 +33,9 @@ extern "C" {
 #endif
 
 namespace EPAX {
+
+    enum BinaryFormat_e : int;
+    typedef BinaryFormat_e BinaryFormat;
 
     class BaseBinary;
     class Function;
@@ -141,18 +142,6 @@ namespace EPAX {
         bool isName(std::string n);
         void setName(std::string n) { name.clear(); name.append(n); }
     }; // class NameBase
-
-    /**
-     * Binary format names
-     */
-    static const char* BinaryFormatName[BinaryFormat_total] = {
-        "undefined",
-        "Elf32",
-        "Elf64",
-        "MachO32",
-        "MachO64",
-        "PE"
-    };
 
     class BaseBinary : public NameBase {
     protected:

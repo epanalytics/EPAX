@@ -23,6 +23,7 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "Binary.hpp"
 #include "Instruction.hpp"
 #include "Link.hpp"
 
