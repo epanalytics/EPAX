@@ -26,8 +26,8 @@
 #ifndef __EPAX_ElfBinary_hpp__
 #define __EPAX_ElfBinary_hpp__
 
-#include "BaseClass.hpp"
-#include "BasicBlock.hpp"
+//#include "BaseClass.hpp"
+//#include "BasicBlock.hpp"
 #include "InstrumentationPoint.hpp"
 #include "InstrumentationCommand.hpp"
 #include "Instruction.hpp"
@@ -48,6 +48,8 @@ namespace EPAX {
         class ElfSymbolTable;
         class ElfSymbolVersionTable;
         class FileHeader;
+//        class InstrumentationCommand;
+//        class InstrumentationPoint;
         class SectionHeader;
         class ProgramHeader;
 

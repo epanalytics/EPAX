@@ -23,16 +23,17 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "BasicBlock.hpp"
 #include "ControlFlow.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 #include "InputFile.hpp"
 #include "OutputFile.hpp"
 #include "Instruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
-#include "Symbol.hpp"
 
 namespace EPAX {
 

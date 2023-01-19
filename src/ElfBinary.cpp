@@ -23,9 +23,11 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "Elf/elf.h"
 
+#include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ElfBinary.hpp"
 #include "Function.hpp"

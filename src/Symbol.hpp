@@ -27,10 +27,12 @@
 #define __EPAX_Symbol_hpp__
 
 #include "Binary.hpp"
-#include "BaseClass.hpp"
+//#include "BaseClass.hpp"
 #include "Section.hpp"
 
 namespace EPAX {
+
+    class Section;
 
     // TODO: MemoryBase unused here?
     class Symbol : public MemoryBase, public FileBase, public IndexBase, public NameBase, public EPAXExport {
@@ -44,6 +46,21 @@ namespace EPAX {
         virtual bool isSection() = 0;
         virtual bool isThumbFunction() = 0;
     }; // class Symbol
+
+    class SymbolBase {
+    private:
+        Symbol* sym;
+    public:
+        SymbolBase(Symbol* s)
+            : sym(s) {}
+        virtual ~SymbolBase() {}
+
+        Symbol* getSymbol() { return sym; }
+        void setSymbol(Symbol* s) { sym = s; }
+
+        std::string getName();
+        bool isName(std::string n);
+    }; // class SymbolBase
 
     class SymbolTable : public Section {
     protected:

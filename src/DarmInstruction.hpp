@@ -28,7 +28,6 @@
 
 #ifdef HAVE_DARM
 
-#include "BaseClass.hpp"
 #include "Instruction.hpp"
 
 typedef struct _darm_t epax_darm_t;

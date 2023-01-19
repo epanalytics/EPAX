@@ -26,8 +26,8 @@
 #ifndef __EPAX_Function_hpp__
 #define __EPAX_Function_hpp__
 
-#include "BaseClass.hpp"
 #include "Instruction.hpp"
+#include "Symbol.hpp"
 
 namespace EPAX {
 
@@ -35,6 +35,7 @@ namespace EPAX {
     class BasicBlock;
     class ControlFlow;
     class InstrumentationSnippet;
+    class Link;
     class Symbol;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {

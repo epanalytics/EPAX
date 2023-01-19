@@ -25,6 +25,8 @@
 #if HAVE_CAPSTONE
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+
 #include "CapstoneInstruction.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Function.hpp"

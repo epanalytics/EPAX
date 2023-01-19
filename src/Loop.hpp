@@ -26,7 +26,7 @@
 #define __EPAX_Loop_hpp__
 
 #include "DataStruct.hpp"
-#include "BaseClass.hpp"
+//#include "BaseClass.hpp"
 
 namespace EPAX {
 

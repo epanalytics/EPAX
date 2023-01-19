@@ -28,7 +28,6 @@
 
 #ifdef HAVE_CAPSTONE
 
-#include "BaseClass.hpp"
 #include "Instruction.hpp"
 
 typedef struct cs_insn epax_cs_insn;

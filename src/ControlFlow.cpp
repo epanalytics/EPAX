@@ -23,6 +23,7 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "BasicBlock.hpp"
 #include "ControlFlow.hpp"

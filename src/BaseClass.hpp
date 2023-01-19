@@ -27,8 +27,6 @@
 #define __EPAX_BaseClass_hpp__
 
 #include "Binary.hpp"
-//#include "Instruction.hpp"
-//#include "InstrumentationPoint.hpp"
 
 #if HAVE_CAPSTONE
 extern "C" {
@@ -47,7 +45,7 @@ namespace EPAX {
     class Instruction;
     class OutputFile;
     class RelocationTable;
-    class Section;
+    //class Section;
     class StringTable;
     class Symbol;
     class SymbolTable;
@@ -102,20 +100,20 @@ namespace EPAX {
         bool inRange(uint64_t a);
     }; // class MemoryBase
 
-    class SymbolBase { 
-    private:
-        Symbol* sym;
-    public:
-        SymbolBase(Symbol* s)
-            : sym(s) {}
-        virtual ~SymbolBase() {}
-
-        Symbol* getSymbol() { return sym; }
-        void setSymbol(Symbol* s) { sym = s; }
-
-        std::string getName();
-        bool isName(std::string n);
-    }; // class SymbolBase
+//    class SymbolBase { 
+//    private:
+//        Symbol* sym;
+//    public:
+//        SymbolBase(Symbol* s)
+//            : sym(s) {}
+//        virtual ~SymbolBase() {}
+//
+//        Symbol* getSymbol() { return sym; }
+//        void setSymbol(Symbol* s) { sym = s; }
+//
+//        std::string getName();
+//        bool isName(std::string n);
+//    }; // class SymbolBase
 
     class IndexBase {
     private:

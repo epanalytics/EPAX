@@ -25,8 +25,8 @@
 #include "EPAXCommonInternal.hpp"
 
 #include "Binary.hpp"
-#include "ElfBinary.hpp"
 #include "Function.hpp"
+#include "ElfBinary.hpp"
 #include "Instruction.hpp"
 #include "InstrumentationPoint.hpp"
 #include "LineInformation.hpp"

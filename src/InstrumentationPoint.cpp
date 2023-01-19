@@ -23,6 +23,7 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "InstrumentationPoint.hpp"
 #include "InstrumentationCommand.hpp"

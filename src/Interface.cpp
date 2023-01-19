@@ -26,6 +26,7 @@
 #include "Interface.hpp"
 #include "Interface.h"
 
+#include "BaseClass.hpp"
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"

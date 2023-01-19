@@ -23,13 +23,13 @@
  */
 
 #include "EPAXCommonInternal.hpp"
-
 #include "BaseClass.hpp"
+
 #include "InputFile.hpp"
 #include "OutputFile.hpp"
-#include "Function.hpp"
-#include "Symbol.hpp"
 #include "Section.hpp"
+#include "Symbol.hpp"
+#include "Function.hpp"
 
 namespace EPAX {
 
@@ -47,26 +47,25 @@ namespace EPAX {
         return ((double)timestr.tv_sec + (1.0E-06*(double)timestr.tv_usec));
     }
 
-    std::string SymbolBase::getName(){
-        if (IS_VALID_PTR(sym)){
-            return sym->getName();
-        }
-        return NAME_UNKNOWN;
-    }
-
-    bool SymbolBase::isName(std::string n) {
-        if (n.compare(getName()) == 0) {
-            return true;
-        }
-        return false;
-    }
+//    std::string SymbolBase::getName(){
+//        if (IS_VALID_PTR(sym)){
+//            return sym->getName();
+//        }
+//        return NAME_UNKNOWN;
+//    }
+//
+//    bool SymbolBase::isName(std::string n) {
+//        if (n.compare(getName()) == 0) {
+//            return true;
+//        }
+//        return false;
+//    }
 
     InputFile* FileBase::getInputFile(){
         return binary->getInputFile();
     }
 
     OutputFile* FileBase::getOutputFile(){
-        OutputFile* test = binary->getOutputFile();
         return binary->getOutputFile();
     }
 #if HAVE_CAPSTONE

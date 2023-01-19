@@ -25,7 +25,7 @@
 #ifndef __EPAX_OutputFile_hpp__
 #define __EPAX_OutputFile_hpp__
 
-#include "BaseClass.hpp"
+//#include "BaseClass.hpp"
 
 namespace EPAX {
 
