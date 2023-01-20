@@ -26,8 +26,6 @@
 #ifndef __EPAX_ElfBinary_hpp__
 #define __EPAX_ElfBinary_hpp__
 
-//#include "BaseClass.hpp"
-//#include "BasicBlock.hpp"
 #include "InstrumentationPoint.hpp"
 #include "InstrumentationCommand.hpp"
 #include "Instruction.hpp"

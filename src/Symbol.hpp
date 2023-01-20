@@ -27,7 +27,6 @@
 #define __EPAX_Symbol_hpp__
 
 #include "Binary.hpp"
-//#include "BaseClass.hpp"
 #include "Section.hpp"
 
 namespace EPAX {

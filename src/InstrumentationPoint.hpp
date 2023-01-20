@@ -26,7 +26,6 @@
 #ifndef __EPAX_InstrumentationPoint_hpp__
 #define __EPAX_InstrumentationPoint_hpp__
 
-#include "EPAXCommonInternal.hpp"
 #include "Function.hpp"
 
 #include <queue>

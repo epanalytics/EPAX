@@ -25,14 +25,13 @@
 #ifndef __EPAX_Loop_hpp__
 #define __EPAX_Loop_hpp__
 
-#include "DataStruct.hpp"
-//#include "BaseClass.hpp"
-
 namespace EPAX {
 
     class BasicBlock;
     class ControlFlow;
     class Instruction;
+
+    class dyn_bitset;
 
     class Loop : public IndexBase, public EPAXExport {
     private:

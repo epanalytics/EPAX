@@ -28,6 +28,7 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "DataStruct.hpp"
 #include "Function.hpp"
 #include "Loop.hpp"
 
