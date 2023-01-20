@@ -26,8 +26,6 @@
 #ifndef __EPAX_InstrumentationPoint_hpp__
 #define __EPAX_InstrumentationPoint_hpp__
 
-#include "Function.hpp"
-
 #include <queue>
 
 namespace EPAX {

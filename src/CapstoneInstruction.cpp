@@ -822,19 +822,20 @@ namespace EPAX {
 
     
 
-    void CapstoneInstructionV8::instrumentMemOp(Binary* binary,
-      InstrumentationVariable* fileDescVar) {
+    void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable*
+      fileDescVar) {
         //basic checks
         EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
 
-        BaseBinary* baseBinary = binary->getBaseBinary();
+        Function* func = getFunction();
+        //BaseBinary* baseBinary = binary->getBaseBinary();
+        BaseBinary* baseBinary = func->getBinary();
 
         //create instPt
         InstrumentationPoint* instPt = new InstrumentationPoint(
           baseBinary, this, InsnPosition_after);
 
         // set bounce back point
-        Function* func = getFunction();
         std::vector<Instruction*> nextIns = func->getNextInstructions(this);
         Instruction* nextInsn;
         if (nextIns.size() == 0) {

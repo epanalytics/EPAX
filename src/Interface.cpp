@@ -1611,7 +1611,7 @@ namespace EPAX {
     void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
         EPAXVerifyType(BIN, bin);
         EPAXVerifyType(VAR, fd);
-        insn->instrumentMemOp(bin, fd);
+        insn->instrumentMemOp(fd);
     }
 
 } // namespace EPAX

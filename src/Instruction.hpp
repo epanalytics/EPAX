@@ -107,8 +107,7 @@ namespace EPAX {
 
         void setFunction(Function* f) { function = f; }
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* fileDescVar) = 0;
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
