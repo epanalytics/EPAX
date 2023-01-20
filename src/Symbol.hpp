@@ -26,7 +26,7 @@
 #ifndef __EPAX_Symbol_hpp__
 #define __EPAX_Symbol_hpp__
 
-#include "Section.hpp"
+//#include "Section.hpp"
 
 namespace EPAX {
 

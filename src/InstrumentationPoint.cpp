@@ -26,6 +26,7 @@
 #include "BaseClass.hpp"
 
 #include "Binary.hpp"
+#include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
