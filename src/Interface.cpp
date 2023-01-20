@@ -30,12 +30,12 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
-#include "Symbol.hpp"
 #include "Section.hpp"
 
 #include <iostream>

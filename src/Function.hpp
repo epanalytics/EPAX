@@ -26,8 +26,6 @@
 #ifndef __EPAX_Function_hpp__
 #define __EPAX_Function_hpp__
 
-#include "Symbol.hpp"
-
 namespace EPAX {
 
     enum DisasmMode_e : int;
@@ -40,6 +38,7 @@ namespace EPAX {
     class InstrumentationSnippet;
     class Link;
     class Symbol;
+    class SymbolBase;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
     protected:

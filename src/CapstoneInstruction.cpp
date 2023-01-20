@@ -30,6 +30,7 @@
 
 #include "CapstoneInstruction.hpp"
 #include "InstrumentationPoint.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 
 extern "C" {

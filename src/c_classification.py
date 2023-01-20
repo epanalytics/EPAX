@@ -253,6 +253,7 @@ def printHeader(outp):
     outp.write('#include \"BaseClass.hpp\"\n')
     outp.write('#include \"Instruction.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')
+    outp.write('#include \"Symbol.hpp\"\n')
     outp.write('#include \"Function.hpp\"\n')
     outp.write('\nextern \"C\" {\n')
     outp.write('#include \"capstone.h\"\n')
