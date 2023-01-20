@@ -26,9 +26,8 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
-
-#include "Binary.hpp"
 #include "Instruction.hpp"
+
 #include "CapstoneInstruction.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Function.hpp"
@@ -828,7 +827,6 @@ namespace EPAX {
         EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
 
         Function* func = getFunction();
-        //BaseBinary* baseBinary = binary->getBaseBinary();
         BaseBinary* baseBinary = func->getBinary();
 
         //create instPt
