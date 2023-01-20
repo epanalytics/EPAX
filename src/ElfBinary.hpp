@@ -38,6 +38,9 @@ namespace EPAX {
 
     namespace Elf {
 
+//        enum InsnPosition_e : short;
+//        typedef InsnPosition_e InsnPosition;
+
         class ElfDynamicTable;
         class ElfGlobalOffsetEntry;
         class ElfGlobalOffsetTable;
@@ -48,6 +51,7 @@ namespace EPAX {
         class ElfSymbolTable;
         class ElfSymbolVersionTable;
         class FileHeader;
+//        class Instruction;
 //        class InstrumentationCommand;
 //        class InstrumentationPoint;
         class SectionHeader;
@@ -302,7 +306,6 @@ namespace EPAX {
             virtual ~ElfBinary32() {}
 
             BinaryFormat getFormat() { return BinaryFormat_Elf32; }
-
         }; // class ElfBinary32
 
         class ElfBinary64 : public ElfBinary {
@@ -311,7 +314,6 @@ namespace EPAX {
             virtual ~ElfBinary64() {}
 
             BinaryFormat getFormat() { return BinaryFormat_Elf64; }
-
         }; // class ElfBinary64
 
         class InstrumentedElfBinary32 : public InstrumentedElfBinary {
@@ -326,7 +328,6 @@ namespace EPAX {
         public:
             InstrumentedElfBinary64(std::string n);
             virtual ~InstrumentedElfBinary64() {}
-
 
             BinaryFormat getFormat() { return BinaryFormat_Elf64; }
         }; // class InstrumentedElfBinary64

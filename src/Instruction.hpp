@@ -55,7 +55,7 @@ namespace EPAX {
         PredCondition_total
     } PredCondition;
 
-    typedef enum {
+    typedef enum DisasmMode_e : int {
         DisasmMode_ARM,
         DisasmMode_THUMB,
         DisasmMode_THUMB2_16,

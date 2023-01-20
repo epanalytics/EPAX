@@ -28,12 +28,10 @@
 #include "Binary.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
-//#include "Instruction.hpp"
+#include "Instruction.hpp"
 #include "OutputFile.hpp"
 
 namespace EPAX {
-
-    class Instruction;
 
     const char* EPAXRegisterString[EPAXRegister_total] {
         "x0",

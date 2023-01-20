@@ -27,6 +27,7 @@
 
 #include "BasicBlock.hpp"
 #include "ControlFlow.hpp"
+#include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "InputFile.hpp"

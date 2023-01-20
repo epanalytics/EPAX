@@ -251,6 +251,7 @@ def printHeader(outp):
     outp.write('#if HAVE_CAPSTONE\n\n')
     outp.write('#include \"EPAXCommonInternal.hpp\"\n')
     outp.write('#include \"Binary.hpp\"\n')
+    outp.write('#include \"Instruction.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')
     outp.write('#include \"Function.hpp\"\n')
     outp.write('\nextern \"C\" {\n')

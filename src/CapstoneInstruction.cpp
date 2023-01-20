@@ -28,6 +28,7 @@
 #include "BaseClass.hpp"
 
 #include "Binary.hpp"
+#include "Instruction.hpp"
 #include "CapstoneInstruction.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Function.hpp"

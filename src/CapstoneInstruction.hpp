@@ -28,11 +28,11 @@
 
 #ifdef HAVE_CAPSTONE
 
-#include "Instruction.hpp"
-
 typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
+
+    class Instruction;
 
     class CapstoneInstruction : public Instruction {
     protected:
