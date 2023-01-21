@@ -26,8 +26,6 @@
 #ifndef __EPAX_Symbol_hpp__
 #define __EPAX_Symbol_hpp__
 
-//#include "Section.hpp"
-
 namespace EPAX {
 
     class Section;
