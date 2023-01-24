@@ -28,12 +28,9 @@
 #include "Binary.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
-#include "Function.hpp"
-#include "ElfBinary.hpp"
-#include "Instruction.hpp"
-#include "InstrumentationPoint.hpp"
 #include "LineInformation.hpp"
 #include "MachOBinary.hpp"
+#include "ElfBinary.hpp"
 
 namespace EPAX {
 

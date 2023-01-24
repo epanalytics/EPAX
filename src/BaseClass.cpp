@@ -48,19 +48,11 @@ namespace EPAX {
         return ((double)timestr.tv_sec + (1.0E-06*(double)timestr.tv_usec));
     }
 
-//    std::string SymbolBase::getName(){
-//        if (IS_VALID_PTR(sym)){
-//            return sym->getName();
-//        }
-//        return NAME_UNKNOWN;
-//    }
-//
-//    bool SymbolBase::isName(std::string n) {
-//        if (n.compare(getName()) == 0) {
-//            return true;
-//        }
-//        return false;
-//    }
+#if HAVE_CAPSTONE
+    csh FileBase::getCapstoneHandle() {
+        return binary->getCapstoneHandle();
+    }
+#endif
 
     InputFile* FileBase::getInputFile(){
         return binary->getInputFile();
@@ -69,11 +61,6 @@ namespace EPAX {
     OutputFile* FileBase::getOutputFile(){
         return binary->getOutputFile();
     }
-#if HAVE_CAPSTONE
-    csh FileBase::getCapstoneHandle() { 
-        return binary->getCapstoneHandle();
-    }
-#endif
 
     bool FileBase::is32Bit(){
         return binary->is32Bit();

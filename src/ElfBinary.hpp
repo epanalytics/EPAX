@@ -26,8 +26,6 @@
 #ifndef __EPAX_ElfBinary_hpp__
 #define __EPAX_ElfBinary_hpp__
 
-#include "Symbol.hpp"
-
 namespace EPAX {
 
     namespace Elf {
@@ -43,7 +41,6 @@ namespace EPAX {
         class ElfSymbolVersionTable;
         class FileHeader;
         class SectionHeader;
-//        class Symbol;
         class ProgramHeader;
 
 /*
