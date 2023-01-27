@@ -26,16 +26,44 @@
 #define __EPAX_OutputFile_hpp__
 
 namespace EPAX {
-
+    /**
+     *  Represents a file for writing
+     */
     class OutputFile : public NameBase {
     private:
+        /**
+         * The output file handle
+         */
         std::ofstream handle;
 
     public:
-        OutputFile(std::string n);
+        /**
+         * \brief Create an `OutputFile` for writing
+         *
+         * Opens file `fileName` for writing
+         *
+         * \param fileName  The name of the file
+         */
+        OutputFile(std::string fileName);
         virtual ~OutputFile();
 
+        /**
+         * \brief Write to the `OutputFile`
+         *
+         * Write `size` bytes from the `buffer` to the output file
+         * starting at offset `offset`
+         *
+         * \param offset  Where to start writing in the output file
+         * \param size    The number of bytes to write
+         * \param buffer  The bytes to write
+         */
         void putBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer);
+
+        /**
+         * \brief Makes the `OutputFile` an executable
+         *
+         * Sets the permissions for the `OutputFile` to executable for the user
+         */
         void makeExecutable();
 
     }; // class BinaryOutputFile
