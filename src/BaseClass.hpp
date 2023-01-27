@@ -46,7 +46,6 @@ namespace EPAX {
     class Instruction;
     class OutputFile;
     class RelocationTable;
-    //class Section;
     class StringTable;
     class Symbol;
     class SymbolTable;
