@@ -26,14 +26,11 @@
 #ifndef __EPAX_InstrumentationPoint_hpp__
 #define __EPAX_InstrumentationPoint_hpp__
 
-#include "EPAXCommonInternal.hpp"
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-#include "Function.hpp"
-//#include "InstrumentationCommand.hpp"
+#include <queue>
 
 namespace EPAX {
 
+    class Instruction;
     class InstrumentationCommand;
 
     // Memory Base is going to be the instrumented insn address

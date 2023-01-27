@@ -26,16 +26,17 @@
 #include "Interface.hpp"
 #include "Interface.h"
 
+#include "BaseClass.hpp"
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
-#include "Symbol.hpp"
-#include "Section.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -1610,7 +1611,7 @@ namespace EPAX {
     void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
         EPAXVerifyType(BIN, bin);
         EPAXVerifyType(VAR, fd);
-        insn->instrumentMemOp(bin, fd);
+        insn->instrumentMemOp(fd);
     }
 
 } // namespace EPAX

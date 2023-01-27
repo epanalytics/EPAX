@@ -23,13 +23,18 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+
+#include "Binary.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
+#include "Function.hpp"
 #include "InstrumentationCommand.hpp"
-//#include "Instruction.hpp"
+#include "InstrumentationPoint.hpp"
+#include "Instruction.hpp"
 #include "OutputFile.hpp"
 
 namespace EPAX {
-
-    class Instruction;
 
     const char* EPAXRegisterString[EPAXRegister_total] {
         "x0",

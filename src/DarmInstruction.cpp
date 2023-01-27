@@ -25,6 +25,8 @@
 #ifdef HAVE_DARM
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+
 #include "DarmInstruction.hpp"
 #include "Function.hpp"
 

@@ -26,9 +26,6 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
-#include "BaseClass.hpp"
-#include "InstrumentationPoint.hpp"
-
 namespace EPAX {
 
     // InstrumentationCommands are a limited interface for users to

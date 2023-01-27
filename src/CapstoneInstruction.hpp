@@ -28,12 +28,11 @@
 
 #ifdef HAVE_CAPSTONE
 
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-
 typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
+
+    class Instruction;
 
     class CapstoneInstruction : public Instruction {
     protected:
@@ -55,8 +54,7 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* fileDescVar) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
@@ -162,8 +160,8 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar) { ShouldNotArrive; };
+        void instrumentMemOp(InstrumentationVariable* fileDescVar) {
+          ShouldNotArrive; };
 
         PredCondition getCondition();
 
@@ -265,8 +263,7 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar);
+        void instrumentMemOp(InstrumentationVariable* fileDescVar);
 
         PredCondition getCondition();
 

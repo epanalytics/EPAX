@@ -23,7 +23,9 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
+#include "Section.hpp"
 #include "Symbol.hpp"
 
 namespace EPAX {
@@ -36,6 +38,21 @@ namespace EPAX {
           EPAXExport(EPAXExportClass_SYM)
     {
     }
+
+    std::string SymbolBase::getName(){
+        if (IS_VALID_PTR(sym)){
+            return sym->getName();
+        }
+        return NAME_UNKNOWN;
+    }
+
+    bool SymbolBase::isName(std::string n) {
+        if (n.compare(getName()) == 0) {
+            return true;
+        }
+        return false;
+    }
+
 
     SymbolTable::SymbolTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
         : Section(b, o, fs, ma, ms, i, n),

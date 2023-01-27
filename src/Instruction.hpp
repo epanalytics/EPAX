@@ -26,14 +26,16 @@
 #ifndef __EPAX_Instruction_hpp__
 #define __EPAX_Instruction_hpp__
 
-#include "BaseClass.hpp"
 #include <queue>
 
 namespace EPAX {
 
+    class BaseBinary;
     class BasicBlock;
     class Function;
+    class IndexBase;
     class Link;
+    class MemoryBase;
 
     typedef enum {
         PredCondition_EQ = 0,
@@ -55,7 +57,7 @@ namespace EPAX {
         PredCondition_total
     } PredCondition;
 
-    typedef enum {
+    typedef enum DisasmMode_e : int {
         DisasmMode_ARM,
         DisasmMode_THUMB,
         DisasmMode_THUMB2_16,
@@ -78,15 +80,7 @@ namespace EPAX {
         std::vector<Link*> linkedBy;  // Links where this is a child insn
 
     public:
-        Instruction(const uint64_t a, const rawbyte_t* r, Function* func)
-            : MemoryBase(a, 0),
-              IndexBase(0),
-              EPAXExport(EPAXExportClass_INSN),
-              function(func),
-              basicblock(INVALID_PTR),
-              linkTo(INVALID_PTR)
-        {}
-
+        Instruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~Instruction();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
@@ -107,8 +101,7 @@ namespace EPAX {
 
         void setFunction(Function* f) { function = f; }
 
-        virtual void instrumentMemOp(Binary* binary, InstrumentationVariable* 
-          fileDescVar) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* fileDescVar) = 0;
 
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
