@@ -1344,7 +1344,8 @@ Optional Features:
   --disable-sve-insns     Do not instrument with sve instructions (Default:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
-  --enable-unittests      Configure unittests (in external/epax-unittests)
+  --disable-unittests     Do not configure unittests (in
+                          external/epax-unittests)
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -4747,12 +4748,12 @@ if test "x$enable_verbose" != "xno"; then :
   CXXFLAGS="${CXXFLAGS} -DVERBOSE"
 fi
 
-# Do not configure unittests by default
+# Configure unittests by default
 # Check whether --enable-unittests was given.
 if test "${enable_unittests+set}" = set; then :
   enableval=$enable_unittests; unittests=$enableval
 else
-  unittests=no
+  unittests=yes
 fi
 
 
@@ -4883,6 +4884,14 @@ rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext \
   conftest.$ac_objext conftest.beam conftest.$ac_ext
 fi
 
+
+# Export flags to subprojects
+export ASM_INCLUDE
+export ASM_LINK
+export ASM_SOURCE
+export DISASM_INCLUDE
+export DISASM_LINK
+export DISASM_SOURCE
 
 # Checks for typedefs, structures, and compiler characteristics.
 { $as_echo "$as_me:${as_lineno-$LINENO}: checking for stdbool.h that conforms to C99" >&5

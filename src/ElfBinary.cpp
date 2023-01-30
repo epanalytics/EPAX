@@ -23,16 +23,21 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
+#include "Function.hpp"
 
 #include "Elf/elf.h"
 
-#include "Binary.hpp"
-#include "ElfBinary.hpp"
-#include "Function.hpp"
+#include "BasicBlock.hpp"
 #include "InputFile.hpp"
 #include "Instruction.hpp"
+#include "InstrumentationPoint.hpp"
 #include "Link.hpp"
 #include "OutputFile.hpp"
+#include "Binary.hpp"
+#include "ElfBinary.hpp"
 
 #include <algorithm>
 #include <queue>
@@ -4700,10 +4705,18 @@ namespace EPAX {
             fileheader = new FileHeader32(this, 0);
         }
 
+        BinaryFormat ElfBinary32::getFormat() {
+            return BinaryFormat_Elf32;
+        }
+
         ElfBinary64::ElfBinary64(std::string n)
             : ElfBinary(n)
         {
             fileheader = new FileHeader64(this, 0);
+        }
+
+        BinaryFormat ElfBinary64::getFormat() {
+            return BinaryFormat_Elf64;
         }
 
         InstrumentedElfBinary32::InstrumentedElfBinary32(std::string n)
@@ -4711,6 +4724,14 @@ namespace EPAX {
         {
             fileheader = new FileHeader32(this, 0);
             original = new ElfBinary32(n);
+        }
+
+        BinaryFormat InstrumentedElfBinary32::getFormat() {
+            return BinaryFormat_Elf32;
+        }
+
+        BinaryFormat InstrumentedElfBinary64::getFormat() {
+            return BinaryFormat_Elf64;
         }
 
         InstrumentedElfBinary64::InstrumentedElfBinary64(std::string n)

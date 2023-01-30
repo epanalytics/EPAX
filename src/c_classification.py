@@ -37,11 +37,11 @@ def file_exists(f):
 
 def error_die(msg=''):
     if msg != '':
-        print 'error: ' + str(msg)
+        print('error: ' + str(msg))
     sys.exit(1)
 
 def print_usage(msg=''):
-    print 'usage: ' + str(sys.argv[0]) + ' <Classification.csv> <EPAX_c++_Classification>'
+    print('usage: ' + str(sys.argv[0]) + ' <Classification.csv> <EPAX_c++_Classification>')
     error_die(msg)
 
 def char_range(c1, c2):
@@ -224,7 +224,7 @@ def main():
 
 
 def printHeader(outp):
-    outp.write('/* automatically generated via `' + string.join(sys.argv) + '\' */\n\n\n')
+    outp.write('/* automatically generated via `' + ' '.join(sys.argv) + '\' */\n\n\n')
     outp.write('/**\n')
     outp.write(' * @file CapstoneClassification.cpp\n')
     outp.write(' *\n')
@@ -250,7 +250,11 @@ def printHeader(outp):
     outp.write(' */\n\n')
     outp.write('#if HAVE_CAPSTONE\n\n')
     outp.write('#include \"EPAXCommonInternal.hpp\"\n')
+    outp.write('#include \"BaseClass.hpp\"\n')
+    outp.write('#include \"Instruction.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')
+    outp.write('#include \"Section.hpp\"\n')
+    outp.write('#include \"Symbol.hpp\"\n')
     outp.write('#include \"Function.hpp\"\n')
     outp.write('\nextern \"C\" {\n')
     outp.write('#include \"capstone.h\"\n')

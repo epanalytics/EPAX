@@ -196,10 +196,10 @@ AC_ARG_ENABLE(verbose, [AS_HELP_STRING([--disable-verbose],
 AS_IF([test "x$enable_verbose" != "xno"], 
   [CXXFLAGS="${CXXFLAGS} -DVERBOSE"])
 
-# Do not configure unittests by default
-AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--enable-unittests], 
-  [Configure unittests (in external/epax-unittests)])], [unittests=$enableval], 
-  [unittests=no])
+# Configure unittests by default
+AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--disable-unittests], 
+  [Do not configure unittests (in external/epax-unittests)])],
+  [unittests=$enableval], [unittests=yes])
 
 if test "x$unittests" == "xyes"; then
     AC_CONFIG_SUBDIRS([external/epax-unittests])
@@ -235,6 +235,14 @@ int main() { return 0; }
 CXXFLAGS="${CXXFLAGS} -DHAVE_ARMV8_NATIVE"],
 [AC_MSG_RESULT([no])
 AC_WARN([asm/ptrace.h lacks struct user_pt_regs. we are assuming you are not on an ARMv8 platform and will disable runtime functionality])])
+
+# Export flags to subprojects
+export ASM_INCLUDE
+export ASM_LINK
+export ASM_SOURCE
+export DISASM_INCLUDE
+export DISASM_LINK
+export DISASM_SOURCE
 
 # Checks for typedefs, structures, and compiler characteristics.
 AC_HEADER_STDBOOL
