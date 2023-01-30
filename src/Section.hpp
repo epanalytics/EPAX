@@ -26,11 +26,13 @@
 #ifndef __EPAX_Section_hpp__
 #define __EPAX_Section_hpp__
 
-#include "BaseClass.hpp"
-
 namespace EPAX {
 
     class BinaryInputFile;
+    class FileBase;
+    class MemoryBase;
+    class IndexBase;
+    class NameBase;
 
     class Section : public FileBase, public MemoryBase, public IndexBase, public NameBase, public EPAXExport {
     public:

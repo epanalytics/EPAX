@@ -26,8 +26,6 @@
 #ifndef __EPAX_MachOBinary_hpp__
 #define __EPAX_MachOBinary_hpp__
 
-#include "BaseClass.hpp"
-
 namespace EPAX {
 
     namespace MachO {

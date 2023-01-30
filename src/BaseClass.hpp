@@ -26,10 +26,6 @@
 #ifndef __EPAX_BaseClass_hpp__
 #define __EPAX_BaseClass_hpp__
 
-#include "Binary.hpp"
-//#include "Instruction.hpp"
-//#include "InstrumentationPoint.hpp"
-
 #if HAVE_CAPSTONE
 extern "C" {
 #include "capstone.h"
@@ -37,6 +33,9 @@ extern "C" {
 #endif
 
 namespace EPAX {
+
+    enum BinaryFormat_e : int;
+    typedef BinaryFormat_e BinaryFormat;
 
     class BaseBinary;
     class Function;
@@ -47,7 +46,6 @@ namespace EPAX {
     class Instruction;
     class OutputFile;
     class RelocationTable;
-    class Section;
     class StringTable;
     class Symbol;
     class SymbolTable;
@@ -67,18 +65,33 @@ namespace EPAX {
         virtual ~FileBase() {}
 
         BaseBinary* getBinary() { return binary; }
-        InputFile* getInputFile();
-        OutputFile* getOutputFile();
 #if HAVE_CAPSTONE
         csh getCapstoneHandle();
 #endif
-        bool is32Bit();
         uint64_t getFileOffset() { return offset; }
         uint64_t getFileSize() { return size; }
+        InputFile* getInputFile();
+        OutputFile* getOutputFile();
+
+        bool is32Bit();
+
         void setFileOffset(uint64_t o) { offset = o; }
         void setFileSize(uint64_t s) { size = s; }
     }; // class FileBase
   
+    class IndexBase {
+    private:
+        uint32_t index;
+        
+    public:
+        IndexBase(uint32_t i)
+            : index(i) {}
+        virtual ~IndexBase() {}
+
+        uint32_t getIndex() { return index; }
+        void setIndex(uint32_t i) { index = i; }
+    }; // class IndexBase
+
     // Information for when the binary is loaded into memory
     // (e.g. "addr" refers to the virtual address of a structure)  
     class MemoryBase {
@@ -102,33 +115,6 @@ namespace EPAX {
         bool inRange(uint64_t a);
     }; // class MemoryBase
 
-    class SymbolBase { 
-    private:
-        Symbol* sym;
-    public:
-        SymbolBase(Symbol* s)
-            : sym(s) {}
-        virtual ~SymbolBase() {}
-
-        Symbol* getSymbol() { return sym; }
-        void setSymbol(Symbol* s) { sym = s; }
-
-        std::string getName();
-        bool isName(std::string n);
-    }; // class SymbolBase
-
-    class IndexBase {
-    private:
-        uint32_t index;
-        
-    public:
-        IndexBase(uint32_t i)
-            : index(i) {}
-        virtual ~IndexBase() {}
-
-        uint32_t getIndex() { return index; }
-        void setIndex(uint32_t i) { index = i; }
-    }; // class IndexBase
 
     class NameBase {
     private:
@@ -143,18 +129,6 @@ namespace EPAX {
         bool isName(std::string n);
         void setName(std::string n) { name.clear(); name.append(n); }
     }; // class NameBase
-
-    /**
-     * Binary format names
-     */
-    static const char* BinaryFormatName[BinaryFormat_total] = {
-        "undefined",
-        "Elf32",
-        "Elf64",
-        "MachO32",
-        "MachO64",
-        "PE"
-    };
 
     class BaseBinary : public NameBase {
     protected:
@@ -234,10 +208,10 @@ namespace EPAX {
 
         Function* findFunctionAt(uint64_t addr);
 
-        InputFile* getInputFile() { return inputfile; }
-        OutputFile* getOutputFile() { return outputfile; }
+        virtual InputFile* getInputFile() { return inputfile; }
+        virtual OutputFile* getOutputFile() { return outputfile; }
 #if HAVE_CAPSTONE
-        csh getCapstoneHandle() { return capstoneHandle; }
+        virtual csh getCapstoneHandle() { return capstoneHandle; }
 #endif
         void setOutputFile(std::string n);
         

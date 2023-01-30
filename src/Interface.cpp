@@ -26,16 +26,17 @@
 #include "Interface.hpp"
 #include "Interface.h"
 
+#include "BaseClass.hpp"
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
-#include "Symbol.hpp"
-#include "Section.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -1087,6 +1088,30 @@ namespace EPAX {
         return loop->getDepth();
     }
 
+    void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
+      VAR v, int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, v);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg, false);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg, VAR v) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, v);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
+          arg);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(INSTFUNC, ifunc);
+        CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
     bool BBL_entryIsInstrumentable(BBL bbl, bool after) {
         EPAXVerifyType(BBL, bbl);
         if (after) {
@@ -1111,6 +1136,12 @@ namespace EPAX {
         EPAXVerifyType(VAR, threadDataVar);
         ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
           threadDataVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithDeadRegSquash(BBL bbl) {
+        EPAXVerifyType(BBL, bbl);
+        DeadRegSquasherSnippet snippet = DeadRegSquasherSnippet();
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -1599,7 +1630,7 @@ namespace EPAX {
     void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
         EPAXVerifyType(BIN, bin);
         EPAXVerifyType(VAR, fd);
-        insn->instrumentMemOp(bin, fd);
+        insn->instrumentMemOp(fd);
     }
 
 } // namespace EPAX

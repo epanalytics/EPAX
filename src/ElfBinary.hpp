@@ -26,14 +26,6 @@
 #ifndef __EPAX_ElfBinary_hpp__
 #define __EPAX_ElfBinary_hpp__
 
-#include "BaseClass.hpp"
-#include "BasicBlock.hpp"
-#include "InstrumentationPoint.hpp"
-#include "InstrumentationCommand.hpp"
-#include "Instruction.hpp"
-#include "Section.hpp"
-#include "Symbol.hpp"
-
 namespace EPAX {
 
     namespace Elf {
@@ -299,8 +291,7 @@ namespace EPAX {
             ElfBinary32(std::string n);
             virtual ~ElfBinary32() {}
 
-            BinaryFormat getFormat() { return BinaryFormat_Elf32; }
-
+            BinaryFormat getFormat();
         }; // class ElfBinary32
 
         class ElfBinary64 : public ElfBinary {
@@ -308,8 +299,7 @@ namespace EPAX {
             ElfBinary64(std::string n);
             virtual ~ElfBinary64() {}
 
-            BinaryFormat getFormat() { return BinaryFormat_Elf64; }
-
+            BinaryFormat getFormat();
         }; // class ElfBinary64
 
         class InstrumentedElfBinary32 : public InstrumentedElfBinary {
@@ -317,7 +307,7 @@ namespace EPAX {
             InstrumentedElfBinary32(std::string n);
             virtual ~InstrumentedElfBinary32() {}
 
-            BinaryFormat getFormat() { return BinaryFormat_Elf32; }
+            BinaryFormat getFormat();
         }; // class InstrumentedElfBinary32
 
         class InstrumentedElfBinary64 : public InstrumentedElfBinary {
@@ -325,8 +315,7 @@ namespace EPAX {
             InstrumentedElfBinary64(std::string n);
             virtual ~InstrumentedElfBinary64() {}
 
-
-            BinaryFormat getFormat() { return BinaryFormat_Elf64; }
+            BinaryFormat getFormat();
         }; // class InstrumentedElfBinary64
 
         class FileHeader : public FileBase {

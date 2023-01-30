@@ -26,16 +26,19 @@
 #ifndef __EPAX_Function_hpp__
 #define __EPAX_Function_hpp__
 
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-
 namespace EPAX {
+
+    enum DisasmMode_e : int;
+    typedef DisasmMode_e DisasmMode;
 
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
+    class Instruction;
     class InstrumentationSnippet;
+    class Link;
     class Symbol;
+    class SymbolBase;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
     protected:
