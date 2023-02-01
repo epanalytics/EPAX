@@ -14,6 +14,14 @@
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
 	branch = development
+[submodule "external/epa-inst-libs"]
+	path = external/epa-inst-libs
+	url = git@bitbucket.org:epanalyticsrepos/epa-inst-libs.git
+	branch = feature/threaded
+[submodule "external/epa-pebil-tools"]
+	path = external/epa-pebil-tools
+	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
+	branch = feature/epax_integration
 [submodule "external/pyelftools"]
 	path = external/pyelftools
 	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
