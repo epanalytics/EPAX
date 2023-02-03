@@ -625,6 +625,9 @@ ac_includes_default="\
 enable_option_checking=no
 ac_subst_vars='LTLIBOBJS
 LIBOBJS
+EPA_INST_LIBS_PATH
+EPA_PEBIL_TOOLS_PATH
+EPAX_PEBIL_AVAILABLE
 EPAX_TOOLS_HOME
 BUILD_EPAX_TOOLS
 subdirs
@@ -707,6 +710,7 @@ with_darm
 with_capstone
 with_keystone
 with_epax_tools
+enable_pebil_libs
 enable_sve_insns
 enable_verbose
 enable_unittests
@@ -1334,6 +1338,9 @@ Optional Features:
   --disable-option-checking  ignore unrecognized --enable/--with options
   --disable-FEATURE       do not include FEATURE (same as --enable-FEATURE=no)
   --enable-FEATURE[=ARG]  include FEATURE [ARG=yes]
+  --disable-pebil-libs    do not use/compile EPA instrumentation libraries or
+                          EP Analytics PEBIL tools (if epax-tools enabled)
+                          [default=yes]
   --disable-sve-insns     Do not instrument with sve instructions (Default:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
@@ -4678,6 +4685,20 @@ else
 fi
 
 
+# If user has epax_tools, we will check if they have disabled pebil repos.
+# Epax-tools will be in charge of configuring, building, etc, but it will
+# be helpful for the environment if epax knows about it
+# Check whether --enable-pebil_libs was given.
+if test "${enable_pebil_libs+set}" = set; then :
+  enableval=$enable_pebil_libs; pebil_libs_ok=$enableval
+else
+  pebil_libs_ok=yes
+fi
+
+EPAX_PEBIL_AVAILABLE="no"
+EPA_PEBIL_TOOLS_PATH=""
+EPA_INST_LIBS_PATH=""
+
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
         BUILD_EPAX_TOOLS="yes"
@@ -4690,10 +4711,17 @@ subdirs="$subdirs external/epax-tools"
         BUILD_EPAX_TOOLS="no"
         EPAX_TOOLS_HOME="$epax-tools"
     fi
+    if test "x$pebil_libs_ok" != "xno"; then
+        EPAX_PEBIL_AVAILABLE="yes"
+        EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
+        EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
+    fi
 else
     BUILD_EPAX_TOOLS="no"
     EPAX_TOOLS_HOME=""
 fi
+
+
 
 
 
