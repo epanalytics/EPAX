@@ -6840,6 +6840,14 @@ namespace EPAX {
             if (numNewEntries == 0)
                 return getSizeOfTable();
 
+            // Potentially reset firstSymIndex --
+            // When there are no symbols that need to be looked up in the
+            // original hash table, then there will be 0 entries and the
+            // firstSymIndex may not be the correct number. If we run into
+            // this case, fix the firstSymIndex
+            if (numberOfEntries == 0)
+                firstSymIndex = symTable->countSymbols() - numNewEntries;
+
             // Set new values -- only change number of buckets if it makes 
             // sense to
             numberOfEntries += numNewEntries;
