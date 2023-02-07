@@ -1269,6 +1269,11 @@ namespace EPAX {
     extern uint32_t BBL_countTargets(BBL bbl);
 
     /**
+     * Gets the number of loads and stores in a BBL
+     */
+    extern uint32_t BBL_countMemops(BBL bbl);
+
+    /**
      * Gets the control flow targets for a BBL
      *
      * @param bbl a BBL object
@@ -1796,6 +1801,32 @@ namespace EPAX {
      */
     extern void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset);
 
+    /** 
+     * Check if looping through the current block would cause a buffer overflow
+     * TODO need to check how we are handling the edge case on when it gets
+     * flushed
+     *
+     * @param insn the instruction where we will put this instrumentation
+     * @param bufIndex the variable holding the next buf index we will be
+     * using
+     * @param blockCount the number of ops in the block that we are interested in
+     * @param maxBufSize the maximum amount of ops that the buffer can hold
+     * @param buffer a var pointing to the start of the buffer
+     * @param ifunc the function to call for the buffer flush
+     */
+    extern void INSN_checkAndFlushBuffer(INSN insn, VAR bufIndex, uint32_t
+      blockCount, uint32_t maxBufSize, VAR buffer, IFUNC ifunc);
+
+    /**
+     * Flush the buffer
+     *
+     * @param insn the instruction where we will put this instrumentation
+     * @param bufIndex the variables holding the next buf index we will be 
+     * using
+     * @param ifunc the function to call for the buffer flush
+     */
+    void INSN_flushBuffer(INSN insn, VAR bufIndex, VAR buffer, IFUNC ifunc);
+
     
     /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for
@@ -1860,6 +1891,45 @@ namespace EPAX {
      */
     extern void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var,
       VAR ptr, int64_t diffOffset);
+
+    /**
+     * Initialize a variable with the address of an element in an array. Does
+     * this by taking the address of the array, the size of the element, and
+     * the index into the array.
+     * 
+     * @param insn the INSN object where this initialization will occur at
+     * @param dest the VAR object where we will be storing the final address
+     * @param src the VAR ojbect that holds the address of the array/the start
+     *        of the array
+     * @param srcOffset the VAR object that holds where in the array we would
+     *        like to access
+     * @param elemSize the uint64_t that helps us caculate our final address.
+     */
+    extern void INSN_initializeVariableWithVariableOffsetPtr(INSN insn, VAR dest, VAR
+      src, VAR srcOffset, uint64_t elemSize);
+
+    /**
+     * Adds an int to a var and stores it at the var
+     *
+     * @param insn the INSN object where this addition will occur at
+     * @param var the VAR object we will reading and writing from
+     * @param val the int64_t we will be adding to our variable
+     */
+    extern void INSN_addVarToInt(INSN insn, VAR var, int64_t val);
+
+    /**
+     * Loads the ptr stored at an instrumentationVariable into a reg
+     * then loads from that reg into another reg. Then store the indicated int
+     * at the indicated offset
+     *
+     * @param insn the INSN object where this work will take place
+     * @param destPtr the VAR object that holds a pointer to an underlying 
+     *        variable
+     * @param destOffset the offset into the underlying var to store the int
+     * @param val the int64_t to store
+     */
+    extern void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 
+      int64_t destOffset, int64_t srcVal);
     
     /*
     // TODO: documentation/implementation needed starting here

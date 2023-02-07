@@ -99,20 +99,34 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
+    // Move the 64 bits indicated by the passed in val into the specified reg
+    class Move64BitsCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister reg;
+        uint64_t val;
+    public: 
+        Move64BitsCommand(InstrumentationPoint* pt, EPAXRegister reg,
+          uint64_t val) : InstrumentationCommand(pt), reg(reg), val(val) {}
+        virtual ~Move64BitsCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class Move64BitsCommand
+
     class RestoreFromStackCommand : public InstrumentationCommand {
     protected:
-        EPAXRegister dest;
-        EPAXRegister origReg;
+        int regDestEnum;
+        int regSrcEnum;
+        std::string destRegStr;
+        std::string origRegStr;
     public:
-        RestoreFromStackCommand(InstrumentationPoint* instPoint,
-          EPAXRegister dest, EPAXRegister origReg);
+        RestoreFromStackCommand(InstrumentationPoint* instPoint, 
+          int regDestEnum, int regSrcEnum);
         virtual ~RestoreFromStackCommand() {}
 
         void print();
-        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset, 
-          EPAXRegister dest);
-        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset, 
-          EPAXRegister dest);
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset);
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset);
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
 
@@ -128,6 +142,20 @@ namespace EPAX {
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreRegAtRegCommand
+
+    class LoadRegFromRegCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister srcReg;
+        EPAXRegister destReg;
+    public:
+        LoadRegFromRegCommand(InstrumentationPoint* instPoint, 
+          EPAXRegister srcReg, EPAXRegister destReg) : 
+          InstrumentationCommand(instPoint), srcReg(srcReg), destReg(destReg) {}
+        virtual ~LoadRegFromRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class LoadRegFromRegCommand
 
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
@@ -294,6 +322,39 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InitializeFieldWithRegSnippet
 
+    // Initializes the field of a ptr with an int. The comparisson to 
+    // InitializeFieldWithInt is that one is like var.field while this 
+    // implementation is more like var->field
+    class StoreValAtPtrFieldSnippet : public InitializeFieldWithIntSnippet {
+    public:
+        StoreValAtPtrFieldSnippet(InstrumentationVariable* destPtr, 
+          int64_t destOffset , int64_t srcVal) 
+          : InitializeFieldWithIntSnippet(destPtr, destOffset, srcVal) {}
+        virtual ~StoreValAtPtrFieldSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
+
+    // Initializes an instrumentation variable (dest, no offset) with the 
+    // address of the element in another array. 
+    // Looks kinda like *dest = src + ((*srcOffset)*elemSize)
+    class InitializeVariableWithVariableOffsetPtrSnippet 
+      : public InitializeFieldSnippet {
+    protected:
+      InstrumentationVariable* src;
+      InstrumentationVariable* srcOffset;
+      uint64_t elemSize;
+    public:
+        InitializeVariableWithVariableOffsetPtrSnippet(
+          InstrumentationVariable* destVar, InstrumentationVariable* src, 
+          InstrumentationVariable* srcOffset, uint64_t elemSize) 
+          : InitializeFieldSnippet(destVar, 0), src(src), srcOffset(srcOffset),
+          elemSize(elemSize) {}
+        virtual ~InitializeVariableWithVariableOffsetPtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithVariableOffsetPtrSnippet 
+
     // Instrument a memory op that reads from a single address
     class InstrumentMemOpMemSnippet : public InstrumentationSnippet {
     protected:
@@ -328,10 +389,10 @@ namespace EPAX {
     // Instrument a memory op that reads from two registers and a possible shift
     class InstrumentMemOpRegSnippet : public InstrumentationSnippet {
     protected:
-        int64_t base;
+        int64_t base;  // really a capstone enum
         int64_t index;
         int64_t shift;
-        EPAXRegister destReg;
+        EPAXRegister destReg; // change to ints?
         EPAXRegister scratchReg;
     public:
         InstrumentMemOpRegSnippet(int64_t base, int64_t index, int64_t shift,
@@ -483,6 +544,70 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class WriteVariableToFileSnippet
+
+    // Add the int value pointed to by a var to the passed int and save to the
+    // corresponding register
+    class AddVarToIntSnippet : public InstrumentationSnippet {
+    protected:
+        //EPAXRegister destReg;
+        InstrumentationVariable* srcVar;
+        int32_t srcInt;
+    public:
+        AddVarToIntSnippet(/*EPAXRegister destReg, */InstrumentationVariable* srcVar,
+          int32_t srcInt) : /*destReg(destReg), */srcVar(srcVar), srcInt(srcInt) {}
+        virtual ~AddVarToIntSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class AddVarToIntSnippet
+
+    // Compare a register to an int, meant to be used with a branch generally
+    class CompareRegIntSnippet : public InstrumentationSnippet {
+    protected:
+        EPAXRegister reg;
+        int64_t theInt;
+    public:
+        CompareRegIntSnippet(EPAXRegister reg, int64_t theInt) : reg(reg), 
+          theInt(theInt) {}
+        virtual ~CompareRegIntSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CompareRegIntSnippet
+
+    // Usually used in conjuction with a compare, Branch the indicated number of
+    // insns, negative numbers means jump backwards
+    // TODO change to branchCondSnippet and pass in condition
+    class BranchLESnippet : public InstrumentationSnippet {
+    protected:
+        int32_t insnsToJump;
+    public:
+        BranchLESnippet(int32_t insnsToJump) : insnsToJump(insnsToJump) {}
+        virtual ~BranchLESnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class BranchLESnippet
+
+    // Store the value in the indicated register at the passed in var
+    class StoreRegAtVarSnippet : public InitializeFieldSnippet {
+    protected: 
+        /*EPAXRegister srcReg;*/
+    public:
+        StoreRegAtVarSnippet(EPAXRegister srcReg, 
+          InstrumentationVariable* destVar) 
+          : InitializeFieldSnippet(destVar, 0)/*, srcReg(srcReg)*/ {}
+        virtual ~StoreRegAtVarSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
+
+    class RestorePredicateFromStackSnippet : public InstrumentationSnippet {
+    protected:
+        int predReg;
+    public:
+        RestorePredicateFromStackSnippet(int predReg) : predReg(predReg) {}
+        virtual ~RestorePredicateFromStackSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
 
 } // namespace EPAX
 

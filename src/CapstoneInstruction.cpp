@@ -223,7 +223,7 @@ namespace EPAX {
             EPAXOut("Didn't find inst point for " << getAddr() 
               << ". Returning.");
             return;
-        }
+        } 
         snippet->insertInstructions(instPt);
     }
 
@@ -961,7 +961,7 @@ namespace EPAX {
     }
 
     void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable* 
-      addressStreamData, int64_t offset) {
+      bufferEntryPtr, int64_t offset) {
 
         //figure out where we are grabbing the address from
         uint64_t op = 0;
@@ -1021,28 +1021,25 @@ namespace EPAX {
         }
 
         //we should now have our memory address in x4
-        // TODO below was modified from 
-        // InitializeVariableWithPtrSnippet::insertInstructions, original said 
-        // address of ptr instead of value of ptr, but we aren't doing the
-        // load so here it is value
         /* Initializing a variable:
          *    x4 <-- value of ptr
-         *    x2 <-- address of variable
-         *    store x4 at x2 (var + offset)
+         *    x2 <-- address stored at variable
+         *    store x4 at x2 (*var + offset)
          */
         // It was the destination register in the above snippets, it is now the
         // src register in the below snippet, doing this to make looking at 
         // function definitions and implementations easier to follow
         EPAXRegister srcReg = destReg; 
         InitializeFieldWithRegSnippet* snippet = new 
-          InitializeFieldWithRegSnippet(srcReg, addressStreamData, offset);
+          InitializeFieldWithRegSnippet(srcReg, bufferEntryPtr, offset);
         this->instrumentWithSnippet(snippet);
     }
 
     void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 
       dest, int64_t destOffset) {
 
-        // x1 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
+        // x0 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
+        // x1 <-- derefernce into
         // store pred reg bits to x1
         
         // we need to grab pred bits
@@ -1055,14 +1052,20 @@ namespace EPAX {
               " a reg: insn addr: 0x%llx\n", this->getAddr();
         } else {
             uint32_t opInt = (uint32_t)predReg.reg;
-            if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P15) {
-                // issue not a pred reg
+            if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P7) {
+                // issue not a pred reg that we save
                 EPAXErr << stderr, "Trying to read pred register, operand [1] is"
-                  " not a predicate reg: insn addr: 0x%llx\n", this->getAddr();
+                  " not a predicate reg that was saved: insn addr: 0x%llx\n", 
+                  this->getAddr();
             } else {
                 predRegNum = opInt - ARM64_REG_P0;
             }
         }
+
+        RestorePredicateFromStackSnippet* rpfsSnippet = 
+          new RestorePredicateFromStackSnippet(predRegNum);
+        this->instrumentWithSnippet(rpfsSnippet);
+        
         // the hexadecimal representation of str Pred bits from reg N
         // at reg x1 with an offset of 0. The last 4 bits indicate the predicate
         // register so we can OR the below hexadecimal with the predacite reg
@@ -1078,8 +1081,6 @@ namespace EPAX {
           << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
         std::string littleEndianString = littleEndianStream.str();
 
-        // this needs to load dest, destOffset into x1, and then create an
-        // instruction with littlEndianString
         InstrumentSveMemOpSnippet* snippet = new InstrumentSveMemOpSnippet(
           dest, destOffset, littleEndianString);
         this->instrumentWithSnippet(snippet);

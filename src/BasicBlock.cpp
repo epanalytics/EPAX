@@ -58,6 +58,20 @@ namespace EPAX {
         targets.push_back(bb);
     }
 
+    uint32_t BasicBlock::countMemops(){
+        uint32_t insnCount = this->countInstructions();
+        uint32_t memOpCount = 0;
+        for (uint32_t i=0;i<insnCount;i++) {
+            Instruction* curInsn = getInstruction(i);
+            // is memop also has isPrefetch so we won't use it
+            //if (curInsn->isMemop()) { 
+            if (curInsn->isLoad() || curInsn->isStore()) {
+                memOpCount++;
+            }
+        }
+        return memOpCount;
+    }
+
     BasicBlock* BasicBlock::getSource(uint32_t idx){
         if (idx < sources.size()){
             return sources[idx];

@@ -104,6 +104,14 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This function creates a Mov64BitsCommand and then adds it to the
+    // InstrumentationPoint's commands
+    void InstrumentationPoint::addMove64BitsCommand(EPAXRegister reg, uint64_t
+      val) {
+        Move64BitsCommand* c = new Move64BitsCommand(this, reg, val);
+        instCommands->push_back(c);
+    }
+
     // This function creates a SimpleInstrumentationCommand and then adds it
     // to the InstrumentationPoint's commands.
     void InstrumentationPoint::addSimpleCommand(std::string simpleAssembly) {
@@ -116,16 +124,23 @@ namespace EPAX {
     // to the instrumentationPoint's commands.
     void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
       EPAXRegister destReg) {
-        // TODO implement me!
         StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
           srcReg, destReg);
         instCommands->push_back(c);
     }
 
+    // This Function creates a LoadRegFromRegCommand and then adds it
+    // to the instrumentationPoint's commands.
+    void InstrumentationPoint::addLoadRegFromRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        LoadRegFromRegCommand* c = new LoadRegFromRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
     // This loads a save register from the stack into the specified register
-    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister
-      origReg) {
-        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,
+    void InstrumentationPoint::restoreFromStack(int dest, int origReg) {
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest, 
           origReg);
         instCommands->push_back(c);
     }
