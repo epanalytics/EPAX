@@ -25,9 +25,14 @@
 #if HAVE_CAPSTONE
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+#include "Instruction.hpp"
+
 #include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 
 extern "C" {
@@ -555,24 +560,38 @@ namespace EPAX {
     }
 
     std::string CapstoneInstructionV8::getDeadGPR(bool in) {
+        std::queue<std::string> deadRegNames;
+        getDeadGPRs(deadRegNames, in, 1);
+        // If there are no dead registers, return ""
+        if (deadRegNames.empty())
+            return "";
+ 
+        return deadRegNames.front();
+    }
+
+    void CapstoneInstructionV8::getDeadGPRs(std::queue<std::string>& regNames,
+      bool in, uint32_t numRegs) {
         std::set<arm64_reg> deadRegs;
         getDeadGPRs(deadRegs, in);
 
-        // If there are no dead registers, return ""
-        // Otherwise, use the highest dead register (trying to 
-        // avoid x29 and x30 (fp and lr) since they are more likely 
+        // If there are no dead registers, return
+        // Otherwise, use the highest dead registers (trying to
+        // avoid x29 and x30 (fp and lr) since they are more likely
         // to cause huge problems if there was an error in analysis
         // (x29 and x30 are currently labeled lower)
         if (deadRegs.empty())
-            return "";
+            return;
 
         auto it = deadRegs.end();
-        it--;
-        arm64_reg reg = *(it);
+        uint32_t numDeadRegs = deadRegs.size();
         csh csHandle = getFunction()->getCapstoneHandle();
-        // Get string for the register
-        std::string regName(cs_reg_name(csHandle, reg));
-        return regName;
+        for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
+            it--;
+            arm64_reg reg = *(it);
+            // Get string for the register
+            std::string regName(cs_reg_name(csHandle, reg));
+            regNames.push(regName);
+        }
     }
 
     void CapstoneInstructionV8::getDeadGPRs(std::set<arm64_reg>& regs, bool in){
@@ -623,13 +642,30 @@ namespace EPAX {
         if (isComparisonOp()) {
             std::set<arm64_reg> moveRegs;
             for (auto itr = defdRegs.begin(); itr != defdRegs.end(); itr++) {
-                // Move any of the non-special regs
-                if (*itr >= ARM64_REG_B0)
-                    moveRegs.insert(*itr);
+                // Used to only move the non-special regs, but came across
+                // a cmp x30, x1 (the LR reg). So let's move all of them.
+                moveRegs.insert(*itr);
             }
             for (auto itr = moveRegs.begin(); itr != moveRegs.end(); itr++) {
                 defdRegs.erase(*itr);
                 usedRegs.insert(*itr);
+            }
+        }
+
+        // Capstone doesn't set the uses for "while*" instructions
+        if (isSVELoopInsn()) {
+            for (int i = 0; i < 3; i++) {
+                cs_arm64_op* op = getOperandV8(info, i);
+                if (op->type == ARM64_OP_REG) {
+                    if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15)
+                        usedRegs.insert(op->reg);
+                    else if (op->reg >= ARM64_REG_W0 && op->reg <=
+                      ARM64_REG_W30)
+                        usedRegs.insert(op->reg);
+                    else if (op->reg >= ARM64_REG_X0 && op->reg <=
+                      ARM64_REG_X28)
+                        usedRegs.insert(op->reg);
+                }
             }
         }
 
@@ -821,7 +857,6 @@ namespace EPAX {
         };
         return amount;
     }
-
 
     // TODO: Maybe move this to Instruction?
     uint8_t CapstoneInstructionV8::getWriteSize() {
@@ -2163,6 +2198,19 @@ namespace EPAX {
         cs_arm64_op *op = getOperandV8(info, 1);
         if (op->type == ARM64_OP_IMM) {
             return true;
+        }
+        return false;
+    }
+
+    bool CapstoneInstructionV8::isSVELoopInsn() {
+        uint32_t id = getId();
+        switch (id) {
+            case ARM64_INS_WHILELE:
+            case ARM64_INS_WHILELO:
+            case ARM64_INS_WHILELS:
+            case ARM64_INS_WHILELT:
+                return true;
+                break;
         }
         return false;
     }

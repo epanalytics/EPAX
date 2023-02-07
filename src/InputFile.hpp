@@ -25,8 +25,6 @@
 #ifndef __EPAX_InputFile_hpp__
 #define __EPAX_InputFile_hpp__
 
-#include "BaseClass.hpp"
-
 namespace EPAX {
     /**
      *  Represents a file for reading

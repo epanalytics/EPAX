@@ -25,8 +25,6 @@
 #ifndef __EPAX_ControlFlow_hpp__
 #define __EPAX_ControlFlow_hpp__
 
-#include "BaseClass.hpp"
-
 namespace EPAX {
 
     class BasicBlock;

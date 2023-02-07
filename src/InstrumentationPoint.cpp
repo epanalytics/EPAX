@@ -23,7 +23,13 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
+#include "Binary.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
+#include "Function.hpp"
+#include "Instruction.hpp"
 #include "InstrumentationPoint.hpp"
 #include "InstrumentationCommand.hpp"
 #include "OutputFile.hpp"
@@ -97,7 +103,13 @@ namespace EPAX {
 
     // This function creates a LoadAddressIntoRegCommand and then adds it
     // to the InstrumentationPoint's commands.
-    void InstrumentationPoint::addLoadAddrCommand(EPAXRegister reg, 
+    void InstrumentationPoint::addLoadAddrCommand(EPAXRegister reg,
+      InstrumentationVariable* var, int64_t offset) {
+        LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
+          reg, var, offset);
+        instCommands->push_back(c);
+    }
+    void InstrumentationPoint::addLoadAddrCommand(std::string reg,
       InstrumentationVariable* var, int64_t offset) {
         LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
           reg, var, offset);
@@ -165,6 +177,12 @@ namespace EPAX {
                 currentOffset += byteSize;
             }
         }
+    }
+
+    void InstrumentationPoint::getDeadGPRs(std::queue<std::string>& regNames,
+      uint32_t numRegs) {
+        getInstrumentedInsn()->getDeadGPRs(regNames, !executeInsnBefore(),
+          numRegs);
     }
 
     Instruction* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {

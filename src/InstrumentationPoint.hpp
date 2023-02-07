@@ -26,14 +26,11 @@
 #ifndef __EPAX_InstrumentationPoint_hpp__
 #define __EPAX_InstrumentationPoint_hpp__
 
-#include "EPAXCommonInternal.hpp"
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-#include "Function.hpp"
-//#include "InstrumentationCommand.hpp"
+#include <queue>
 
 namespace EPAX {
 
+    class Instruction;
     class InstrumentationCommand;
 
     // Memory Base is going to be the instrumented insn address
@@ -68,6 +65,8 @@ namespace EPAX {
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
+        void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
+          int64_t offset = 0);
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
@@ -80,6 +79,7 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
+        void getDeadGPRs(std::queue<std::string>& regNames, uint32_t numRegs);
         Instruction* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(Instruction* insn);
         Instruction* getInstrumentedInsn();

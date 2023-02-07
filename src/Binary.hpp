@@ -31,7 +31,7 @@ namespace EPAX {
     /**
      * Binary format
      */
-    typedef enum {
+    typedef enum BinaryFormat_e : int {
         BinaryFormat_undefined = 0,
         BinaryFormat_Elf32,
         BinaryFormat_Elf64,
@@ -40,6 +40,18 @@ namespace EPAX {
         BinaryFormat_PE,
         BinaryFormat_total
     } BinaryFormat;
+
+    /**
+     * Binary format names
+     */
+    static const char* BinaryFormatName[BinaryFormat_total] = {
+        "undefined",
+        "Elf32",
+        "Elf64",
+        "MachO32",
+        "MachO64",
+        "PE"
+    };
 
     class BaseBinary;
     class Function;

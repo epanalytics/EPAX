@@ -26,12 +26,11 @@
 #ifndef __EPAX_Link_hpp__
 #define __EPAX_Link_hpp__
 
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-
 namespace EPAX {
 
     class BasicBlock;
+    class IndexBase;
+    class Instruction;
 
     typedef enum {
         LinkType_Branch = 0,

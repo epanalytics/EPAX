@@ -23,6 +23,8 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+
 #include "InputFile.hpp"
 
 namespace EPAX {

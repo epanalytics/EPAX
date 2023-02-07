@@ -23,14 +23,14 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "Binary.hpp"
-#include "ElfBinary.hpp"
-#include "Function.hpp"
-#include "Instruction.hpp"
-#include "InstrumentationPoint.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
 #include "LineInformation.hpp"
 #include "MachOBinary.hpp"
+#include "ElfBinary.hpp"
 
 namespace EPAX {
 
