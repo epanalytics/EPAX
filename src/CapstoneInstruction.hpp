@@ -28,12 +28,11 @@
 
 #ifdef HAVE_CAPSTONE
 
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-
 typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
+
+    class Instruction;
 
     class CapstoneInstruction : public Instruction {
     protected:
@@ -66,6 +65,8 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         std::string getDeadGPR(bool in) = 0;
+        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+          uint32_t numRegs) = 0;
         virtual uint8_t getWriteSize() = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
@@ -135,6 +136,7 @@ namespace EPAX {
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
+        virtual bool isSVELoopInsn() = 0;
         virtual bool isSveOp() = 0;
 
         // Workaround for insns that are not in the assembler yet
@@ -176,6 +178,8 @@ namespace EPAX {
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
+        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+          uint32_t numRegs) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
 
@@ -243,6 +247,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate() { ShouldNotArrive; }
+        bool isSVELoopInsn() { ShouldNotArrive; }
         bool isSveOp() { ShouldNotArrive; }
 
         // Workaround for insns that are not in the assembler yet
@@ -282,6 +287,8 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
         std::string getDeadGPR(bool in);
+        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+          uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         void setUseDefRegs();
         void setLiveInRegs(std::set<arm64_reg>& regs);
@@ -350,6 +357,7 @@ namespace EPAX {
         // More specific insns
         bool isADRPInsn();
         bool isLdStImmediate();
+        bool isSVELoopInsn();
         bool isSveOp();
 
         // Workaround for insns that are not in the assembler yet

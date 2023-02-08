@@ -158,7 +158,7 @@ typedef char rawbyte_t;
 #define INVALID_ADDRESS (0x0)
 #define ADDRESS_IS_THUMB(__a) ((__a & 0x1) == 1)
 
-typedef enum {
+typedef enum InsnPosition_e : short {
     InsnPosition_before = 0,  // Execute insn before instrumentation
     InsnPosition_after,   // Execute insn after instrumentation
     InsnPosition_INVLD, // Invalid position

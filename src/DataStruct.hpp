@@ -136,7 +136,7 @@ namespace EPAX {
 
 } // namespace EPAX
 
-#endif // __EPAX_Loop_hpp__
+#endif // __EPAX_DataStruct_hpp__
 
 
 

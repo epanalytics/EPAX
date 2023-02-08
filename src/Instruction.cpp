@@ -23,6 +23,8 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
+#include "Binary.hpp"
 #include "Instruction.hpp"
 #include "Link.hpp"
 
@@ -47,6 +49,17 @@ namespace EPAX {
         "AL",
         "INVALID"
     };
+
+    Instruction::Instruction(const uint64_t a, const rawbyte_t* r, Function*
+      func)
+         : MemoryBase(a, 0),
+           IndexBase(0),
+           EPAXExport(EPAXExportClass_INSN),
+           function(func),
+           basicblock(INVALID_PTR),
+           linkTo(INVALID_PTR)
+     {}
+
 
     Instruction::~Instruction() {
         if (IS_VALID_PTR(linkTo))

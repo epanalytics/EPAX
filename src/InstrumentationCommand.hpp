@@ -26,9 +26,6 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
-#include "BaseClass.hpp"
-#include "InstrumentationPoint.hpp"
-
 namespace EPAX {
 
     // InstrumentationCommands are a limited interface for users to
@@ -86,13 +83,15 @@ namespace EPAX {
     class LoadAddressIntoRegCommand : public InstrumentationCommand {
     protected:
         int64_t loadOffset;
-        EPAXRegister loadReg;
+        std::string loadReg;
         InstrumentationVariable* variable;
     public:
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, std::string varName);
+        LoadAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
+          InstrumentationVariable* variable, int64_t offset);
         virtual ~LoadAddressIntoRegCommand() {}
 
         void print();
@@ -240,6 +239,15 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
+
+    // For debugging: zero out registers that are presumed dead
+    class DeadRegSquasherSnippet : public InstrumentationSnippet {
+    public:
+        DeadRegSquasherSnippet() {}
+        virtual ~DeadRegSquasherSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class DeadRegSquasherSnippet
 
     // Initialize an instrumentation variable field (base class)
     class InitializeFieldSnippet : public InstrumentationSnippet {

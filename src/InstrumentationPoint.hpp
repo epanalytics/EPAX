@@ -26,14 +26,11 @@
 #ifndef __EPAX_InstrumentationPoint_hpp__
 #define __EPAX_InstrumentationPoint_hpp__
 
-#include "EPAXCommonInternal.hpp"
-#include "BaseClass.hpp"
-#include "Instruction.hpp"
-#include "Function.hpp"
-//#include "InstrumentationCommand.hpp"
+#include <queue>
 
 namespace EPAX {
 
+    class Instruction;
     class InstrumentationCommand;
 
     // Memory Base is going to be the instrumented insn address
@@ -68,6 +65,8 @@ namespace EPAX {
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
+        void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
+          int64_t offset = 0);
         // TODO do we want to make this a snippet instead of a command?
         // Or do we want ot to just call other instrumentation Point wrappers?
         void addMove64BitsCommand(EPAXRegister reg, uint64_t val);
@@ -84,6 +83,7 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
+        void getDeadGPRs(std::queue<std::string>& regNames, uint32_t numRegs);
         Instruction* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(Instruction* insn);
         Instruction* getInstrumentedInsn();

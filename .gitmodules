@@ -14,3 +14,7 @@
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
 	branch = development
+[submodule "external/pyelftools"]
+	path = external/pyelftools
+	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
+	branch = master

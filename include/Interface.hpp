@@ -1122,6 +1122,21 @@ namespace EPAX {
      */
     extern uint32_t LOOP_depth(LOOP loop);
 
+    extern void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
+      VAR v, int64_t offet = 0);
+
+    extern void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg,
+      VAR v);
+
+    /**
+     * Instruments a basic block's (BBL) entry with a call to a given
+     * instrumentation library function
+     *
+     * @param bbl a BBL object to instrument
+     * @param ifunc the IFUNC to call
+     */
+    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc);
+
     /**
      * Checks to see if a basic block's entry instruction would
      * be instrumentable
@@ -1142,6 +1157,14 @@ namespace EPAX {
      */
     extern void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
       int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with dead register squashing
+     * instructions
+     *
+     * @param bbl a BBL object
+     */
+    extern void BBL_instrumentEntryWithDeadRegSquash(BBL bbl);
 
     /**
      * Is an insn the head of a BBL

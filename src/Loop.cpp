@@ -23,9 +23,14 @@
  */
 
 #include "EPAXCommonInternal.hpp"
+#include "BaseClass.hpp"
 
 #include "BasicBlock.hpp"
+#include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "DataStruct.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
 #include "Function.hpp"
 #include "Loop.hpp"
 

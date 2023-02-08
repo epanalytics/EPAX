@@ -26,14 +26,17 @@
 #ifndef __EPAX_Instruction_hpp__
 #define __EPAX_Instruction_hpp__
 
-#include "BaseClass.hpp"
+#include <queue>
 
 namespace EPAX {
 
+    class BaseBinary;
     class BasicBlock;
     class Function;
     class InstrumentationSnippet;
+    class IndexBase;
     class Link;
+    class MemoryBase;
 
     typedef enum {
         PredCondition_EQ = 0,
@@ -55,7 +58,7 @@ namespace EPAX {
         PredCondition_total
     } PredCondition;
 
-    typedef enum {
+    typedef enum DisasmMode_e : int {
         DisasmMode_ARM,
         DisasmMode_THUMB,
         DisasmMode_THUMB2_16,
@@ -78,15 +81,7 @@ namespace EPAX {
         std::vector<Link*> linkedBy;  // Links where this is a child insn
 
     public:
-        Instruction(const uint64_t a, const rawbyte_t* r, Function* func)
-            : MemoryBase(a, 0),
-              IndexBase(0),
-              EPAXExport(EPAXExportClass_INSN),
-              function(func),
-              basicblock(INVALID_PTR),
-              linkTo(INVALID_PTR)
-        {}
-
+        Instruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~Instruction();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
@@ -111,7 +106,6 @@ namespace EPAX {
           destOffset) = 0;
         void setFunction(Function* f) { function = f; }
 
-
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
 
@@ -120,6 +114,8 @@ namespace EPAX {
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         // Get dead GPR for insn (for in, in = true, for out, in = false)
         virtual std::string getDeadGPR(bool in) = 0;
+        virtual void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+          uint32_t numRegs) = 0;
         virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 

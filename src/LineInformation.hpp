@@ -26,9 +26,9 @@
 #ifndef __EPAX_LineInformation_hpp__
 #define __EPAX_LineInformation_hpp__
 
-#include "BaseClass.hpp"
-
 namespace EPAX {
+
+    class BaseBinary;
 
     struct LineData {
         LineData(std::string s, uint32_t n, uint64_t l, uint64_t h)
