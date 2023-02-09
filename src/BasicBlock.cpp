@@ -61,13 +61,17 @@ namespace EPAX {
         targets.push_back(bb);
     }
 
+    /* This function counts only the loads and stores. It does not include
+     * software prefetches. This does not call the internal function is memop,
+     * it only calls isLoad and isStore.
+     */
     uint32_t BasicBlock::countMemops(){
         uint32_t insnCount = this->countInstructions();
         uint32_t memOpCount = 0;
         for (uint32_t i=0;i<insnCount;i++) {
             Instruction* curInsn = getInstruction(i);
-            // is memop also has isPrefetch so we won't use it
-            //if (curInsn->isMemop()) { 
+            // curInsn->isMemop() includes prefetches which we want to ignore
+            // for now.
             if (curInsn->isLoad() || curInsn->isStore()) {
                 memOpCount++;
             }

@@ -265,12 +265,12 @@ namespace EPAX {
     }
 
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
-      instPoint, int regDestEnum, int regSrcEnum) 
-      : InstrumentationCommand(instPoint), regDestEnum(regDestEnum), 
-      regSrcEnum(regSrcEnum) {
+      instPoint, EPAXRegister destRegEnum, EPAXRegister origRegEnum) 
+      : InstrumentationCommand(instPoint), destRegEnum(destRegEnum), 
+      origRegEnum(origRegEnum) {
 
-        destRegStr = EPAXRegisterString[regDestEnum];
-        origRegStr = EPAXRegisterString[regSrcEnum];
+        destRegStr = EPAXRegisterString[destRegEnum];
+        origRegStr = EPAXRegisterString[origRegEnum];
     }
 
     void RestoreFromStackCommand::print() {
@@ -379,13 +379,13 @@ lowMemAddr  NZCV    sp
             // TODO this should work as the strings are the same
             return loadSPFromOffsetInto(startAddr, finalOffset, destRegStr);
         } */
-        if (regSrcEnum == EPAXRegiser_x30) {
+        if (origRegEnum == EPAXRegiser_x30) {
             // load from sp+16*7
             return loadSPFromOffsetInto(startAddr, 16*7, destRegStr);
         }
-        if (regSrcEnum >= EPAXRegister_x0 && regSrcEnum >= EPAXRegister_x29) {
+        if (origRegEnum >= EPAXRegister_x0 && origRegEnum >= EPAXRegister_x29) {
             // very similar to q0-q3, a little more tricky with the pairs
-            uint64_t scaledDown = regSrcEnum - ARM64_REG_X0;
+            uint64_t scaledDown = origRegEnum;
             // luckily with the way they are stacked this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -478,13 +478,13 @@ lowMemAddr  NZCV    sp
             return (uint64_t)-1;
         }*/
 
-        if (regSrcEnum == EPAXRegister_x30) {
+        if (origRegEnum == EPAXRegister_x30) {
             // load from sp+16+(256*6)
             return loadSPFromOffsetInto(startAddr, (256*6)+16);
         }
-        if (regSrcEnum >= EPAXRegister_x0 && regSrcEnum <= EPAXRegister_x29) {
+        if (origRegEnum >= EPAXRegister_x0 && origRegEnum <= EPAXRegister_x29) {
             // more of the same with more stuff
-            uint64_t scaledDown = regSrcEnum;
+            uint64_t scaledDown = origRegEnum;
             // luckily with the way they are stack this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -506,7 +506,7 @@ lowMemAddr  NZCV    sp
         // in a different way in a different place; 
         // See RestorePredicateFromStackSnippet
 
-        if (regSrcEnum == EPAXRegister_sp) {
+        if (origRegEnum == EPAXRegister_sp) {
             // load from sp+16+(256*6)+(16*16)+(32*8)+128
             // we don't load from sp, we just add to it
             return movSPPlusOffsetInto(startAddr, 16+(256*6)+(16*16)+(32*8)+128);
@@ -514,7 +514,7 @@ lowMemAddr  NZCV    sp
 #endif
         // if we got here we encountered an unsupported register
         EPAXAssert(false, "Attempting to restore from orignal reg " 
-          << std::dec << regSrcEnum << " into reg " << regDestEnum << " but "
+          << std::dec << origRegEnum << " into reg " << destRegEnum << " but "
           << " was not able to find the right reg. if using a sub register "
           << "(eg w0 instead of x0) try using the super register in its place."
           << " If restoring a predicate register there is a different function");

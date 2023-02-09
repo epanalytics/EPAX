@@ -1292,7 +1292,10 @@ namespace EPAX {
     extern uint32_t BBL_countTargets(BBL bbl);
 
     /**
-     * Gets the number of loads and stores in a BBL
+     * Gets the number of loads and stores in a BBL.
+     * Note: does not include software prefetches.
+     *
+     * @param bbl the BBL object to count the loads and stores in
      */
     extern uint32_t BBL_countMemops(BBL bbl);
 
@@ -1826,8 +1829,7 @@ namespace EPAX {
 
     /** 
      * Check if looping through the current block would cause a buffer overflow
-     * TODO need to check how we are handling the edge case on when it gets
-     * flushed
+     * and if so, flush the buffer and reset the count.
      *
      * @param insn the instruction where we will put this instrumentation
      * @param bufIndex the variable holding the next buf index we will be

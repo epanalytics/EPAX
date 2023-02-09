@@ -73,7 +73,7 @@ namespace EPAX {
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
-        void restoreFromStack(int dest, int origReg);
+        void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address

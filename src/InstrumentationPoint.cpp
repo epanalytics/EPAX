@@ -151,7 +151,9 @@ namespace EPAX {
     }
 
     // This loads a save register from the stack into the specified register
-    void InstrumentationPoint::restoreFromStack(int dest, int origReg) {
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, 
+      EPAXRegister origReg) {
+
         RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest, 
           origReg);
         instCommands->push_back(c);

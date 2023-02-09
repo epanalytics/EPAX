@@ -112,15 +112,21 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class Move64BitsCommand
 
+    // This class restores a specified X Register, that was saved before
+    // entering into the instrumentation code by saving onto the stack, into 
+    // the specified x Register. Can restore from any x reg into any x reg.
     class RestoreFromStackCommand : public InstrumentationCommand {
     protected:
-        int regDestEnum;
-        int regSrcEnum;
-        std::string destRegStr;
-        std::string origRegStr;
+        EPAXRegister destRegEnum; // Where we are restoring the value too
+        // The register that originally had our value. This register was stored
+        // to the stack before we started instrumenting and we use that info
+        // to figure out where to restore from on the stack
+        EPAXRegister origRegEnum; 
+        std::string destRegStr; // the string representation of the enum
+        std::string origRegStr; // the string representation of the enum
     public:
         RestoreFromStackCommand(InstrumentationPoint* instPoint, 
-          int regDestEnum, int regSrcEnum);
+          EPAXRegister destRegEnum, EPAXRegister origRegEnum);
         virtual ~RestoreFromStackCommand() {}
 
         void print();
@@ -142,6 +148,8 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreRegAtRegCommand
 
+    // load from srcReg into destReg eg
+    // ldr destReg, [srcReg]
     class LoadRegFromRegCommand : public InstrumentationCommand {
     protected:
         EPAXRegister srcReg;
@@ -557,12 +565,11 @@ namespace EPAX {
     // corresponding register
     class AddVarToIntSnippet : public InstrumentationSnippet {
     protected:
-        //EPAXRegister destReg;
         InstrumentationVariable* srcVar;
         int32_t srcInt;
     public:
-        AddVarToIntSnippet(/*EPAXRegister destReg, */InstrumentationVariable* srcVar,
-          int32_t srcInt) : /*destReg(destReg), */srcVar(srcVar), srcInt(srcInt) {}
+        AddVarToIntSnippet(InstrumentationVariable* srcVar, int32_t srcInt) 
+          : srcVar(srcVar), srcInt(srcInt) {} 
         virtual ~AddVarToIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -594,19 +601,19 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class BranchLESnippet
 
-    // Store the value in the indicated register at the passed in var
+    // Store the value contained in register x0 to the passed instrumentation
+    // variable.
     class StoreRegAtVarSnippet : public InitializeFieldSnippet {
-    protected: 
-        /*EPAXRegister srcReg;*/
     public:
-        StoreRegAtVarSnippet(EPAXRegister srcReg, 
-          InstrumentationVariable* destVar) 
-          : InitializeFieldSnippet(destVar, 0)/*, srcReg(srcReg)*/ {}
+        StoreRegAtVarSnippet(EPAXRegister srcReg, InstrumentationVariable* destVar) 
+          : InitializeFieldSnippet(destVar, 0) {}
         virtual ~StoreRegAtVarSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
     };
 
+    // Restore a predicate register, currently only p0 - p7, from where we saved
+    // it on the stack. 
     class RestorePredicateFromStackSnippet : public InstrumentationSnippet {
     protected:
         int predReg;
