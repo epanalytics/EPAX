@@ -583,10 +583,10 @@ namespace EPAX {
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
     extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
-      VAR v, int64_t offset = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, 
-      uint64_t arg, VAR v, int64_t offet = 0);
+      uint64_t arg, VAR v);
 
     extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t 
       arg, VAR v);
@@ -601,7 +601,8 @@ namespace EPAX {
      * @param func a FUNC object to instrument
      * @param ifunc the IFUNC to call
      */
-    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
+    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc, bool dynamic
+      = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc);
 

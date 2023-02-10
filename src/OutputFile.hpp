@@ -47,6 +47,7 @@ namespace EPAX {
         OutputFile(std::string fileName);
         virtual ~OutputFile();
 
+        void putBool(uint64_t offset, bool data);
         /**
          * \brief Write to the `OutputFile`
          *
@@ -58,6 +59,9 @@ namespace EPAX {
          * \param buffer  The bytes to write
          */
         void putBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer);
+
+        void putInt32(uint64_t offset, int32_t data);
+        void putInt64(uint64_t offset, int64_t data);
 
         /**
          * \brief Makes the `OutputFile` an executable

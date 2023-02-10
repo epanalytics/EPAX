@@ -34,12 +34,21 @@
 #include "InstrumentationCommand.hpp"
 #include "OutputFile.hpp"
 
+#include "Metasim.hpp"
+
 namespace EPAX {
     const char* InsnPositionNames[InsnPosition_total] = {
         "Before",
         "After",
         "INVALID"
     };
+
+    bool compareMemoryKey(DynamicInstrumentationPoint* p1,
+      DynamicInstrumentationPoint* p2) {
+        if (p1->getMemoryAddress() == p2->getMemoryAddress())
+            return (p1->getDynamicKey() < p2->getDynamicKey());
+        return compareMemory(p1, p2);
+    }
 
     InstrumentationPoint::InstrumentationPoint(BaseBinary* b, 
       Instruction* insn, InsnPosition pos)
@@ -387,6 +396,20 @@ namespace EPAX {
         this->addSimpleCommand(op);
     }
 
+    DynamicInstrumentationPoint::DynamicInstrumentationPoint(BaseBinary* b,
+      Instruction* insn, InsnPosition pos, uint64_t key)
+        : InstrumentationPoint(b, insn, pos),
+          dynamicKey(key),
+          dynamicSize(0) {
+          EPAXAssert(dynamicKey > 0, "Trying to create a dynamic "
+          "instrumentation point, but no key was given.");
+          dynamicData = new DynamicInstrumentationData(b, this);
+    }
+
+    void DynamicInstrumentationPoint::resetDynamicData(){
+        dynamicData->disable();
+    }
+
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
       std::string varName, uint64_t elementSize, uint64_t numElements)
         : FileBase(b, 0, 0),
@@ -449,6 +472,63 @@ namespace EPAX {
 
     void InstrumentationVariable::setStartAddr(uint64_t addr) {
         startAddr = addr;
+    }
+
+    DynamicInstrumentationData::DynamicInstrumentationData(BaseBinary* b,
+      DynamicInstrumentationPoint* instPt)
+        : InstrumentationVariable(b, "", sizeof(DynamicInst), 1),
+          correspondingInstPoint(instPt),
+          enabled(true) {}
+
+    void DynamicInstrumentationData::emit() {
+        if (!isEnabled())
+            return;
+        // The DynamicInst struct:
+        //    uint64_t VirtualAddress;
+        //    uint64_t ProgramAddress;
+        //    uint64_t Key;
+        //    uint64_t Flags;
+        //    uint32_t Size;
+        //    uint8_t  OppContent[DYNAMIC_POINT_SIZE_LIMIT];
+        //    bool IsEnabled;
+
+        // Virtual address is where the inst pt is
+        uint64_t currentOffset = getFileOffset();
+        EPAXAssert(correspondingInstPoint != NULL, "Attempting to emit dynamic "
+          "data but there is not corresponding instrumentation point");
+        uint64_t virtualAddress = correspondingInstPoint->getFileOffset();
+        getOutputFile()->putInt64(currentOffset, virtualAddress);
+        currentOffset += sizeof(uint64_t);
+
+        // Program address is unused
+        uint64_t programAddress = 0;
+        getOutputFile()->putInt64(currentOffset, programAddress);
+        currentOffset += sizeof(uint64_t);
+
+        uint64_t key = correspondingInstPoint->getDynamicKey();
+        getOutputFile()->putInt64(currentOffset, key);
+        currentOffset += sizeof(uint64_t);
+
+        // Flags are unused
+        uint64_t flags = 0;
+        getOutputFile()->putInt64(currentOffset, flags);
+        currentOffset += sizeof(uint64_t);
+
+        uint32_t size = correspondingInstPoint->getDynamicSize();
+        getOutputFile()->putInt32(currentOffset, size);
+        currentOffset += sizeof(uint32_t);
+
+        // Fill OppContent with nops: 0x1f 20 03 d5
+        uint64_t oppLength = DYNAMIC_POINT_SIZE_LIMIT * sizeof(uint8_t);
+        EPAXAssert(oppLength % sizeof(uint32_t) == 0, "The "
+          "DYNAMIC_POINT_SIZE_LIMIT is not divisible by the length of a nop");
+        uint32_t nopInsn = 0x1f2003d5;
+        for (auto offset = 0; offset < oppLength; offset += sizeof(uint32_t))
+            getOutputFile()->putInt32(currentOffset + offset, nopInsn);
+        currentOffset += oppLength;
+
+        bool enable = true;
+        getOutputFile()->putBool(currentOffset, enable);
     }
 
     InstrumentationFunction::InstrumentationFunction(BaseBinary* b,

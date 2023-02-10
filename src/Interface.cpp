@@ -654,17 +654,18 @@ namespace EPAX {
         ShouldNotArrive; // TODO
     }
 
-    void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
-      VAR v, int64_t offset) {
+    void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg,
+      VAR v, bool dynamic, uint64_t dynamicKey) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
           arg, false);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
     void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, uint64_t arg, 
-      VAR v, int64_t offset) {
+      VAR v) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
@@ -689,11 +690,13 @@ namespace EPAX {
         ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
-    void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc) {
+    void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc, bool dynamic, uint64_t
+      dynamicKey) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(INSTFUNC, ifunc);
         CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
-        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
     void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc) {

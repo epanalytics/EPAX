@@ -1259,8 +1259,13 @@ namespace EPAX {
           uint64_t num) {
             InstrumentationVariable* instVar = new InstrumentationVariable(
               this, varName, eSize, num);
-            instrumentationVars->push_back(instVar);
+            addInstrumentationVariable(instVar);
             return instVar;
+        }
+
+        void InstrumentedElfBinary::addInstrumentationVariable(
+          InstrumentationVariable* var) {
+            instrumentationVars->push_back(var);
         }
 
         void InstrumentedElfBinary::addRelocatedFunction(
@@ -1767,7 +1772,8 @@ namespace EPAX {
         // different data structure. Since this should *really* only be used
         // by ElfBinary, this is set as false by default.
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          Instruction* insn, InsnPosition pos, bool isRelocatedFunction) {
+          Instruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
+          dynamicKey, bool isRelocatedFunction) {
 
             EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
               "instruction.");
@@ -1826,8 +1832,14 @@ namespace EPAX {
                 }
             }
  
-            InstrumentationPoint* instPt = new InstrumentationPoint(this, insn, 
-              pos);
+            InstrumentationPoint* instPt;
+            if (makeDynamic) {
+                instPt = new DynamicInstrumentationPoint(this, insn, pos,
+                  dynamicKey);
+                addInstrumentationVariable(((DynamicInstrumentationPoint*)
+                  instPt)->getDynamicData());
+            } else
+                instPt = new InstrumentationPoint(this, insn, pos);
 
             // Next set the instruction that the instrumentation point will
             // be going back to
@@ -2690,12 +2702,17 @@ namespace EPAX {
         //        restore registers
         //  With code relocation and inlined snippets, we will keep snippets
         //  as separate instrumentation points.
+        //  With dynamic instrumentation points, these need to be kept separate
+        //  from regular non-dynamic instrumentation points. Dynamic points
+        //  with the same dynamic key can be merged.
         void InstrumentedElfBinary::mergeSameInstrumentationPoints() {
 
             // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
+            std::vector<DynamicInstrumentationPoint*> dynamicPoints;
+            std::vector<InstrumentationPoint*> nonDynamicPoints;
             std::vector<InstrumentationPoint*> pointsToKeep;
             std::vector<InstrumentationPoint*> pointsToDelete;
 
@@ -2704,11 +2721,22 @@ namespace EPAX {
             useRelocation = false;
 #endif
 
-            // Find same inst points
-            for (uint64_t idx = 0; idx < instrumentationPoints->size(); ) {
+            // Go through and separate dynamic and non-dynamic points
+            for (auto itr = instrumentationPoints->begin(); itr !=
+              instrumentationPoints->end(); itr++) {
+                InstrumentationPoint* pt = (*itr);
+                EPAXAssert(IS_VALID_PTR(pt), "Trying to merge instrumentation "
+                  "points, but ran into one that doesn't seem to exist");
+                if (pt->isDynamic())
+                    dynamicPoints.push_back((DynamicInstrumentationPoint*)pt);
+                else
+                    nonDynamicPoints.push_back(pt);
+            }
+
+            // Find same non-dynamic inst points
+            for (uint64_t idx = 0; idx < nonDynamicPoints.size(); ) {
                 // Add check just in case the for loop gets optimized poorly
-                InstrumentationPoint* pointToKeep = 
-                  instrumentationPoints->at(idx);
+                InstrumentationPoint* pointToKeep = nonDynamicPoints[idx];
                 EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
@@ -2716,15 +2744,14 @@ namespace EPAX {
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
                 auto nIdx = idx + 1;
 
-                while (nIdx < instrumentationPoints->size()) {
-                    if (nIdx >= instrumentationPoints->size()) {
+                while (nIdx < nonDynamicPoints.size()) {
+                    if (nIdx >= nonDynamicPoints.size()) {
                         break;
                     }
                     // Don't merge other points into an inlined inst point
                     if (pointToKeep->isInlined() && useRelocation)
                         break;
-                    InstrumentationPoint* nextPoint = 
-                      instrumentationPoints->at(nIdx);
+                    InstrumentationPoint* nextPoint = nonDynamicPoints[nIdx];
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
@@ -2758,9 +2785,83 @@ namespace EPAX {
                 idx = nIdx;
             }
 
+            // Find same dynamic inst points
+            // Sort these by memory address AND key
+            std::stable_sort(dynamicPoints.begin(), dynamicPoints.end(),
+              compareMemoryKey);
+            for (uint64_t idx = 0; idx < dynamicPoints.size(); ) {
+                // Add check just in case the for loop gets optimized poorly
+                DynamicInstrumentationPoint* pointToKeep = dynamicPoints[idx];
+                EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
+                  "instrumentation points, but ran into one that doesn't "
+                  "seem to exist");
+                pointsToKeep.push_back(pointToKeep);
+                uint64_t currentAddress = pointToKeep->getMemoryAddress();
+                uint64_t currentKey = pointToKeep->getDynamicKey();
+                auto nIdx = idx + 1;
+
+                while (nIdx < dynamicPoints.size()) {
+                    if (nIdx >= dynamicPoints.size()) {
+                        break;
+                    }
+                    // Don't merge other points into an inlined inst point
+                    // TODO unsure how to handle inlined just yet
+                    if (pointToKeep->isInlined() && useRelocation)
+                        break;
+                    DynamicInstrumentationPoint* nextPoint =
+                      dynamicPoints[nIdx];
+                    EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
+                      "instrumentation points, but ran into one that doesn't "
+                      "seem to exist");
+ 
+                    // If the next point isn't the same address, we are
+                    // done merging for the current point
+                    if (nextPoint->getMemoryAddress() != currentAddress) {
+                        break;
+                    }
+
+                    // If the next point isn't the same key, we are done
+                    // merging for the current point
+                    if (nextPoint->getDynamicKey() != currentKey)
+                        break;
+
+                    // If the next point is inlined, don't merge
+                    if (nextPoint->isInlined() && useRelocation)
+                        pointsToKeep.push_back(nextPoint);
+                    // If the next point is not inlined, then merge
+                    else {
+                        pointsToDelete.push_back(nextPoint);
+
+                        // If we are still in the loop, then we need to merge
+                        // the next point into the point we are keeping.
+                        pointToKeep->addCommandsToBack(nextPoint->
+                          getCommands());
+                        Instruction* currTramp = pointToKeep->
+                          getTrampolineBackInsn();
+                        Instruction* nextTramp = nextPoint->
+                          getTrampolineBackInsn();
+                        EPAXAssert(currTramp == nextTramp, "Merged "
+                          "instrumentation points that had two different "
+                          "trampoline back insns. ABORT.");
+                        // Merge Instrumentation Data. We just need to reset
+                        // the data's instrumentation point. We won't delete the
+                        // data since its still a valid pointer and will just
+                        // be empty space in the binary
+                        nextPoint->resetDynamicData();
+                    }
+                    nIdx++;
+                }
+                idx = nIdx;
+            }
+
             instrumentationPoints->clear();
             instrumentationPoints->insert(instrumentationPoints->begin(), 
               pointsToKeep.begin(), pointsToKeep.end());
+
+            // Resort since the instrumentation points are not necessarily
+            // sorted anymore
+            std::stable_sort(instrumentationPoints->begin(), 
+              instrumentationPoints->end(), compareMemory);
 
             for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
               itr++) {
@@ -3302,7 +3403,7 @@ namespace EPAX {
                   getFunctionEntryInsn();
                 InstrumentationPoint* entryInstPt = NULL;
                 entryInstPt = instrumentInstruction(firstInstruction,
-                  InsnPosition_after, true);
+                  InsnPosition_after, false, 0, true);
                 EPAXAssert(IS_VALID_PTR(entryInstPt), "Could not find an "
                   "instrumentation point for the entry to function");
 
@@ -3575,6 +3676,8 @@ namespace EPAX {
                         EPAXAssert(IS_VALID_PTR(nextInstPt), "Supposed to add "
                           "an inst pt to the relocated function but there are "
                           "no more left.");
+                        EPAXAssert(!nextInstPt->isDynamic(), "Can't inline a "
+                          "dynamic instrumentation point yet.");
                         // If we already instrumented this insn, then do not 
                         // change the start of the previous inst point. This 
                         // will be used for links to these inst pts.
@@ -3641,6 +3744,12 @@ namespace EPAX {
                             resetStartOfPrevInstPt = true;
 
                          prevInstPt = nextInstPt;
+
+                        // For dynamic points, we need to capture the size of
+                        // instrumentation instructions used to jump to the
+                        // instrumentation point -- save the current
+                        // relocation address
+                        uint64_t relocationStartAddr = currRelocationAddr;
 
                         // Get a dead register for jumping *to* the 
                         // instrumentation pt
@@ -3833,6 +3942,15 @@ namespace EPAX {
                             nextInstPt->addInstrumentationInsn(currInsn);
                             currInstPtAddr += currInsn->getNumBytes();
                         }
+
+                        // If this is a dynamic instrumentation point, set
+                        // it up with the size of this instrumentation point
+                        // For trampoline points, this is the size of the
+                        // extra jump instructions
+                        uint64_t instPointSize = currRelocationAddr -
+                          relocationStartAddr;
+                        if (nextInstPt->isDynamic())
+                            nextInstPt->setDynamicSize(instPointSize);
 
                         // Instrumentation point created! Get the next one.
                         if (instPts.empty())

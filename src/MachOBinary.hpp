@@ -84,8 +84,8 @@ namespace EPAX {
             bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
               { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false)
-              { ShouldNotArrive; }
+              InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
+              isRelocatedFunction = false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }

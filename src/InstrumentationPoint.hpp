@@ -30,6 +30,7 @@
 
 namespace EPAX {
 
+    class DynamicInstrumentationData;
     class Instruction;
     class InstrumentationCommand;
 
@@ -75,7 +76,7 @@ namespace EPAX {
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
-        void emit();
+        virtual void emit();
         bool executeInsnBefore() { return 
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
@@ -88,18 +89,39 @@ namespace EPAX {
         uint64_t getStartAddr() { return instrumentationAddr; }
         Instruction* getTrampolineBackInsn();
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
+        virtual bool isDynamic() { return false; }
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         bool isInlined() { return inlineCommands; }
         void setInlineLength(int l) { inlineLength = l; }
         void setToInline() { inlineCommands = true; }
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
+        virtual void setDynamicSize(uint64_t size) { ShouldNotArrive; }
         void writeSPToFile(uint32_t numBytesToWrite, 
           InstrumentationVariable* fileDescVar);
         void instrumentMemOpMem(arm64_reg base, int32_t disp);
         void instrumentMemOpImm(int64_t dispSigned);
 
     }; // class InstrumentationPoint
+
+    // Possibly unnecessary but may make some things easier to start
+    class DynamicInstrumentationPoint : public InstrumentationPoint {
+    protected:
+        DynamicInstrumentationData* dynamicData;
+        uint64_t dynamicKey;
+        uint64_t dynamicSize;
+    public:
+        DynamicInstrumentationPoint(BaseBinary* b, Instruction* insn,
+          InsnPosition pos, uint64_t key);
+
+        virtual ~DynamicInstrumentationPoint() {}
+        DynamicInstrumentationData* getDynamicData() { return dynamicData; }
+        uint64_t getDynamicKey() { return dynamicKey; }
+        uint32_t getDynamicSize() { return (uint32_t)dynamicSize; }
+        virtual bool isDynamic() { return true; }
+        void resetDynamicData();
+        virtual void setDynamicSize(uint64_t size) { dynamicSize = size; }
+    }; // class DynamicInstrumentationPoint
 
     // InstrumentationVariables are used by instrumentation points to store
     // instrumentation data (like a counter). 
@@ -119,7 +141,7 @@ namespace EPAX {
           uint64_t elementSize, uint64_t numElements);
 
         virtual ~InstrumentationVariable();
-        void emit();
+        virtual void emit();
         uint64_t getElementSize() { return elementSize; }
         uint64_t getNumBytes() { return initialBytes.size(); }
         uint64_t getStartAddr() { return startAddr; }
@@ -128,6 +150,22 @@ namespace EPAX {
         void setStartAddr(uint64_t addr);
 
     }; // class InstrumentationVariable
+
+    // Dynamic Instrumentation Points require instrumentation data
+    // This is much like an Instrumentation Variable -- it must be stored
+    // in the data section, it contains initialized data, etc
+    class DynamicInstrumentationData : public InstrumentationVariable {
+    protected:
+        DynamicInstrumentationPoint* correspondingInstPoint;
+        bool enabled;
+    public:
+        DynamicInstrumentationData(BaseBinary* b, DynamicInstrumentationPoint*
+          instPt);
+        virtual ~DynamicInstrumentationData() {}
+        void disable() { enabled = false; }
+        virtual void emit();
+        bool isEnabled() { return enabled; }
+    }; // class DynamicInstrumentationVariable
 
     // TODO: Move to a better location
     class InstrumentationFunction : public FileBase, public IndexBase, 
@@ -155,6 +193,9 @@ namespace EPAX {
         void setStubAddress(uint64_t addr) { stubAddress = addr; }
 
     }; // class InstrumentationFunction
+
+    extern bool compareMemoryKey(DynamicInstrumentationPoint* p1,
+      DynamicInstrumentationPoint* p2);
 
 } // namespace EPAX
 

@@ -247,14 +247,15 @@ namespace EPAX {
     }
 
     void InstrumentedBasicBlock::instrumentEntryWithSnippet(
-      InstrumentationSnippet* snippet) {
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
         if (countInstructions() <= 0)
             return;
 
         Instruction* entryInsn = head();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
-          instrumentInstruction(entryInsn, InsnPosition_after);
+          instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
+          dynamicKey);
 
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for block " << HEX(
