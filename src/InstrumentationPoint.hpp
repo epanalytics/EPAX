@@ -97,6 +97,7 @@ namespace EPAX {
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
         virtual void setDynamicSize(uint64_t size) { ShouldNotArrive; }
+        virtual void setDynamicVirtualAddress(uint64_t addr) {ShouldNotArrive;}
         void writeSPToFile(uint32_t numBytesToWrite, 
           InstrumentationVariable* fileDescVar);
         void instrumentMemOpMem(arm64_reg base, int32_t disp);
@@ -110,6 +111,7 @@ namespace EPAX {
         DynamicInstrumentationData* dynamicData;
         uint64_t dynamicKey;
         uint64_t dynamicSize;
+        uint64_t dynamicVirtualAddress;
     public:
         DynamicInstrumentationPoint(BaseBinary* b, Instruction* insn,
           InsnPosition pos, uint64_t key);
@@ -118,9 +120,11 @@ namespace EPAX {
         DynamicInstrumentationData* getDynamicData() { return dynamicData; }
         uint64_t getDynamicKey() { return dynamicKey; }
         uint32_t getDynamicSize() { return (uint32_t)dynamicSize; }
+        uint64_t getDynamicVirtualAddress() { return dynamicVirtualAddress; }
         virtual bool isDynamic() { return true; }
-        void resetDynamicData();
         virtual void setDynamicSize(uint64_t size) { dynamicSize = size; }
+        virtual void setDynamicVirtualAddress(uint64_t addr) {
+          dynamicVirtualAddress = addr; }
     }; // class DynamicInstrumentationPoint
 
     // InstrumentationVariables are used by instrumentation points to store
@@ -132,9 +136,7 @@ namespace EPAX {
         uint64_t elementSize;
         uint64_t numElements;
         uint64_t startAddr; //Address where the variable begins
-        std::vector<uint8_t> initialBytes; // Set initialized bytes.
-                                           // NOT recommeneded for use with
-                                           // ints/floats > 8 bits 
+        rawbyte_t* value;   // Can be initialized -- Starts as INVALID_PTR!
         
     public:
         InstrumentationVariable(BaseBinary* b, std::string varName,
@@ -143,13 +145,31 @@ namespace EPAX {
         virtual ~InstrumentationVariable();
         virtual void emit();
         uint64_t getElementSize() { return elementSize; }
-        uint64_t getNumBytes() { return initialBytes.size(); }
+        virtual uint64_t getNumBytes() { return
+          getVariableSize()/sizeof(uint8_t); }
         uint64_t getStartAddr() { return startAddr; }
         uint64_t getVariableSize() { return elementSize * numElements; }
-        void setInitialBytes(std::vector<uint8_t> newBytes);
+        void initialize(uint64_t offset, int64_t newValue, int64_t valueSize);
+        void initialize(uint64_t offset, int64_t newValue);
+        virtual bool isDynamicData() { return false; }
+        virtual void setInitialBytes(std::vector<uint8_t> newBytes) {
+          ShouldNotArrive; }
         void setStartAddr(uint64_t addr);
 
     }; // class InstrumentationVariable
+
+    // String variables which get initialized a little differently than
+    // other variables
+    class InstrumentationStringVariable : public InstrumentationVariable {
+    protected:
+        std::vector<uint8_t> initialBytes; // Set initialized bytes.
+    public:
+        InstrumentationStringVariable(BaseBinary* b, std::string varName,
+          uint64_t elementSize, uint64_t numElements);
+        virtual ~InstrumentationStringVariable() {}
+        virtual void emit();
+        void setInitialBytes(std::vector<uint8_t> newBytes);
+    }; // class InstrumentationStringVariable
 
     // Dynamic Instrumentation Points require instrumentation data
     // This is much like an Instrumentation Variable -- it must be stored
@@ -157,14 +177,12 @@ namespace EPAX {
     class DynamicInstrumentationData : public InstrumentationVariable {
     protected:
         DynamicInstrumentationPoint* correspondingInstPoint;
-        bool enabled;
     public:
         DynamicInstrumentationData(BaseBinary* b, DynamicInstrumentationPoint*
           instPt);
         virtual ~DynamicInstrumentationData() {}
-        void disable() { enabled = false; }
         virtual void emit();
-        bool isEnabled() { return enabled; }
+        virtual bool isDynamicData() { return true; }
     }; // class DynamicInstrumentationVariable
 
     // TODO: Move to a better location

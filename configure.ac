@@ -157,6 +157,13 @@ AC_ARG_ENABLE(pebil_libs, [AC_HELP_STRING([--disable-pebil-libs],
 EPAX_PEBIL_AVAILABLE="no"
 EPA_PEBIL_TOOLS_PATH=""
 EPA_INST_LIBS_PATH=""
+EPA_INST_LIBS_INCLUDE=""
+if test "x$pebil_libs_ok" != "xno"; then
+    EPAX_PEBIL_AVAILABLE="yes"
+    EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
+    EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
+    EPA_INST_LIBS_INCLUDE="-I\${INST_LIBS_ROOT}"
+fi
 
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
@@ -167,11 +174,6 @@ if test "x$epax_tools" != "xno"; then
         BUILD_EPAX_TOOLS="no"
         EPAX_TOOLS_HOME="$epax-tools"
     fi
-    if test "x$pebil_libs_ok" != "xno"; then
-        EPAX_PEBIL_AVAILABLE="yes"
-        EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
-        EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
-    fi
 else
     BUILD_EPAX_TOOLS="no"
     EPAX_TOOLS_HOME=""
@@ -181,6 +183,7 @@ AC_SUBST(EPAX_TOOLS_HOME)
 AC_SUBST(EPAX_PEBIL_AVAILABLE)
 AC_SUBST(EPA_PEBIL_TOOLS_PATH)
 AC_SUBST(EPA_INST_LIBS_PATH)
+AC_SUBST(EPA_INST_LIBS_INCLUDE)
 
 # Assume SVE instructions
 AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns], 

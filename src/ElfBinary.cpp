@@ -39,6 +39,8 @@
 #include "Binary.hpp"
 #include "ElfBinary.hpp"
 
+#include "Metasim.hpp"
+
 #include <algorithm>
 #include <queue>
 
@@ -1128,6 +1130,7 @@ namespace EPAX {
               instrumentationFunctions(INVALID_PTR),
               instrumentationLibraries(INVALID_PTR),
               instrumentationVars(INVALID_PTR),
+              dynamicData(INVALID_PTR),
               instrumentationPoints(INVALID_PTR),
               instrumentationInsns(INVALID_PTR),
               relocatedFunctions(INVALID_PTR),
@@ -1136,7 +1139,8 @@ namespace EPAX {
               instDataSize(0),
               instDataOffsetSize(0),
               instTextStartAddr(0),
-              instTextStartOffset(0)
+              instTextStartOffset(0),
+              useDynamicInst(false)
         {
             instrumentationFunctions = new 
               std::vector<InstrumentationFunction*>();
@@ -1255,7 +1259,7 @@ namespace EPAX {
         }
 
         InstrumentationVariable* InstrumentedElfBinary::
-          addInstrumentationVariable(std::string varName, uint64_t eSize, 
+          addInstrumentationVariable(std::string varName, uint64_t eSize,
           uint64_t num) {
             InstrumentationVariable* instVar = new InstrumentationVariable(
               this, varName, eSize, num);
@@ -1263,9 +1267,25 @@ namespace EPAX {
             return instVar;
         }
 
+        InstrumentationStringVariable* InstrumentedElfBinary::
+          addInstrumentationStringVariable(std::string varName, uint64_t eSize,
+          uint64_t num) {
+            InstrumentationStringVariable* instVar = new
+              InstrumentationStringVariable(this, varName, eSize, num);
+            addInstrumentationVariable(instVar);
+            return instVar;
+        }
+
         void InstrumentedElfBinary::addInstrumentationVariable(
           InstrumentationVariable* var) {
-            instrumentationVars->push_back(var);
+            if (var->isDynamicData()) {
+                EPAXAssert(useDynamicInst && IS_VALID_PTR(dynamicData),
+                  "Trying to declare data for a dynamic instrumentation point, "
+                  "but the binary has not been set up for dynamic "
+                  "instrumentation.");
+                dynamicData->push_back((DynamicInstrumentationData*)var);
+            } else
+                instrumentationVars->push_back(var);
         }
 
         void InstrumentedElfBinary::addRelocatedFunction(
@@ -1875,6 +1895,25 @@ namespace EPAX {
             return false;
         }
 
+        void InstrumentedElfBinary::removeDynamicData(
+          DynamicInstrumentationPoint* pt) {
+            // Go through dynamicData and remove this points dynamic data
+            DynamicInstrumentationData* dataToRemove = pt->getDynamicData();
+            bool foundData = false;
+            auto itr = dynamicData->begin();
+            for (itr = dynamicData->begin(); itr != dynamicData->end();
+              itr++) {
+                if (*itr == dataToRemove) {
+                    foundData = true;
+                    break;
+                }
+            }
+            EPAXAssert(foundData, "Trying to remove dynamic data that was "
+              "never added in the first place");
+            dynamicData->erase(itr);
+            delete dataToRemove;
+        }
+
         void InstrumentedElfBinary::setInstrumentedDataStartAddress(
           uint64_t addr) {
             instDataStartAddr = addr;
@@ -1984,6 +2023,13 @@ namespace EPAX {
               instrumentationVars->begin();
               it != instrumentationVars->end(); it++) {
                 InstrumentationVariable* instVar = (*it);
+                instVar->emit();
+            }
+
+            // Emit Dynamic Data variables
+            for (std::vector<DynamicInstrumentationData*>::const_iterator it =
+              dynamicData->begin(); it != dynamicData->end(); it++) {
+                DynamicInstrumentationData* instVar = (*it);
                 instVar->emit();
             }
 
@@ -2843,11 +2889,8 @@ namespace EPAX {
                         EPAXAssert(currTramp == nextTramp, "Merged "
                           "instrumentation points that had two different "
                           "trampoline back insns. ABORT.");
-                        // Merge Instrumentation Data. We just need to reset
-                        // the data's instrumentation point. We won't delete the
-                        // data since its still a valid pointer and will just
-                        // be empty space in the binary
-                        nextPoint->resetDynamicData();
+                        // Merge Instrumentation Data
+                        removeDynamicData(nextPoint);
                     }
                     nIdx++;
                 }
@@ -2968,6 +3011,12 @@ namespace EPAX {
             // Use x8 as a placeholder
             (void) generateJump(jumpFromInsn, insnStrs, jumpFromAddr, 
               jumpToAddr, "x8");
+        }
+
+        // Set up the binary to record dynamic instrumentation points
+        void InstrumentedElfBinary::setUpForDynamicInstrumentation() {
+            dynamicData = new std::vector<DynamicInstrumentationData*>();
+            useDynamicInst = true;
         }
 
         // Add the declared instrumentation functions to the binary
@@ -3285,14 +3334,11 @@ namespace EPAX {
 //       replace insn(s) at p  with ljip
 //       set the l child to r
         void InstrumentedElfBinary::setUpInstrumentationPointsWithRelocation() {
+            // Moved mergeSameInstrumentationPoints() to
+            // setUpInstrumentationVariables() since the variables depend on
+            // how many dynamic instrumentation points there are in the end.
             double ts, te; // timers (start and end)
             ts = EPAX::getTimeStamp();
-            // User may have instrumented same point multiple times. Merge
-            // the information into one point 
-            mergeSameInstrumentationPoints();
-            te = EPAX::getTimeStamp();
-            EPAXOut("EPAX Timing: merge inst pts: " << DEC(te - ts));
-            ts = te;
 
             // Reset the instrumentation point indices
             uint64_t cur = 0;
@@ -3949,8 +3995,11 @@ namespace EPAX {
                         // extra jump instructions
                         uint64_t instPointSize = currRelocationAddr -
                           relocationStartAddr;
-                        if (nextInstPt->isDynamic())
+                        if (nextInstPt->isDynamic()) {
                             nextInstPt->setDynamicSize(instPointSize);
+                            nextInstPt->setDynamicVirtualAddress(
+                              relocationStartAddr);
+                        }
 
                         // Instrumentation point created! Get the next one.
                         if (instPts.empty())
@@ -4047,9 +4096,9 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationPointsWithTrampolines(){
-            // User may have instrumented same point multiple times. Merge
-            // the information into one point
-            mergeSameInstrumentationPoints();
+            // Moved mergeSameInstrumentationPoints() to
+            // setUpInstrumentationVariables() since the variables depend on
+            // how many dynamic instrumentation points there are in the end.
 
             // Reset the instrumentation point indices
             uint64_t cur = 0;
@@ -4518,6 +4567,19 @@ namespace EPAX {
         }
 
         void InstrumentedElfBinary::setUpInstrumentationVariables() {
+            // First merge instrumentation points! This is more important for
+            // dynamic instrumentation points since we will set up an array
+            // variable based on the dynamic data. Since some dynamic data
+            // will be rendered useless by merging, let's just merge now.
+            double ts, te; // timers (start and end)
+            ts = EPAX::getTimeStamp();
+            // User may have instrumented same point multiple times. Merge
+            // the information into one point
+            mergeSameInstrumentationPoints();
+            te = EPAX::getTimeStamp();
+            EPAXOut("EPAX Timing: merge inst pts: " << DEC(te - ts));
+            ts = te;
+
             // Find address where we can continue adding instrumentation data
             uint64_t currInstAddr = getInstrumentedDataStartAddress() + 
               getInstrumentedDataSize();
@@ -4525,6 +4587,8 @@ namespace EPAX {
               getInstrumentedDataOffsetSize();
 
             // Allocate each variable
+            InstrumentationVariable* dynCountVar = INVALID_PTR;
+            InstrumentationVariable* dynArrayVar = INVALID_PTR;
             for (uint64_t idx = 0; idx < instrumentationVars->size(); idx++) {
                 InstrumentationVariable* instVar = 
                   instrumentationVars->at(idx);
@@ -4541,6 +4605,42 @@ namespace EPAX {
                 currInstOffset = getNextAlignedAddress(
                   instVar->getFileOffset() + instVar->getVariableSize(), 
                   sizeof(uint64_t));
+
+                if (instVar->isName("_internal_EPAX_dynamicCount"))
+                    dynCountVar = instVar;
+                if (instVar->isName("_internal_EPAX_dynamicArray"))
+                    dynArrayVar = instVar;
+            }
+
+            // Initialize variables created for dynamic instrumentation
+            if (useDynamicInst) {
+                // Initialize dynamic count to the number of dynamics
+                EPAXAssert(IS_VALID_PTR(dynCountVar), "Could not find an "
+                  "instrumentation variable that describes the dynamic count.");
+                dynCountVar->initialize(0, dynamicData->size());
+                // Initialize dynamic array to the start of the dynamics
+                EPAXAssert(IS_VALID_PTR(dynArrayVar), "Could not find an "
+                  "instrumentation variable that describes the dynamics "
+                  "array.");
+                dynArrayVar->initialize(0, currInstAddr);
+
+                // Allocate the dynamics
+                for (uint64_t idx = 0; idx < dynamicData->size(); idx++) {
+                    DynamicInstrumentationData* instVar = dynamicData->at(idx);
+                    EPAXAssert(IS_VALID_PTR(instVar), "Could not find "
+                      "instrumentation variable.");
+
+                    // Set variable location
+                    instVar->setStartAddr(currInstAddr);
+                    instVar->setFileOffset(currInstOffset);
+
+                    // Find next address based off of size of variable
+                    currInstAddr = getNextAlignedAddress(instVar->getStartAddr()
+                      + instVar->getVariableSize(), sizeof(uint64_t));
+                    currInstOffset = getNextAlignedAddress(
+                      instVar->getFileOffset() + instVar->getVariableSize(),
+                      sizeof(uint64_t));
+                }
             }
   
             // Set size of data section
@@ -4552,7 +4652,6 @@ namespace EPAX {
             // Set the start of the text section:
             setInstrumentedTextStartAddress(currInstAddr);
             setInstrumentedTextStartOffset(currInstOffset);
-
         }
 
         // When we add data to a section, the sections following it need to 
@@ -4896,6 +4995,13 @@ namespace EPAX {
                     instrumentationVars->pop_back();
                 }
                 delete instrumentationVars;
+            }
+            if (IS_VALID_PTR(dynamicData)) {
+                while (dynamicData->size()) {
+                    delete dynamicData->back();
+                    dynamicData->pop_back();
+                }
+                delete dynamicData;
             }
             if (IS_VALID_PTR(relocatedFunctions)) {
                 while (relocatedFunctions->size()) {

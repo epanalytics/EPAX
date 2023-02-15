@@ -96,6 +96,13 @@ namespace EPAX {
           sizeof(int64_t));
     }
 
+    void OutputFile::putZeros(uint64_t offset, uint64_t size) {
+        rawbyte_t* buffer = (rawbyte_t*)malloc(sizeof(rawbyte_t) * size);
+        memset(buffer, 0, sizeof(rawbyte_t) * size);
+        putBytes(offset, size, buffer);
+        free(buffer);
+    }
+
     // Set file permissions to executable
     void OutputFile::makeExecutable() {
         chmod(getName().c_str(), 0740);

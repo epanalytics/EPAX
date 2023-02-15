@@ -166,6 +166,9 @@ namespace EPAX {
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num) 
               { ShouldNotArrive; }
+            InstrumentationStringVariable* addInstrumentationStringVariable(
+              std::string varName, uint64_t eSize, uint64_t num)
+              { ShouldNotArrive; }
             void emit() { ShouldNotArrive; }
             void extendTextSegment() { ShouldNotArrive; }
             InstrumentationVariable* getGlobalVariable(std::string varName) 
@@ -179,6 +182,7 @@ namespace EPAX {
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }
+            void setUpForDynamicInstrumentation() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }
@@ -202,6 +206,7 @@ namespace EPAX {
             std::vector<InstrumentationFunction*>* instrumentationFunctions;
             std::vector<NameBase*>* instrumentationLibraries;
             std::vector<InstrumentationVariable*>* instrumentationVars;
+            std::vector<DynamicInstrumentationData*>* dynamicData;
             std::vector<InstrumentationPoint*>* instrumentationPoints;
             // TODO verify that each instruction here is an instrumentation
             // instruction
@@ -215,6 +220,8 @@ namespace EPAX {
             uint64_t instDataOffsetSize; // ''
             uint64_t instTextStartAddr; // Where code starts
             uint64_t instTextStartOffset; // ''
+
+            bool useDynamicInst;
 
         public:
             InstrumentedElfBinary(std::string n);
@@ -231,6 +238,8 @@ namespace EPAX {
             void addInstrumentationLibrary(std::string libName);
             void addInstrumentationPoint(InstrumentationPoint* instPt);
             InstrumentationVariable* addInstrumentationVariable(
+              std::string varName, uint64_t eSize, uint64_t num);
+            InstrumentationStringVariable* addInstrumentationStringVariable(
               std::string varName, uint64_t eSize, uint64_t num);
             void addInstrumentationVariable(InstrumentationVariable* var);
             void addRelocatedFunction(InstrumentationPoint* instPt);
@@ -260,6 +269,7 @@ namespace EPAX {
               InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
               isRelocatedFunction = false);
             bool isGlobalVariable(std::string varName);
+            void removeDynamicData(DynamicInstrumentationPoint* pt);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
             void setInstrumentedDataSize(uint64_t sz) { instDataSize = sz; }
@@ -277,6 +287,7 @@ namespace EPAX {
             void relocateJump(Instruction* jumpFromInsn, 
               std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
               uint64_t jumpToAddr);
+            void setUpForDynamicInstrumentation();
             void setUpInstrumentationFunctions();
             void setUpInstrumentationLibraries();
             void setUpInstrumentationPoints();

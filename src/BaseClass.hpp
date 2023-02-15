@@ -43,6 +43,7 @@ namespace EPAX {
     class InstrumentationFunction;
     class InstrumentationPoint;
     class InstrumentationVariable;
+    class InstrumentationStringVariable;
     class Instruction;
     class OutputFile;
     class RelocationTable;
@@ -238,6 +239,8 @@ namespace EPAX {
         virtual void addInstrumentationPoint(InstrumentationPoint* instPt) = 0;
         virtual InstrumentationVariable* addInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t num) = 0;
+        virtual InstrumentationStringVariable* addInstrumentationStringVariable(
+          std::string varName, uint64_t eSize, uint64_t num) = 0;
         virtual void extendTextSegment() = 0;
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
@@ -250,6 +253,7 @@ namespace EPAX {
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
         virtual void regenerateLinkedInstructions() = 0;
+        virtual void setUpForDynamicInstrumentation() = 0;
         virtual void setUpInstrumentationFunctions() = 0;
         virtual void setUpInstrumentationLibraries() = 0;
         virtual void setUpInstrumentationPoints() = 0;

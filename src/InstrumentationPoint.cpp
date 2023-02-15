@@ -406,10 +406,6 @@ namespace EPAX {
           dynamicData = new DynamicInstrumentationData(b, this);
     }
 
-    void DynamicInstrumentationPoint::resetDynamicData(){
-        dynamicData->disable();
-    }
-
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
       std::string varName, uint64_t elementSize, uint64_t numElements)
         : FileBase(b, 0, 0),
@@ -418,7 +414,47 @@ namespace EPAX {
           EPAXExport(EPAXExportClass_VAR),
           elementSize(elementSize),
           numElements(numElements),
-          startAddr(0)
+          startAddr(0),
+          value(INVALID_PTR)
+    {}
+
+    InstrumentationVariable::~InstrumentationVariable() {
+        if (IS_VALID_PTR(value))
+            free(value);
+    }
+
+    void InstrumentationVariable::emit() {
+        uint64_t currentOffset = getFileOffset();
+        // If value was never initialized, fill the space with 0s
+        if (!IS_VALID_PTR(value))
+            getOutputFile()->putZeros(currentOffset, getVariableSize());
+        // If value was initialized then emit it
+        else
+            getOutputFile()->putBytes(currentOffset, getVariableSize(), value);
+    }
+
+    void InstrumentationVariable::initialize(uint64_t offset, int64_t newValue,
+      int64_t valueSize) {
+        if (!IS_VALID_PTR(value)) {
+            value = (rawbyte_t*)malloc(getVariableSize() * sizeof(rawbyte_t));
+            memset(value, 0, getVariableSize() * sizeof(rawbyte_t));
+        }
+        EPAXAssert(offset + valueSize <= getVariableSize(),
+          "Initializing variable that is not big enough");
+        memcpy(value + offset, &newValue, valueSize);
+    }
+
+    void InstrumentationVariable::initialize(uint64_t offset, int64_t newValue){
+        initialize(offset, newValue, getElementSize());
+    }
+
+    void InstrumentationVariable::setStartAddr(uint64_t addr) {
+        startAddr = addr;
+    }
+
+    InstrumentationStringVariable::InstrumentationStringVariable(BaseBinary* b,
+      std::string varName, uint64_t elementSize, uint64_t numElements)
+        : InstrumentationVariable(b, varName, elementSize, numElements)
     {
         // By default, all bits are to be initialized to zero
         for (uint32_t i = 0; i < (getVariableSize()/sizeof(uint8_t)); i++) {
@@ -426,22 +462,7 @@ namespace EPAX {
         }
     }
 
-    InstrumentationVariable::~InstrumentationVariable() {
-    }
-
-    void InstrumentationVariable::emit() {
-        // Regular variables will just emit 0s
-      /*  if (isName("EPAX_printStr")) {
-            initialBytes.push_back('h');
-            initialBytes.push_back('e');
-            initialBytes.push_back(' ');
-            initialBytes.push_back('%');
-            initialBytes.push_back('d');
-            initialBytes.push_back('\n');
-            initialBytes.push_back('\0');
-
-        } */
-
+    void InstrumentationStringVariable::emit() {
         if (getVariableSize() > 0) {
             EPAXAssert(initialBytes.size() > 0, "Variable uninitialized but "
               "it should have been initialized to zero");
@@ -454,10 +475,9 @@ namespace EPAX {
                 currentOffset += byteSize;
             }
         }
-
     }
 
-    void InstrumentationVariable::setInitialBytes(
+    void InstrumentationStringVariable::setInitialBytes(
       std::vector<uint8_t> newBytes) {
         // Recall that bytes were already initialized to 0 at creation.
         // Clear that and reset
@@ -467,22 +487,14 @@ namespace EPAX {
             char c = (*it);
             initialBytes.push_back(c);
         }
-
-    }
-
-    void InstrumentationVariable::setStartAddr(uint64_t addr) {
-        startAddr = addr;
     }
 
     DynamicInstrumentationData::DynamicInstrumentationData(BaseBinary* b,
       DynamicInstrumentationPoint* instPt)
         : InstrumentationVariable(b, "", sizeof(DynamicInst), 1),
-          correspondingInstPoint(instPt),
-          enabled(true) {}
+          correspondingInstPoint(instPt) {}
 
     void DynamicInstrumentationData::emit() {
-        if (!isEnabled())
-            return;
         // The DynamicInst struct:
         //    uint64_t VirtualAddress;
         //    uint64_t ProgramAddress;
@@ -496,7 +508,8 @@ namespace EPAX {
         uint64_t currentOffset = getFileOffset();
         EPAXAssert(correspondingInstPoint != NULL, "Attempting to emit dynamic "
           "data but there is not corresponding instrumentation point");
-        uint64_t virtualAddress = correspondingInstPoint->getFileOffset();
+        uint64_t virtualAddress = correspondingInstPoint->
+          getDynamicVirtualAddress();
         getOutputFile()->putInt64(currentOffset, virtualAddress);
         currentOffset += sizeof(uint64_t);
 
