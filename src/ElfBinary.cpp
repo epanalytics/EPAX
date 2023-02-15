@@ -2027,10 +2027,12 @@ namespace EPAX {
             }
 
             // Emit Dynamic Data variables
-            for (std::vector<DynamicInstrumentationData*>::const_iterator it =
-              dynamicData->begin(); it != dynamicData->end(); it++) {
-                DynamicInstrumentationData* instVar = (*it);
-                instVar->emit();
+            if (useDynamicInst) {
+                for (std::vector<DynamicInstrumentationData*>::const_iterator
+                  it = dynamicData->begin(); it != dynamicData->end(); it++) {
+                    DynamicInstrumentationData* instVar = (*it);
+                    instVar->emit();
+                }
             }
 
             // Emit the PLT stubs
