@@ -1676,6 +1676,12 @@ namespace EPAX {
         insn->instrumentMemOp(fd);
     }
 
+    void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t offset) {
+        EPAXVerifyType(VAR, var);
+        EPAXVerifyType(VAR, ptr);
+        var->initializeWithPointer(offset, ptr);
+    }
+
     void VAR_initializeAtOffsetWithInt(VAR var, int64_t initValue, int64_t
       offset, int64_t intSize) {
         EPAXVerifyType(VAR, var);

@@ -1795,6 +1795,17 @@ namespace EPAX {
 
     /**
      * Initializes a part of an instrumentation variable directly in the binary
+     * with a pointer to a variable
+     *
+     * @param var a VAR object to initialize with address of ptr
+     * @param ptr a VAR object -- initailize with the address of ptr
+     * @param offset offset into variable to place &ptr
+     */
+    extern void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t
+      offset);
+
+    /**
+     * Initializes a part of an instrumentation variable directly in the binary
      *
      * @param var a VAR object to initialize
      * @param initValue decimal value to initialize variable to
@@ -1802,7 +1813,6 @@ namespace EPAX {
      * @param intSize size of the integer to initialize (default value <= 0
      *        will default to var element size)
      */
-
     extern void VAR_initializeAtOffsetWithInt(VAR var, int64_t initValue,
       int64_t offset, int64_t intSize = 0);
 

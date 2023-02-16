@@ -424,6 +424,15 @@ namespace EPAX {
     }
 
     void InstrumentationVariable::emit() {
+        // First, finish initialization of value. If there are any pointers, we
+        // should have allocated their address by now.
+        for (auto it = addressesToEmit.begin(); it != addressesToEmit.end();
+          it++) {
+            uint64_t offset = it->first;
+            InstrumentationVariable* ptrVar = it->second;
+            initialize(offset, ptrVar->getStartAddr(), sizeof(uint64_t*));
+        }
+
         uint64_t currentOffset = getFileOffset();
         // If value was never initialized, fill the space with 0s
         if (!IS_VALID_PTR(value))
@@ -431,6 +440,14 @@ namespace EPAX {
         // If value was initialized then emit it
         else
             getOutputFile()->putBytes(currentOffset, getVariableSize(), value);
+    }
+
+    void InstrumentationVariable::initializeWithPointer(uint64_t offset,
+      InstrumentationVariable* ptr) {
+        // For now, add to a data structure since we don't have the address yet
+        // will initialize fully during emit
+        // Note: No error checking at this point in time
+        addressesToEmit[offset] = ptr;
     }
 
     void InstrumentationVariable::initialize(uint64_t offset, int64_t newValue,

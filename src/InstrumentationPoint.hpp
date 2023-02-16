@@ -137,6 +137,9 @@ namespace EPAX {
         uint64_t numElements;
         uint64_t startAddr; //Address where the variable begins
         rawbyte_t* value;   // Can be initialized -- Starts as INVALID_PTR!
+        // Pointers to other instrumentation variables
+        // map is offset in value -> &InstrumentationVariable
+        std::map<uint64_t, InstrumentationVariable*> addressesToEmit;
         
     public:
         InstrumentationVariable(BaseBinary* b, std::string varName,
@@ -151,6 +154,8 @@ namespace EPAX {
         uint64_t getVariableSize() { return elementSize * numElements; }
         void initialize(uint64_t offset, int64_t newValue, int64_t valueSize);
         void initialize(uint64_t offset, int64_t newValue);
+        void initializeWithPointer(uint64_t offset, InstrumentationVariable*
+          ptr);
         virtual bool isDynamicData() { return false; }
         virtual void setInitialBytes(std::vector<uint8_t> newBytes) {
           ShouldNotArrive; }
