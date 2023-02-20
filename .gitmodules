@@ -13,7 +13,7 @@
 [submodule "external/epax-unittests"]
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
-	branch = development
+	branch = feature/dynamicInst
 [submodule "external/epa-inst-libs"]
 	path = external/epa-inst-libs
 	url = git@bitbucket.org:epanalyticsrepos/epa-inst-libs.git
