@@ -42,6 +42,7 @@ namespace EPAX {
 
             virtual BinaryFormat getFormat() = 0;
             uint64_t getStartAddr();
+            uint64_t getUniqueID() { ShouldNotArrive; }
             void emit();
 
             bool verify();

@@ -77,6 +77,10 @@ namespace EPAX {
             ElfStringTable* dynamicStringTable;
             ElfSymbolTable* dynamicSymbolTable;
             ElfDynamicTable* dynamicTable;
+
+            uint64_t fileID;
+            char* fileSha1sum;
+
             ElfGlobalOffsetTable* gotPLT;
             std::vector<ElfHashTable*> hashTables;
             ProgramHeader* instrumentationSegment;
@@ -136,6 +140,9 @@ namespace EPAX {
             ElfRelocation* getRelocationWithAddr(uint64_t addr);
             ElfRelocation* getRelocationWithSymbol(uint64_t symIndex);
             SectionHeader* getSectionWithAddr(uint64_t addr);
+
+            uint64_t getUniqueID() { return fileID; }
+            char* getSHA1Sum() { return fileSha1sum; }
 
             void printSections(std::ostream& stream = std::cout);
             void printFunctions(std::ostream& stream = std::cout);  

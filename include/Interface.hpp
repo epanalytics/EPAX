@@ -85,8 +85,16 @@ namespace EPAX {
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
 	/**
+	 * Returns the unique ID for the binary
+	 *
+	 * @param bin the BIN object
+	 * @return the unique ID (also known as image ID) for bin
+	 */
+    extern uint64_t BIN_getImageID(BIN bin);
+
+	/**
 	 * Returns the length of the SVE Register
-	 * 
+	 *
 	 * @param the bin that we are retrieving the sve length for
 	 * @return the sve length that was set or the default of 512
 	 */

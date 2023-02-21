@@ -89,10 +89,16 @@ namespace EPAX {
               foundsections(false), sections(INVALID_PTR),
               foundsegments(false), segments(INVALID_PTR),
               dynamicStringTable(INVALID_PTR), dynamicSymbolTable(INVALID_PTR),
-              dynamicTable(INVALID_PTR), gotPLT(INVALID_PTR), 
-              pltTable(INVALID_PTR), symbolVersionTable(INVALID_PTR), 
+              dynamicTable(INVALID_PTR),
+              fileID(0), fileSha1sum(INVALID_PTR), gotPLT(INVALID_PTR),
+              pltTable(INVALID_PTR), symbolVersionTable(INVALID_PTR),
               pltStubFunction(INVALID_PTR)
         {
+            char* allBytes = new char[getFileSize()];
+            fileSha1sum = sha1sum(allBytes, getFileSize(), &fileID);
+            EPAXAssert(strcmp("da39a3ee5e6b4b0d3255bfef95601890afd80709",
+              fileSha1sum), "Found an empty file");
+            delete[] allBytes;
         }
 
         ElfBinary::~ElfBinary(){
@@ -119,6 +125,9 @@ namespace EPAX {
             if (IS_VALID_PTR(dynamicTable)) {
                 delete dynamicTable;
             }
+
+            if (IS_VALID_PTR(fileSha1sum))
+                delete[] fileSha1sum;
 
             if (IS_VALID_PTR(gotPLT)) {
                 delete gotPLT;

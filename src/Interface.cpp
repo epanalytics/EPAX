@@ -79,6 +79,11 @@ namespace EPAX {
         bin->setSVERegisterLength(sveLength);
     }
 
+    uint64_t BIN_getImageID(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        return bin->getUniqueID();
+    }
+
     uint32_t BIN_getSVELength(BIN bin){
         EPAXVerifyType(BIN, bin);
         return bin->getSVELength();

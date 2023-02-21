@@ -189,6 +189,7 @@ namespace EPAX {
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;
+        virtual uint64_t getUniqueID() = 0;
         virtual void emit() = 0;
         virtual bool verify() = 0;
         virtual bool verifyFormat() = 0;
@@ -263,6 +264,7 @@ namespace EPAX {
 
     extern bool compareMemory(MemoryBase* m1, MemoryBase* m2);
     extern double getTimeStamp();
+    extern char* sha1sum(char* buffer, uint32_t size, uint64_t* first64);
 
 
 } // namespace EPAX

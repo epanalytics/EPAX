@@ -125,6 +125,8 @@ namespace EPAX {
          */
         uint32_t getSVELength();
 
+        uint64_t getUniqueID();
+
         void runBasic(int argc, char* argv[]);
 
         /**
