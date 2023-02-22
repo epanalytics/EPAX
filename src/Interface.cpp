@@ -743,7 +743,7 @@ namespace EPAX {
     }
 
     void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
-      VAR ptr, int64_t offset = 0) {
+      VAR ptr, int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         EPAXVerifyType(VAR, ptr);
@@ -753,19 +753,20 @@ namespace EPAX {
     }
 
     void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
-      int64_t initValue, int64_t offset = 0) {
+      int64_t initValue, int64_t offset, int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, offset, initValue);
+          InitializeVariableWithIntSnippet(var, offset, initValue, intSize);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
-    void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue) {
+    void FUNC_initializeVariableWithInt(FUNC func, VAR var, int64_t initValue,
+      int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
         InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, 0, initValue);
+          InitializeVariableWithIntSnippet(var, 0, initValue, intSize);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -774,6 +775,15 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
         CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void FUNC_instrumentEntryWithThreadSafeCounter(FUNC func, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -819,19 +829,19 @@ namespace EPAX {
           exitFunc, funcNameVar);
     }
 
-    void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar, int64_t 
+    void FUNC_instrumentEntryWithAssemblyTimer(FUNC func, VAR timerVar, int64_t 
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        AssemblyTimerSnippet snippet = AssemblyTimerSnippet(timerVar, offset);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
-    void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, int64_t
-      offset) {
+    void FUNC_instrumentReturnsWithAssemblyTimer(FUNC func, VAR timerVar,
+      int64_t offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, timerVar);
-        TimerSnippet snippet = TimerSnippet(timerVar, offset);
+        AssemblyTimerSnippet snippet = AssemblyTimerSnippet(timerVar, offset);
         ((InstrumentedFunction*)func)->instrumentReturnsWithSnippet(&snippet);
     }
 
@@ -1117,6 +1127,15 @@ namespace EPAX {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
         CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 

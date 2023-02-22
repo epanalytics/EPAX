@@ -54,7 +54,8 @@ namespace EPAX {
           insnPosition(pos),
           trampolineCreated(false),
           instrumentationAddr(0),
-          inlineCommands(false)
+          inlineCommands(false),
+          inlineLength(0)
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
@@ -78,6 +79,13 @@ namespace EPAX {
             }
             delete instCommands;
         }
+    }
+
+    void InstrumentationPoint::addAddRegImmCommand(EPAXRegister dest,
+      EPAXRegister source, EPAXRegister temp, int64_t imm) {
+        AddRegImmCommand* c = new AddRegImmCommand(this, dest, source, temp,
+          imm);
+        instCommands->push_back(c);
     }
 
     void InstrumentationPoint::addCallCommand(InstrumentationFunction* 

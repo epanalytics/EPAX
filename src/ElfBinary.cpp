@@ -3241,12 +3241,19 @@ namespace EPAX {
             // We will add insns and inst pts to the instrumentation by 
             // function. To make this easier to manage, group the inst 
             // pts by function
+            // While we are going through the instrumentation points, we
+            // will check for the maximum "inlineLength" which will be
+            // used by the relocation algorithm to estimate how much room
+            // to allocate for an inlined instrumentation point
+            int maxInlineLength = MAX_JUMP;
             std::map< Function*, std::queue<InstrumentationPoint*> > 
               pointsPerFunc;
             for (uint64_t idx = 0; idx < instrumentationPoints->size(); idx++) {
                 InstrumentationPoint* instPt = instrumentationPoints->at(idx);
                 EPAXAssert(IS_VALID_PTR(instPt), "Could not find "
                   "instrumentation point.");
+                if (instPt->getInlineLength() > maxInlineLength)
+                    maxInlineLength = instPt->getInlineLength();
                 Function* func = instPt->getInstrumentedInsn()->getBasicBlock()
                   ->getFunction();
                 // Add the inst pt to the queue for its function. If a queue
@@ -3440,8 +3447,7 @@ namespace EPAX {
                 //             maxJump [return]
                 uint64_t maxJump = MAX_JUMP * 4; // Size of insn is 4 bytes
                 currInstPtAddr = currRelocationAddr + (4 * insns.size());
-                //currInstPtAddr += (maxJump * instPts.size());
-                currInstPtAddr += (4 * 7 * instPts.size());
+                currInstPtAddr += (4 * maxInlineLength * instPts.size());
                 currInstPtAddr += (maxJump * instrumentedFunc->countBranches());
                 currInstPtAddr += maxJump;
                 uint64_t beginInstPtsAddr = currInstPtAddr;
@@ -6833,6 +6839,14 @@ namespace EPAX {
             // If not adding any entries, then no need to rebuild
             if (numNewEntries == 0)
                 return getSizeOfTable();
+
+            // Potentially reset firstSymIndex --
+            // When there are no symbols that need to be looked up in the
+            // original hash table, then there will be 0 entries and the
+            // firstSymIndex may not be the correct number. If we run into
+            // this case, fix the firstSymIndex
+            if (numberOfEntries == 0)
+                firstSymIndex = symTable->countSymbols() - numNewEntries;
 
             // Set new values -- only change number of buckets if it makes 
             // sense to

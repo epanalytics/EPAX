@@ -50,6 +50,7 @@ namespace EPAX {
         std::vector<void*> handlers;
         uint64_t instrumentationAddr;
         bool inlineCommands;
+        int inlineLength;
         // State to save?
         
     public:
@@ -58,6 +59,8 @@ namespace EPAX {
 
         virtual ~InstrumentationPoint();
 
+        void addAddRegImmCommand(EPAXRegister dest, EPAXRegister source,
+          EPAXRegister temp, int64_t imm);
         void addCallCommand(InstrumentationFunction* instFunc);
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
@@ -78,6 +81,7 @@ namespace EPAX {
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
         void getDeadGPRs(std::queue<std::string>& regNames, uint32_t numRegs);
+        int getInlineLength() { return inlineLength; }
         Instruction* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(Instruction* insn);
         Instruction* getInstrumentedInsn();
@@ -86,6 +90,7 @@ namespace EPAX {
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         bool isInlined() { return inlineCommands; }
+        void setInlineLength(int l) { inlineLength = l; }
         void setToInline() { inlineCommands = true; }
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(Instruction* insn);
@@ -115,6 +120,7 @@ namespace EPAX {
 
         virtual ~InstrumentationVariable();
         void emit();
+        uint64_t getElementSize() { return elementSize; }
         uint64_t getNumBytes() { return initialBytes.size(); }
         uint64_t getStartAddr() { return startAddr; }
         uint64_t getVariableSize() { return elementSize * numElements; }

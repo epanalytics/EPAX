@@ -79,6 +79,22 @@ namespace EPAX {
       uint64_t submitInstructions(uint64_t startAddr);
     }; // class CallCommand
 
+    // Add a register and an immediate together
+    class AddRegImmCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister destinationReg;
+        EPAXRegister sourceReg;
+        EPAXRegister tempReg;   // Needed for adding immediates >= 0xfff
+        int64_t immediate;
+    public:
+        AddRegImmCommand(InstrumentationPoint* pt, EPAXRegister dest,
+          EPAXRegister source, EPAXRegister temp, int64_t imm);
+        virtual ~AddRegImmCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class AddRegImmCommand
+
     // Load the address for a user variable into a register
     class LoadAddressIntoRegCommand : public InstrumentationCommand {
     protected:
@@ -182,6 +198,17 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CounterSnippet
 
+    // Increment a given thread-safe counter by 1
+    class ThreadSafeCounterSnippet : public CounterSnippet {
+    protected:
+    public:
+        ThreadSafeCounterSnippet(InstrumentationVariable* threadVar,
+          int64_t offset) : CounterSnippet(threadVar, offset) {}
+        virtual ~ThreadSafeCounterSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class ThreadSafeCounterSnippet
+
     // For debugging: zero out registers that are presumed dead
     class DeadRegSquasherSnippet : public InstrumentationSnippet {
     public:
@@ -208,10 +235,10 @@ namespace EPAX {
     class InitializeVariableWithIntSnippet : public InitializeVariableSnippet {
     protected:
         int64_t initialValue;
+        int64_t intSize;
     public:
         InitializeVariableWithIntSnippet(InstrumentationVariable* var, 
-          int64_t offset, int64_t val) : InitializeVariableSnippet(var, offset),
-          initialValue(val) {}
+          int64_t offset, int64_t val, int64_t size);
         virtual ~InitializeVariableWithIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -310,17 +337,17 @@ namespace EPAX {
     }; // class StoreMPICommWorldSnippet
 
     // Call clock_gettime() and store the value in a given variable
-    class TimerSnippet : public InstrumentationSnippet {
+    class AssemblyTimerSnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* timeVariable;
         int64_t timeVariableOffset;
     public:
-        TimerSnippet(InstrumentationVariable* var, int64_t offset) :
+        AssemblyTimerSnippet(InstrumentationVariable* var, int64_t offset) :
           timeVariable(var), timeVariableOffset(offset) {}
-        virtual ~TimerSnippet() {}
+        virtual ~AssemblyTimerSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
-    }; // class TimerSnippet
+    }; // class AssemblyTimerSnippet
 
     // Calculate the difference between two timespecs and accumulate the time
     class TimespecDifferenceSnippet : public InstrumentationSnippet {

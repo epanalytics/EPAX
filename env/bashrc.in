@@ -17,6 +17,7 @@ if [ "${useEpaxTools}" == "yes" ] && [ ! -z "${epaxToolsPath}" ]
 then
     export PATH="${epaxToolsPath}/bin:${PATH}"
     export LD_LIBRARY_PATH="${epaxToolsPath}/libs:${LD_LIBRARY_PATH}"
+    export EPAX_TOOLS_ROOT="${epaxToolsPath}"
 fi
 
 # Inst libs and pebil-tools
