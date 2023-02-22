@@ -5,7 +5,7 @@
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
-	branch = feature/threaded
+	branch = dev_pebil
 [submodule "external/keystone"]
 	path = external/keystone
 	url = git@bitbucket.org:epanalyticsrepos/keystone.git
@@ -17,7 +17,7 @@
 [submodule "external/epa-inst-libs"]
 	path = external/epa-inst-libs
 	url = git@bitbucket.org:epanalyticsrepos/epa-inst-libs.git
-	branch = feature/threaded
+	branch = feature/epax_integration
 [submodule "external/epa-pebil-tools"]
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
