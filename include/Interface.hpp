@@ -61,43 +61,70 @@ namespace EPAX {
     /**
      * Creates a BIN object
      * 
-     * @param fileName The name of a binary file. Allowed formats are: ELF, MachO
+     * @param fileName The name of a binary file. Allowed formats are: ELF,
+     *   MachO
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
 
-	/**
-	 * Sets up the BIN object to use dynamic instrumentation
-	 * Will set up call to tool_dynamic_init, so it needs the function for where
-	 * that will go
-	 * @param bin the BIN that we will instrument
-	 * @param initFunction the FUNC we will instrument to call tool_dynamic_init
-	 * @param threaded whether or not this is a threaded binary
-	 */
+	  /**
+	   * Sets up the BIN object to use dynamic instrumentation
+	   * Will set up call to tool_dynamic_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_dynamic_init
+	   * @param threaded whether or not this is a threaded binary
+	   */
     extern void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction,
       bool threaded);
 
-	/**
-	 * Sets the length of the SVE Register
-	 * @param the bin that we are setting the sveLength register on
-	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
-	 */
+	  /**
+	   * Sets up the BIN object to call tool_image_fini
+	   * Will set up call to tool_image_fini, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param finiFunction the FUNC we will instrument to call tool_image_fini
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   */
+    extern void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC
+      finiFunction, VAR imageID);
+
+	  /**
+	   * Sets up the BIN object to call tool_image_init
+	   * Will set up call to tool_image_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_image_init
+	   * @param args a pointer to a data structure that the runtime tool will
+	   *    use
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   * @param threadData a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+	   */
+    extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
+      initFunction, VAR args, VAR imageID, VAR threadData);
+
+	  /**
+	   * Sets the length of the SVE Register
+	   * @param the bin that we are setting the sveLength register on
+	   * @param the length to use. 128 < length < 2048 and length % 128 = 0
+	   */
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
-	/**
-	 * Returns the unique ID for the binary
-	 *
-	 * @param bin the BIN object
-	 * @return the unique ID (also known as image ID) for bin
-	 */
+	  /**
+	   * Returns the unique ID for the binary
+	   *
+	   * @param bin the BIN object
+	   * @return the unique ID (also known as image ID) for bin
+	   */
     extern uint64_t BIN_getImageID(BIN bin);
 
-	/**
-	 * Returns the length of the SVE Register
-	 *
-	 * @param the bin that we are retrieving the sve length for
-	 * @return the sve length that was set or the default of 512
-	 */
+	  /**
+	   * Returns the length of the SVE Register
+	   *
+	   * @param the bin that we are retrieving the sve length for
+	   * @return the sve length that was set or the default of 512
+	   */
     extern uint32_t BIN_getSVELength(BIN bin);
     
     /**
@@ -159,6 +186,22 @@ namespace EPAX {
      */
     extern VAR BIN_declareVariableWithInt(BIN bin, std::string varName,
       uint64_t eSize, uint64_t num, int64_t initialValue);
+
+    /**
+     * Declares a global variable with the image ID that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareImageIDVariable(BIN bin);
+
+    /**
+     * Declares a global variable with a thread data table that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareThreadDataTableVariable(BIN bin);
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
