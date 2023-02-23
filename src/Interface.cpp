@@ -126,9 +126,9 @@ namespace EPAX {
     }
 
     VAR BIN_declareVariableWithInt(BIN bin, std::string varName, uint64_t eSize,
-      uint64_t num, int64_t initialValue) {
+      int64_t initialValue) {
         EPAXVerifyType(BIN, bin);
-        return bin->createInstrumentationVariable(varName, eSize, num,
+        return bin->createInstrumentationVariable(varName, eSize, 1,
           initialValue);
     }
 

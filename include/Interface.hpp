@@ -145,12 +145,11 @@ namespace EPAX {
      * @param bin a BIN object
      * @param varName The name that the variable will be referred to
      * @param eSize The size of each element
-     * @param num The number of elements of size eSize
      * @param initialValue The integer to initialize the variable to
      * @return a VAR object created using the input parameters
      */
     extern VAR BIN_declareVariableWithInt(BIN bin, std::string varName,
-      uint64_t eSize, uint64_t num, int64_t initialValue);
+      uint64_t eSize, int64_t initialValue);
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
