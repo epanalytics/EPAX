@@ -44,8 +44,7 @@ class MockBaseBinary : public EPAX::BaseBinary {
     MOCK_METHOD(EPAX::InstrumentationVariable*, addInstrumentationVariable,
       (std::string, uint64_t, uint64_t), (override));
     MOCK_METHOD(EPAX::InstrumentationStringVariable*,
-      addInstrumentationStringVariable, (std::string, uint64_t, uint64_t),
-      (override));
+      addInstrumentationStringVariable, (std::string, uint64_t), (override));
     MOCK_METHOD(void, extendTextSegment, (), (override));
     MOCK_METHOD(EPAX::InstrumentationVariable*, getGlobalVariable,
       (std::string), (override));

@@ -1268,10 +1268,9 @@ namespace EPAX {
         }
 
         InstrumentationStringVariable* InstrumentedElfBinary::
-          addInstrumentationStringVariable(std::string varName, uint64_t eSize,
-          uint64_t num) {
+          addInstrumentationStringVariable(std::string varName, uint64_t num) {
             InstrumentationStringVariable* instVar = new
-              InstrumentationStringVariable(this, varName, eSize, num);
+              InstrumentationStringVariable(this, varName, num);
             addInstrumentationVariable(instVar);
             return instVar;
         }
