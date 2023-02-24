@@ -1552,8 +1552,8 @@ namespace EPAX {
               "there are already strings in the instruction vector.");
 
             // Restore the flags
-            insnStrs.push_back("ldr x0, [sp], #16");
-            insnStrs.push_back("msr NZCV, x0");
+            insnStrs.push_back("ldr x18, [sp], #16");
+            insnStrs.push_back("msr NZCV, x18");
 
             // Restore saved vector registers
 #ifdef ASSUME_NOT_SVE
@@ -1673,8 +1673,8 @@ namespace EPAX {
 
             // Save NZCV register (negative, zero, carry, overflow)
             // to a register and then push to stack
-            insnStrs.push_back("mrs x0, NZCV");
-            insnStrs.push_back("str x0, [sp, #-16]!");
+            insnStrs.push_back("mrs x18, NZCV");
+            insnStrs.push_back("str x18, [sp, #-16]!");
         }
 
         InstrumentationVariable* InstrumentedElfBinary::getGlobalVariable(
