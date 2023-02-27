@@ -415,9 +415,15 @@ namespace EPAX {
      * Debug function: prints instrumentation points
      *
      * @param bin a BIN
-     * @return bool
      */
     extern void BIN_printInstrumentationPoints(BIN bin);
+
+    /**
+     * Wraps MPI_Init functions with calls to epa-inst-libs MPI_Init wrappers
+     *
+     * @param bin a BIN
+     */
+    extern void BIN_wrapMPIInit(BIN bin);
 
     /**
      * Generate a function using the supplied bytes. Note that the size of the function
@@ -774,6 +780,13 @@ namespace EPAX {
      * @param func a FUNC object
      */
     extern void FUNC_instrumentEntryWithNop(FUNC func);
+
+    /**
+     * Instruments a function (FUNC) entry with a ret
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentEntryWithRet(FUNC func);
 
     /**
      * Instruments a function (FUNC) entry with a call to tau_print_entry
