@@ -515,6 +515,69 @@ namespace EPAX {
         std::cout << ENDL;
     }
 
+    void BIN_wrapMPIInit(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        // TODO: These wrappers call PMPI_Init, so x0 and x1 must be the
+        // original value. Emmet has developed code on the feature/DMETA
+        // branch to do this restore before calling the wrapper function
+        // This will be necessary if:
+        //   - We change the store flags register back to x0 or x1
+        //   - The user ever feels like instrumenting MPI_Init and decides to
+        //     place that instrumentation before the wrapper. (In fact if it
+        //     gets placed AFTER it won't even get executed so there's that).
+
+        // Set variables for use later on
+        bool alreadyDeclaredC = false;
+        bool alreadyDeclaredF = false;
+        bool alreadyDeclaredCThread = false;
+        bool alreadyDeclaredFThread = false;
+        // Go through each function. If we encounter an instance of MPI_Init
+        // (in whatever form), then instrument with wrapper and return
+        for (FUNC f = BIN_firstFunc(bin); f != NULL;
+          f = BIN_nextFunc(bin, f)) {
+            if (f->isName("mpi_init_") || f->isName("MPI_INIT") ||
+              f->isName("pmpi_init_")) {
+                EPAXAssert(!alreadyDeclaredF, "This binary has at least two "
+                  "of the following: mpi_init_, MPI_INIT, pmpi_init_. "
+                  "Code needs to be rewritten to accommodate this.");
+                IFUNC wrapper = BIN_declareLibraryFunction(bin,
+                  "mpi_init__pebil_wrapper");
+                alreadyDeclaredF = true;
+                FUNC_callLibraryFunction(f, wrapper);
+                FUNC_instrumentEntryWithRet(f);
+            } else if (f->isName("MPI_Init") || f->isName("PMPI_Init")) {
+                EPAXAssert(!alreadyDeclaredC, "This binary has both MPI_Init "
+                  "and PMPI_Init. Code needs to be rewritten to accommodate "
+                  "this.");
+                IFUNC wrapper = BIN_declareLibraryFunction(bin,
+                  "MPI_Init_pebil_wrapper");
+                alreadyDeclaredC = true;
+                FUNC_callLibraryFunction(f, wrapper);
+                FUNC_instrumentEntryWithRet(f);
+            } else if (f->isName("MPI_Init_thread") ||
+              f->isName("PMPI_Init_thread")) {
+                EPAXAssert(!alreadyDeclaredCThread, "This binary has both "
+                  "MPI_Init_thread and PMPI_Init_thread. Code needs to be "
+                  "rewritten to accommodate this.");
+                IFUNC wrapper = BIN_declareLibraryFunction(bin,
+                  "MPI_Init_thread_pebil_wrapper");
+                alreadyDeclaredCThread = true;
+                FUNC_callLibraryFunction(f, wrapper);
+                FUNC_instrumentEntryWithRet(f);
+            } else if (f->isName("mpi_init_thread_") ||
+              f->isName("MPI_INIT_THREAD")) {
+                EPAXAssert(!alreadyDeclaredFThread, "This binary has both "
+                  "mpi_init_thread and MPI_INIT_THREAD. Code needs to be "
+                  "rewritten to accommodate this.");
+                IFUNC wrapper = BIN_declareLibraryFunction(bin,
+                  "mpi_init_thread__pebil_wrapper");
+                alreadyDeclaredFThread = true;
+                FUNC_callLibraryFunction(f, wrapper);
+                FUNC_instrumentEntryWithRet(f);
+            }
+        } // For each function
+    }
+
 
     FUNC FUNC_create(uint8_t* bytes, uint32_t size){
         ShouldNotArrive; // TODO        
@@ -845,6 +908,12 @@ namespace EPAX {
         EPAXVerifyType(FUNC, func);
         NopSnippet snippet = NopSnippet();
         ((InstrumentedFunction*)func)->instrumentExitsWithSnippet(&snippet);
+    }
+
+    void FUNC_instrumentEntryWithRet(FUNC func) {
+        EPAXVerifyType(FUNC, func);
+        RetSnippet snippet = RetSnippet();
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
     void FUNC_instrumentEntryWithStateSquash(FUNC func) {
