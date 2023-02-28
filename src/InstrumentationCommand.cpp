@@ -676,6 +676,12 @@ namespace EPAX {
         }
     }
 
+    void RetSnippet::insertInstructions(InstrumentationPoint* pt) {
+        pt->setToInline();
+        pt->setInlineLength(1);
+        pt->addSimpleCommand("ret");
+    }
+
     void StateSquasherSnippet::insertInstructions(InstrumentationPoint* pt) {
         std::stringstream sstream;
 
