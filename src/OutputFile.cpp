@@ -45,6 +45,22 @@ namespace EPAX {
         }
     }
 
+    void OutputFile::putBool(uint64_t offset, bool data) {
+        switch (sizeof(bool)) {
+            case sizeof(int64_t):
+                putInt64(offset, (int64_t)data);
+                break;
+            case sizeof(int32_t):
+                putInt32(offset, (int32_t)data);
+                break;
+            case sizeof(rawbyte_t):
+                putBytes(offset, 1, (rawbyte_t*)(&data));
+                break;
+            default:
+                EPAXAssert(false, "Could not write bool\n");
+        }
+    }
+
     // Write to the output file
     // Note: Be careful with the size! ofstream.write will write as much as
     // possible from the buffer you give it, even if the buffer is smaller
@@ -60,6 +76,31 @@ namespace EPAX {
         handle.write(buffer, size);
         EPAXAssert(!handle.fail(), "Cannot write byte range [" << std::dec 
           << offset << "," << (offset + size) << ") in " << getName() << ".");
+    }
+
+    void OutputFile::putInt32(uint64_t offset, int32_t data) {
+        std::streampos pos(offset);
+        if (handle.tellp() != pos) {
+            handle.seekp(offset);
+        }
+        handle.write(static_cast<char*>(static_cast<void*>(&data)),
+          sizeof(int32_t));
+    }
+
+    void OutputFile::putInt64(uint64_t offset, int64_t data) {
+        std::streampos pos(offset);
+        if (handle.tellp() != pos) {
+            handle.seekp(offset);
+        }
+        handle.write(static_cast<char*>(static_cast<void*>(&data)),
+          sizeof(int64_t));
+    }
+
+    void OutputFile::putZeros(uint64_t offset, uint64_t size) {
+        rawbyte_t* buffer = (rawbyte_t*)malloc(sizeof(rawbyte_t) * size);
+        memset(buffer, 0, sizeof(rawbyte_t) * size);
+        putBytes(offset, size, buffer);
+        free(buffer);
     }
 
     // Set file permissions to executable

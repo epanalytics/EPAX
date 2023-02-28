@@ -43,6 +43,7 @@ namespace EPAX {
     class InstrumentationFunction;
     class InstrumentationPoint;
     class InstrumentationVariable;
+    class InstrumentationStringVariable;
     class Instruction;
     class OutputFile;
     class RelocationTable;
@@ -188,6 +189,7 @@ namespace EPAX {
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;
+        virtual uint64_t getUniqueID() = 0;
         virtual void emit() = 0;
         virtual bool verify() = 0;
         virtual bool verifyFormat() = 0;
@@ -238,6 +240,8 @@ namespace EPAX {
         virtual void addInstrumentationPoint(InstrumentationPoint* instPt) = 0;
         virtual InstrumentationVariable* addInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t num) = 0;
+        virtual InstrumentationStringVariable* addInstrumentationStringVariable(
+          std::string varName, uint64_t num) = 0;
         virtual void extendTextSegment() = 0;
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
@@ -245,10 +249,12 @@ namespace EPAX {
         virtual bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
           = 0;
         virtual InstrumentationPoint* instrumentInstruction(Instruction* insn,
-          InsnPosition pos, bool isRelocatedFunction=false) = 0;
+          InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
+          isRelocatedFunction = false) = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
         virtual void regenerateLinkedInstructions() = 0;
+        virtual void setUpForDynamicInstrumentation() = 0;
         virtual void setUpInstrumentationFunctions() = 0;
         virtual void setUpInstrumentationLibraries() = 0;
         virtual void setUpInstrumentationPoints() = 0;
@@ -258,6 +264,7 @@ namespace EPAX {
 
     extern bool compareMemory(MemoryBase* m1, MemoryBase* m2);
     extern double getTimeStamp();
+    extern char* sha1sum(char* buffer, uint32_t size, uint64_t* first64);
 
 
 } // namespace EPAX

@@ -67,6 +67,17 @@ namespace EPAX {
     extern BIN BIN_create(std::string fileName);
 
 	/**
+	 * Sets up the BIN object to use dynamic instrumentation
+	 * Will set up call to tool_dynamic_init, so it needs the function for where
+	 * that will go
+	 * @param bin the BIN that we will instrument
+	 * @param initFunction the FUNC we will instrument to call tool_dynamic_init
+	 * @param threaded whether or not this is a threaded binary
+	 */
+    extern void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction,
+      bool threaded);
+
+	/**
 	 * Sets the length of the SVE Register
 	 * @param the bin that we are setting the sveLength register on
 	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
@@ -74,8 +85,16 @@ namespace EPAX {
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
 	/**
+	 * Returns the unique ID for the binary
+	 *
+	 * @param bin the BIN object
+	 * @return the unique ID (also known as image ID) for bin
+	 */
+    extern uint64_t BIN_getImageID(BIN bin);
+
+	/**
 	 * Returns the length of the SVE Register
-	 * 
+	 *
 	 * @param the bin that we are retrieving the sve length for
 	 * @return the sve length that was set or the default of 512
 	 */
@@ -112,11 +131,11 @@ namespace EPAX {
      */
     extern VAR BIN_declareStringVariable(BIN bin, std::string varName, 
       std::string s);
-    
+
     /**
      * Declares a global variable to be used in instrumentation
      * Note: Not recommended for strings
-     * 
+     *
      * @param bin a BIN object
      * @param varName The name that the variable will be referred to
      * @param eSize The size of each element
@@ -125,6 +144,20 @@ namespace EPAX {
      */
     extern VAR BIN_declareVariable(BIN bin, std::string varName, 
       uint64_t eSize, uint64_t num);
+
+    /**
+     * Declares a global variable to be used in instrumentation and
+     * initializes it to a given integer value
+     * Note: Not recommended for strings
+     *
+     * @param bin a BIN object
+     * @param varName The name that the variable will be referred to
+     * @param eSize The size of each element
+     * @param initialValue The integer to initialize the variable to
+     * @return a VAR object created using the input parameters
+     */
+    extern VAR BIN_declareVariableWithInt(BIN bin, std::string varName,
+      uint64_t eSize, int64_t initialValue);
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
@@ -589,16 +622,16 @@ namespace EPAX {
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
     extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
-      VAR v, int64_t offset = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, 
-      uint64_t arg, VAR v, int64_t offet = 0);
+      uint64_t arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t 
-      arg, VAR v);
+      arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableValueReturn(FUNC func, uint64_t 
-      arg, VAR v);
+      arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a function's (FUNC) entry with a call to a given 
@@ -607,9 +640,11 @@ namespace EPAX {
      * @param func a FUNC object to instrument
      * @param ifunc the IFUNC to call
      */
-    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
+    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc, bool dynamic
+      = false, uint64_t dynamicKey = 0);
 
-    extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc);
+    extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc, bool
+      dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a function's (FUNC) entry to close a file for a
@@ -661,6 +696,7 @@ namespace EPAX {
 
     extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset, int64_t intSize = 0);
+
     /**
      * Initializes an instrumentation variable by instrumenting a
      * function (FUNC) entry
@@ -1776,6 +1812,40 @@ namespace EPAX {
      * @param fd a VAR object with the file descriptor
      */
     extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
+
+    /**
+     * Initializes a part of an instrumentation variable directly in the binary
+     * with a pointer to a variable
+     *
+     * @param var a VAR object to initialize with address of ptr
+     * @param ptr a VAR object -- initailize with the address of ptr
+     * @param offset offset into variable to place &ptr
+     */
+    extern void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t
+      offset);
+
+    /**
+     * Initializes a part of an instrumentation variable directly in the binary
+     *
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param offset offset into variable to place initValue
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
+     */
+    extern void VAR_initializeAtOffsetWithInt(VAR var, int64_t initValue,
+      int64_t offset, int64_t intSize = 0);
+
+    /**
+     * Initializes an instrumentation variable directly in the binary
+     *
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
+     */
+    extern void VAR_initializeWithInt(VAR var, int64_t initValue, int64_t
+      intSize = 0);
     
     /*
     // TODO: documentation/implementation needed starting here

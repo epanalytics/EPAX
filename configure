@@ -625,6 +625,7 @@ ac_includes_default="\
 enable_option_checking=no
 ac_subst_vars='LTLIBOBJS
 LIBOBJS
+EPA_INST_LIBS_INCLUDE
 EPA_INST_LIBS_PATH
 EPA_PEBIL_TOOLS_PATH
 EPAX_PEBIL_AVAILABLE
@@ -4698,6 +4699,13 @@ fi
 EPAX_PEBIL_AVAILABLE="no"
 EPA_PEBIL_TOOLS_PATH=""
 EPA_INST_LIBS_PATH=""
+EPA_INST_LIBS_INCLUDE=""
+if test "x$pebil_libs_ok" != "xno"; then
+    EPAX_PEBIL_AVAILABLE="yes"
+    EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
+    EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
+    EPA_INST_LIBS_INCLUDE="-I\${INST_LIBS_ROOT}"
+fi
 
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
@@ -4711,15 +4719,11 @@ subdirs="$subdirs external/epax-tools"
         BUILD_EPAX_TOOLS="no"
         EPAX_TOOLS_HOME="$epax-tools"
     fi
-    if test "x$pebil_libs_ok" != "xno"; then
-        EPAX_PEBIL_AVAILABLE="yes"
-        EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
-        EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
-    fi
 else
     BUILD_EPAX_TOOLS="no"
     EPAX_TOOLS_HOME=""
 fi
+
 
 
 
