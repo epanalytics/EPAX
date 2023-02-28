@@ -157,7 +157,7 @@ namespace EPAX {
         void initializeWithPointer(uint64_t offset, InstrumentationVariable*
           ptr);
         virtual bool isDynamicData() { return false; }
-        virtual void setInitialBytes(std::vector<uint8_t> newBytes) {
+        virtual void setInitialBytes(std::vector<char> newBytes) {
           ShouldNotArrive; }
         void setStartAddr(uint64_t addr);
 
@@ -167,13 +167,13 @@ namespace EPAX {
     // other variables
     class InstrumentationStringVariable : public InstrumentationVariable {
     protected:
-        std::vector<uint8_t> initialBytes; // Set initialized bytes.
+        std::vector<rawbyte_t> initialBytes; // Set initialized bytes.
     public:
         InstrumentationStringVariable(BaseBinary* b, std::string varName,
-          uint64_t elementSize, uint64_t numElements);
+          uint64_t numElements);
         virtual ~InstrumentationStringVariable() {}
         virtual void emit();
-        void setInitialBytes(std::vector<uint8_t> newBytes);
+        void setInitialBytes(std::vector<char> newBytes);
     }; // class InstrumentationStringVariable
 
     // Dynamic Instrumentation Points require instrumentation data

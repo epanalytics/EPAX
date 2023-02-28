@@ -227,7 +227,7 @@ namespace EPAX {
           std::string varName, uint64_t eSize, uint64_t numElements,
           int64_t initialValue);
         InstrumentationStringVariable* createInstrumentationStringVariable(
-          std::string varName, uint64_t eSize, uint64_t numElements);
+          std::string varName, uint64_t numElements);
 
         void setUpForDynamicInstrumentation();
 
