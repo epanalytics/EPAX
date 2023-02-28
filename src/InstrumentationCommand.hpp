@@ -314,6 +314,15 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class PrintVariableSnippet
 
+    // Place a retrun
+    class RetSnippet : public InstrumentationSnippet {
+    public:
+        RetSnippet() {}
+        virtual ~RetSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class RetSnippet
+
     // For debugging: zero out registers and flags
     class StateSquasherSnippet : public InstrumentationSnippet {
     public:
