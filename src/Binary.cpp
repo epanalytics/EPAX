@@ -78,6 +78,10 @@ namespace EPAX {
         return binary->getSVELength();
     }
 
+    uint64_t Binary::getUniqueID() {
+        return binary->getUniqueID();
+    }
+
     void Binary::printStaticFile(std::string& fname){
         printStaticFile(fname.c_str());
     }
