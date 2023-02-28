@@ -174,8 +174,7 @@ namespace EPAX {
               std::string varName, uint64_t eSize, uint64_t num) 
               { ShouldNotArrive; }
             InstrumentationStringVariable* addInstrumentationStringVariable(
-              std::string varName, uint64_t eSize, uint64_t num)
-              { ShouldNotArrive; }
+              std::string varName, uint64_t num) { ShouldNotArrive; }
             void emit() { ShouldNotArrive; }
             void extendTextSegment() { ShouldNotArrive; }
             InstrumentationVariable* getGlobalVariable(std::string varName) 
@@ -247,7 +246,7 @@ namespace EPAX {
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num);
             InstrumentationStringVariable* addInstrumentationStringVariable(
-              std::string varName, uint64_t eSize, uint64_t num);
+              std::string varName, uint64_t num);
             void addInstrumentationVariable(InstrumentationVariable* var);
             void addRelocatedFunction(InstrumentationPoint* instPt);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
