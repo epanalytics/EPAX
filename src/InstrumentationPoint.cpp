@@ -470,8 +470,8 @@ namespace EPAX {
     }
 
     InstrumentationStringVariable::InstrumentationStringVariable(BaseBinary* b,
-      std::string varName, uint64_t elementSize, uint64_t numElements)
-        : InstrumentationVariable(b, varName, elementSize, numElements)
+      std::string varName, uint64_t numElements)
+        : InstrumentationVariable(b, varName, sizeof(char), numElements)
     {
         // By default, all bits are to be initialized to zero
         for (uint32_t i = 0; i < (getVariableSize()/sizeof(uint8_t)); i++) {
@@ -485,9 +485,9 @@ namespace EPAX {
               "it should have been initialized to zero");
             uint64_t currentOffset = getFileOffset();
             uint64_t byteSize = sizeof(uint8_t);
-            for (std::vector<uint8_t>::const_iterator it =
+            for (std::vector<rawbyte_t>::const_iterator it =
               initialBytes.begin(); it != initialBytes.end(); it++) {
-                rawbyte_t byte = (rawbyte_t)(*it);
+                rawbyte_t byte = (*it);
                 getOutputFile()->putBytes(currentOffset, byteSize, &byte);
                 currentOffset += byteSize;
             }
@@ -495,13 +495,13 @@ namespace EPAX {
     }
 
     void InstrumentationStringVariable::setInitialBytes(
-      std::vector<uint8_t> newBytes) {
+      std::vector<char> newBytes) {
         // Recall that bytes were already initialized to 0 at creation.
         // Clear that and reset
         initialBytes.clear();
-        for (std::vector<uint8_t>::const_iterator it = newBytes.begin(); it != 
+        for (std::vector<char>::const_iterator it = newBytes.begin(); it != 
           newBytes.end(); it++) {
-            char c = (*it);
+            rawbyte_t c = (rawbyte_t)(*it);
             initialBytes.push_back(c);
         }
     }

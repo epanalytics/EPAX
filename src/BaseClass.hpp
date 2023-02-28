@@ -241,7 +241,7 @@ namespace EPAX {
         virtual InstrumentationVariable* addInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t num) = 0;
         virtual InstrumentationStringVariable* addInstrumentationStringVariable(
-          std::string varName, uint64_t eSize, uint64_t num) = 0;
+          std::string varName, uint64_t num) = 0;
         virtual void extendTextSegment() = 0;
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
