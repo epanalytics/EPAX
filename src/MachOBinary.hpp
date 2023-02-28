@@ -79,8 +79,7 @@ namespace EPAX {
               std::string varName, uint64_t eSize, uint64_t num) 
               { ShouldNotArrive; }
             InstrumentationStringVariable* addInstrumentationStringVariable(
-              std::string varName, uint64_t eSize, uint64_t num)
-              { ShouldNotArrive; }
+              std::string varName, uint64_t num) { ShouldNotArrive; }
             void extendTextSegment() { ShouldNotArrive; }
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }

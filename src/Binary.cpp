@@ -385,9 +385,8 @@ namespace EPAX {
     }
 
     InstrumentationStringVariable* Binary::createInstrumentationStringVariable(
-      std::string varName, uint64_t eSize, uint64_t numElements) {
-        return binary->addInstrumentationStringVariable(varName, eSize,
-          numElements);
+      std::string varName, uint64_t numElements) {
+        return binary->addInstrumentationStringVariable(varName, numElements);
     }
 
     void Binary::setUpForDynamicInstrumentation() {

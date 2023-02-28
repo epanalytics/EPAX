@@ -93,8 +93,8 @@ namespace EPAX {
       std::string s) {
         EPAXVerifyType(BIN, bin);
         VAR stringVar = bin->createInstrumentationStringVariable(varName,
-          sizeof(char), s.size() + 1); // Make room for \0
-        std::vector<uint8_t> initString;
+          s.size() + 1); // Make room for \0
+        std::vector<char> initString;
         // Create vector of bytes to initialize var
         for (std::string::iterator it = s.begin(); it != s.end(); it++) {
             char c = (*it);
@@ -107,8 +107,8 @@ namespace EPAX {
     VAR BIN_declareStringVariable(BIN bin, std::string varName, std::string s) {
         EPAXVerifyType(BIN, bin);
         VAR stringVar = bin->createInstrumentationStringVariable(varName,
-          sizeof(char), s.size() + 1); // Make room for \0
-        std::vector<uint8_t> initString;
+          s.size() + 1); // Make room for \0
+        std::vector<char> initString;
         // Create vector of bytes to initialize var
         for (std::string::iterator it = s.begin(); it != s.end(); it++) {
             char c = (*it);
@@ -131,9 +131,9 @@ namespace EPAX {
     }
 
     VAR BIN_declareVariableWithInt(BIN bin, std::string varName, uint64_t eSize,
-      uint64_t num, int64_t initialValue) {
+      int64_t initialValue) {
         EPAXVerifyType(BIN, bin);
-        return bin->createInstrumentationVariable(varName, eSize, num,
+        return bin->createInstrumentationVariable(varName, eSize, 1,
           initialValue);
     }
 
