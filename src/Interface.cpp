@@ -66,8 +66,8 @@ namespace EPAX {
           sizeof(uint64_t), 1);
         VAR dynStart = BIN_declareVariable(bin, "_internal_EPAX_dynamicArray",
           sizeof(DynamicInst**), 1);
-        VAR threads = BIN_declareVariable(bin, "_internal_EPAX_dynamicThreads",
-          sizeof(bool), threaded);
+        VAR threads = BIN_declareVariableWithInt(bin,
+          "_internal_EPAX_dynamicThreads", sizeof(bool), threaded);
         // Make the call
         FUNC_assignArgumentWithVariableAddress(initFunction, 1, dynCount);
         FUNC_assignArgumentWithVariableAddress(initFunction, 2, dynStart);
