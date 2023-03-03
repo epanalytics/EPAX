@@ -1480,7 +1480,21 @@ namespace EPAX {
 
     BBL BBL_fallthroughTarget(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        ShouldNotArrive; // TODO
+        INSN tailInsn = BBL_tail(bbl);
+        if (!tailInsn->hasFallthrough())
+            return INVALID_PTR;
+        uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
+        std::vector<BBL> bblsTargets;
+        if (BBL_targets(bbl, bblsTargets) <= 0)
+            return INVALID_PTR;
+        for (auto itr = bblsTargets.begin(); itr != bblsTargets.end(); itr++) {
+            BBL targetBBL = (*itr);
+            INSN targetInsn = BBL_head(targetBBL);
+            if (INSN_addr(targetInsn) == fallthroughTargetAddr)
+                return targetBBL;
+        } // for each of bbls targets
+        // If never found a BBL with matching target, then return invalid
+        return INVALID_PTR;
     }
 
     uint32_t BBL_countJumpTargets(BBL bbl){
