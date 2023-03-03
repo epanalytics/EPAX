@@ -1154,7 +1154,7 @@ namespace EPAX {
 
     BBL LOOP_firstBbl(LOOP loop){
         EPAXVerifyType(LOOP, loop);
-        return loop->getBasicBlock(0);
+        return LOOP_head(loop);
     }
 
     BBL LOOP_nextBbl(LOOP loop, BBL bbl){
@@ -1294,6 +1294,16 @@ namespace EPAX {
           InsnPosition_before);
     }
 
+    bool BBL_exitIsInstrumentable(BBL bbl, bool after) {
+        EPAXVerifyType(BBL, bbl);
+        if (after) {
+          return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+            InsnPosition_after);
+        }
+        return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+          InsnPosition_before);
+    }
+
     void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
       int64_t offset) {
         EPAXVerifyType(BBL, bbl);
@@ -1309,6 +1319,40 @@ namespace EPAX {
         ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
           threadDataVar, offset);
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithCounterDecrement(BBL bbl, VAR counterVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        SubIntFromVarSnippet snippet = SubIntFromVarSnippet(counterVar, offset,
+          1);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithThreadSafeCounterDecrement(BBL bbl, VAR
+      threadDataVar, int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeSubIntFromVarSnippet snippet = ThreadSafeSubIntFromVarSnippet(
+          threadDataVar, offset, 1);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar, int64_t offset){
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentExitWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentExitWithThreadSafeCounter(BBL bbl, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentExitWithSnippet(&snippet);
     }
 
     void BBL_instrumentEntryWithDeadRegSquash(BBL bbl) {

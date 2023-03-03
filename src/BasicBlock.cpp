@@ -241,6 +241,14 @@ namespace EPAX {
         return insnIsInstrumentable(entryInsn, pos);
     }
 
+    bool InstrumentedBasicBlock::exitIsInstrumentable(InsnPosition pos) {
+        if (countInstructions() <= 0)
+            return false;
+
+        Instruction* exitInsn = tail();
+        return insnIsInstrumentable(exitInsn, pos);
+    }
+
     bool InstrumentedBasicBlock::insnIsInstrumentable(Instruction* insn,
       InsnPosition pos) {
         return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
@@ -255,6 +263,25 @@ namespace EPAX {
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
+          dynamicKey);
+
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut("Didn't find inst point for block " << HEX(
+              getMemoryAddress()) << ". Returning.");
+            return;
+        }
+        snippet->insertInstructions(instPt);
+    }
+
+    void InstrumentedBasicBlock::instrumentExitWithSnippet(
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
+        if (countInstructions() <= 0)
+            return;
+
+        Instruction* exitInsn = tail();
+
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(exitInsn, InsnPosition_before, makeDynamic,
           dynamicKey);
 
         if (!IS_VALID_PTR(instPt)) {
