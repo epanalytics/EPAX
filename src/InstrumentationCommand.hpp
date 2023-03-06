@@ -605,7 +605,7 @@ namespace EPAX {
     // variable.
     class StoreRegAtVarSnippet : public InitializeFieldSnippet {
     public:
-        StoreRegAtVarSnippet(EPAXRegister srcReg, InstrumentationVariable* destVar) 
+        StoreRegAtVarSnippet(InstrumentationVariable* destVar) 
           : InitializeFieldSnippet(destVar, 0) {}
         virtual ~StoreRegAtVarSnippet() {}
 
