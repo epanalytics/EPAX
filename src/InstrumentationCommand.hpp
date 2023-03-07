@@ -234,18 +234,33 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CloseFileSnippet
 
-    // Increment a given counter by 1
-    class CounterSnippet : public InstrumentationSnippet {
+    // Add the int value pointed to by a var to the passed int and save to the
+    // corresponding register
+    class AddIntToVarSnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* counterVariable;
         int64_t counterVariableOffset;
+        uint32_t srcInt;
+        bool storeBack;
     public:
-        CounterSnippet(InstrumentationVariable* var, int64_t offset) :
-          counterVariable(var), counterVariableOffset(offset) { 
-            inlineThis = true; }
-        virtual ~CounterSnippet() {}
+        AddIntToVarSnippet(InstrumentationVariable* countVar, 
+          int64_t countVarOffset, uint32_t srcInt, bool storeBack, bool inLine);
+        virtual ~AddIntToVarSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
+    }; // class AddIntToVarSnippet
+
+    // Increment a given counter by 1
+    class CounterSnippet : public AddIntToVarSnippet {
+    public:
+        CounterSnippet(InstrumentationVariable* countVar, 
+          int64_t countVarOffset, bool storeBack, bool inLine) :
+          AddIntToVarSnippet(countVar, countVarOffset, 1, storeBack, inLine) {}
+        virtual ~CounterSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt) {
+            AddIntToVarSnippet::insertInstructions(pt);
+        }
     }; // class CounterSnippet
 
     // For debugging: zero out registers that are presumed dead
@@ -561,28 +576,12 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class WriteVariableToFileSnippet
 
-    // Add the int value pointed to by a var to the passed int and save to the
-    // corresponding register
-    class AddVarToIntSnippet : public InstrumentationSnippet {
-    protected:
-        InstrumentationVariable* srcVar;
-        int32_t srcInt;
-    public:
-        AddVarToIntSnippet(InstrumentationVariable* srcVar, int32_t srcInt) 
-          : srcVar(srcVar), srcInt(srcInt) {} 
-        virtual ~AddVarToIntSnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-    }; // class AddVarToIntSnippet
-
-    // Compare a register to an int, meant to be used with a branch generally
+    // Compare the reg x1 to an int, meant to be used with a branch generally
     class CompareRegIntSnippet : public InstrumentationSnippet {
     protected:
-        EPAXRegister reg;
         int64_t theInt;
     public:
-        CompareRegIntSnippet(EPAXRegister reg, int64_t theInt) : reg(reg), 
-          theInt(theInt) {}
+        CompareRegIntSnippet(int64_t theInt) : theInt(theInt) {}
         virtual ~CompareRegIntSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -601,8 +600,8 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class BranchLESnippet
 
-    // Store the value contained in register x0 to the passed instrumentation
-    // variable.
+    // Store the value contained in register x1 to the passed instrumentation
+    // variable. 
     class StoreRegAtVarSnippet : public InitializeFieldSnippet {
     public:
         StoreRegAtVarSnippet(InstrumentationVariable* destVar) 

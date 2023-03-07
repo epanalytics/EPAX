@@ -795,7 +795,7 @@ namespace EPAX {
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset, true, true);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -1138,7 +1138,7 @@ namespace EPAX {
       int64_t offset) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset, true, true);
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -1664,14 +1664,11 @@ namespace EPAX {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, bufIndex);
         EPAXVerifyType(VAR, buffer);
-        //EPAXVerifyType(IFUNC, ifunc);
         int32_t sBlockCount = blockCount;
-        // Some type of snippet
-        AddVarToIntSnippet* avtiSnippet = 
-          new AddVarToIntSnippet(/*EPAXRegister_x1,*/ bufIndex, sBlockCount);
+        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(bufIndex, 0, 
+          sBlockCount, false, false);
         insn->instrumentWithSnippet(avtiSnippet);
-        CompareRegIntSnippet* criSnippet = 
-          new CompareRegIntSnippet(EPAXRegister_x1, maxBufSize);
+        CompareRegIntSnippet* criSnippet = new CompareRegIntSnippet(maxBufSize);
         insn->instrumentWithSnippet(criSnippet);
         // below is todo
         int32_t numOfInsnToJump = 11;
@@ -1768,14 +1765,14 @@ namespace EPAX {
         insn->instrumentWithSnippet(snippet);
     }
 
-    void INSN_addVarToInt(INSN insn, VAR var, int64_t val) {
+    void INSN_addIntToVar(INSN insn, VAR var, int64_t val) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
-        AddVarToIntSnippet* avtiSnippet = new AddVarToIntSnippet(/*EPAXRegister_x1,*/
-          var, val);
+        uint32_t newVal = (uint32_t)val;
+        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(var, 0, val,
+          false, false);
         insn->instrumentWithSnippet(avtiSnippet);
-        StoreRegAtVarSnippet* sravSnippet = new StoreRegAtVarSnippet(
-          EPAXRegister_x0, var);
+        StoreRegAtVarSnippet* sravSnippet = new StoreRegAtVarSnippet(var);
         insn->instrumentWithSnippet(sravSnippet);
     } 
 

@@ -642,16 +642,33 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("svc #0");
     }
 
-    void CounterSnippet::insertInstructions(InstrumentationPoint* pt) {
+    AddIntToVarSnippet::AddIntToVarSnippet(InstrumentationVariable* countVar,
+      int64_t countVarOffset, uint32_t srcInt, bool storeBack, bool inLine) {
+        
         EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
           "of 8");
+        EPAXAssert(srcInt <= 4095, "int to add must be less than 4096");
+
+        this->counterVariable = countVar;
+        this->counterVariableOffset = countVarOffset;
+        this->srcInt = srcInt;
+        this->storeBack = storeBack;
+        inlineThis = inLine;
+    }
+
+    void AddIntToVarSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
          *    x1 <-- value at x2 (counterVar)
-         *    x1 <-- increment by one
-         *    store x1 at x2 (counterVar)
+         *    x1 <-- increment by srcInt
+         *    if (storeBack)
+         *      store x1 at x2 (counterVar)
          */
-        pt->setToInline();
+
+        if(inlineThis) {
+            pt->setToInline();
+        }
+
         // See if we have any dead registers. If not, store 2
         std::queue<std::string> deadRegs;
         pt->getDeadGPRs(deadRegs, 2);
@@ -659,7 +676,8 @@ lowMemAddr  NZCV    sp
         bool saveRegs = false;
         std::string reg1 = "x1";
         std::string reg2 = "x2";
-        if (deadRegs.size() < 2)
+        // a little logic trick to only store regs for inline
+        if (!storeBack || deadRegs.size() < 2)
             saveRegs = true;
         else {
             reg1 = deadRegs.front();
@@ -667,21 +685,30 @@ lowMemAddr  NZCV    sp
             reg2 = deadRegs.front();
         }
 
-        if (saveRegs)
+        if (saveRegs && inlineThis) {
             pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
+        }
+
         pt->addLoadAddrCommand(reg2, counterVariable, counterVariableOffset);
         std::stringstream commandStream;
         commandStream.str("");
         commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
         pt->addSimpleCommand(commandStream.str());
+
         commandStream.str("");
         commandStream << "add " << reg1 << ", " << reg1 << ", 1";
         pt->addSimpleCommand(commandStream.str());
-        commandStream.str("");
-        commandStream << "str " << reg1 << ", [" << reg2 << "]";
-        pt->addSimpleCommand(commandStream.str());
-        if (saveRegs)
+
+        // if we are storing back, store back
+        if (storeBack) {
+            commandStream.str("");
+            commandStream << "str " << reg1 << ", [" << reg2 << "]";
+            pt->addSimpleCommand(commandStream.str());
+        }
+
+        if (saveRegs && inlineThis) {
             pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+        }
     }
 
     void DeadRegSquasherSnippet::insertInstructions(InstrumentationPoint* pt) {
@@ -1264,27 +1291,11 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("svc #0");
     }
 
-    void AddVarToIntSnippet::insertInstructions(InstrumentationPoint* pt) {
-        /* Load var and add the int to it, do not save back out
-         * x1 <-- address of srcVar
-         * x0 <-- value at x1
-         * x1 <-- srcInt
-         * add x0, x0, x1
-         */
-
-        pt->addLoadAddrCommand(EPAXRegister_x1, srcVar);
-        pt->addSimpleCommand("ldr x0, [x1]");
-        std::stringstream movimmStream;
-        movimmStream << "mov x1, #" << srcInt;
-        pt->addSimpleCommand(movimmStream.str());
-        pt->addSimpleCommand("add x0, x0, x1");
-    }
-
     void CompareRegIntSnippet::insertInstructions(InstrumentationPoint* pt) {
-        /* Compare Reg x0 to an int
+        /* Compare Reg x1 to an int
          */
         std::stringstream compareStream;
-        compareStream << "cmp x0, #" << theInt;
+        compareStream << "cmp x1, #" << theInt;
         pt->addSimpleCommand(compareStream.str());
     }
 
@@ -1319,11 +1330,11 @@ lowMemAddr  NZCV    sp
 
     void StoreRegAtVarSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Value should be in x0 already. 
-         * x1 <-- address of var
-         * store x0 into x1
+         * x0 <-- address of var
+         * store x1 into x0
          */
-        pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
-        pt->addSimpleCommand("str x0, [x1]");
+        pt->addLoadAddrCommand(EPAXRegister_x0, destVar);
+        pt->addSimpleCommand("str x1, [x0]");
     }
 
     void RestorePredicateFromStackSnippet::insertInstructions(
