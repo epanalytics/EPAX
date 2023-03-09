@@ -38,6 +38,9 @@
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
 
+// EPA Libs
+#include "InstrumentationCommon.hpp"
+#include "DataManager.hpp"
 #include "Metasim.hpp"
 
 #include <iostream>
@@ -72,6 +75,45 @@ namespace EPAX {
         FUNC_callLibraryFunction(initFunction, dynFunction);
         // Let the binary know that we should expect dynamic inst points
         bin->setUpForDynamicInstrumentation();
+    }
+
+    void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC finiFunction,
+      VAR imageID) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(FUNC, finiFunction);
+        EPAXVerifyType(VAR, imageID);
+
+        // Add tool_image_fini as a library function
+        IFUNC imageFini = BIN_declareLibraryFunction(bin, "tool_image_fini");
+
+        // Make the call
+        FUNC_assignArgumentWithVariableAddress(finiFunction, 1, imageID);
+        FUNC_callLibraryFunction(finiFunction, imageFini);
+    }
+
+    void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC initFunction,
+      VAR args, VAR imageID, VAR threadData) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(FUNC, initFunction);
+        EPAXVerifyType(VAR, args);
+        EPAXVerifyType(VAR, imageID);
+        EPAXVerifyType(VAR, threadData);
+
+        // Add tool_image_init as a library function
+        IFUNC imageInit = BIN_declareLibraryFunction(bin, "tool_image_init");
+
+        // Get the image ID for dynamic instrumentation key
+        uint64_t imageNum = BIN_getImageID(bin);
+
+        // Make the call
+        FUNC_assignArgumentWithVariableAddress(initFunction, 1, args, true,
+          GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_assignArgumentWithVariableAddress(initFunction, 2, imageID, true,
+          GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_assignArgumentWithVariableAddress(initFunction, 3, threadData,
+          true, GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_callLibraryFunction(initFunction, imageInit, true,
+          GENERATE_KEY(imageNum, PointType_inits));
     }
 
     void BIN_setSVERegisterLength(BIN bin, int sveLength){
@@ -135,6 +177,19 @@ namespace EPAX {
         EPAXVerifyType(BIN, bin);
         return bin->createInstrumentationVariable(varName, eSize, 1,
           initialValue);
+    }
+
+    VAR BIN_declareImageIDVariable(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        uint64_t imageID = BIN_getImageID(bin);
+        return BIN_declareVariableWithInt(bin, "_internal_EPAX_imageID",
+          sizeof(uint64_t), imageID);
+    }
+
+    VAR BIN_declareThreadDataTableVariable(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        return BIN_declareVariable(bin, "_internal_EPAX_threadData",
+          sizeof(ThreadData), ThreadHashMod + 1);
     }
 
     void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName) {
