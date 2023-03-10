@@ -375,13 +375,6 @@ namespace EPAX {
     extern void BIN_printInstrumentationPoints(BIN bin);
 
     /**
-     * Wraps MPI_Init functions with calls to epa-inst-libs MPI_Init wrappers
-     *
-     * @param bin a BIN
-     */
-    extern void BIN_wrapMPIInit(BIN bin);
-
-    /**
      * Generate a function using the supplied bytes. Note that the size of the function
      * found may be smaller than the size of the input buffer supplied. Use FUNC_size
      * on the returned FUNC to find its size.
