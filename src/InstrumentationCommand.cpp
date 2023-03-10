@@ -138,54 +138,33 @@ namespace EPAX {
         return (startAddr + callInsn->getNumBytes());
     }
 
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var,
-      int64_t offset)
-      : InstrumentationCommand(pt),
-        loadOffset(offset),
-        loadReg(EPAXRegisterString[reg]),
-        variable(var)
+    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
+      pt, EPAXRegister reg, uint64_t val) : InstrumentationCommand(pt), 
+      loadReg(EPAXRegisterString[reg]), val(val) 
     {
     }
 
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, EPAXRegister reg, std::string varName)
-      : InstrumentationCommand(pt),
-        loadOffset(0),
-        loadReg(EPAXRegisterString[reg]),
-        variable(INVALID_PTR)
-    {
-        EPAXAssert(instPoint->getBinary()->isGlobalVariable(varName), "Trying "
-          "to load an address from an undefined variable.");
-    }
-
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
-      int64_t offset)
-      : InstrumentationCommand(pt),
-        loadOffset(offset),
-        loadReg(reg),
-        variable(var)
+    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
+      pt, std::string reg, uint64_t val) : InstrumentationCommand(pt), 
+      loadReg(reg), val(val)
     {
     }
 
-    void LoadAddressIntoRegCommand::print() {
-        EPAXOut("COMMAND: Load address of " << variable->getName() 
-          << " into " << loadReg);
+    uint64_t MoveAddressIntoRegCommand::getAddress() {
+        return val;
     }
 
-    uint64_t LoadAddressIntoRegCommand::submitInstructions(
-      uint64_t startAddr) {
+    void MoveAddressIntoRegCommand::print() {
+        EPAXOut("COMMAND: Move 64 bits: 0x " << std::hex << val << " into " 
+          << loadReg);
+    }
+
+    uint64_t MoveAddressIntoRegCommand::submitInstructions(uint64_t startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command "
           "were already submitted.");
         instructionsSubmitted = true;
-        
-        // To load this address, we need the variable address:
-        uint64_t varAddress = variable->getStartAddr();
-        EPAXAssert(varAddress > 0, "Address not set. Must set address before "
-          "submitting command instructions. (This is done with the finalize "
-          "instrumentation function");
-        varAddress += loadOffset;
+
+        uint64_t varAddress = this->getAddress();
 
         // adrp reg, <varAddress page>
         // add reg, reg, <offset>
@@ -216,52 +195,47 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
-    void Move64BitsCommand::print() {
-        EPAXOut("COMMAND: Mov 64 bits: 0x " << std::hex << val << " into " 
-          << EPAXRegisterString[reg]);
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand( InstrumentationPoint* 
+      pt, EPAXRegister reg, InstrumentationVariable* var, int64_t offset)
+      : MoveAddressIntoRegCommand(pt, reg, 0), 
+      loadOffset(offset), variable(var)
+    {
     }
 
-    uint64_t Move64BitsCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(InstrumentationPoint* 
+      pt, EPAXRegister reg, std::string varName) 
+      : MoveAddressIntoRegCommand(pt, reg, 0),
+        loadOffset(0),
+        variable(INVALID_PTR)
+    {
+        EPAXAssert(instPoint->getBinary()->isGlobalVariable(varName), "Trying "
+          "to load an address from an undefined variable.");
 
-        // We will do this in 4 steps
-        uint64_t top, midH, midL, bottom;
-        top = val & 0xffff000000000000;
-        midH = val & 0xffff00000000;
-        midL = val & 0xffff0000;
-        bottom = val & 0xffff;
-        std::stringstream movTop, movMidH, movMidL, movBot;
-        movTop << "movz " << EPAXRegisterString[reg] << ", #" << (top >> 48)
-          << ", LSL #16";
-        movMidH << "movk " << EPAXRegisterString[reg] << ", #" << (midH >> 32)
-          << ", LSL #16";
-        movMidL << "movk " << EPAXRegisterString[reg] << ", #" << (midL >> 16)
-          << ", LSL #16";
-        movBot << "movk " << EPAXRegisterString[reg] << ", #" << bottom;
+        variable = instPoint->getBinary()->getGlobalVariable(varName);
+    }
 
-        Instruction* movTopIn = Instruction::createInstrumentationInstruction(
-          nullptr, movTop.str(), startAddr, instPoint, instPoint->getBinary());
-        instPoint->addInstrumentationInsn(movTopIn);
-        startAddr = startAddr + movTopIn->getNumBytes();
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
+      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
+      int64_t offset) : MoveAddressIntoRegCommand(pt, reg, 0),
+        loadOffset(offset),
+        variable(var)
+    {
+    }
 
-        Instruction* movMidHIn = Instruction::createInstrumentationInstruction(
-          nullptr, movMidH.str(), startAddr, instPoint, instPoint->getBinary());
-        instPoint->addInstrumentationInsn(movMidHIn);
-        startAddr = startAddr + movMidHIn->getNumBytes();
+    uint64_t LoadAddressIntoRegCommand::getAddress() {
+        // To load this address, we need the variable address:
+        uint64_t varAddress = variable->getStartAddr();
+        EPAXAssert(varAddress > 0, "Address not set. Must set address before "
+          "submitting command instructions. (This is done with the finalize "
+          "instrumentation function");
+        varAddress += loadOffset;
 
-        Instruction* movMidLIn = Instruction::createInstrumentationInstruction(
-          nullptr, movMidL.str(), startAddr, instPoint, instPoint->getBinary());
-        instPoint->addInstrumentationInsn(movMidLIn);
-        startAddr = startAddr + movMidLIn->getNumBytes();
+        return varAddress;
+    }
 
-        Instruction* movBotIn = Instruction::createInstrumentationInstruction(
-          nullptr, movBot.str(), startAddr, instPoint, instPoint->getBinary());
-        instPoint->addInstrumentationInsn(movBotIn);
-        startAddr = startAddr + movBotIn->getNumBytes();
-
-        return startAddr;
+    void LoadAddressIntoRegCommand::print() {
+        EPAXOut("COMMAND: Load address of " << variable->getName() 
+          << " into " << loadReg);
     }
 
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
@@ -845,7 +819,7 @@ lowMemAddr  NZCV    sp
         pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
         pt->addSimpleCommand("ldr x0, [x1]");
         // TODO EEO 2C should this be kept all contained in instrumentation point?
-        pt->addMove64BitsCommand(EPAXRegister_x1, srcVal);
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, srcVal);
         std::stringstream storeOp;
         storeOp << "str x1, [x0, #" << destOffset << "]";
         pt->addSimpleCommand(storeOp.str());

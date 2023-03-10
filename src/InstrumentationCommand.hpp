@@ -79,12 +79,29 @@ namespace EPAX {
       uint64_t submitInstructions(uint64_t startAddr);
     }; // class CallCommand
 
+    // Move the 64 bits indicated by the passed in val into the specified reg
+    class MoveAddressIntoRegCommand : public InstrumentationCommand {
+    protected:
+        std::string loadReg;
+        uint64_t val;
+        virtual uint64_t getAddress();
+    public: 
+        MoveAddressIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
+          uint64_t val);
+        MoveAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
+          uint64_t val); 
+        virtual ~MoveAddressIntoRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class MoveAddressIntoRegCommand
+
     // Load the address for a user variable into a register
-    class LoadAddressIntoRegCommand : public InstrumentationCommand {
+    class LoadAddressIntoRegCommand : public MoveAddressIntoRegCommand {
     protected:
         int64_t loadOffset;
-        std::string loadReg;
         InstrumentationVariable* variable;
+        virtual uint64_t getAddress();
     public:
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
@@ -95,22 +112,7 @@ namespace EPAX {
         virtual ~LoadAddressIntoRegCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
-
-    // Move the 64 bits indicated by the passed in val into the specified reg
-    class Move64BitsCommand : public InstrumentationCommand {
-    protected:
-        EPAXRegister reg;
-        uint64_t val;
-    public: 
-        Move64BitsCommand(InstrumentationPoint* pt, EPAXRegister reg,
-          uint64_t val) : InstrumentationCommand(pt), reg(reg), val(val) {}
-        virtual ~Move64BitsCommand() {}
-
-        void print();
-        uint64_t submitInstructions(uint64_t startAddr);
-    }; // class Move64BitsCommand
 
     // This class restores a specified X Register, that was saved before
     // entering into the instrumentation code by saving onto the stack, into 

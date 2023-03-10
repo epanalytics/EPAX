@@ -118,9 +118,10 @@ namespace EPAX {
 
     // This function creates a Mov64BitsCommand and then adds it to the
     // InstrumentationPoint's commands
-    void InstrumentationPoint::addMove64BitsCommand(EPAXRegister reg, uint64_t
-      val) {
-        Move64BitsCommand* c = new Move64BitsCommand(this, reg, val);
+    void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
+      uint64_t val) {
+
+        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, reg, val);
         instCommands->push_back(c);
     }
 
