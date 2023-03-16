@@ -1765,15 +1765,12 @@ namespace EPAX {
         insn->instrumentWithSnippet(snippet);
     }
 
-    void INSN_addIntToVar(INSN insn, VAR var, int64_t val) {
+    void INSN_addIntToVar(INSN insn, VAR var, int64_t offset, uint32_t val) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
-        uint32_t newVal = (uint32_t)val;
-        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(var, 0, val,
-          false, false);
+        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(var, offset, 
+          val, true, false);
         insn->instrumentWithSnippet(avtiSnippet);
-        StoreRegAtVarSnippet* sravSnippet = new StoreRegAtVarSnippet(var);
-        insn->instrumentWithSnippet(sravSnippet);
     } 
 
     void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 

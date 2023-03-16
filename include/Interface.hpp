@@ -1938,9 +1938,11 @@ namespace EPAX {
      *
      * @param insn the INSN object where this addition will occur at
      * @param var the VAR object we will reading and writing from
-     * @param val the int64_t we will be adding to our variable
+     * @param offset the offset into var where we will be storing the value
+     * @param val the uint32_t we will be adding to our variable
      */
-    extern void INSN_addIntToVar(INSN insn, VAR var, int64_t val);
+    extern void INSN_addIntToVar(INSN insn, VAR var, int64_t offset, 
+      uint32_t val);
 
     /**
      * Loads the ptr stored at an instrumentationVariable into a reg
