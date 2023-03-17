@@ -3615,6 +3615,7 @@ namespace EPAX {
                 Instruction* startOfPrevInstPt = INVALID_PTR;
                 bool resetStartOfPrevInstPt = false;
                 uint32_t jumpIndex = 0;
+                Instruction* prevInsn = INVALID_PTR;
 
                 // Get the first inst pt and first insn
                 InstrumentationPoint* nextInstPt = instPts.front();
@@ -3639,12 +3640,19 @@ namespace EPAX {
                       (nextInstPt->getInstrumentedInsn() == nextInsn) &&
                       (!nextInstPt->executeInsnBefore())) 
                         createInsn = false;
+                    if (IS_VALID_PTR(prevInsn) && IS_VALID_PTR(nextInstPt) &&
+                      (nextInstPt->getInstrumentedInsn() == prevInsn) &&
+                      (nextInstPt->executeInsnBefore()))
+                        createInsn = false;
 
                     // If we are relocating an instruction
                     if (createInsn) {
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Supposed to add "
                           "an insn to the relocated function but there are "
                           "no more left.");
+
+                        // Reset prevInsn
+                        prevInsn = nextInsn;
 
                         // Make a copy of the original instruction, setting the 
                         // address to the next relocation address

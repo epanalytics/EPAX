@@ -1202,6 +1202,17 @@ namespace EPAX {
     extern bool BBL_entryIsInstrumentable(BBL bbl, bool after);
 
     /**
+     * Checks to see if a basic block's exit instruction would
+     * be instrumentable
+     *
+     * @param bbl a BBL object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the exit instruction is instrumentable
+     */
+    extern bool BBL_exitIsInstrumentable(BBL bbl, bool after);
+
+    /**
      * Instruments a Basic Block (BBL) entry with a counter
      *
      * @param bbl a BBL object
@@ -1220,6 +1231,49 @@ namespace EPAX {
      * @param offset offset into counterVar (integer)
      */
     extern void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a counter decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentEntryWithCounterDecrement(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     * decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounterDecrement(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a counter
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentExitWithThreadSafeCounter(BBL bbl,
       VAR threadDataVar, int64_t offset = 0);
 
     /**

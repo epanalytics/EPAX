@@ -379,7 +379,7 @@ namespace EPAX {
       initialValue) {
         InstrumentationVariable* newVariable = createInstrumentationVariable(
           varName, eSize, numElements);
-        if (newVariable->getVariableSize() == sizeof(uint64_t))
+        if (newVariable->getVariableSize() <= sizeof(uint64_t))
             newVariable->initialize(0, initialValue);
         return newVariable;
     }

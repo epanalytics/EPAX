@@ -332,6 +332,31 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class StateSquahserSnippet
 
+    class SubIntFromVarSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* variable;
+        int64_t variableOffset;
+        uint64_t amountToSubtract;
+    public:
+        SubIntFromVarSnippet(InstrumentationVariable* var, int64_t offset,
+          uint64_t value) : variable(var), variableOffset(offset),
+          amountToSubtract(value) {}
+        virtual ~SubIntFromVarSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class SubIntFromVarSnippet
+
+    class ThreadSafeSubIntFromVarSnippet : public SubIntFromVarSnippet {
+    protected:
+    public:
+        ThreadSafeSubIntFromVarSnippet(InstrumentationVariable* threadVar,
+          int64_t offset, uint64_t value): SubIntFromVarSnippet(threadVar,
+          offset, value) {}
+        virtual ~ThreadSafeSubIntFromVarSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class ThreadSafeSubIntFromVarSnippet
+
     // For instrumenting MPI_Comm_XXX functions
     // Stores the address of MPI_COMM_WORLD to the given variable
     class StoreMPICommWorldSnippet : public InstrumentationSnippet {
