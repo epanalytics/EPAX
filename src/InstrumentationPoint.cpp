@@ -155,8 +155,13 @@ namespace EPAX {
     void InstrumentationPoint::restoreFromStack(EPAXRegister dest, 
       EPAXRegister origReg) {
 
-        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest, 
-          origReg);
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest, origReg);
+        instCommands->push_back(c);
+    }
+
+    // this loads a saved z register from the stack back into itself
+    void InstrumentationPoint::restoreZRegFromStack(int zReg) {
+        RestoreZRegFromStackCommand* c = new RestoreZRegFromStackCommand(this, zReg);
         instCommands->push_back(c);
     }
 

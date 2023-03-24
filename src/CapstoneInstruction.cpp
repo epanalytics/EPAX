@@ -184,7 +184,7 @@ namespace EPAX {
 
         csh csHandle = binary->getCapstoneHandle();
         size_t csCount;
-        cs_insn* csInsn;
+        cs_insn* csInsn = nullptr;
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t bytesNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
@@ -199,6 +199,7 @@ namespace EPAX {
           0, &csInsn);
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
+        EPAXAssert(csInsn != nullptr, "Bad csInsn");
         instPt->addToHandlers((void*)csInsn);
         instPt->addToHandlers((void*)csCount);
         delete[] buf;
@@ -817,6 +818,9 @@ namespace EPAX {
                 } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
                   ARM64_REG_B31) {
                     amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <=
+                  ARM64_REG_Z31) {
+                    amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
                       "] Unknown register in stxr: " << DEC(op0->reg));
@@ -837,7 +841,7 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
                     amount = 16; // add in case for z, v, s, h, and b floating point regs?
@@ -996,7 +1000,9 @@ namespace EPAX {
     }
 
     void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable* 
-      bufferEntryPtr, int64_t offset) {
+      bufferEntryPtr, int64_t memOffset, InstrumentationVariable* zRegArr,
+      InstrumentationVariable* index, InstrumentationVariable* sveSize,
+      int64_t shiftOffset, int64_t zFlagOffset) {
 
         //figure out where we are grabbing the address from
         uint64_t op = 0;
@@ -1006,17 +1012,31 @@ namespace EPAX {
         std::string op_str(info->op_str);
 
         op = this->getOperand(info->id);
+        bool zReg = false;
         if (op == 1) {
             //ops are reg and memory address for ldr and str
             rightReg = info->detail->arm64.operands[1];
         } else if (op == 2) {
             //ops are reg1, reg2, and mem address for ldp and stp
-            // probably not a reg but sp and offset
+            // probably not a regular reg but sp and offset
             rightReg = info->detail->arm64.operands[2];
         } else if (op == 0) {
-            // check if we have 3rd operand operands[2]
+            // check if we have 3rd operand, operands[2]
             if (info->detail->arm64.op_count == 3) {
                 rightReg = info->detail->arm64.operands[2];
+                if (rightReg.type == ARM64_OP_MEM) {
+                    int indexx = rightReg.mem.index;
+                    if (indexx >= ARM64_REG_Z0 && indexx <= ARM64_REG_Z31) {
+                        zReg = true;
+                        int scaledDownZ = indexx - ARM64_REG_Z0;
+                        LoadAddressOfIndexSnippet laoiSnippet = 
+                          LoadAddressOfIndexSnippet(zRegArr, index, sveSize);
+                        this->instrumentWithSnippet(&laoiSnippet);
+                        SaveOutZRegSnippet sozrSnippet =
+                          SaveOutZRegSnippet(scaledDownZ);
+                        this->instrumentWithSnippet(&sozrSnippet);
+                    }
+                }
             } else {
                 EPAXErr << "InsnAddr: " << HEX(info->address) 
                   << std::endl;
@@ -1036,19 +1056,19 @@ namespace EPAX {
         EPAXRegister scratchReg = EPAXRegister_x5;
         if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_INVALID) {
-            InstrumentMemOpMemSnippet* snippet = new InstrumentMemOpMemSnippet(
-              rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+            InstrumentMemOpMemSnippet snippet = InstrumentMemOpMemSnippet(
+              rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg, zReg);
+            this->instrumentWithSnippet(&snippet);
         } else if (rightReg.type == ARM64_OP_IMM) {
-            InstrumentMemOpImmSnippet* snippet = new InstrumentMemOpImmSnippet(
+            InstrumentMemOpImmSnippet snippet = InstrumentMemOpImmSnippet(
               rightReg.imm, destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+            this->instrumentWithSnippet(&snippet);
         } else if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_LSL) {
-            InstrumentMemOpRegSnippet* snippet = new InstrumentMemOpRegSnippet(
+            InstrumentMemOpRegSnippet snippet = InstrumentMemOpRegSnippet(
               rightReg.mem.base, rightReg.mem.index, rightReg.shift.value, 
-              destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+              destReg, scratchReg, zReg);
+            this->instrumentWithSnippet(&snippet);
         } else {
             EPAXErr << "InsnAddr: " << HEX(info->address) 
               << std::endl;
@@ -1059,15 +1079,28 @@ namespace EPAX {
         /* Initializing a variable:
          *    x4 <-- value of ptr
          *    x2 <-- address stored at variable
-         *    store x4 at x2 (*var + offset)
+         *    store x4 at x2 (*var + memOffset)
          */
         // It was the destination register in the above snippets, it is now the
         // src register in the below snippet, doing this to make looking at 
         // function definitions and implementations easier to follow
         EPAXRegister srcReg = destReg; 
-        InitializeFieldWithRegSnippet* snippet = new 
-          InitializeFieldWithRegSnippet(srcReg, bufferEntryPtr, offset);
-        this->instrumentWithSnippet(snippet);
+        InitializeFieldWithRegSnippet snippet = InitializeFieldWithRegSnippet(
+          srcReg, bufferEntryPtr, memOffset);
+        this->instrumentWithSnippet(&snippet);
+
+        // if we need to save out the shift value, do it now
+        if (zReg) {
+            std::stringstream zOp;
+            zOp << "mov x4, #" << std::dec << rightReg.shift.value;
+            SimpleSnippet sSnippet = SimpleSnippet(zOp.str());
+            this->instrumentWithSnippet(&sSnippet);
+            // store to buffer entry
+            InitializeFieldWithRegSnippet ifrSnippet =
+              InitializeFieldWithRegSnippet(EPAXRegister_x4, bufferEntryPtr,
+              shiftOffset);
+            this->instrumentWithSnippet(&ifrSnippet);
+        }
     }
 
     void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 

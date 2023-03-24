@@ -100,8 +100,10 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
-        virtual void instrumentMemOp(InstrumentationVariable* dest, int64_t
-          destOffset) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
+          int64_t memOffset, InstrumentationVariable* zRegArr,
+          InstrumentationVariable* index, InstrumentationVariable* sveSize,
+          int64_t shiftOffset, int64_t zFlagOffset) = 0;
         virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
           destOffset) = 0;
         void setFunction(Function* f) { function = f; }

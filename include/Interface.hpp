@@ -1806,13 +1806,23 @@ namespace EPAX {
      * Instruments a memory op instruction (INSN) to read the address of memory
      * accessed and also the amount of memory accessed 
      *
-     * @param insn a memory op instruction to trace
-     * @param addrAccess address were we are storing the memop addr to
-     * @param dest InstrumentationVariable we will be storing the address too
-     * @param offset offset into the InstrumentationVariable dest that we will
-     *   be storing too
+     * @param insn a memory op (Load or stores only) instruction to trace
+     * @param bufEntry the point into the buffer where the data of interest
+     *        will be stored 
+     * @param memOffset the offsett into bufEntry to store the memory address
+     *        that is being accessed
+     * @param zReg the start of the array of zRegs
+     * @param index instrumentation var that holds the current index into the 
+     *        buffer
+     * @param size instrumentation var that holds the size of the sve reg 
+     *        (in bytes?)
+     * @param shiftOffset the offset into bufferEntry that the shift value
+     *        will be stored
+     * @param zFlagOffset the offset into bufferEntry that the flag for whether
+     *        or not we need the zReg to calculate all addresses accessed
      */
-    extern void INSN_instrumentMemOp(INSN insn, VAR dest, int64_t offset);
+    extern void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset,
+      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset);
 
     /**
      * The additional code necessary to instrument an SVE memory operation.

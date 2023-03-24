@@ -54,8 +54,10 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(InstrumentationVariable* dest, 
-          int64_t destOffset) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
+          int64_t memOffset, InstrumentationVariable* zRegArr,
+          InstrumentationVariable* index, InstrumentationVariable* sveSize,
+          int64_t shiftOffset, int64_t zFlagOffset) = 0;
         virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
           destOffset) = 0;
 
@@ -165,8 +167,10 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset)
-          { ShouldNotArrive; };
+        void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
+          int64_t memOffset, InstrumentationVariable* zRegArr,
+          InstrumentationVariable* index, InstrumentationVariable* sveSize,
+          int64_t shiftOffset, int64_t zFlagOffset) { ShouldNotArrive; };
         virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
           destOffset) { ShouldNotArrive; };
 
@@ -272,7 +276,10 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(InstrumentationVariable* dest, int64_t destOffset);
+        void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
+          int64_t memOffset, InstrumentationVariable* zRegArr,
+          InstrumentationVariable* index, InstrumentationVariable* sveSize,
+          int64_t shiftOffset, int64_t zFlagOffset);
         virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
           destOffset);
 

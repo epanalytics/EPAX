@@ -1647,10 +1647,16 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, VAR var, int64_t offset) {
+    // TODO EEO C possibly rename offset to something more meaningful
+    void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset, 
+      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset) {
         EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(VAR, var);
-        insn->instrumentMemOp(var, offset);
+        EPAXVerifyType(VAR, bufEntry);
+        EPAXVerifyType(VAR, zReg);
+        EPAXVerifyType(VAR, index);
+        EPAXVerifyType(VAR, size);
+        insn->instrumentMemOp(bufEntry, memOffset, zReg, index, size, 
+          shiftOffset, zFlagOffset);
     }
 
     // TODO rename var to varPtr here and other related places

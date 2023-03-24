@@ -137,6 +137,21 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
 
+    // This class restores the specified Z Register that, if it was saved onto 
+    // the stack before entering into the instrumentation code, back into itself
+    class RestoreZRegFromStackCommand : public InstrumentationCommand {
+    protected:
+        int zReg;
+    public:
+        RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg)
+          : InstrumentationCommand(instPoint), zReg(zReg) {};
+        virtual ~RestoreZRegFromStackCommand() {}
+
+        void print();
+        uint64_t loadSPFromOffsetIntoZReg(uint64_t startAddr, uint64_t offset);
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class RestoreZRegFromStackCommand
+
     class StoreRegAtRegCommand : public InstrumentationCommand {
     protected:
         EPAXRegister srcReg;
@@ -395,10 +410,11 @@ namespace EPAX {
         int32_t disp;
         EPAXRegister destReg;
         EPAXRegister scratchReg;
+        bool zReg;
     public:
         InstrumentMemOpMemSnippet(arm64_reg base, int32_t disp, EPAXRegister
-          destReg, EPAXRegister scratchReg) : base(base), disp(disp), destReg(
-          destReg), scratchReg(scratchReg) {}
+          destReg, EPAXRegister scratchReg, bool zReg) : base(base), disp(disp), 
+          destReg(destReg), scratchReg(scratchReg), zReg(zReg) {}
         virtual ~InstrumentMemOpMemSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -427,10 +443,12 @@ namespace EPAX {
         int64_t shift;
         EPAXRegister destReg; // change to ints?
         EPAXRegister scratchReg;
+        bool zReg;
     public:
         InstrumentMemOpRegSnippet(int64_t base, int64_t index, int64_t shift,
-          EPAXRegister destReg, EPAXRegister scratchReg) : base(base), 
-          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg) {}
+          EPAXRegister destReg, EPAXRegister scratchReg, bool zReg) : base(base), 
+          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg),
+          zReg(zReg) {}
         virtual ~InstrumentMemOpRegSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -624,6 +642,43 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     };
+
+    // Load the address of start of array + ( index * elemSize) into x1
+    class LoadAddressOfIndexSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* dest;
+        InstrumentationVariable* size;
+        InstrumentationVariable* index;
+    public:
+        LoadAddressOfIndexSnippet(InstrumentationVariable* dest,
+          InstrumentationVariable* size, InstrumentationVariable* index)
+          : dest(dest), size(size), index(index) {}
+        virtual ~LoadAddressOfIndexSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class LoadAddressOfIndexSnippet
+
+    // Save the indicated zReg to the address contained in x1
+    class SaveOutZRegSnippet : public InstrumentationSnippet {
+    protected:
+        int scaledDownZ;
+    public:
+        SaveOutZRegSnippet(int scaledDownZ) : scaledDownZ(scaledDownZ) {}
+        virtual ~SaveOutZRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class SaveOutZRegSnippet
+
+    // a class for easily adding a simple command as a snippet
+    class SimpleSnippet : public InstrumentationSnippet {
+    protected:
+        std::string passThrough;
+    public:
+        SimpleSnippet(std::string passThrough) : passThrough(passThrough) {}
+        virtual ~SimpleSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class SimpleSnippet
 
 } // namespace EPAX
 

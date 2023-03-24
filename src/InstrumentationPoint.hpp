@@ -74,6 +74,7 @@ namespace EPAX {
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
+        void restoreZRegFromStack(int zReg);
         void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
