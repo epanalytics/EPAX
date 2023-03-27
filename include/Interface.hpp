@@ -1169,10 +1169,10 @@ namespace EPAX {
     extern uint32_t LOOP_depth(LOOP loop);
 
     extern void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
-      VAR v, int64_t offet = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg,
-      VAR v);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a basic block's (BBL) entry with a call to a given
@@ -1180,8 +1180,11 @@ namespace EPAX {
      *
      * @param bbl a BBL object to instrument
      * @param ifunc the IFUNC to call
+     * @param dynamic make the instrumentation dynamic (default is false)
+     * @param dynamicKey the key to give the instrumentation if dynamic
      */
-    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc);
+    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc, bool dynamic =
+      false, uint64_t dynamicKey = 0);
 
     /**
      * Checks to see if a basic block's entry instruction would
