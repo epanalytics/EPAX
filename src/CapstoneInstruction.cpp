@@ -958,6 +958,9 @@ namespace EPAX {
                 } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
                   ARM64_REG_B31) {
                     amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <= 
+                  ARM64_REG_Z31) {
+                    amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
                       "] Unknown register in stxr: " << DEC(op0->reg));

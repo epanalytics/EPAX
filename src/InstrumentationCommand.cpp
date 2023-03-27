@@ -507,7 +507,8 @@ lowMemAddr  NZCV    sp
             // load from sp+finalOffset
             return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
         }
-        EPAXAssert(false, "found a z reg we need that we haven't saved");
+        EPAXAssert(false, "found a z reg we need that we haven't saved: " << 
+          std::dec << zReg);
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
@@ -634,8 +635,6 @@ lowMemAddr  NZCV    sp
     AddIntToVarSnippet::AddIntToVarSnippet(InstrumentationVariable* countVar,
       int64_t countVarOffset, uint32_t srcInt, bool storeBack, bool inLine) {
         
-        EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
-          "of 8");
         EPAXAssert(srcInt <= 4095, "int to add must be less than 4096");
 
         this->counterVariable = countVar;
@@ -833,7 +832,6 @@ lowMemAddr  NZCV    sp
 
         pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
         pt->addSimpleCommand("ldr x0, [x1]");
-        // TODO EEO 2C should this be kept all contained in instrumentation point?
         pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, srcVal);
         std::stringstream storeOp;
         storeOp << "str x1, [x0, #" << destOffset << "]";
@@ -1404,7 +1402,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("ldr x1, [x0]");
         pt->addLoadAddrCommand(EPAXRegister_x0, size);
         pt->addSimpleCommand("ldr x2, [x0]");
-        pt->addSimpleCommand("mull x1, x1, x2");
+        pt->addSimpleCommand("mul x1, x1, x2");
         pt->addLoadAddrCommand(EPAXRegister_x2, dest);
         pt->addSimpleCommand("add x1, x1, x2");
     }
