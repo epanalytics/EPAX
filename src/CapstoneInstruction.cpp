@@ -981,7 +981,7 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
                     amount = 16; // add in case for z, v, s, h, and b floating point regs?
