@@ -1572,6 +1572,9 @@ namespace EPAX {
             // ldr z9, [sp]
             insnStrs.push_back("0xe9438085");
             insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z5, [sp]
+            insnStrs.push_back("0xe5438085");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z4, [sp]
             insnStrs.push_back("0xe4438085");
             insnStrs.push_back("add sp, sp, #0x100");
@@ -1718,6 +1721,9 @@ namespace EPAX {
             insnStrs.push_back("sub sp, sp, #0x100");
             // str z4, [sp]
             insnStrs.push_back("0xe44380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z5, [sp]
+            insnStrs.push_back("0xe54380e5");
             insnStrs.push_back("sub sp, sp, #0x100");
             // str z9, [sp]
             insnStrs.push_back("0xe94380e5");

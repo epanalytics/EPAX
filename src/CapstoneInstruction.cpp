@@ -1117,20 +1117,29 @@ namespace EPAX {
         // get predicate Register number
         uint64_t predRegNum;
         cs_arm64_op predReg = info->detail->arm64.operands[1];
-        if (predReg.type != ARM64_OP_REG) {
-            // issue not a reg
-            EPAXErr << stderr, "Trying to read pred register, operand [1] is not"
-              " a reg: insn addr: 0x%llx\n", this->getAddr();
-        } else {
+        if (predReg.type == ARM64_OP_REG) {
             uint32_t opInt = (uint32_t)predReg.reg;
             if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P7) {
                 // issue not a pred reg that we save
-                EPAXErr << stderr, "Trying to read pred register, operand [1] is"
-                  " not a predicate reg that was saved: insn addr: 0x%llx\n", 
-                  this->getAddr();
+                EPAXAssert(false, "Trying to read pred register, operand [1] is"
+                  " not a predicate reg that was saved but " << std::dec 
+                  << opInt << " at insn addr: 0x" << std::hex << this->getAddr() 
+                  << ENDL);
             } else {
                 predRegNum = opInt - ARM64_REG_P0;
             }
+        } else if (predReg.type == ARM64_OP_MEM) {
+            // set pred bits to all true since it is un predicated
+            // EEO CONTINUE HERE TODO
+            EPAXAssert(false, "Try blacklisting this function for now as this "
+              "instruction is not yet handled. Insn addr: 0x" << std::hex 
+              << this->getAddr() << ENDL);
+        } else {
+            // issue not a reg
+            EPAXOut("ARM64_OP_MEM: " << std::dec << ARM64_OP_MEM << ENDL);
+            EPAXAssert(false, "Trying to read pred register, operand [1] is not"
+              " a reg but type " << std::dec << predReg.type 
+              << " at insn addr: 0x" << std::hex << this->getAddr() << ENDL);
         }
 
         RestorePredicateFromStackSnippet* rpfsSnippet = 

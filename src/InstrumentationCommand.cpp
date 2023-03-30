@@ -360,41 +360,42 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z4      sp+16+(256*2)
-            z3      sp+16+(256*3)
-            z2      sp+16+(256*4)
-            z1      sp+16+(256*5)
-            z0      sp+16+(256*6)
-            x30     sp+16+(256*7)
-            x28,x29 sp+16+(256*7)+(16*1) (<< is x28) (<<x29 is +8)
-            x26,x27 sp+16+(256*7)+(16*2)
-            x24,x25 sp+16+(256*7)+(16*3)
-            x22,x23 sp+16+(256*7)+(16*4)
-            x20,x21 sp+16+(256*7)+(16*5)
-            x18,x19 sp+16+(256*7)+(16*6)
-            x16,x17 sp+16+(256*7)+(16*7)
-            x14,x15 sp+16+(256*7)+(16*8)
-            x12,x13 sp+16+(256*7)+(16*9)
-            x10,x11 sp+16+(256*7)+(16*10)
-            x8,x9   sp+16+(256*7)+(16*11)
-            x6,x7   sp+16+(256*7)+(16*12)
-            x4,x5   sp+16+(256*7)+(16*13)
-            x2,x3   sp+16+(256*7)+(16*14)
-            x0,x1   sp+16+(256*7)+(16*15)
-            p7      sp+16+(256*7)+(16*16)
-            p6      sp+16+(256*7)+(16*16)+(32*1)
-            p5      sp+16+(256*7)+(16*16)+(32*2)
-            p4      sp+16+(256*7)+(16*16)+(32*3)
-            p3      sp+16+(256*7)+(16*16)+(32*4)
-            p2      sp+16+(256*7)+(16*16)+(32*5)
-            p1      sp+16+(256*7)+(16*16)+(32*6)
-            p0      sp+16+(256*7)+(16*16)+(32*7)
-            sp      sp+16+(256*7)+(16*16)+(32*8)+128
+            z5      sp+16+(256*2)
+            z4      sp+16+(256*3)
+            z3      sp+16+(256*4)
+            z2      sp+16+(256*5)
+            z1      sp+16+(256*6)
+            z0      sp+16+(256*7)
+            x30     sp+16+(256*8)
+            x28,x29 sp+16+(256*8)+(16*1) (<< is x28) (<<x29 is +8)
+            x26,x27 sp+16+(256*8)+(16*2)
+            x24,x25 sp+16+(256*8)+(16*3)
+            x22,x23 sp+16+(256*8)+(16*4)
+            x20,x21 sp+16+(256*8)+(16*5)
+            x18,x19 sp+16+(256*8)+(16*6)
+            x16,x17 sp+16+(256*8)+(16*7)
+            x14,x15 sp+16+(256*8)+(16*8)
+            x12,x13 sp+16+(256*8)+(16*9)
+            x10,x11 sp+16+(256*8)+(16*10)
+            x8,x9   sp+16+(256*8)+(16*11)
+            x6,x7   sp+16+(256*8)+(16*12)
+            x4,x5   sp+16+(256*8)+(16*13)
+            x2,x3   sp+16+(256*8)+(16*14)
+            x0,x1   sp+16+(256*8)+(16*15)
+            p7      sp+16+(256*8)+(16*16)
+            p6      sp+16+(256*8)+(16*16)+(32*1)
+            p5      sp+16+(256*8)+(16*16)+(32*2)
+            p4      sp+16+(256*8)+(16*16)+(32*3)
+            p3      sp+16+(256*8)+(16*16)+(32*4)
+            p2      sp+16+(256*8)+(16*16)+(32*5)
+            p1      sp+16+(256*8)+(16*16)+(32*6)
+            p0      sp+16+(256*8)+(16*16)+(32*7)
+            sp      sp+16+(256*8)+(16*16)+(32*8)+128
          */ 
             
         if (origRegEnum == EPAXRegister_x30) {
-            // load from sp+16+(256*7)
-            return loadSPFromOffsetInto(startAddr, (256*7)+16);
+            // load from sp+16+(256*8)
+            return loadSPFromOffsetInto(startAddr, (256*8)+16);
         }
         if (origRegEnum >= EPAXRegister_x0 && origRegEnum <= EPAXRegister_x29) {
             // more of the same with more stuff
@@ -408,7 +409,7 @@ lowMemAddr  NZCV    sp
             multiple = multiple + 1;
             uint64_t prelimOffset = 16 * multiple;
             // odd numbers are 8 higher, additional additionalCharges may apply
-            uint64_t additionalCharges = 16+(256*7);
+            uint64_t additionalCharges = 16+(256*8);
             if ((scaledDown % 2) == 1) {
                 additionalCharges = additionalCharges + 8;
             }
@@ -421,9 +422,9 @@ lowMemAddr  NZCV    sp
         // See RestorePredicateFromStackSnippet
 
         if (origRegEnum == EPAXRegister_sp) {
-            // load from sp+16+(256*7)+(16*16)+(32*8)+128
+            // load from sp+16+(256*8)+(16*16)+(32*8)+128
             // we don't load from sp, we just add to it
-            return movSPPlusOffsetInto(startAddr, 16+(256*7)+(16*16)+(32*8)+128);
+            return movSPPlusOffsetInto(startAddr, 16+(256*8)+(16*16)+(32*8)+128);
         }
 #endif
         // if we got here we encountered an unsupported register
@@ -480,11 +481,12 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z4      sp+16+(256*2)
-            z3      sp+16+(256*3)
-            z2      sp+16+(256*4)
-            z1      sp+16+(256*5)
-            z0      sp+16+(256*6)*/
+            z5      sp+16+(256*2)
+            z4      sp+16+(256*3)
+            z3      sp+16+(256*4)
+            z2      sp+16+(256*5)
+            z1      sp+16+(256*6)
+            z0      sp+16+(256*7)*/
         if (zReg == 10) {
             // load from sp+16
             return loadSPFromOffsetIntoZReg(startAddr, 16);
@@ -493,13 +495,13 @@ lowMemAddr  NZCV    sp
             // load from sp+16+(256*1)
             return loadSPFromOffsetIntoZReg(startAddr, 16+256);
         }
-        if (zReg >= 0 && zReg <= 4) {
-            // z4 is sp+16+(256*2);
-            // z0 is sp+16+(256*6)
+        if (zReg >= 0 && zReg <= 5) {
+            // z5 is sp+16+(256*2);
+            // z0 is sp+16+(256*7)
             // since we are going in decreasing order, the multiple should go 
-            // down as zReg goes up, limits are 0 to 4
-            uint64_t multiple = 4 - zReg;
-            // z4 >> 4-4=0;0+2=2; :) z0 >> 4-0=4;4+2=6; :)
+            // down as zReg goes up, limits are 0 to 5
+            uint64_t multiple = 5 - zReg;
+            // z5 >> 5-5=0;0+2=2; :) z0 >> 5-0=5;5+2=7; :)
             multiple = multiple + 2;
             uint64_t prelimOffset = 256*multiple;
             uint64_t additionalCharges = 16;
@@ -1344,28 +1346,28 @@ lowMemAddr  NZCV    sp
         uint64_t offset = 0;
         switch(predReg) {
         case 0:
-            offset = 16+(256*7)+(16*16)+(32*7);
+            offset = 16+(256*8)+(16*16)+(32*7);
             break;
         case 1:
-            offset = 16+(256*7)+(16*16)+(32*6);
+            offset = 16+(256*8)+(16*16)+(32*6);
             break;
         case 2:
-            offset = 16+(256*7)+(16*16)+(32*5);
+            offset = 16+(256*8)+(16*16)+(32*5);
             break;
         case 3:
-            offset = 16+(256*7)+(16*16)+(32*4);
+            offset = 16+(256*8)+(16*16)+(32*4);
             break;
         case 4:
-            offset = 16+(256*7)+(16*16)+(32*3);
+            offset = 16+(256*8)+(16*16)+(32*3);
             break;
         case 5:
-            offset = 16+(256*7)+(16*16)+(32*2);
+            offset = 16+(256*8)+(16*16)+(32*2);
             break;
         case 6:
-            offset = 16+(256*7)+(16*16)+(32*1);
+            offset = 16+(256*8)+(16*16)+(32*1);
             break;
         case 7:
-            offset = 16+(256*7)+(16*16);
+            offset = 16+(256*8)+(16*16);
             break;
         // TODO add error handling
         default:
