@@ -5,7 +5,7 @@
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
-	branch = feature/pebilTools
+	branch = feature/pebilTools_coverage
 [submodule "external/keystone"]
 	path = external/keystone
 	url = git@bitbucket.org:epanalyticsrepos/keystone.git
@@ -21,7 +21,7 @@
 [submodule "external/epa-pebil-tools"]
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
-	branch = feature/epax_integration
+	branch = feature/pebilTools_coverage
 [submodule "external/pyelftools"]
 	path = external/pyelftools
 	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
