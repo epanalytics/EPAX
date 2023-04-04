@@ -1304,20 +1304,23 @@ lowMemAddr  NZCV    sp
     }
 
     void BranchLESnippet::insertInstructions(InstrumentationPoint* pt) {
-        /* Branch if the previous compare was a less than
-         *
+        /* Branch if the previous compare was a less than or equal
+         * for arm, the branch instructions look like b.le 86b488 so unless we
+         * know where we are currently in the code it will not be possible to
+         * create the string. Since we have experience with manual encoding
+         * instructions this wasn't to hard to implement
          */
         std::stringstream branchStream;
-        int32_t jumpSize = insnsToJump*2;
-        uint32_t opcodeBits = 0x54000000;
+        int32_t jumpSize = insnsToJump;
+        uint32_t opcodeBits = 0x54000000; // the stuff thats hard coded
         uint32_t condCode = 0xD; //LE
-        // TODO
-        // this imm19 gets signed extended so we might need to do some more
-        // work to figure out the sign of the imm19
-        // no need to shift left 4
-        uint32_t imm19low = (jumpSize &   0x5ffff) << 4;
+        // TODO EEO imm19
+        // get the lower 19 bits of jump size
+        // and then move to the correct spot
+        uint32_t imm19low = (jumpSize &   0x7ffff) << 5; // lower 19
+        // get the sign of insnToJump, should always be 0 for our current case
+        // then move to the correct spot
         uint32_t imm19high = (jumpSize & 0x80000000) >> 9;
-        //fprintf(stderr, "imm19: 0x%x\n", (imm19high | imm19low));
         uint32_t insn = opcodeBits | imm19high | imm19low | condCode;
         branchStream << "0x" << std::hex << insn;
 

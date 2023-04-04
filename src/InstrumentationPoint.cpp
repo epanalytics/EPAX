@@ -116,12 +116,13 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    // This function creates a Mov64BitsCommand and then adds it to the
-    // InstrumentationPoint's commands
+    // This function creates a MoveAddressIntoRegCommand and then adds it to 
+    // the InstrumentationPoint's commands
     void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
       uint64_t val) {
 
-        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, reg, val);
+        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
+          reg, val);
         instCommands->push_back(c);
     }
 
@@ -134,7 +135,7 @@ namespace EPAX {
     }
 
     // This Function creates a StoreRegAtRegCommand and then adds it
-    // to the instrumentationPoint's commands.
+    // to the instrumentationPoint's commands. Stores x registers
     void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
       EPAXRegister destReg) {
         StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
@@ -151,11 +152,12 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    // This loads a save register from the stack into the specified register
+    // This loads a saved x register from the stack into the specified register
     void InstrumentationPoint::restoreFromStack(EPAXRegister dest, 
       EPAXRegister origReg) {
 
-        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest, origReg);
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, 
+          dest, origReg);
         instCommands->push_back(c);
     }
 

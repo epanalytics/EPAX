@@ -1835,7 +1835,7 @@ namespace EPAX {
      * @param offset the offset into var where we will specifically saving the
      *   pred bits array to.
      */
-    extern void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset);
+    extern void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset);
 
     /** 
      * Check if looping through the current block would cause a buffer overflow

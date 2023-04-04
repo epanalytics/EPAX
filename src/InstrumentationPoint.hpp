@@ -67,8 +67,6 @@ namespace EPAX {
           int64_t offset = 0);
         void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
           int64_t offset = 0);
-        // TODO do we want to make this a snippet instead of a command?
-        // Or do we want ot to just call other instrumentation Point wrappers?
         void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val);
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);

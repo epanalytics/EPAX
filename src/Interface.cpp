@@ -1659,24 +1659,29 @@ namespace EPAX {
           shiftOffset, zFlagOffset);
     }
 
-    // TODO rename var to varPtr here and other related places
-    void INSN_instrumentSveMemOp(INSN insn, VAR var, int64_t offset) {
-        EPAXVerifyType(VAR, var);
-        insn->instrumentSveMemOp(var, offset);
+    void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset) {
+        EPAXVerifyType(VAR, varPtr);
+        insn->instrumentSveMemOp(varPtr, offset);
     }
 
     void INSN_checkAndFlushBuffer(INSN insn, VAR bufIndex, uint32_t blockCount,
       uint32_t maxBufSize, VAR buffer, IFUNC ifunc) {
-        EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(VAR, bufIndex);
-        EPAXVerifyType(VAR, buffer);
-        int32_t sBlockCount = blockCount;
+        EPAXVerifyType(INSN, insn);// the insntruction where we are inserting
+        EPAXVerifyType(VAR, bufIndex); // where into the index we currently are
+        EPAXVerifyType(VAR, buffer); // the start of the buffer
+        int32_t sBlockCount = blockCount; // get a signed block count
+        
+        // we need to add the block count to buf index to see what are final
+        // index would be at the end of the block
         AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(bufIndex, 0, 
           sBlockCount, false, false);
         insn->instrumentWithSnippet(avtiSnippet);
+        // We need to compare this new value to the max buffer size and see if
+        // we would have overflowed the buffer
         CompareRegIntSnippet* criSnippet = new CompareRegIntSnippet(maxBufSize);
         insn->instrumentWithSnippet(criSnippet);
-        // below is todo
+        // This was counted based on how many instructions are needed to do the
+        // actual flush
         int32_t numOfInsnToJump = 11;
         BranchLESnippet* bleSnippet = new BranchLESnippet(numOfInsnToJump);
         insn->instrumentWithSnippet(bleSnippet);
@@ -1689,9 +1694,11 @@ namespace EPAX {
           AssignFunctionArgumentSnippet(bufIndex, 2, true);
         insn->instrumentWithSnippet(afaSnippet2);
 
+        // call the process function in the library code
         CallFunctionSnippet* cfSnippet = new CallFunctionSnippet(ifunc);
         insn->instrumentWithSnippet(cfSnippet);
         
+        // reset the buffer index
         InitializeFieldWithIntSnippet* ifwiSnippet = new 
           InitializeFieldWithIntSnippet(bufIndex, 0, 0);
         insn->instrumentWithSnippet(ifwiSnippet);
