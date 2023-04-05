@@ -814,7 +814,6 @@ lowMemAddr  NZCV    sp
          * store srcReg at x2 (destVar + offset)
          * destVar now holds the value that was inside the source register
          */
-        // below needs to be change into two steps
 
         pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
         pt->addSimpleCommand("ldr x2, [x1]");

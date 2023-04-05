@@ -1647,7 +1647,6 @@ namespace EPAX {
         return count;
     }
 
-    // TODO EEO C possibly rename offset to something more meaningful
     void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset, 
       VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset) {
         EPAXVerifyType(INSN, insn);
@@ -1685,18 +1684,8 @@ namespace EPAX {
         int32_t numOfInsnToJump = 11;
         BranchLESnippet* bleSnippet = new BranchLESnippet(numOfInsnToJump);
         insn->instrumentWithSnippet(bleSnippet);
-        // false, pointer to the start of array
-        AssignFunctionArgumentSnippet* afaSnippet1 = new 
-          AssignFunctionArgumentSnippet(buffer, 1, false);
-        insn->instrumentWithSnippet(afaSnippet1);
-        // true, plain old int
-        AssignFunctionArgumentSnippet* afaSnippet2 = new
-          AssignFunctionArgumentSnippet(bufIndex, 2, true);
-        insn->instrumentWithSnippet(afaSnippet2);
 
-        // call the process function in the library code
-        CallFunctionSnippet* cfSnippet = new CallFunctionSnippet(ifunc);
-        insn->instrumentWithSnippet(cfSnippet);
+        INSN_flushBuffer(insn, bufIndex, buffer, ifunc);
         
         // reset the buffer index
         InitializeFieldWithIntSnippet* ifwiSnippet = new 

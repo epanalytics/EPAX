@@ -723,6 +723,8 @@ namespace EPAX {
     }
 
     // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV7::getWriteSize() {
         uint8_t amount = 0;
         cs_arm64_op* op0 = getOperandV8(info, 0);
@@ -820,6 +822,9 @@ namespace EPAX {
                     amount = 1;
                 } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <=
                   ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
+                    // TODO test this with this case being false, v7 shouldn't
+                    // have sve registers?
                     amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
@@ -863,6 +868,8 @@ namespace EPAX {
     }
 
     // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV8::getWriteSize() {
         uint8_t amount = 0;
         cs_arm64_op* op0 = getOperandV8(info, 0);
@@ -960,6 +967,7 @@ namespace EPAX {
                     amount = 1;
                 } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <= 
                   ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
                     amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
@@ -984,7 +992,8 @@ namespace EPAX {
                   ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
-                    amount = 16; // add in case for z, v, s, h, and b floating point regs?
+                    // add in case for z, v, s, h, and b floating point regs?
+                    amount = 16; 
                 } else if(op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D31){
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_S0 && op0->reg <= ARM64_REG_S31){
