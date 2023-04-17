@@ -388,6 +388,8 @@ namespace EPAX {
     }
 
     void InstrumentationVariable::setStartAddr(uint64_t addr) {
+        // EEO TODO
+        // fprintf(stderr, "EEO %s: 0x%llx\n", this->getName().c_str(), addr);
         startAddr = addr;
     }
 

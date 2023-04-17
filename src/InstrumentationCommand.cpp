@@ -1399,7 +1399,8 @@ lowMemAddr  NZCV    sp
         // x0 <-- size
         // ldr x2, [x0]
         // mul x1, x1, x2
-        // x2 <-- dest
+        // x0 <-- dest
+        // ldr x2, [x0]
         // add x1, x1, x2
 
         pt->addLoadAddrCommand(EPAXRegister_x0, index);
@@ -1407,7 +1408,8 @@ lowMemAddr  NZCV    sp
         pt->addLoadAddrCommand(EPAXRegister_x0, size);
         pt->addSimpleCommand("ldr x2, [x0]");
         pt->addSimpleCommand("mul x1, x1, x2");
-        pt->addLoadAddrCommand(EPAXRegister_x2, dest);
+        pt->addLoadAddrCommand(EPAXRegister_x0, dest);
+        pt->addSimpleCommand("ldr x2, [x0]");
         pt->addSimpleCommand("add x1, x1, x2");
     }
 

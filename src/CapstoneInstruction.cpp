@@ -726,7 +726,7 @@ namespace EPAX {
     // A return of 0 means this is sve dependant and the calling function needs
     // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV7::getWriteSize() {
-        uint8_t amount = 0;
+        uint8_t amount = (uint8_t) -1;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
@@ -864,6 +864,10 @@ namespace EPAX {
                 }
                 break;
         };
+        if (amount == ((uint8_t) -1)) {
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
+        }
         return amount;
     }
 
@@ -871,7 +875,7 @@ namespace EPAX {
     // A return of 0 means this is sve dependant and the calling function needs
     // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV8::getWriteSize() {
-        uint8_t amount = 0;
+        uint8_t amount = (uint8_t) -1;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
@@ -881,6 +885,8 @@ namespace EPAX {
         }
         switch (info->id) {
             // 8
+            case ARM64_INS_LD1:
+            case ARM64_INS_LD1RD:
             case ARM64_INS_LDPSW:
                 amount = 8;
                 break;
@@ -931,12 +937,14 @@ namespace EPAX {
                 break;
 
             //case depends on destination register x is 8, w is 4
+            case ARM64_INS_LD1D:
             case ARM64_INS_LDAR:
             case ARM64_INS_LDAXR:
             case ARM64_INS_LDR:
             case ARM64_INS_LDTR:
             case ARM64_INS_LDUR:
             case ARM64_INS_LDXR:
+            case ARM64_INS_ST1D:
             case ARM64_INS_STLR:
             case ARM64_INS_STLXR:
             case ARM64_INS_STR:
@@ -1008,6 +1016,11 @@ namespace EPAX {
                 }
                 break;
         };
+        if (amount == ((uint8_t) -1)) {
+            fprintf(stderr, "ARM64_INS_LD1: %d\n", ARM64_INS_LD1);
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
+        }
         return amount;
     }
 
@@ -1613,8 +1626,17 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::isSveOp(){
         if (info->detail->arm64.group == ARM64_GRP_SVE) {
+            /*if (this->getAddr() == 0x401180) {
+                // TODO EEO
+                fprintf(stderr, "isSveOp: true\n");
+            }*/
             return true;
         }
+        /*if (this->getAddr() == 0x401180) {
+            // TODO EEO
+            fprintf(stderr, "isSveOp: info->detail->arm64.group: %d\n", 
+              info->detail->arm64.group);
+        }*/
         return false;
     }
 
@@ -2090,6 +2112,10 @@ namespace EPAX {
                     // type that can be found from the instruction so return 0
                     // indicating there is no element size
                     // TODO harden this section of code
+                    /*if (this->getAddr() == 0x401180) {
+                         // EEO TODO
+                         fprintf(stderr, "found p reg returning 0\n");
+                    }*/
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
@@ -2099,11 +2125,26 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
+                        /*if (this->getAddr() == 0x401180) {
+                            // EEO TODO
+                            fprintf(stderr, "found sveReg returning length: %d\n",
+                              this->getFunction()->getBinary()->getSVELength());
+                        }*/
                         return this->getFunction()->getBinary()->getSVELength();
                     } else {
+                        /*if (this->getAddr() == 0x401180) {
+                            // EEO TODO
+                            fprintf(stderr, "found sve reg 2 returning %d\n",
+                              datatypeBits);
+                        }*/
                         return datatypeBits;
                     }
                 }
+                /*if (this->getAddr() == 0x401180) {
+                    // EEO TODO
+                    fprintf(stderr, "found non sve reg returning %d\n",
+                      getDatatypeBitsV8(op));
+                }*/
                 return getDatatypeBitsV8(op);
             }
         }
