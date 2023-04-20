@@ -548,11 +548,11 @@ namespace EPAX {
         getOutputFile()->putInt32(currentOffset, size);
         currentOffset += sizeof(uint32_t);
 
-        // Fill OppContent with nops: 0x1f 20 03 d5
+        // Fill OppContent with nops: 0xd503201f
         uint64_t oppLength = DYNAMIC_POINT_SIZE_LIMIT * sizeof(uint8_t);
         EPAXAssert(oppLength % sizeof(uint32_t) == 0, "The "
           "DYNAMIC_POINT_SIZE_LIMIT is not divisible by the length of a nop");
-        uint32_t nopInsn = 0x1f2003d5;
+        uint32_t nopInsn = 0xd503201f;
         for (auto offset = 0; offset < oppLength; offset += sizeof(uint32_t))
             getOutputFile()->putInt32(currentOffset + offset, nopInsn);
         currentOffset += oppLength;
