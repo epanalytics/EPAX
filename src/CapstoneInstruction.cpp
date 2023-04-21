@@ -1626,23 +1626,15 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::isSveOp(){
         if (info->detail->arm64.group == ARM64_GRP_SVE) {
-            /*if (this->getAddr() == 0x401180) {
-                // TODO EEO
-                fprintf(stderr, "isSveOp: true\n");
-            }*/
             return true;
         }
-        /*if (this->getAddr() == 0x401180) {
-            // TODO EEO
-            fprintf(stderr, "isSveOp: info->detail->arm64.group: %d\n", 
-              info->detail->arm64.group);
-        }*/
         return false;
     }
 
     // Workaround for insns that are not in the assembler yet
     bool CapstoneInstructionV8::isAssemblable() {
         if (isSveOp())
+            // EEO TODO good deubgging spot sve ops with no predicate reg
             return false;
 
         if (info->id == ARM64_INS_LDADDAL || info->id == ARM64_INS_CASAL)
@@ -2112,10 +2104,8 @@ namespace EPAX {
                     // type that can be found from the instruction so return 0
                     // indicating there is no element size
                     // TODO harden this section of code
-                    /*if (this->getAddr() == 0x401180) {
-                         // EEO TODO
-                         fprintf(stderr, "found p reg returning 0\n");
-                    }*/
+                    // EEO TODO good debugging spot for sve op with no
+                    // predicate register
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
@@ -2125,26 +2115,11 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
-                        /*if (this->getAddr() == 0x401180) {
-                            // EEO TODO
-                            fprintf(stderr, "found sveReg returning length: %d\n",
-                              this->getFunction()->getBinary()->getSVELength());
-                        }*/
                         return this->getFunction()->getBinary()->getSVELength();
                     } else {
-                        /*if (this->getAddr() == 0x401180) {
-                            // EEO TODO
-                            fprintf(stderr, "found sve reg 2 returning %d\n",
-                              datatypeBits);
-                        }*/
                         return datatypeBits;
                     }
                 }
-                /*if (this->getAddr() == 0x401180) {
-                    // EEO TODO
-                    fprintf(stderr, "found non sve reg returning %d\n",
-                      getDatatypeBitsV8(op));
-                }*/
                 return getDatatypeBitsV8(op);
             }
         }

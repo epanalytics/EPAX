@@ -686,7 +686,8 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(commandStream.str());
 
         commandStream.str("");
-        commandStream << "add " << reg1 << ", " << reg1 << ", 1";
+        commandStream << "add " << reg1 << ", " << reg1 << ", " << std::dec
+          << this->srcInt;
         pt->addSimpleCommand(commandStream.str());
 
         // if we are storing back, store back
