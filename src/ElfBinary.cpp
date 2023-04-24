@@ -1707,20 +1707,32 @@ namespace EPAX {
             } 
 
 #ifndef ASSUME_NOT_SVE
+            // TODO NOTE: This should cause a merge conflict with
+            // feature/DMETA, but the encodings were copy/pasted.
+            // During merge, remove this comment and keep the ones
+            // that Emmet added
+            // ldr p7, [sp]
             insnStrs.push_back("0xe7038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p6, [sp]
             insnStrs.push_back("0xe6038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p5, [sp]
             insnStrs.push_back("0xe5038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p4, [sp]
             insnStrs.push_back("0xe4038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p3, [sp]
             insnStrs.push_back("0xe3038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p2, [sp]
             insnStrs.push_back("0xe2038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p1, [sp]
             insnStrs.push_back("0xe1038085");
             insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p0, [sp]
             insnStrs.push_back("0xe0038085");
             insnStrs.push_back("add sp, sp, #0x20");
 #endif // ASSUME_NOT_SVE
@@ -1748,21 +1760,33 @@ namespace EPAX {
             insnStrs.push_back("sub sp, sp, #0x80");
 
 #ifndef ASSUME_NOT_SVE
+            // TODO NOTE: This should cause a merge conflict with
+            // feature/DMETA, but the encodings were copy/pasted.
+            // During merge, remove this comment and keep the ones
+            // that Emmet added
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p0, [sp]
             insnStrs.push_back("0xe00380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p1, [sp]
             insnStrs.push_back("0xe10380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p2, [sp]
             insnStrs.push_back("0xe20380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p3, [sp]
             insnStrs.push_back("0xe30380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p4, [sp]
             insnStrs.push_back("0xe40380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p5, [sp]
             insnStrs.push_back("0xe50380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p6, [sp]
             insnStrs.push_back("0xe60380e5");
             insnStrs.push_back("sub sp, sp, #0x20");
+            // str p7, [sp]
             insnStrs.push_back("0xe70380e5");
 #endif // ASSUME_NOT_SVE
  
