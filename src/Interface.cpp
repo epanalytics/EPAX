@@ -1704,6 +1704,11 @@ namespace EPAX {
         return insn->isFunctionCall();
     }
 
+    bool INSN_isReturn(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isReturn();
+    }
+
     
     // Memops
     bool INSN_isAtomicMemop(INSN insn){
