@@ -1197,27 +1197,32 @@ namespace EPAX {
     }
 
     void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
-      VAR v, int64_t offset) {
+      VAR v, bool dynamic, uint64_t dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
           arg, false);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
-    void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg, VAR v) {
+    void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg, VAR v,
+      bool dynamic, uint64_t dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
           arg);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
-    void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc) {
+    void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc, bool dynamic, uint64_t
+      dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(INSTFUNC, ifunc);
         CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
     bool BBL_entryIsInstrumentable(BBL bbl, bool after) {
