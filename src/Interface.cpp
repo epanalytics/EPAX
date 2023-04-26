@@ -1670,7 +1670,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, buffer); // the start of the buffer
         int32_t sBlockCount = blockCount; // get a signed block count
         
-        // we need to add the block count to buf index to see what are final
+        // we need to add the block count to buf index to see what our final
         // index would be at the end of the block
         AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(bufIndex, 0, 
           sBlockCount, false, false);
