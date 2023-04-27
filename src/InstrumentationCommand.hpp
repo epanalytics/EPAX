@@ -67,6 +67,21 @@ namespace EPAX {
 
     }; // class SimpleInstrumentationCommand
 
+    // Create a branch command
+    class BranchCommand : public InstrumentationCommand {
+    protected:
+        int compType;
+        int32_t insnsToJump;
+    public:
+        BranchCommand(InstrumentationPoint* pt, int compType, 
+          int32_t insnsToJump) : InstrumentationCommand(pt), compType(compType),
+          insnsToJump(insnsToJump) {};
+        virtual ~BranchCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class BranchCommand
+
     // Call a function (for now, call an instrumentation function)
     class CallCommand : public InstrumentationCommand {
     protected:

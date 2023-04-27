@@ -106,6 +106,45 @@ namespace EPAX {
         return (startAddr + insn->getNumBytes());
     }
 
+    void BranchCommand::print() {
+        EPAXOut("COMMAND: branch " << std::dec << insnsToJump);
+    }
+
+    uint64_t BranchCommand::submitInstructions(uint64_t startAddr) {
+        std::stringstream compStr;
+        switch (compType) {
+        case 0:
+            compStr << "NE";
+            break;
+        case 1:
+            compStr << "LT";
+            break;
+        case 2:
+            compStr << "LE";
+            break;
+        case 3:
+            compStr << "EQ";
+            break;
+        case 4:
+            compStr << "GE";
+            break;
+        case 5:
+            compStr << "GT";
+            break;
+        default:
+            EPAXAssert(false, "Invalid Branch comparison type\n");
+            break;
+        }
+        int32_t jumpBytes = 4 * insnsToJump;
+        std::stringstream branchStr;
+        branchStr << "b." << compStr.str() << " 0x" << std::hex << jumpBytes;
+        Instruction* branchInsn = Instruction::createInstrumentationInstruction(
+          nullptr, branchStr.str(), startAddr, instPoint, 
+          instPoint->getBinary());
+        instPoint->addInstrumentationInsn(branchInsn);
+        return (startAddr + branchInsn->getNumBytes());
+    }
+
     CallCommand::CallCommand(InstrumentationPoint* pt, InstrumentationFunction*
       func)
       : InstrumentationCommand(pt),
@@ -126,7 +165,7 @@ namespace EPAX {
         uint64_t target = function->getStubAddress();
         EPAXAssert(target > 0, "Address not set. Must set address before "
           "submitting command instructions. (This is done with the finalize "
-          "instrumentation function");
+          "instrumentation function)");
         
         // bl addr
         std::stringstream callStringStream;
@@ -1304,35 +1343,35 @@ lowMemAddr  NZCV    sp
     }
 
     void BranchLESnippet::insertInstructions(InstrumentationPoint* pt) {
-        /* Branch if the previous compare was a less than or equal
-         * for arm, the branch instructions look like b.le 86b488 so unless we
-         * know where we are currently in the code it will not be possible to
-         * create the string. Since we have experience with manual encoding
-         * instructions this wasn't to hard to implement
-         */
-        std::stringstream branchStream;
-        int32_t jumpSize = insnsToJump;
-        uint32_t opcodeBits = 0x54000000; // the stuff thats hard coded
-        uint32_t condCode = 0xD; //LE
+        // Branch if the previous compare was a less than or equal
+        // for arm, the branch instructions look like b.le 86b488 so unless we
+        // know where we are currently in the code it will not be possible to
+        // create the string. Since we have experience with manual encoding
+        // instructions this wasn't to hard to implement
+        //std::stringstream branchStream;
+        //int32_t jumpSize = insnsToJump;
+        //uint32_t opcodeBits = 0x54000000; // the stuff thats hard coded
+        //uint32_t condCode = 0xD; //LE
         // TODO EEO imm19
         // get the lower 19 bits of jump size
         // and then move to the correct spot
-        uint32_t imm19low = (jumpSize &   0x7ffff) << 5; // lower 19
+        //uint32_t imm19low = (jumpSize &   0x7ffff) << 5; // lower 19
         // get the sign of insnToJump, should always be 0 for our current case
         // then move to the correct spot
-        uint32_t imm19high = (jumpSize & 0x80000000) >> 9;
-        uint32_t insn = opcodeBits | imm19high | imm19low | condCode;
-        branchStream << "0x" << std::hex << insn;
+        //uint32_t imm19high = (jumpSize & 0x80000000) >> 9;
+        //uint32_t insn = opcodeBits | imm19high | imm19low | condCode;
+        //branchStream << "0x" << std::hex << insn;
 
-        std::string bigEndianString = branchStream.str();
-        std::stringstream littleEndianStream;
+        //std::string bigEndianString = branchStream.str();
+        //std::stringstream littleEndianStream;
         // flip the endianess eg 0xb4b3b2b1 >> 0xb1b2b3b4
-        littleEndianStream << "0x" << bigEndianString.substr(8,2) 
-          << bigEndianString.substr(6,2) 
-          << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
-        std::string littleEndianString = littleEndianStream.str();
+        //littleEndianStream << "0x" << bigEndianString.substr(8,2) 
+        //  << bigEndianString.substr(6,2) 
+        //  << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
+        //std::string littleEndianString = littleEndianStream.str();
 
-        pt->addSimpleCommand(littleEndianStream.str());
+        //pt->addSimpleCommand(littleEndianStream.str());
+        pt->addBranchCommand(1, 11);
     }
 
     void StoreRegAtVarSnippet::insertInstructions(InstrumentationPoint* pt) {
