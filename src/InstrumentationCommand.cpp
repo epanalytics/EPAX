@@ -113,22 +113,22 @@ namespace EPAX {
     uint64_t BranchCommand::submitInstructions(uint64_t startAddr) {
         std::stringstream compStr;
         switch (compType) {
-        case 0:
+        case PredCondition_NE:
             compStr << "NE";
             break;
-        case 1:
+        case PredCondition_LT:
             compStr << "LT";
             break;
-        case 2:
+        case PredCondition_LE:
             compStr << "LE";
             break;
-        case 3:
+        case PredCondition_EQ:
             compStr << "EQ";
             break;
-        case 4:
+        case PredCondition_GE:
             compStr << "GE";
             break;
-        case 5:
+        case PredCondition_GT:
             compStr << "GT";
             break;
         default:
@@ -1371,7 +1371,7 @@ lowMemAddr  NZCV    sp
         //std::string littleEndianString = littleEndianStream.str();
 
         //pt->addSimpleCommand(littleEndianStream.str());
-        pt->addBranchCommand(1, 11);
+        pt->addBranchCommand(PredCondition_LT, 11);
     }
 
     void StoreRegAtVarSnippet::insertInstructions(InstrumentationPoint* pt) {

@@ -26,6 +26,8 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
+#include <Instruction.hpp>
+
 namespace EPAX {
 
     // InstrumentationCommands are a limited interface for users to
@@ -70,10 +72,10 @@ namespace EPAX {
     // Create a branch command
     class BranchCommand : public InstrumentationCommand {
     protected:
-        int compType;
+        PredCondition compType;
         int32_t insnsToJump;
     public:
-        BranchCommand(InstrumentationPoint* pt, int compType, 
+        BranchCommand(InstrumentationPoint* pt, PredCondition compType, 
           int32_t insnsToJump) : InstrumentationCommand(pt), compType(compType),
           insnsToJump(insnsToJump) {};
         virtual ~BranchCommand() {}

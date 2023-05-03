@@ -62,7 +62,7 @@ namespace EPAX {
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
-        void addBranchCommand(int compType, int32_t insnsToJump);
+        void addBranchCommand(PredCondition compType, int32_t insnsToJump);
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);

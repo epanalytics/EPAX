@@ -97,7 +97,7 @@ namespace EPAX {
         }
     }
 
-    void InstrumentationPoint::addBranchCommand(int compType, 
+    void InstrumentationPoint::addBranchCommand(PredCondition compType, 
       int32_t insnsToJump) {
         BranchCommand* c = new BranchCommand(this, compType, insnsToJump);
         instCommands->push_back(c);
