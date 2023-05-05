@@ -62,24 +62,71 @@ namespace EPAX {
     /**
      * Creates a BIN object
      * 
-     * @param fileName The name of a binary file. Allowed formats are: ELF, MachO
+     * @param fileName The name of a binary file. Allowed formats are: ELF,
+     *   MachO
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
 
-	/**
-	 * Sets the length of the SVE Register
-	 * @param the bin that we are setting the sveLength register on
-	 * @param the length to use in bits. 128<length<2048 and length % 128 = 0
-	 */
+	  /**
+	   * Sets up the BIN object to use dynamic instrumentation
+	   * Will set up call to tool_dynamic_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_dynamic_init
+	   * @param threaded whether or not this is a threaded binary
+	   */
+    extern void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction,
+      bool threaded);
+
+	  /**
+	   * Sets up the BIN object to call tool_image_fini
+	   * Will set up call to tool_image_fini, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param finiFunction the FUNC we will instrument to call tool_image_fini
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   */
+    extern void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC
+      finiFunction, VAR imageID);
+
+	  /**
+	   * Sets up the BIN object to call tool_image_init
+	   * Will set up call to tool_image_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_image_init
+	   * @param args a pointer to a data structure that the runtime tool will
+	   *    use
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   * @param threadData a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+	   */
+    extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
+      initFunction, VAR args, VAR imageID, VAR threadData);
+
+	  /**
+	   * Sets the length of the SVE Register
+	   * @param the bin that we are setting the sveLength register on
+	   * @param the length to use in bits.
+	   *        128 < length < 2048 and length % 128 = 0
+	   */
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
-	/**
-	 * Returns the length of the SVE Register
-	 * 
-	 * @param the bin that we are retrieving the sve length for
-	 * @return the sve length that was set or the default of 512
-	 */
+	  /**
+	   * Returns the unique ID for the binary
+	   *
+	   * @param bin the BIN object
+	   * @return the unique ID (also known as image ID) for bin
+	   */
+    extern uint64_t BIN_getImageID(BIN bin);
+
+	  /**
+	   * Returns the length of the SVE Register
+	   *
+	   * @param the bin that we are retrieving the sve length for
+	   * @return the sve length that was set or the default of 512
+	   */
     extern uint32_t BIN_getSVELength(BIN bin);
     
     /**
@@ -113,11 +160,11 @@ namespace EPAX {
      */
     extern VAR BIN_declareStringVariable(BIN bin, std::string varName, 
       std::string s);
-    
+
     /**
      * Declares a global variable to be used in instrumentation
      * Note: Not recommended for strings
-     * 
+     *
      * @param bin a BIN object
      * @param varName The name that the variable will be referred to
      * @param eSize The size of each element
@@ -126,6 +173,36 @@ namespace EPAX {
      */
     extern VAR BIN_declareVariable(BIN bin, std::string varName, 
       uint64_t eSize, uint64_t num);
+
+    /**
+     * Declares a global variable to be used in instrumentation and
+     * initializes it to a given integer value
+     * Note: Not recommended for strings
+     *
+     * @param bin a BIN object
+     * @param varName The name that the variable will be referred to
+     * @param eSize The size of each element
+     * @param initialValue The integer to initialize the variable to
+     * @return a VAR object created using the input parameters
+     */
+    extern VAR BIN_declareVariableWithInt(BIN bin, std::string varName,
+      uint64_t eSize, int64_t initialValue);
+
+    /**
+     * Declares a global variable with the image ID that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareImageIDVariable(BIN bin);
+
+    /**
+     * Declares a global variable with a thread data table that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareThreadDataTableVariable(BIN bin);
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
@@ -339,7 +416,6 @@ namespace EPAX {
      * Debug function: prints instrumentation points
      *
      * @param bin a BIN
-     * @return bool
      */
     extern void BIN_printInstrumentationPoints(BIN bin);
 
@@ -584,16 +660,16 @@ namespace EPAX {
     extern uint32_t FUNC_targets(FUNC func, std::vector<FUNC>& funcList);
 
     extern void FUNC_assignArgumentWithVariableAddress(FUNC func, uint64_t arg, 
-      VAR v, int64_t offet = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableAddressReturn(FUNC func, 
-      uint64_t arg, VAR v, int64_t offet = 0);
+      uint64_t arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableValue(FUNC func, uint64_t 
-      arg, VAR v);
+      arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void FUNC_assignArgumentWithVariableValueReturn(FUNC func, uint64_t 
-      arg, VAR v);
+      arg, VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a function's (FUNC) entry with a call to a given 
@@ -602,9 +678,11 @@ namespace EPAX {
      * @param func a FUNC object to instrument
      * @param ifunc the IFUNC to call
      */
-    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc);
+    extern void FUNC_callLibraryFunction(FUNC func, IFUNC ifunc, bool dynamic
+      = false, uint64_t dynamicKey = 0);
 
-    extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc);
+    extern void FUNC_callLibraryFunctionReturn(FUNC func, IFUNC ifunc, bool
+      dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a function's (FUNC) entry to close a file for a
@@ -660,8 +738,8 @@ namespace EPAX {
      * @param ptr a VAR who's address we want to save
      * @param offset the offset of the field into var
      */
-    extern void FUNC_initializeFieldWithVariablePtr(FUNC func, VAR var, 
-      VAR ptr, int64_t offset);
+    extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
+      VAR ptr, int64_t offset = 0);
 
     /**
      * Initializes an instrumentation variable's field by instrumenting a
@@ -671,9 +749,10 @@ namespace EPAX {
      * @param var a VAR object to initialize
      * @param initValue decimal value to initialize variable to
      * @param offset the offset of the field into var
+     * @param instSize the size of the integer being written
      */
-    extern void FUNC_initializeFieldWithInt(FUNC func, VAR var, 
-      int64_t initValue, int64_t offset);
+    extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
+      int64_t initValue, int64_t offset, int64_t intSize = 0);
 
     /**
      * Initializes an instrumentation variable by instrumenting a
@@ -682,9 +761,11 @@ namespace EPAX {
      * @param func a FUNC object
      * @param var a VAR object to initialize
      * @param initValue decimal value to initialize variable to
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
      */
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
-      int64_t initValue);
+      int64_t initValue, int64_t intSize = 0);
 
 
     /**
@@ -728,11 +809,29 @@ namespace EPAX {
       int64_t offset = 0);
 
     /**
+     * Instruments a function (FUNC) entry with a thread-safe counter
+     *
+     * @param func a FUNC object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void FUNC_instrumentEntryWithThreadSafeCounter(FUNC func,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
      * Instruments a function (FUNC) entry with a nop
      *
      * @param func a FUNC object
      */
     extern void FUNC_instrumentEntryWithNop(FUNC func);
+
+    /**
+     * Instruments a function (FUNC) entry with a ret
+     *
+     * @param func a FUNC object
+     */
+    extern void FUNC_instrumentEntryWithRet(FUNC func);
 
     /**
      * Instruments a function (FUNC) entry with a call to tau_print_entry
@@ -755,13 +854,13 @@ namespace EPAX {
       VAR funcNameVar);
 
     /**
-     * Instruments a function (FUNC) entry with a timer
+     * Instruments a function (FUNC) entry with an assembly timer
      *
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentEntryWithTimer(FUNC func, VAR timerVar, int64_t
-      offset = 0);
+    extern void FUNC_instrumentEntryWithAssemblyTimer(FUNC func, VAR timerVar,
+      int64_t offset = 0);
 
     /**
      * Instruments a function's (FUNC) exits with a nop
@@ -787,12 +886,12 @@ namespace EPAX {
     extern void FUNC_instrumentExitsWithStateSquash(FUNC func);
 
     /**
-     * Instruments a function's (FUNC) RETURNS with a timer
+     * Instruments a function's (FUNC) RETURNS with an assembly timer
      *
      * @param func a FUNC object
      * @param timerVar VAR object that will store the recorded time
      */
-    extern void FUNC_instrumentReturnsWithTimer(FUNC func, VAR timerVar, 
+    extern void FUNC_instrumentReturnsWithAssemblyTimer(FUNC func, VAR timerVar,
       int64_t offset = 0);
 
     /**
@@ -1123,10 +1222,10 @@ namespace EPAX {
     extern uint32_t LOOP_depth(LOOP loop);
 
     extern void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
-      VAR v, int64_t offet = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg,
-      VAR v);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a basic block's (BBL) entry with a call to a given
@@ -1134,8 +1233,11 @@ namespace EPAX {
      *
      * @param bbl a BBL object to instrument
      * @param ifunc the IFUNC to call
+     * @param dynamic make the instrumentation dynamic (default is false)
+     * @param dynamicKey the key to give the instrumentation if dynamic
      */
-    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc);
+    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc, bool dynamic =
+      false, uint64_t dynamicKey = 0);
 
     /**
      * Checks to see if a basic block's entry instruction would
@@ -1149,6 +1251,17 @@ namespace EPAX {
     extern bool BBL_entryIsInstrumentable(BBL bbl, bool after);
 
     /**
+     * Checks to see if a basic block's exit instruction would
+     * be instrumentable
+     *
+     * @param bbl a BBL object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the exit instruction is instrumentable
+     */
+    extern bool BBL_exitIsInstrumentable(BBL bbl, bool after);
+
+    /**
      * Instruments a Basic Block (BBL) entry with a counter
      *
      * @param bbl a BBL object
@@ -1157,6 +1270,60 @@ namespace EPAX {
      */
     extern void BBL_instrumentEntryWithCounter(BBL bbl, VAR counterVar,
       int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a counter decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentEntryWithCounterDecrement(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     * decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounterDecrement(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a counter
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentExitWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
 
     /**
      * Instruments a Basic Block (BBL) entry with dead register squashing
@@ -1595,6 +1762,14 @@ namespace EPAX {
      */
     extern bool INSN_isFunctionCall(INSN insn);
 
+    /**
+     * Is an INSN a return
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a return instruction of any kind
+     */
+    extern bool INSN_isReturn(INSN insn);
+
     /**** HELPER OPS ****/
 
     /**
@@ -1963,10 +2138,46 @@ namespace EPAX {
      * @param destPtr the VAR object that holds a pointer to an underlying 
      *        variable
      * @param destOffset the offset into the underlying var to store the int
-     * @param val the int64_t to store
+     * @param srcVal the int64_t to store
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
      */
     extern void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 
-      int64_t destOffset, int64_t srcVal);
+      int64_t destOffset, int64_t srcVal, int64_t intSize = 0);
+
+    /**
+     * Initializes a part of an instrumentation variable directly in the binary
+     * with a pointer to a variable
+     *
+     * @param var a VAR object to initialize with address of ptr
+     * @param ptr a VAR object -- initailize with the address of ptr
+     * @param offset offset into variable to place &ptr
+     */
+    extern void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t
+      offset);
+
+    /**
+     * Initializes a part of an instrumentation variable directly in the binary
+     *
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param offset offset into variable to place initValue
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
+     */
+    extern void VAR_initializeAtOffsetWithInt(VAR var, int64_t initValue,
+      int64_t offset, int64_t intSize = 0);
+
+    /**
+     * Initializes an instrumentation variable directly in the binary
+     *
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
+     */
+    extern void VAR_initializeWithInt(VAR var, int64_t initValue, int64_t
+      intSize = 0);
     
     /*
     // TODO: documentation/implementation needed starting here

@@ -26,6 +26,8 @@
 #include "BaseClass.hpp"
 
 #include "Binary.hpp"
+#include "Instruction.hpp"
+#include "InstrumentationPoint.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "LineInformation.hpp"
@@ -75,6 +77,10 @@ namespace EPAX {
 
     uint32_t Binary::getSVELength(){
         return binary->getSVELength();
+    }
+
+    uint64_t Binary::getUniqueID() {
+        return binary->getUniqueID();
     }
 
     void Binary::printStaticFile(std::string& fname){
@@ -367,6 +373,25 @@ namespace EPAX {
     InstrumentationVariable* Binary::createInstrumentationVariable(
       std::string varName, uint64_t eSize, uint64_t numElements) {
         return binary->addInstrumentationVariable(varName, eSize, numElements);
+    }
+
+    InstrumentationVariable* Binary::createInstrumentationVariable(
+      std::string varName, uint64_t eSize, uint64_t numElements, int64_t
+      initialValue) {
+        InstrumentationVariable* newVariable = createInstrumentationVariable(
+          varName, eSize, numElements);
+        if (newVariable->getVariableSize() <= sizeof(uint64_t))
+            newVariable->initialize(0, initialValue);
+        return newVariable;
+    }
+
+    InstrumentationStringVariable* Binary::createInstrumentationStringVariable(
+      std::string varName, uint64_t numElements) {
+        return binary->addInstrumentationStringVariable(varName, numElements);
+    }
+
+    void Binary::setUpForDynamicInstrumentation() {
+        return binary->setUpForDynamicInstrumentation();
     }
 
     void Binary::finalizeInstrumentation() {

@@ -221,10 +221,12 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    void Instruction::instrumentWithSnippet(InstrumentationSnippet* snippet) {
+    void Instruction::instrumentWithSnippet(InstrumentationSnippet* snippet,
+      bool makeDynamic, uint64_t dynamicKey) {
         //sanity check?
-        InstrumentationPoint* instPt = getFunction()->getBinary()->instrumentInstruction(this, 
-          InsnPosition_after);
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(this, InsnPosition_after, makeDynamic,
+          dynamicKey);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for " << getAddr() 
               << ". Returning.");

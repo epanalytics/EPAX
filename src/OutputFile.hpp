@@ -48,6 +48,16 @@ namespace EPAX {
         virtual ~OutputFile();
 
         /**
+         * \brief Write a bool to the `OutputFile`
+         *
+         * Write a given boolean starting at offset `offset`
+         *
+         * \param offset  Where to start writing in the output file
+         * \param data  The boolean to write
+         */
+        void putBool(uint64_t offset, bool data);
+
+        /**
          * \brief Write to the `OutputFile`
          *
          * Write `size` bytes from the `buffer` to the output file
@@ -58,6 +68,36 @@ namespace EPAX {
          * \param buffer  The bytes to write
          */
         void putBytes(uint64_t offset, uint64_t size, rawbyte_t* buffer);
+
+        /**
+         * \brief Write a 32-bit int to the `OutputFile`
+         *
+         * Write a given 32-bit integer starting at offset `offset`
+         *
+         * \param offset  Where to start writing in the output file
+         * \param data  The integer to write
+         */
+        void putInt32(uint64_t offset, int32_t data);
+
+        /**
+         * \brief Write a 64-bit int to the `OutputFile`
+         *
+         * Write a given 64-bit integer starting at offset `offset`
+         *
+         * \param offset  Where to start writing in the output file
+         * \param data  The integer to write
+         */
+        void putInt64(uint64_t offset, int64_t data);
+
+        /**
+         * \brief Write zeros to the `OutputFile`
+         *
+         * Fill a space of size `size` with zeros, starting at offset `offset`
+         *
+         * \param offset  Where to start writing in the output file
+         * \param size  The amount of data to write
+         */
+        void putZeros(uint64_t offset, uint64_t size);
 
         /**
          * \brief Makes the `OutputFile` an executable

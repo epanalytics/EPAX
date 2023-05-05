@@ -223,7 +223,8 @@ namespace EPAX {
         static Instruction* createInstrumentationInstruction(Instruction* insn,
           std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
-        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet);
+        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
+          bool makeDynamic = false, uint64_t dynamicKey = 0);
         //void createInstrumentationInstructions(Function* func);
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }

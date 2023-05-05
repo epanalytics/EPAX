@@ -118,9 +118,12 @@ namespace EPAX {
         bool returnsAreInstrumentable(InsnPosition pos);
         bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
 
-        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet);
-        void instrumentExitsWithSnippet(InstrumentationSnippet* snippet);
-        void instrumentReturnsWithSnippet(InstrumentationSnippet* snippet);
+        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
+          makeDynamic = false, uint64_t dynamicKey = 0);
+        void instrumentExitsWithSnippet(InstrumentationSnippet* snippet, bool
+          makeDynamic = false, uint64_t dynamicKey = 0);
+        void instrumentReturnsWithSnippet(InstrumentationSnippet* snippet, bool
+          makeDynamic = false, uint64_t dynamicKey = 0);
 
         void instrumentEntryWithTauPrintEntry(Function* entryFunc,
           InstrumentationVariable* funcNameVar);
@@ -128,7 +131,7 @@ namespace EPAX {
           InstrumentationVariable* funcNameVar);
 
         InstrumentationPoint* instrumentInstruction(Instruction* insn, 
-          InsnPosition pos);
+          InsnPosition pos, bool makeDynamic, uint64_t dynamicKey);
     }; // class InstrumentedFunction
 
 } // namespace EPAX
