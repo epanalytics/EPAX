@@ -1701,6 +1701,14 @@ namespace EPAX {
      */
     extern bool INSN_isFunctionCall(INSN insn);
 
+    /**
+     * Is an INSN a return
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a return instruction of any kind
+     */
+    extern bool INSN_isReturn(INSN insn);
+
     /**** HELPER OPS ****/
 
     /**
