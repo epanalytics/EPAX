@@ -184,7 +184,7 @@ namespace EPAX {
 
         csh csHandle = binary->getCapstoneHandle();
         size_t csCount;
-        cs_insn* csInsn;
+        cs_insn* csInsn = nullptr;
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t bytesNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
@@ -199,6 +199,7 @@ namespace EPAX {
           0, &csInsn);
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
+        EPAXAssert(csInsn != nullptr, "Bad csInsn");
         instPt->addToHandlers((void*)csInsn);
         instPt->addToHandlers((void*)csCount);
         delete[] buf;
@@ -228,7 +229,7 @@ namespace EPAX {
             EPAXOut("Didn't find inst point for " << getAddr() 
               << ". Returning.");
             return;
-        }
+        } 
         snippet->insertInstructions(instPt);
     }
 
@@ -722,8 +723,10 @@ namespace EPAX {
     }
 
     // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV7::getWriteSize() {
-        uint8_t amount = 0;
+        uint8_t amount = (uint8_t) -1;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
@@ -817,6 +820,12 @@ namespace EPAX {
                 } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
                   ARM64_REG_B31) {
                     amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <=
+                  ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
+                    // TODO test this with this case being false, v7 shouldn't
+                    // have sve registers?
+                    amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
                       "] Unknown register in stxr: " << DEC(op0->reg));
@@ -837,7 +846,7 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
                     amount = 16; // add in case for z, v, s, h, and b floating point regs?
@@ -855,12 +864,18 @@ namespace EPAX {
                 }
                 break;
         };
+        if (amount == ((uint8_t) -1)) {
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
+        }
         return amount;
     }
 
     // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV8::getWriteSize() {
-        uint8_t amount = 0;
+        uint8_t amount = (uint8_t) -1;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
@@ -870,6 +885,8 @@ namespace EPAX {
         }
         switch (info->id) {
             // 8
+            case ARM64_INS_LD1:
+            case ARM64_INS_LD1RD:
             case ARM64_INS_LDPSW:
                 amount = 8;
                 break;
@@ -920,12 +937,14 @@ namespace EPAX {
                 break;
 
             //case depends on destination register x is 8, w is 4
+            case ARM64_INS_LD1D:
             case ARM64_INS_LDAR:
             case ARM64_INS_LDAXR:
             case ARM64_INS_LDR:
             case ARM64_INS_LDTR:
             case ARM64_INS_LDUR:
             case ARM64_INS_LDXR:
+            case ARM64_INS_ST1D:
             case ARM64_INS_STLR:
             case ARM64_INS_STLXR:
             case ARM64_INS_STR:
@@ -954,6 +973,10 @@ namespace EPAX {
                 } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
                   ARM64_REG_B31) {
                     amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <= 
+                  ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
+                    amount = 0;
                 } else {
                     EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
                       "] Unknown register in stxr: " << DEC(op0->reg));
@@ -974,10 +997,11 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
-                    amount = 16; // add in case for z, v, s, h, and b floating point regs?
+                    // add in case for z, v, s, h, and b floating point regs?
+                    amount = 16; 
                 } else if(op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D31){
                     amount = 8;
                 } else if(op0->reg >= ARM64_REG_S0 && op0->reg <= ARM64_REG_S31){
@@ -992,11 +1016,18 @@ namespace EPAX {
                 }
                 break;
         };
+        if (amount == ((uint8_t) -1)) {
+            fprintf(stderr, "ARM64_INS_LD1: %d\n", ARM64_INS_LD1);
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
+        }
         return amount;
     }
 
     void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable* 
-      addressStreamData, int64_t offset) {
+      bufferEntryPtr, int64_t memOffset, InstrumentationVariable* zRegArr,
+      InstrumentationVariable* index, InstrumentationVariable* sveSize,
+      int64_t shiftOffset, int64_t zFlagOffset) {
 
         //figure out where we are grabbing the address from
         uint64_t op = 0;
@@ -1006,17 +1037,31 @@ namespace EPAX {
         std::string op_str(info->op_str);
 
         op = this->getOperand(info->id);
+        bool zReg = false;
         if (op == 1) {
             //ops are reg and memory address for ldr and str
             rightReg = info->detail->arm64.operands[1];
         } else if (op == 2) {
             //ops are reg1, reg2, and mem address for ldp and stp
-            // probably not a reg but sp and offset
+            // probably not a regular reg but sp and offset
             rightReg = info->detail->arm64.operands[2];
         } else if (op == 0) {
-            // check if we have 3rd operand operands[2]
+            // check if we have 3rd operand, operands[2]
             if (info->detail->arm64.op_count == 3) {
                 rightReg = info->detail->arm64.operands[2];
+                if (rightReg.type == ARM64_OP_MEM) {
+                    int indexx = rightReg.mem.index;
+                    if (indexx >= ARM64_REG_Z0 && indexx <= ARM64_REG_Z31) {
+                        zReg = true;
+                        int scaledDownZ = indexx - ARM64_REG_Z0;
+                        LoadAddressOfIndexSnippet laoiSnippet = 
+                          LoadAddressOfIndexSnippet(zRegArr, index, sveSize);
+                        this->instrumentWithSnippet(&laoiSnippet);
+                        SaveOutZRegSnippet sozrSnippet =
+                          SaveOutZRegSnippet(scaledDownZ);
+                        this->instrumentWithSnippet(&sozrSnippet);
+                    }
+                }
             } else {
                 EPAXErr << "InsnAddr: " << HEX(info->address) 
                   << std::endl;
@@ -1036,19 +1081,19 @@ namespace EPAX {
         EPAXRegister scratchReg = EPAXRegister_x5;
         if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_INVALID) {
-            InstrumentMemOpMemSnippet* snippet = new InstrumentMemOpMemSnippet(
-              rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+            InstrumentMemOpMemSnippet snippet = InstrumentMemOpMemSnippet(
+              rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg, zReg);
+            this->instrumentWithSnippet(&snippet);
         } else if (rightReg.type == ARM64_OP_IMM) {
-            InstrumentMemOpImmSnippet* snippet = new InstrumentMemOpImmSnippet(
+            InstrumentMemOpImmSnippet snippet = InstrumentMemOpImmSnippet(
               rightReg.imm, destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+            this->instrumentWithSnippet(&snippet);
         } else if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_LSL) {
-            InstrumentMemOpRegSnippet* snippet = new InstrumentMemOpRegSnippet(
+            InstrumentMemOpRegSnippet snippet = InstrumentMemOpRegSnippet(
               rightReg.mem.base, rightReg.mem.index, rightReg.shift.value, 
-              destReg, scratchReg);
-            this->instrumentWithSnippet(snippet);
+              destReg, scratchReg, zReg);
+            this->instrumentWithSnippet(&snippet);
         } else {
             EPAXErr << "InsnAddr: " << HEX(info->address) 
               << std::endl;
@@ -1056,48 +1101,73 @@ namespace EPAX {
         }
 
         //we should now have our memory address in x4
-        // TODO below was modified from 
-        // InitializeVariableWithPtrSnippet::insertInstructions, original said 
-        // address of ptr instead of value of ptr, but we aren't doing the
-        // load so here it is value
         /* Initializing a variable:
          *    x4 <-- value of ptr
-         *    x2 <-- address of variable
-         *    store x4 at x2 (var + offset)
+         *    x2 <-- address stored at variable
+         *    store x4 at x2 (*var + memOffset)
          */
         // It was the destination register in the above snippets, it is now the
         // src register in the below snippet, doing this to make looking at 
         // function definitions and implementations easier to follow
         EPAXRegister srcReg = destReg; 
-        InitializeFieldWithRegSnippet* snippet = new 
-          InitializeFieldWithRegSnippet(srcReg, addressStreamData, offset);
-        this->instrumentWithSnippet(snippet);
+        InitializeFieldWithRegSnippet snippet = InitializeFieldWithRegSnippet(
+          srcReg, bufferEntryPtr, memOffset);
+        this->instrumentWithSnippet(&snippet);
+
+        // if we need to save out the shift value, do it now
+        if (zReg) {
+            std::stringstream zOp;
+            zOp << "mov x4, #" << std::dec << rightReg.shift.value;
+            SimpleSnippet sSnippet = SimpleSnippet(zOp.str());
+            this->instrumentWithSnippet(&sSnippet);
+            // store to buffer entry
+            InitializeFieldWithRegSnippet ifrSnippet =
+              InitializeFieldWithRegSnippet(EPAXRegister_x4, bufferEntryPtr,
+              shiftOffset);
+            this->instrumentWithSnippet(&ifrSnippet);
+        }
     }
 
     void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 
       dest, int64_t destOffset) {
 
-        // x1 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
+        // x0 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
+        // x1 <-- derefernce into
         // store pred reg bits to x1
         
         // we need to grab pred bits
         // get predicate Register number
         uint64_t predRegNum;
         cs_arm64_op predReg = info->detail->arm64.operands[1];
-        if (predReg.type != ARM64_OP_REG) {
-            // issue not a reg
-            EPAXErr << stderr, "Trying to read pred register, operand [1] is not"
-              " a reg: insn addr: 0x%llx\n", this->getAddr();
-        } else {
+        if (predReg.type == ARM64_OP_REG) {
             uint32_t opInt = (uint32_t)predReg.reg;
-            if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P15) {
-                // issue not a pred reg
-                EPAXErr << stderr, "Trying to read pred register, operand [1] is"
-                  " not a predicate reg: insn addr: 0x%llx\n", this->getAddr();
+            if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P7) {
+                // issue not a pred reg that we save
+                EPAXAssert(false, "Trying to read pred register, operand [1] is"
+                  " not a predicate reg that was saved but " << std::dec 
+                  << opInt << " at insn addr: 0x" << std::hex << this->getAddr() 
+                  << ENDL);
             } else {
                 predRegNum = opInt - ARM64_REG_P0;
             }
+        } else if (predReg.type == ARM64_OP_MEM) {
+            // set pred bits to all true since it is un predicated
+            // EEO CONTINUE HERE TODO
+            EPAXAssert(false, "Try blacklisting this function for now as this "
+              "instruction is not yet handled. Insn addr: 0x" << std::hex 
+              << this->getAddr() << ENDL);
+        } else {
+            // issue not a reg
+            EPAXOut("ARM64_OP_MEM: " << std::dec << ARM64_OP_MEM << ENDL);
+            EPAXAssert(false, "Trying to read pred register, operand [1] is not"
+              " a reg but type " << std::dec << predReg.type 
+              << " at insn addr: 0x" << std::hex << this->getAddr() << ENDL);
         }
+
+        RestorePredicateFromStackSnippet* rpfsSnippet = 
+          new RestorePredicateFromStackSnippet(predRegNum);
+        this->instrumentWithSnippet(rpfsSnippet);
+        
         // the hexadecimal representation of str Pred bits from reg N
         // at reg x1 with an offset of 0. The last 4 bits indicate the predicate
         // register so we can OR the below hexadecimal with the predacite reg
@@ -1113,8 +1183,6 @@ namespace EPAX {
           << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
         std::string littleEndianString = littleEndianStream.str();
 
-        // this needs to load dest, destOffset into x1, and then create an
-        // instruction with littlEndianString
         InstrumentSveMemOpSnippet* snippet = new InstrumentSveMemOpSnippet(
           dest, destOffset, littleEndianString);
         this->instrumentWithSnippet(snippet);
@@ -1566,6 +1634,7 @@ namespace EPAX {
     // Workaround for insns that are not in the assembler yet
     bool CapstoneInstructionV8::isAssemblable() {
         if (isSveOp())
+            // EEO TODO good deubgging spot sve ops with no predicate reg
             return false;
 
         if (info->id == ARM64_INS_LDADDAL || info->id == ARM64_INS_CASAL)
@@ -2035,6 +2104,8 @@ namespace EPAX {
                     // type that can be found from the instruction so return 0
                     // indicating there is no element size
                     // TODO harden this section of code
+                    // EEO TODO good debugging spot for sve op with no
+                    // predicate register
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {

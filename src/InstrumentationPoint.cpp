@@ -97,6 +97,12 @@ namespace EPAX {
         }
     }
 
+    void InstrumentationPoint::addBranchCommand(PredCondition compType, 
+      int32_t insnsToJump) {
+        BranchCommand* c = new BranchCommand(this, compType, insnsToJump);
+        instCommands->push_back(c);
+    }
+
     void InstrumentationPoint::addInstrumentationInsn(Instruction* insn) {
         instrumentationInsns->push_back(insn);
     }
@@ -116,6 +122,16 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This function creates a MoveAddressIntoRegCommand and then adds it to 
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
+      uint64_t val) {
+
+        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
+          reg, val);
+        instCommands->push_back(c);
+    }
+
     // This function creates a SimpleInstrumentationCommand and then adds it
     // to the InstrumentationPoint's commands.
     void InstrumentationPoint::addSimpleCommand(std::string simpleAssembly) {
@@ -125,20 +141,35 @@ namespace EPAX {
     }
 
     // This Function creates a StoreRegAtRegCommand and then adds it
-    // to the instrumentationPoint's commands.
+    // to the instrumentationPoint's commands. Stores x registers
     void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
       EPAXRegister destReg) {
-        // TODO implement me!
         StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
           srcReg, destReg);
         instCommands->push_back(c);
     }
 
-    // This loads a save register from the stack into the specified register
-    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, EPAXRegister
-      origReg) {
-        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, dest,
-          origReg);
+    // This Function creates a LoadRegFromRegCommand and then adds it
+    // to the instrumentationPoint's commands.
+    void InstrumentationPoint::addLoadRegFromRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        LoadRegFromRegCommand* c = new LoadRegFromRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This loads a saved x register from the stack into the specified register
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, 
+      EPAXRegister origReg) {
+
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, 
+          dest, origReg);
+        instCommands->push_back(c);
+    }
+
+    // this loads a saved z register from the stack back into itself
+    void InstrumentationPoint::restoreZRegFromStack(int zReg) {
+        RestoreZRegFromStackCommand* c = new RestoreZRegFromStackCommand(this, zReg);
         instCommands->push_back(c);
     }
 

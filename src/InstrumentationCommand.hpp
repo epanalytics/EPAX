@@ -26,6 +26,8 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
+#include <Instruction.hpp>
+
 namespace EPAX {
 
     // InstrumentationCommands are a limited interface for users to
@@ -67,6 +69,21 @@ namespace EPAX {
 
     }; // class SimpleInstrumentationCommand
 
+    // Create a branch command
+    class BranchCommand : public InstrumentationCommand {
+    protected:
+        PredCondition compType;
+        int32_t insnsToJump;
+    public:
+        BranchCommand(InstrumentationPoint* pt, PredCondition compType, 
+          int32_t insnsToJump) : InstrumentationCommand(pt), compType(compType),
+          insnsToJump(insnsToJump) {};
+        virtual ~BranchCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class BranchCommand
+
     // Call a function (for now, call an instrumentation function)
     class CallCommand : public InstrumentationCommand {
     protected:
@@ -79,12 +96,29 @@ namespace EPAX {
       uint64_t submitInstructions(uint64_t startAddr);
     }; // class CallCommand
 
+    // Move the 64 bits indicated by the passed in val into the specified reg
+    class MoveAddressIntoRegCommand : public InstrumentationCommand {
+    protected:
+        std::string loadReg;
+        uint64_t val;
+        virtual uint64_t getAddress();
+    public: 
+        MoveAddressIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
+          uint64_t val);
+        MoveAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
+          uint64_t val); 
+        virtual ~MoveAddressIntoRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class MoveAddressIntoRegCommand
+
     // Load the address for a user variable into a register
-    class LoadAddressIntoRegCommand : public InstrumentationCommand {
+    class LoadAddressIntoRegCommand : public MoveAddressIntoRegCommand {
     protected:
         int64_t loadOffset;
-        std::string loadReg;
         InstrumentationVariable* variable;
+        virtual uint64_t getAddress();
     public:
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
@@ -95,25 +129,45 @@ namespace EPAX {
         virtual ~LoadAddressIntoRegCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadAddressIntoRegCommand
 
+    // This class restores a specified X Register, that was saved before
+    // entering into the instrumentation code by saving onto the stack, into 
+    // the specified x Register. Can restore from any x reg into any x reg.
     class RestoreFromStackCommand : public InstrumentationCommand {
     protected:
-        EPAXRegister dest;
-        EPAXRegister origReg;
+        EPAXRegister destRegEnum; // Where we are restoring the value too
+        // The register that originally had our value. This register was stored
+        // to the stack before we started instrumenting and we use that info
+        // to figure out where to restore from on the stack
+        EPAXRegister origRegEnum; 
+        std::string destRegStr; // the string representation of the enum
+        std::string origRegStr; // the string representation of the enum
     public:
-        RestoreFromStackCommand(InstrumentationPoint* instPoint,
-          EPAXRegister dest, EPAXRegister origReg);
+        RestoreFromStackCommand(InstrumentationPoint* instPoint, 
+          EPAXRegister destRegEnum, EPAXRegister origRegEnum);
         virtual ~RestoreFromStackCommand() {}
 
         void print();
-        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset, 
-          EPAXRegister dest);
-        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset, 
-          EPAXRegister dest);
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset);
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset);
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
+
+    // This class restores the specified Z Register that, if it was saved onto 
+    // the stack before entering into the instrumentation code, back into itself
+    class RestoreZRegFromStackCommand : public InstrumentationCommand {
+    protected:
+        int zReg;
+    public:
+        RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg)
+          : InstrumentationCommand(instPoint), zReg(zReg) {};
+        virtual ~RestoreZRegFromStackCommand() {}
+
+        void print();
+        uint64_t loadSPFromOffsetIntoZReg(uint64_t startAddr, uint64_t offset);
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class RestoreZRegFromStackCommand
 
     class StoreRegAtRegCommand : public InstrumentationCommand {
     protected:
@@ -127,6 +181,22 @@ namespace EPAX {
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreRegAtRegCommand
+
+    // load from srcReg into destReg eg
+    // ldr destReg, [srcReg]
+    class LoadRegFromRegCommand : public InstrumentationCommand {
+    protected:
+        EPAXRegister srcReg;
+        EPAXRegister destReg;
+    public:
+        LoadRegFromRegCommand(InstrumentationPoint* instPoint, 
+          EPAXRegister srcReg, EPAXRegister destReg) : 
+          InstrumentationCommand(instPoint), srcReg(srcReg), destReg(destReg) {}
+        virtual ~LoadRegFromRegCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class LoadRegFromRegCommand
 
     // An interface for generating a common series of Instrumentation Commands
     class InstrumentationSnippet {
@@ -198,18 +268,33 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CloseFileSnippet
 
-    // Increment a given counter by 1
-    class CounterSnippet : public InstrumentationSnippet {
+    // Add the int value pointed to by a var to the passed int and save to the
+    // corresponding register
+    class AddIntToVarSnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* counterVariable;
         int64_t counterVariableOffset;
+        uint32_t srcInt;
+        bool storeBack;
     public:
-        CounterSnippet(InstrumentationVariable* var, int64_t offset) :
-          counterVariable(var), counterVariableOffset(offset) { 
-            inlineThis = true; }
-        virtual ~CounterSnippet() {}
+        AddIntToVarSnippet(InstrumentationVariable* countVar, 
+          int64_t countVarOffset, uint32_t srcInt, bool storeBack, bool inLine);
+        virtual ~AddIntToVarSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
+    }; // class AddIntToVarSnippet
+
+    // Increment a given counter by 1
+    class CounterSnippet : public AddIntToVarSnippet {
+    public:
+        CounterSnippet(InstrumentationVariable* countVar, 
+          int64_t countVarOffset, bool storeBack, bool inLine) :
+          AddIntToVarSnippet(countVar, countVarOffset, 1, storeBack, inLine) {}
+        virtual ~CounterSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt) {
+            AddIntToVarSnippet::insertInstructions(pt);
+        }
     }; // class CounterSnippet
 
     // For debugging: zero out registers that are presumed dead
@@ -302,6 +387,39 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InitializeFieldWithRegSnippet
 
+    // Initializes the field of a ptr with an int. The comparisson to 
+    // InitializeFieldWithInt is that one is like var.field while this 
+    // implementation is more like var->field
+    class StoreValAtPtrFieldSnippet : public InitializeFieldWithIntSnippet {
+    public:
+        StoreValAtPtrFieldSnippet(InstrumentationVariable* destPtr, 
+          int64_t destOffset , int64_t srcVal) 
+          : InitializeFieldWithIntSnippet(destPtr, destOffset, srcVal) {}
+        virtual ~StoreValAtPtrFieldSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
+
+    // Initializes an instrumentation variable (dest, no offset) with the 
+    // address of the element in another array. 
+    // Looks kinda like *dest = src + ((*srcOffset)*elemSize)
+    class InitializeVariableWithVariableOffsetPtrSnippet 
+      : public InitializeFieldSnippet {
+    protected:
+      InstrumentationVariable* src;
+      InstrumentationVariable* srcOffset;
+      uint64_t elemSize;
+    public:
+        InitializeVariableWithVariableOffsetPtrSnippet(
+          InstrumentationVariable* destVar, InstrumentationVariable* src, 
+          InstrumentationVariable* srcOffset, uint64_t elemSize) 
+          : InitializeFieldSnippet(destVar, 0), src(src), srcOffset(srcOffset),
+          elemSize(elemSize) {}
+        virtual ~InitializeVariableWithVariableOffsetPtrSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class InitializeVariableWithVariableOffsetPtrSnippet 
+
     // Instrument a memory op that reads from a single address
     class InstrumentMemOpMemSnippet : public InstrumentationSnippet {
     protected:
@@ -309,10 +427,11 @@ namespace EPAX {
         int32_t disp;
         EPAXRegister destReg;
         EPAXRegister scratchReg;
+        bool zReg;
     public:
         InstrumentMemOpMemSnippet(arm64_reg base, int32_t disp, EPAXRegister
-          destReg, EPAXRegister scratchReg) : base(base), disp(disp), destReg(
-          destReg), scratchReg(scratchReg) {}
+          destReg, EPAXRegister scratchReg, bool zReg) : base(base), disp(disp), 
+          destReg(destReg), scratchReg(scratchReg), zReg(zReg) {}
         virtual ~InstrumentMemOpMemSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -336,15 +455,17 @@ namespace EPAX {
     // Instrument a memory op that reads from two registers and a possible shift
     class InstrumentMemOpRegSnippet : public InstrumentationSnippet {
     protected:
-        int64_t base;
+        int64_t base;  // really a capstone enum
         int64_t index;
         int64_t shift;
-        EPAXRegister destReg;
+        EPAXRegister destReg; // change to ints?
         EPAXRegister scratchReg;
+        bool zReg;
     public:
         InstrumentMemOpRegSnippet(int64_t base, int64_t index, int64_t shift,
-          EPAXRegister destReg, EPAXRegister scratchReg) : base(base), 
-          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg) {}
+          EPAXRegister destReg, EPAXRegister scratchReg, bool zReg) : base(base), 
+          index(index), shift(shift), destReg(destReg), scratchReg(scratchReg),
+          zReg(zReg) {}
         virtual ~InstrumentMemOpRegSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -491,6 +612,90 @@ namespace EPAX {
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class WriteVariableToFileSnippet
+
+    // Compare the reg x1 to an int, meant to be used with a branch generally
+    class CompareRegIntSnippet : public InstrumentationSnippet {
+    protected:
+        int64_t theInt;
+    public:
+        CompareRegIntSnippet(int64_t theInt) : theInt(theInt) {}
+        virtual ~CompareRegIntSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class CompareRegIntSnippet
+
+    // Usually used in conjuction with a compare, Branch the indicated number of
+    // insns, negative numbers means jump backwards
+    // TODO change to branchCondSnippet and pass in condition
+    class BranchLESnippet : public InstrumentationSnippet {
+    protected:
+        int32_t insnsToJump;
+    public:
+        BranchLESnippet(int32_t insnsToJump) : insnsToJump(insnsToJump) {}
+        virtual ~BranchLESnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class BranchLESnippet
+
+    // Store the value contained in register x1 to the passed instrumentation
+    // variable. 
+    class StoreRegAtVarSnippet : public InitializeFieldSnippet {
+    public:
+        StoreRegAtVarSnippet(InstrumentationVariable* destVar) 
+          : InitializeFieldSnippet(destVar, 0) {}
+        virtual ~StoreRegAtVarSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
+
+    // Restore a predicate register, currently only p0 - p7, from where we saved
+    // it on the stack. 
+    class RestorePredicateFromStackSnippet : public InstrumentationSnippet {
+    protected:
+        int predReg;
+    public:
+        RestorePredicateFromStackSnippet(int predReg) : predReg(predReg) {}
+        virtual ~RestorePredicateFromStackSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    };
+
+    // Load the address of start of array + ( index * elemSize) into x1
+    class LoadAddressOfIndexSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* dest;
+        InstrumentationVariable* size;
+        InstrumentationVariable* index;
+    public:
+        LoadAddressOfIndexSnippet(InstrumentationVariable* dest,
+          InstrumentationVariable* size, InstrumentationVariable* index)
+          : dest(dest), size(size), index(index) {}
+        virtual ~LoadAddressOfIndexSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class LoadAddressOfIndexSnippet
+
+    // Save the indicated zReg to the address contained in x1
+    class SaveOutZRegSnippet : public InstrumentationSnippet {
+    protected:
+        int scaledDownZ;
+    public:
+        SaveOutZRegSnippet(int scaledDownZ) : scaledDownZ(scaledDownZ) {}
+        virtual ~SaveOutZRegSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class SaveOutZRegSnippet
+
+    // a class for easily adding a simple command as a snippet
+    class SimpleSnippet : public InstrumentationSnippet {
+    protected:
+        std::string passThrough;
+    public:
+        SimpleSnippet(std::string passThrough) : passThrough(passThrough) {}
+        virtual ~SimpleSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class SimpleSnippet
 
 } // namespace EPAX
 

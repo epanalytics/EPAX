@@ -106,6 +106,45 @@ namespace EPAX {
         return (startAddr + insn->getNumBytes());
     }
 
+    void BranchCommand::print() {
+        EPAXOut("COMMAND: branch " << std::dec << insnsToJump);
+    }
+
+    uint64_t BranchCommand::submitInstructions(uint64_t startAddr) {
+        std::stringstream compStr;
+        switch (compType) {
+        case PredCondition_NE:
+            compStr << "NE";
+            break;
+        case PredCondition_LT:
+            compStr << "LT";
+            break;
+        case PredCondition_LE:
+            compStr << "LE";
+            break;
+        case PredCondition_EQ:
+            compStr << "EQ";
+            break;
+        case PredCondition_GE:
+            compStr << "GE";
+            break;
+        case PredCondition_GT:
+            compStr << "GT";
+            break;
+        default:
+            EPAXAssert(false, "Invalid Branch comparison type\n");
+            break;
+        }
+        int32_t jumpBytes = 4 * insnsToJump;
+        std::stringstream branchStr;
+        branchStr << "b." << compStr.str() << " 0x" << std::hex << jumpBytes;
+        Instruction* branchInsn = Instruction::createInstrumentationInstruction(
+          nullptr, branchStr.str(), startAddr, instPoint, 
+          instPoint->getBinary());
+        instPoint->addInstrumentationInsn(branchInsn);
+        return (startAddr + branchInsn->getNumBytes());
+    }
+
     CallCommand::CallCommand(InstrumentationPoint* pt, InstrumentationFunction*
       func)
       : InstrumentationCommand(pt),
@@ -126,7 +165,7 @@ namespace EPAX {
         uint64_t target = function->getStubAddress();
         EPAXAssert(target > 0, "Address not set. Must set address before "
           "submitting command instructions. (This is done with the finalize "
-          "instrumentation function");
+          "instrumentation function)");
         
         // bl addr
         std::stringstream callStringStream;
@@ -138,54 +177,33 @@ namespace EPAX {
         return (startAddr + callInsn->getNumBytes());
     }
 
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, EPAXRegister reg, InstrumentationVariable* var,
-      int64_t offset)
-      : InstrumentationCommand(pt),
-        loadOffset(offset),
-        loadReg(EPAXRegisterString[reg]),
-        variable(var)
+    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
+      pt, EPAXRegister reg, uint64_t val) : InstrumentationCommand(pt), 
+      loadReg(EPAXRegisterString[reg]), val(val) 
     {
     }
 
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, EPAXRegister reg, std::string varName)
-      : InstrumentationCommand(pt),
-        loadOffset(0),
-        loadReg(EPAXRegisterString[reg]),
-        variable(INVALID_PTR)
-    {
-        EPAXAssert(instPoint->getBinary()->isGlobalVariable(varName), "Trying "
-          "to load an address from an undefined variable.");
-    }
-
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
-      int64_t offset)
-      : InstrumentationCommand(pt),
-        loadOffset(offset),
-        loadReg(reg),
-        variable(var)
+    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
+      pt, std::string reg, uint64_t val) : InstrumentationCommand(pt), 
+      loadReg(reg), val(val)
     {
     }
 
-    void LoadAddressIntoRegCommand::print() {
-        EPAXOut("COMMAND: Load address of " << variable->getName() 
-          << " into " << loadReg);
+    uint64_t MoveAddressIntoRegCommand::getAddress() {
+        return val;
     }
 
-    uint64_t LoadAddressIntoRegCommand::submitInstructions(
-      uint64_t startAddr) {
+    void MoveAddressIntoRegCommand::print() {
+        EPAXOut("COMMAND: Move 64 bits: 0x " << std::hex << val << " into " 
+          << loadReg);
+    }
+
+    uint64_t MoveAddressIntoRegCommand::submitInstructions(uint64_t startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command "
           "were already submitted.");
         instructionsSubmitted = true;
-        
-        // To load this address, we need the variable address:
-        uint64_t varAddress = variable->getStartAddr();
-        EPAXAssert(varAddress > 0, "Address not set. Must set address before "
-          "submitting command instructions. (This is done with the finalize "
-          "instrumentation function");
-        varAddress += loadOffset;
+
+        uint64_t varAddress = this->getAddress();
 
         // adrp reg, <varAddress page>
         // add reg, reg, <offset>
@@ -216,17 +234,65 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
-    RestoreFromStackCommand::RestoreFromStackCommand(
-      InstrumentationPoint* instPoint, EPAXRegister dest, EPAXRegister origReg)
-      : InstrumentationCommand(instPoint), dest(dest), origReg(origReg) {}
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand( InstrumentationPoint* 
+      pt, EPAXRegister reg, InstrumentationVariable* var, int64_t offset)
+      : MoveAddressIntoRegCommand(pt, reg, 0), 
+      loadOffset(offset), variable(var)
+    {
+    }
+
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(InstrumentationPoint* 
+      pt, EPAXRegister reg, std::string varName) 
+      : MoveAddressIntoRegCommand(pt, reg, 0),
+        loadOffset(0),
+        variable(INVALID_PTR)
+    {
+        EPAXAssert(instPoint->getBinary()->isGlobalVariable(varName), "Trying "
+          "to load an address from an undefined variable.");
+
+        variable = instPoint->getBinary()->getGlobalVariable(varName);
+    }
+
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
+      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
+      int64_t offset) : MoveAddressIntoRegCommand(pt, reg, 0),
+        loadOffset(offset),
+        variable(var)
+    {
+    }
+
+    uint64_t LoadAddressIntoRegCommand::getAddress() {
+        // To load this address, we need the variable address:
+        uint64_t varAddress = variable->getStartAddr();
+        EPAXAssert(varAddress > 0, "Address not set. Must set address before "
+          "submitting command instructions. (This is done with the finalize "
+          "instrumentation function");
+        varAddress += loadOffset;
+
+        return varAddress;
+    }
+
+    void LoadAddressIntoRegCommand::print() {
+        EPAXOut("COMMAND: Load address of " << variable->getName() 
+          << " into " << loadReg);
+    }
+
+    RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
+      instPoint, EPAXRegister destRegEnum, EPAXRegister origRegEnum) 
+      : InstrumentationCommand(instPoint), destRegEnum(destRegEnum), 
+      origRegEnum(origRegEnum) {
+
+        destRegStr = EPAXRegisterString[destRegEnum];
+        origRegStr = EPAXRegisterString[origRegEnum];
+    }
 
     void RestoreFromStackCommand::print() {
-        EPAXOut("COMMAND: Restore register " << std::dec << (uint64_t) origReg 
-          << " into register " << dest);   
+        EPAXOut("COMMAND: Restore register " << origRegStr << " into register " 
+          << destRegStr);   
     }
 
     uint64_t RestoreFromStackCommand::loadSPFromOffsetInto(uint64_t startAddr,
-      uint64_t offset, EPAXRegister dest) {
+      uint64_t offset) {
         EPAXAssert(offset>=0, "loading from SP here must have a non negative "
           "offset.");
         EPAXAssert(offset<=32760, "loading from SP here must have an offset of "
@@ -235,7 +301,7 @@ namespace EPAX {
           "evenly divisible by 8.");
 
         std::stringstream ldStrStr;
-        ldStrStr << "ldr " << EPAXRegisterString[dest] << ", [SP, #" 
+        ldStrStr << "ldr " << destRegStr << ", [SP, #" 
           << offset << "]";
         Instruction* ldInsn = Instruction::createInstrumentationInstruction(
           nullptr, ldStrStr.str(), startAddr, instPoint, 
@@ -245,13 +311,13 @@ namespace EPAX {
     }
 
     uint64_t RestoreFromStackCommand::movSPPlusOffsetInto(uint64_t startAddr,
-      uint64_t offset, EPAXRegister dest) {
+      uint64_t offset) {
         EPAXAssert(offset>=0, "adding to sp here must have a non negative "
           "offset.");
         EPAXAssert((offset%8)==0, "adding to SP here must have an offset "
           "evenly divisible by 8.");
         std::stringstream addStrStr;
-        addStrStr << "add " << EPAXRegisterString[dest] << ", SP, #" 
+        addStrStr << "add " << destRegStr << ", SP, #" 
           << offset;
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
           nullptr, addStrStr.str(), startAddr, instPoint,
@@ -264,12 +330,12 @@ namespace EPAX {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
           " already submitted.");
         instructionsSubmitted = true;
-        uint64_t insnAddrr = instPoint->getInstrumentedInsn()->getAddr();
 
         // to restore from the stack we have to figure out how far back it was
         // saved. This changes depending on whether or not we are SVE compatible
-        // For referenced on how these variables were calculated, refer to
-        // save and restore stack located in
+        // For reference on how these variables were calculated, refer to
+        // save and restore stack located in ElfBinary.cpp at 
+        // InstrumentedElfBinary::generateRegisterSave
 
 #ifdef ASSUME_NOT_SVE
         /* stack order
@@ -298,39 +364,14 @@ lowMemAddr  NZCV    sp
             x0,x1   sp+16*22
             sp      sp+16*23+128
         */    
-        if (origReg == ARM64_REG_Q10) {
-            // load from sp+16*1
-            // TODO this should work as the strings are the same
-            return loadSPFromOffsetInto(startAddr, 16, dest);
-        }
-        if (origReg == ARM64_REG_Q9) {
-            // load from sp+16*2
-            // TODO this should work as the strings are the same
-            return loadSPFromOffsetInto(startAddr, 32, dest);
-        }
-        if (origReg >= ARM64_REG_Q0 && origReg <= ARM64_REG_Q3) {
-            // q3 is sp+16*3
-            // q0 is sp+16*6
-            // lets 0 out our values so that 0 represents q0 and 3 reps q3
-            uint64_t scaledDown = origReg - ARM64_REG_Q0;
-            // since we are going in decreasing order the multiple should go 
-            // down as scaledDown goes up, limits are 0 to 3
-            uint64_t multiple = 3-scaledDown;
-            // q3 >> 3-3=0;0+3=3; :) q0 >> 3-0=3;3+3=6; :)
-            multiple = multiple + 3;
-            // finalOffset must always be positive
-            uint64_t finalOffset = 16 * multiple;
-            // load from sp+finalOffset;
-            // TODO this should work as the strings are the same
-            return loadSPFromOffsetInto(startAddr, finalOffset, dest);
-        }
-        if (origReg == ARM64_REG_X30) {
+        
+        if (origRegEnum == EPAXRegiser_x30) {
             // load from sp+16*7
-            return loadSPFromOffsetInto(startAddr, 16*7, dest);
+            return loadSPFromOffsetInto(startAddr, 16*7, destRegStr);
         }
-        if (origReg >= ARM64_REG_X0 && origReg >= ARM64_REG_X29) {
+        if (origRegEnum >= EPAXRegister_x0 && origRegEnum >= EPAXRegister_x29) {
             // very similar to q0-q3, a little more tricky with the pairs
-            uint64_t scaledDown = origReg - ARM64_REG_X0;
+            uint64_t scaledDown = origRegEnum;
             // luckily with the way they are stacked this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -345,13 +386,12 @@ lowMemAddr  NZCV    sp
             }
             uint64_t finalOffset = prelimOffset + additionalCharges;
             // load from sp+finalOffset
-            return loadSPFromOffsetInto(startAddr, finalOffset, dest);
+            return loadSPFromOffsetInto(startAddr, finalOffset, destRegStr);
         }
-        if (origReg == ARM64_REG_SP) {
+        if (regSrcEnum == EPAXRegister_sp) {
             // load from sp+(16*23)+128
             // we don't load from sp, we just add to it
-            // return loadSPFromOffsetInto(startAddr, (16*23)+128, dest);
-            return movSPPlusOffsetInto(startAddr, (16*23)+128, dest);
+            return movSPPlusOffsetInto(startAddr, (16*23)+128);
         }
         
 #else
@@ -359,76 +399,46 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z3      sp+16+(256*2)
-            z2      sp+16+(256*3)
-            z1      sp+16+(256*4)
-            z0      sp+16+(256*5)
-            x30     sp+16+(256*6)
-            x28,x29 sp+16+(256*6)+(16*1) (<< is x28) (<<x29 is +8)
-            x26,x27 sp+16+(256*6)+(16*2)
-            x24,x25 sp+16+(256*6)+(16*3)
-            x22,x23 sp+16+(256*6)+(16*4)
-            x20,x21 sp+16+(256*6)+(16*5)
-            x18,x19 sp+16+(256*6)+(16*6)
-            x16,x17 sp+16+(256*6)+(16*7)
-            x14,x15 sp+16+(256*6)+(16*8)
-            x12,x13 sp+16+(256*6)+(16*9)
-            x10,x11 sp+16+(256*6)+(16*10)
-            x8,x9   sp+16+(256*6)+(16*11)
-            x6,x7   sp+16+(256*6)+(16*12)
-            x4,x5   sp+16+(256*6)+(16*13)
-            x2,x3   sp+16+(256*6)+(16*14)
-            x0,x1   sp+16+(256*6)+(16*15)
-            p7      sp+16+(256*6)+(16*16)
-            p6      sp+16+(256*6)+(16*16)+(32*1)
-            p5      sp+16+(256*6)+(16*16)+(32*2)
-            p4      sp+16+(256*6)+(16*16)+(32*3)
-            p3      sp+16+(256*6)+(16*16)+(32*4)
-            p2      sp+16+(256*6)+(16*16)+(32*5)
-            p1      sp+16+(256*6)+(16*16)+(32*6)
-            p0      sp+16+(256*6)+(16*16)+(32*7)
-            sp      sp+16+(256*6)+(16*16)+(32*8)+128
-         */ // TODO EEO look at how to load z regs from sp
-        /*if (origReg == ARM64_REG_Z10) {
-            // load from sp+16
-            // TODO
-            //return loadSPFromOffsetInto(startAddr, 16, dest);
-            EPAXAssert(false, "Not yet set up to handle z registers.");
-            return (uint64_t)-1;
+            z5      sp+16+(256*2)
+            z4      sp+16+(256*3)
+            z3      sp+16+(256*4)
+            z2      sp+16+(256*5)
+            z1      sp+16+(256*6)
+            z0      sp+16+(256*7)
+            x30     sp+16+(256*8)
+            x28,x29 sp+16+(256*8)+(16*1) (<< is x28) (<<x29 is +8)
+            x26,x27 sp+16+(256*8)+(16*2)
+            x24,x25 sp+16+(256*8)+(16*3)
+            x22,x23 sp+16+(256*8)+(16*4)
+            x20,x21 sp+16+(256*8)+(16*5)
+            x18,x19 sp+16+(256*8)+(16*6)
+            x16,x17 sp+16+(256*8)+(16*7)
+            x14,x15 sp+16+(256*8)+(16*8)
+            x12,x13 sp+16+(256*8)+(16*9)
+            x10,x11 sp+16+(256*8)+(16*10)
+            x8,x9   sp+16+(256*8)+(16*11)
+            x6,x7   sp+16+(256*8)+(16*12)
+            x4,x5   sp+16+(256*8)+(16*13)
+            x2,x3   sp+16+(256*8)+(16*14)
+            x0,x1   sp+16+(256*8)+(16*15)
+            p7      sp+16+(256*8)+(16*16)
+            p6      sp+16+(256*8)+(16*16)+(32*1)
+            p5      sp+16+(256*8)+(16*16)+(32*2)
+            p4      sp+16+(256*8)+(16*16)+(32*3)
+            p3      sp+16+(256*8)+(16*16)+(32*4)
+            p2      sp+16+(256*8)+(16*16)+(32*5)
+            p1      sp+16+(256*8)+(16*16)+(32*6)
+            p0      sp+16+(256*8)+(16*16)+(32*7)
+            sp      sp+16+(256*8)+(16*16)+(32*8)+128
+         */ 
+            
+        if (origRegEnum == EPAXRegister_x30) {
+            // load from sp+16+(256*8)
+            return loadSPFromOffsetInto(startAddr, (256*8)+16);
         }
-        if (origReg == ARM64_REG_Z9) {
-            // load from sp+16+(256*1)
-            // TODO
-            //return loadSPFromOffsetInto(startAddr, 16+256, dest);
-            EPAXAssert(false, "Not yet set up to handle z registers.");
-            return (uint64_t)-1;
-        }
-        if (origReg >= ARM64_REG_Z0 && origReg <= ARM64_REG_Z3) {
-            // z3 is sp+16+(256*2)
-            // z0 is sp+16+(256*5)
-            // lets 0 out our values so that 0 represents z0 and 3 reps z3
-            uint64_t scaledDown = origReg - ARM64_REG_Z0;
-            // since we are going in decreasing order, the multiple should go
-            // down as scaledDown goes up, limits are 0 to 3
-            uint64_t multiple = 3 - scaledDown;
-            // z3 >> 3-3=0;0+2=2; :) z0 >> 3-0=3;3+2=5; :)
-            multiple = multiple + 2;
-            uint64_t prelimOffset = 256*multiple;
-            uint64_t additionalCharges = 16;
-            uint64_t finalOffset = prelimOffset + additionalCharges;
-            // load from sp+finalOffset
-            // TODO
-            //return loadSPFromOffsetInto(startAddr, finalOffset, dest);
-            EPAXAssert(false, "Not yet set up to handle z registers.");
-            return (uint64_t)-1;
-        }*/
-        if (origReg == EPAXRegister_x30) {
-            // load from sp+16+(256*6)
-            return loadSPFromOffsetInto(startAddr, (256*6)+16, dest);
-        }
-        if (origReg >= EPAXRegister_x0 && origReg <= EPAXRegister_x29) { 
+        if (origRegEnum >= EPAXRegister_x0 && origRegEnum <= EPAXRegister_x29) {
             // more of the same with more stuff
-            uint64_t scaledDown = origReg;// - ARM64_REG_X0;
+            uint64_t scaledDown = origRegEnum;
             // luckily with the way they are stack this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -438,27 +448,108 @@ lowMemAddr  NZCV    sp
             multiple = multiple + 1;
             uint64_t prelimOffset = 16 * multiple;
             // odd numbers are 8 higher, additional additionalCharges may apply
-            uint64_t additionalCharges = 16+(256*6);
+            uint64_t additionalCharges = 16+(256*8);
             if ((scaledDown % 2) == 1) {
                 additionalCharges = additionalCharges + 8;
             }
             uint64_t finalOffset = prelimOffset + additionalCharges;
             // load from sp+finalOffset
-            return loadSPFromOffsetInto(startAddr, finalOffset, dest);
+            return loadSPFromOffsetInto(startAddr, finalOffset);
         }
-        if (origReg == EPAXRegister_sp) {
-            // load from sp+16+(256*6)+(16*16)+(32*8)+128
+        // Predicate registers are not keystone compatible so they are restored
+        // in a different way in a different place; 
+        // See RestorePredicateFromStackSnippet
+
+        if (origRegEnum == EPAXRegister_sp) {
+            // load from sp+16+(256*8)+(16*16)+(32*8)+128
             // we don't load from sp, we just add to it
-            return movSPPlusOffsetInto(startAddr, 16+(256*6)+(16*16)+(32*8)+128, 
-              dest);
+            return movSPPlusOffsetInto(startAddr, 16+(256*8)+(16*16)+(32*8)+128);
         }
 #endif
         // if we got here we encountered an unsupported register
         EPAXAssert(false, "Attempting to restore from orignal reg " 
-          << std::dec << origReg << " into reg " << dest << " but was not " 
-          << "able to find the right reg. if using a sub register "
-          << "(eg w0 instead of x0) try using the super register in its place");
+          << std::dec << origRegEnum << " into reg " << destRegEnum << " but "
+          << " was not able to find the right reg. if using a sub register "
+          << "(eg w0 instead of x0) try using the super register in its place."
+          << " If restoring a predicate register there is a different function");
         return (uint64_t)-1;
+    }
+
+    void RestoreZRegFromStackCommand::print() {
+        EPAXOut("COMMAND: Restore Z register z" << std::dec << zReg 
+          << " back into itself");
+    }
+
+    uint64_t RestoreZRegFromStackCommand::loadSPFromOffsetIntoZReg(
+      uint64_t startAddr, uint64_t offset) {
+
+        EPAXAssert(offset>=0, "loading from SP here must have a non negative "
+          "offset.");
+        EPAXAssert(offset<=32760, "loading from SP here must have an offset of "
+          "less than or equal to 32760.");
+        EPAXAssert((offset%8)==0, "loading from SP here must have an offset "
+          "evenly divisible by 8.");
+
+        std::stringstream addOp;
+        addOp << "add x0, sp, #" << std::dec << offset;
+        Instruction* addInsn = Instruction::createInstrumentationInstruction(
+          nullptr, addOp.str(), startAddr, instPoint, instPoint->getBinary());
+        instPoint->addInstrumentationInsn(addInsn);
+        startAddr = startAddr + addInsn->getNumBytes();
+
+        uint64_t restoreRegBits = 0x85804000 | zReg;
+        std::stringstream ldrOpStream;
+        ldrOpStream << "0x" << std::hex << restoreRegBits;
+        std::string ldrOpString = ldrOpStream.str();
+        std::stringstream ldrOpRevStream;
+        ldrOpRevStream << "0x" << ldrOpString.substr(8,2)
+          << ldrOpString.substr(6,2)
+          << ldrOpString.substr(4,2)
+          << ldrOpString.substr(2,2);
+        
+        Instruction* ldrRegInsn = Instruction::createInstrumentationInstruction(
+          nullptr, ldrOpRevStream.str(), startAddr, instPoint, 
+          instPoint->getBinary());
+        instPoint->addInstrumentationInsn(ldrRegInsn);
+        return startAddr + ldrRegInsn->getNumBytes();
+    }
+
+    uint64_t RestoreZRegFromStackCommand::submitInstructions(
+      uint64_t startAddr) {
+    /* stack order
+lowMemAddr  NZCV    sp
+            z10     sp+16
+            z9      sp+16+(256*1)
+            z5      sp+16+(256*2)
+            z4      sp+16+(256*3)
+            z3      sp+16+(256*4)
+            z2      sp+16+(256*5)
+            z1      sp+16+(256*6)
+            z0      sp+16+(256*7)*/
+        if (zReg == 10) {
+            // load from sp+16
+            return loadSPFromOffsetIntoZReg(startAddr, 16);
+        }
+        if (zReg == 9) {
+            // load from sp+16+(256*1)
+            return loadSPFromOffsetIntoZReg(startAddr, 16+256);
+        }
+        if (zReg >= 0 && zReg <= 5) {
+            // z5 is sp+16+(256*2);
+            // z0 is sp+16+(256*7)
+            // since we are going in decreasing order, the multiple should go 
+            // down as zReg goes up, limits are 0 to 5
+            uint64_t multiple = 5 - zReg;
+            // z5 >> 5-5=0;0+2=2; :) z0 >> 5-0=5;5+2=7; :)
+            multiple = multiple + 2;
+            uint64_t prelimOffset = 256*multiple;
+            uint64_t additionalCharges = 16;
+            uint64_t finalOffset = prelimOffset + additionalCharges;
+            // load from sp+finalOffset
+            return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
+        }
+        EPAXAssert(false, "found a z reg we need that we haven't saved: " << 
+          std::dec << zReg);
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
@@ -474,7 +565,6 @@ lowMemAddr  NZCV    sp
         EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
           " already submitted.");
         instructionsSubmitted = true;
-        uint64_t insnAddrr = instPoint->getInstrumentedInsn()->getAddr();
         
         std::stringstream storeStr;
         storeStr << "str " << EPAXRegisterString[srcReg] << ", [" <<
@@ -483,6 +573,26 @@ lowMemAddr  NZCV    sp
           nullptr, storeStr.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(storeInsn);
         return startAddr + storeInsn->getNumBytes();
+    }
+
+    void LoadRegFromRegCommand::print() {
+        EPAXOut("COMMAND: LOAD register " << std::dec << (uint64_t) destReg 
+          << " from reg " << srcReg);
+    }
+
+    uint64_t LoadRegFromRegCommand::submitInstructions(uint64_t startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command were "
+          " already submitted.");
+        instructionsSubmitted = true;
+
+        std::stringstream loadStr;
+        loadStr << "ldr " << EPAXRegisterString[destReg] << ", [" <<
+          EPAXRegisterString[srcReg] << "]";
+        Instruction* loadInsn = Instruction::createInstrumentationInstruction(
+          nullptr, loadStr.str(), startAddr, instPoint, instPoint->getBinary());
+          instPoint->addInstrumentationInsn(loadInsn);
+        startAddr = startAddr + loadInsn->getNumBytes();
+        return startAddr;
     }
 
     void AssignFunctionArgumentSnippet::insertInstructions(
@@ -563,16 +673,31 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("svc #0");
     }
 
-    void CounterSnippet::insertInstructions(InstrumentationPoint* pt) {
-        EPAXAssert(counterVariableOffset % 8 == 0, "Offset must be multiple "
-          "of 8");
+    AddIntToVarSnippet::AddIntToVarSnippet(InstrumentationVariable* countVar,
+      int64_t countVarOffset, uint32_t srcInt, bool storeBack, bool inLine) {
+        
+        EPAXAssert(srcInt <= 4095, "int to add must be less than 4096");
+
+        this->counterVariable = countVar;
+        this->counterVariableOffset = countVarOffset;
+        this->srcInt = srcInt;
+        this->storeBack = storeBack;
+        inlineThis = inLine;
+    }
+
+    void AddIntToVarSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Incrementing a counter:
          *    x2 <-- address of counterVar
          *    x1 <-- value at x2 (counterVar)
-         *    x1 <-- increment by one
-         *    store x1 at x2 (counterVar)
+         *    x1 <-- increment by srcInt
+         *    if (storeBack)
+         *      store x1 at x2 (counterVar)
          */
-        pt->setToInline();
+
+        if(inlineThis) {
+            pt->setToInline();
+        }
+
         // See if we have any dead registers. If not, store 2
         std::queue<std::string> deadRegs;
         pt->getDeadGPRs(deadRegs, 2);
@@ -580,7 +705,8 @@ lowMemAddr  NZCV    sp
         bool saveRegs = false;
         std::string reg1 = "x1";
         std::string reg2 = "x2";
-        if (deadRegs.size() < 2)
+        // a little logic trick to only store regs for inline
+        if (!storeBack || deadRegs.size() < 2)
             saveRegs = true;
         else {
             reg1 = deadRegs.front();
@@ -588,21 +714,31 @@ lowMemAddr  NZCV    sp
             reg2 = deadRegs.front();
         }
 
-        if (saveRegs)
+        if (saveRegs && inlineThis) {
             pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
+        }
+
         pt->addLoadAddrCommand(reg2, counterVariable, counterVariableOffset);
         std::stringstream commandStream;
         commandStream.str("");
         commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
         pt->addSimpleCommand(commandStream.str());
+
         commandStream.str("");
-        commandStream << "add " << reg1 << ", " << reg1 << ", 1";
+        commandStream << "add " << reg1 << ", " << reg1 << ", " << std::dec
+          << this->srcInt;
         pt->addSimpleCommand(commandStream.str());
-        commandStream.str("");
-        commandStream << "str " << reg1 << ", [" << reg2 << "]";
-        pt->addSimpleCommand(commandStream.str());
-        if (saveRegs)
+
+        // if we are storing back, store back
+        if (storeBack) {
+            commandStream.str("");
+            commandStream << "str " << reg1 << ", [" << reg2 << "]";
+            pt->addSimpleCommand(commandStream.str());
+        }
+
+        if (saveRegs && inlineThis) {
             pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+        }
     }
 
     void DeadRegSquasherSnippet::insertInstructions(InstrumentationPoint* pt) {
@@ -711,51 +847,103 @@ lowMemAddr  NZCV    sp
 
     void InitializeFieldWithRegSnippet::insertInstructions(
       InstrumentationPoint* pt) {
-        // TODO, should we include a destReg so we know we aren't clobbering
-        // data if our src reg is actually x2???
         /* Initialize a field
          * srcReg contains the value we want to store
-         * x2 <-- (&destVar) + destOffset
+         * destVar holds a pointer, so we need to dereference into x2
+         * x2 <-- (*destVar) + destOffset
          * store srcReg at x2 (destVar + offset)
          * destVar now holds the value that was inside the source register
          */
-        pt->addLoadAddrCommand(EPAXRegister_x2, destVar, destOffset);
-        pt->addStoreRegAtRegCommand(srcReg, EPAXRegister_x2); 
+
+        pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
+        pt->addSimpleCommand("ldr x2, [x1]");
+
+        std::stringstream addOp;
+        addOp << "add x2, x2, #" << destOffset;
+        pt->addSimpleCommand(addOp.str());
+
+        pt->addStoreRegAtRegCommand(srcReg, EPAXRegister_x2);
+    }
+
+    void StoreValAtPtrFieldSnippet::insertInstructions(InstrumentationPoint* pt) {
+        // x1 <-- &destVar 
+        // load x1 into x0 (ldr x0, [x1])
+        // x1 <-- srcVal
+        // store srcVal at x2+destOffset (str srcVal, [x0+destOffset])
+
+        pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
+        pt->addSimpleCommand("ldr x0, [x1]");
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, srcVal);
+        std::stringstream storeOp;
+        storeOp << "str x1, [x0, #" << destOffset << "]";
+        pt->addSimpleCommand(storeOp.str());
+    }
+
+    void InitializeVariableWithVariableOffsetPtrSnippet::insertInstructions(
+      InstrumentationPoint* pt) {
+        /* Initialize a variable with the address of an element in an array
+         * taking into account element size
+         * x1 <-- (&srcVar)
+         * x3 <-- (&srcOffset)
+         * x2 <-- (*x3)
+         * x0 <-- elemSize
+         * x2 <-- x2 * x0
+         * x1 <-- x1 + x2
+         * x2 <-- (&destVar) + 0 
+         * store x1 at x2
+         * destVar now holds a ptr to srcVar + (*offset)*elemSize
+         */
+        pt->addLoadAddrCommand(EPAXRegister_x1, src);
+        pt->addLoadAddrCommand(EPAXRegister_x3, srcOffset);
+        pt->addSimpleCommand("ldr x2, [x3]");
+        std::stringstream movOp;
+        // TODO size checking
+        movOp << "mov x0, #" << elemSize;
+        pt->addSimpleCommand(movOp.str());
+        pt->addSimpleCommand("mul x2, x2, x0");
+        pt->addSimpleCommand("add x1, x1, x2");
+        pt->addLoadAddrCommand(EPAXRegister_x2, destVar);
+        pt->addSimpleCommand("str x1, [x2]");
     }
 
     void InstrumentMemOpMemSnippet::insertInstructions(
       InstrumentationPoint* pt) {
         //convert from arm64_reg to EPAXRegister
-        uint64_t insnAddrr = pt->getInstrumentedInsn()->getAddr();
         if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
           !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
           (base != ARM64_REG_LR)) ) {
             // error condition
             EPAXAssert(false, "memop is not instrumenting an x register or sp.");
         }
-        EPAXRegister epaxBase;
+
+        EPAXRegister epaxBase = EPAXRegister_INVALID;
         if (base == ARM64_REG_SP) {
             epaxBase = EPAXRegister_sp;
         } else if (base == ARM64_REG_FP) {
             epaxBase = EPAXRegister_x29;
         } else if (base == ARM64_REG_LR) {
             epaxBase = EPAXRegister_x30;
-        } else {
+        } else if (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) {
             uint64_t scaledDown = base - ARM64_REG_X0;
             epaxBase = (EPAXRegister) scaledDown;
-        }
+        }  
+        
         pt->restoreFromStack(destReg, epaxBase);
 
-        std::stringstream movOp;
-        movOp << "mov " << EPAXRegisterString[scratchReg] << ", " 
-          << std::to_string(disp);
+        if (!zReg) {
+            std::stringstream movOp;
+            movOp << "mov " << EPAXRegisterString[scratchReg] << ", #" 
+              << std::to_string(disp);
+            pt->addSimpleCommand(movOp.str());
 
-        pt->addSimpleCommand(movOp.str());
-
-        std::stringstream addOp;
-        addOp << "add " << EPAXRegisterString[destReg] << ", " << 
-          EPAXRegisterString[destReg] << ", " << EPAXRegisterString[scratchReg];
-        pt->addSimpleCommand(addOp.str());
+            std::stringstream addOp;
+            addOp << "add " << EPAXRegisterString[destReg] << ", " << 
+              EPAXRegisterString[destReg] << ", " << EPAXRegisterString[scratchReg];
+            pt->addSimpleCommand(addOp.str());
+        } else {
+            // just use destReg
+            return;
+        }
     }
 
     void InstrumentMemOpImmSnippet::insertInstructions(
@@ -843,9 +1031,17 @@ lowMemAddr  NZCV    sp
             epaxBase = EPAXRegister_x29;
         } else if (base == ARM64_REG_LR) {
             epaxBase = EPAXRegister_x30;
-        } else {
+        } else if (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) {
             uint64_t scaledDown = base - ARM64_REG_X0;
             epaxBase = (EPAXRegister) scaledDown;
+        } else {
+            epaxBase = EPAXRegister_INVALID;
+        }
+
+        if (zReg) {
+            // restore base into dest
+            pt->restoreFromStack(destReg, epaxBase);
+            return;
         }
 
         // check if index is a w register and promote to x reg if so
@@ -856,7 +1052,7 @@ lowMemAddr  NZCV    sp
               pt->getInstrumentedInsn()->getAddr());
         } 
 
-        // repeat logic check for index
+        // now check if index is an x register
         if ( (index > ARM64_REG_X30 || index < ARM64_REG_X0) &&
           !((index != ARM64_REG_SP) || (index != ARM64_REG_FP) || 
           (index != ARM64_REG_LR)) ) {
@@ -872,9 +1068,11 @@ lowMemAddr  NZCV    sp
             epaxIndex = EPAXRegister_x29;
         } else if (index == ARM64_REG_LR) {
             epaxIndex = EPAXRegister_x30;
-        } else {
+        } else if (index >= ARM64_REG_X0 && index <= ARM64_REG_X28) {
             uint64_t scaledDown = index - ARM64_REG_X0;
             epaxIndex = (EPAXRegister) scaledDown;
+        } else {
+            epaxIndex = EPAXRegister_INVALID;
         }
 
         // restore base into dest
@@ -887,15 +1085,27 @@ lowMemAddr  NZCV    sp
         std::string srStr = EPAXRegisterString[scratchReg];
         pt->restoreFromStack(destReg, epaxBase);
         pt->restoreFromStack(scratchReg, epaxIndex);
-        std::string op = "lsl " + srStr + ", " + srStr + ", #" + std::to_string(shift);
+
+        std::string op = "lsl " + srStr + ", " + srStr + ", #" 
+          + std::to_string(shift);
         pt->addSimpleCommand(op);
         pt->addSimpleCommand("add " + drStr + ", " + drStr + ", " + srStr);
     }
 
     void InstrumentSveMemOpSnippet::insertInstructions(
       InstrumentationPoint* pt) {
-        // x1 <-- predBitsPtr (should hold &(addressRangeStruct.predBits))
-        pt->addLoadAddrCommand(EPAXRegister_x1, dest, destOffset);
+        // x0 <-- predBitsPtr (should hold bufEntryPtr->predBits))
+        // pt->addLoadAddrCommand(EPAXRegister_x0, dest, destOffset);
+
+        pt->addLoadAddrCommand(EPAXRegister_x0, dest);
+        // first parameter is src, second is dest
+        pt->addLoadRegFromRegCommand(EPAXRegister_x0, EPAXRegister_x1);
+
+        std::stringstream movOp;
+        movOp << "mov x2, #" << destOffset;
+        pt->addSimpleCommand(movOp.str());
+
+        pt->addSimpleCommand("add x1, x1, x2");
         pt->addSimpleCommand(storePredString);
     }
 
@@ -1122,6 +1332,150 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(numBytesStream.str());
         pt->addSimpleCommand("mov x8, #64");
         pt->addSimpleCommand("svc #0");
+    }
+
+    void CompareRegIntSnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Compare Reg x1 to an int
+         */
+        std::stringstream compareStream;
+        compareStream << "cmp x1, #" << theInt;
+        pt->addSimpleCommand(compareStream.str());
+    }
+
+    void BranchLESnippet::insertInstructions(InstrumentationPoint* pt) {
+        // Branch if the previous compare was a less than or equal
+        // for arm, the branch instructions look like b.le 86b488 so unless we
+        // know where we are currently in the code it will not be possible to
+        // create the string. Since we have experience with manual encoding
+        // instructions this wasn't to hard to implement
+        //std::stringstream branchStream;
+        //int32_t jumpSize = insnsToJump;
+        //uint32_t opcodeBits = 0x54000000; // the stuff thats hard coded
+        //uint32_t condCode = 0xD; //LE
+        // TODO EEO imm19
+        // get the lower 19 bits of jump size
+        // and then move to the correct spot
+        //uint32_t imm19low = (jumpSize &   0x7ffff) << 5; // lower 19
+        // get the sign of insnToJump, should always be 0 for our current case
+        // then move to the correct spot
+        //uint32_t imm19high = (jumpSize & 0x80000000) >> 9;
+        //uint32_t insn = opcodeBits | imm19high | imm19low | condCode;
+        //branchStream << "0x" << std::hex << insn;
+
+        //std::string bigEndianString = branchStream.str();
+        //std::stringstream littleEndianStream;
+        // flip the endianess eg 0xb4b3b2b1 >> 0xb1b2b3b4
+        //littleEndianStream << "0x" << bigEndianString.substr(8,2) 
+        //  << bigEndianString.substr(6,2) 
+        //  << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
+        //std::string littleEndianString = littleEndianStream.str();
+
+        //pt->addSimpleCommand(littleEndianStream.str());
+        pt->addBranchCommand(PredCondition_LT, 11);
+    }
+
+    void StoreRegAtVarSnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Value should be in x0 already. 
+         * x0 <-- address of var
+         * store x1 into x0
+         */
+        pt->addLoadAddrCommand(EPAXRegister_x0, destVar);
+        pt->addSimpleCommand("str x1, [x0]");
+    }
+
+    void RestorePredicateFromStackSnippet::insertInstructions(
+      InstrumentationPoint* pt) {
+        uint64_t offset = 0;
+        switch(predReg) {
+        case 0:
+            offset = 16+(256*8)+(16*16)+(32*7);
+            break;
+        case 1:
+            offset = 16+(256*8)+(16*16)+(32*6);
+            break;
+        case 2:
+            offset = 16+(256*8)+(16*16)+(32*5);
+            break;
+        case 3:
+            offset = 16+(256*8)+(16*16)+(32*4);
+            break;
+        case 4:
+            offset = 16+(256*8)+(16*16)+(32*3);
+            break;
+        case 5:
+            offset = 16+(256*8)+(16*16)+(32*2);
+            break;
+        case 6:
+            offset = 16+(256*8)+(16*16)+(32*1);
+            break;
+        case 7:
+            offset = 16+(256*8)+(16*16);
+            break;
+        // TODO add error handling
+        default:
+            break;
+        }
+        std::stringstream addOp;
+        addOp << "add x0, sp, #" << std::dec << offset;
+        pt->addSimpleCommand(addOp.str());
+
+        uint64_t restorePredBits = 0x85800000 | predReg;
+        std::stringstream ldrOpStream;
+        ldrOpStream << "0x" << std::hex << restorePredBits;
+        std::string ldrOpString = ldrOpStream.str();
+        std::stringstream ldrOpRevStream;
+        ldrOpRevStream << "0x" << ldrOpString.substr(8,2) 
+          << ldrOpString.substr(6,2) 
+          << ldrOpString.substr(4,2) 
+          << ldrOpString.substr(2,2);
+        
+        pt->addSimpleCommand(ldrOpRevStream.str());
+    } 
+
+    void LoadAddressOfIndexSnippet::insertInstructions(InstrumentationPoint* pt) {
+
+        // x0 <-- index
+        // ldr x1, [x0]
+        // x0 <-- size
+        // ldr x2, [x0]
+        // mul x1, x1, x2
+        // x0 <-- dest
+        // ldr x2, [x0]
+        // add x1, x1, x2
+
+        pt->addLoadAddrCommand(EPAXRegister_x0, index);
+        pt->addSimpleCommand("ldr x1, [x0]");
+        pt->addLoadAddrCommand(EPAXRegister_x0, size);
+        pt->addSimpleCommand("ldr x2, [x0]");
+        pt->addSimpleCommand("mul x1, x1, x2");
+        pt->addLoadAddrCommand(EPAXRegister_x0, dest);
+        pt->addSimpleCommand("ldr x2, [x0]");
+        pt->addSimpleCommand("add x1, x1, x2");
+    }
+
+    void SaveOutZRegSnippet::insertInstructions(InstrumentationPoint* pt) {
+        // restore zreg
+        pt->restoreZRegFromStack(scaledDownZ);
+        // store zreg at address contained in x1
+        /* Below is the string equivalent of what we are trying to do
+        std::stringstream strOp;
+        strOp << "str z" std::dec << scaledDownZ << ", [x1]";
+        pt->addSimpleCommand(strOp.str()); */
+        uint64_t storeZRegBits = 0xe5804020 | scaledDownZ;
+        std::stringstream strZStream;
+        strZStream << "0x" << std::hex << storeZRegBits;
+        std::string strZString = strZStream.str();
+        strZStream.str("");
+        strZStream.clear();
+        strZStream << "0x" << strZString.substr(8,2)
+          << strZString.substr(6,2)
+          << strZString.substr(4,2)
+          << strZString.substr(2,2);
+        pt->addSimpleCommand(strZStream.str());
+    }
+
+    void SimpleSnippet::insertInstructions(InstrumentationPoint* pt) {
+        pt->addSimpleCommand(passThrough);
     }
 
 }; // namespace EPAX

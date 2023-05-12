@@ -62,14 +62,18 @@ namespace EPAX {
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
+        void addBranchCommand(PredCondition compType, int32_t insnsToJump);
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
           int64_t offset = 0);
+        void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val);
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
+        void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
+        void restoreZRegFromStack(int zReg);
         void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
