@@ -12,6 +12,7 @@ class MockBaseBinary : public EPAX::BaseBinary {
 
     MOCK_METHOD(EPAX::BinaryFormat, getFormat, (), (override));
     MOCK_METHOD(uint64_t, getStartAddr, (), (override));
+    MOCK_METHOD(uint64_t, getUniqueID, (), (override));
     MOCK_METHOD(void, emit, (), (override));
     MOCK_METHOD(bool, verify, (), (override));
     MOCK_METHOD(bool, verifyFormat, (), (override));
