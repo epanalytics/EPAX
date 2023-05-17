@@ -54,12 +54,10 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
-          int64_t memOffset, InstrumentationVariable* zRegArr,
-          InstrumentationVariable* index, InstrumentationVariable* sveSize,
-          int64_t shiftOffset, int64_t zFlagOffset) = 0;
-        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
-          destOffset) = 0;
+        virtual void instrumentMemOp(InstrumentationVariable* threadDataVar, 
+          int64_t memopIndex) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* threadDataVar,
+          int64_t memopIndex) = 0;
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;

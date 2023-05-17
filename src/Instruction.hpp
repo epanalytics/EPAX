@@ -100,12 +100,15 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
-        virtual void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
-          int64_t memOffset, InstrumentationVariable* zRegArr,
-          InstrumentationVariable* index, InstrumentationVariable* sveSize,
-          int64_t shiftOffset, int64_t zFlagOffset) = 0;
-        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
-          destOffset) = 0;
+        // FIXME This really shouldn't be here.
+        // Fill a buffer entry. MemopIndex is the index of the memop into the
+        // block (buffer will be incremented at the beginning of the block
+        // so fill entry BUFFER_CURRENT - memopIndex, where the last memop
+        // in the block would pass 0?? Or 1??
+        virtual void instrumentMemOp(InstrumentationVariable* threadDataVar, 
+          int64_t memopIndex) = 0;
+        virtual void instrumentSveMemOp(InstrumentationVariable* threadDataVar,
+          int64_t memopIndex) = 0;
         void setFunction(Function* f) { function = f; }
 
         virtual const char* const getConditionName();

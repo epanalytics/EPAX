@@ -1026,6 +1026,15 @@ namespace EPAX {
         return amount;
     }
 
+    // Algorithm:
+    //  1. If SVE memop:
+    //      a. If index register is z reg, then call snippet to restore
+    //         value of z register to zN
+    //      b. Use snippet to load appropriate zRegArr address into x1
+    //      c. [x1] <- zN
+    //  2. Load a (base address?) into x4. This is the value that is stored 
+    //     in memAddress
+    //  3. Store the value of x4 in bufferEntry.memAddress (or equivalent)
     void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable* 
       bufferEntryPtr, int64_t memOffset, InstrumentationVariable* zRegArr,
       InstrumentationVariable* index, InstrumentationVariable* sveSize,
@@ -1038,6 +1047,10 @@ namespace EPAX {
         std::string mnemonic(info->mnemonic);
         std::string op_str(info->op_str);
 
+        // op = operand where memory operation is. Unless its 0. In which case
+        // we seem to hope that its the 3rd operand. If there aren't 3, we 
+        // throw up our hands. If there are 3 and the third isn't a mem,
+        // we just....skip?
         op = this->getOperand(info->id);
         bool zReg = false;
         if (op == 1) {
@@ -1051,18 +1064,19 @@ namespace EPAX {
             // check if we have 3rd operand, operands[2]
             if (info->detail->arm64.op_count == 3) {
                 rightReg = info->detail->arm64.operands[2];
-                if (rightReg.type == ARM64_OP_MEM) {
-                    int indexx = rightReg.mem.index;
-                    if (indexx >= ARM64_REG_Z0 && indexx <= ARM64_REG_Z31) {
-                        zReg = true;
-                        int scaledDownZ = indexx - ARM64_REG_Z0;
-                        LoadAddressOfIndexSnippet laoiSnippet = 
-                          LoadAddressOfIndexSnippet(zRegArr, index, sveSize);
-                        this->instrumentWithSnippet(&laoiSnippet);
-                        SaveOutZRegSnippet sozrSnippet =
-                          SaveOutZRegSnippet(scaledDownZ);
-                        this->instrumentWithSnippet(&sozrSnippet);
-                    }
+                // Note: changed if statement to assert since we don't quite
+                // no what would happen if the if statement didn't succeed?
+                EPAXAssert(rightReg.type == ARM64_OP_MEM);
+                int indexx = rightReg.mem.index;
+                if (indexx >= ARM64_REG_Z0 && indexx <= ARM64_REG_Z31) {
+                    zReg = true;
+                    int scaledDownZ = indexx - ARM64_REG_Z0;
+                    LoadAddressOfIndexSnippet laoiSnippet = 
+                      LoadAddressOfIndexSnippet(zRegArr, index, sveSize);
+                    this->instrumentWithSnippet(&laoiSnippet);
+                    SaveOutZRegSnippet sozrSnippet =
+                      SaveOutZRegSnippet(scaledDownZ);
+                    this->instrumentWithSnippet(&sozrSnippet);
                 }
             } else {
                 EPAXErr << "InsnAddr: " << HEX(info->address) 
@@ -1081,15 +1095,19 @@ namespace EPAX {
 
         EPAXRegister destReg = EPAXRegister_x4;
         EPAXRegister scratchReg = EPAXRegister_x5;
+        // The goal of this section is load the address into x4
+        // ldr  x0, [x1]
         if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_INVALID) {
             InstrumentMemOpMemSnippet snippet = InstrumentMemOpMemSnippet(
               rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg, zReg);
             this->instrumentWithSnippet(&snippet);
+        // ldr x0, [#0x400400]
         } else if (rightReg.type == ARM64_OP_IMM) {
             InstrumentMemOpImmSnippet snippet = InstrumentMemOpImmSnippet(
               rightReg.imm, destReg, scratchReg);
             this->instrumentWithSnippet(&snippet);
+        // ldr x0, [x1, x2, {LSL #}]
         } else if (rightReg.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_LSL) {
             InstrumentMemOpRegSnippet snippet = InstrumentMemOpRegSnippet(
@@ -1130,8 +1148,20 @@ namespace EPAX {
         }
     }
 
-    void CapstoneInstructionV8::instrumentSveMemOp( InstrumentationVariable* 
-      dest, int64_t destOffset) {
+    // This ONLY handles predicated SVE Insns (for the time being)
+    // Algorithm:
+    // 1. Find the predicate register used by this sve op
+    // 2. Instrument with a restore from stack snippet which:
+    //    a. x0 <- stack addr that hold value of pred reg
+    //    b. pN <- [x0] (original value of pN)
+    // 3. Instrument with InstrumentSveMemOp which:
+    //    a. x0 <- &(metaData.predBitsArr)
+    //    b. x1 <- [x0]
+    //    c. x2 <- bufferEntryNum * predReg
+    //    d. x1 <- &(predBitsArr[x2])
+    //    e. [x1] <- pN
+    void CapstoneInstructionV8::instrumentSveMemOp(InstrumentationVariable* 
+      threadDataVar, int64_t memopIndex) {
 
         // x0 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
         // x1 <-- derefernce into

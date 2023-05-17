@@ -569,6 +569,8 @@ lowMemAddr  NZCV    sp
           << " back into itself");
     }
 
+    //    a. x0 <- stack addr that hold value of z reg
+    //    b. zN <- [x0] (original value of zN)
     uint64_t RestoreZRegFromStackCommand::loadSPFromOffsetIntoZReg(
       uint64_t startAddr, uint64_t offset) {
 
@@ -906,6 +908,260 @@ lowMemAddr  NZCV    sp
         }
     }
 
+    void FillBufferEntrySnippet::insertInstructions(InstrumentationPoint* pt) {
+        // TODO Inline this
+        // pt->setToInline();
+        // pt->setInlineLength(?);
+        // Get dead registers
+
+        /* Fill a buffer entry
+         *    1. Get the Thread Data (an AddressStreamStats)
+         *    2. Get the start of the buffer
+         *    3. Get the start of the BufferEntry we need to modify. This is
+         *       (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+         *    4. Set entry type
+         *    5. Set swprefetchflag
+         *    6. Set loadstoreflag
+         *    7. Set imageid
+         *    8. Set memseq
+         *    9. Set address based on memory operand type
+         */
+        std::stringstream command;
+        // Save registers for use by instrumentation
+        if (saveRegs) {
+            command.str("");
+            command << "stp " << reg1 << ", " << reg2 << ", [sp, #-16]!";
+            pt->addSimpleCommand(command.str());
+            command.str("");
+            command << "str " << reg3 << ", [sp, #-16]!";
+            pt->addSimpleCommand(command.str());
+        }
+
+        // 2. Get the start of the buffer and put it in R2
+        putStartOfBufferInReg2(pt);
+        // 3. Get the start of the BufferEntry we need to modify. This is
+        //    (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+        putStartOfBufferEntryInReg2(pt);
+        // 4. Set entry type
+        setBufferEntryValue(pt, entryType, offsetof(BufferEntry, type), sizeof(
+          EntryType));
+        // 5. Set isSWPrefetch
+        setBufferEntryValue(pt, isSWPrefetch, offsetof(BufferEntry,
+          swprefetchflag), sizeof(uint8_t));
+        // 6. Set isLoad
+        setBufferEntryValue(pt, isLoad, offsetof(BufferEntry,
+          loadstoreflag), sizeof(uint8_t));
+        // 7. Set imageID
+        setBufferEntryValue(pt, imageid, offsetof(BufferEntry, imageid),
+          sizeof(uint64_t));
+        // 8. Set memseq
+        setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
+          sizeof(uint64_t));
+
+        // 9. Set address based on memory operand type
+        setAddressValue(pt);
+//        switch (memOperandType) {
+//            case 0:   // memopImm
+//                break;
+//            case 1:  // memopReg
+//                break;
+//            case 2:  // memopMem
+//                break;
+//            default:
+//                // TODO error I guess
+//        }
+
+        // Restore Registers!
+        if (saveRegs) {
+            command.str("");
+            command << "ldr " << reg3 << ", [sp], #16";
+            pt->addSimpleCommand(command.str());
+            command.str("");
+            command << "ldp " << reg1 << ", " << reg2 << ", [sp], #16";
+            pt->addSimpleCommand(command.str());
+        }
+    }
+
+    void FillBufferEntrySnippet::putStartOfBufferEntryInReg2(
+      InstrumentationPoint* pt) {
+        /*
+         *    3. Get the start of the BufferEntry we need to modify. This is
+         *       (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+         *    x1 <- address of __buf_oldPosition = BufferEntry* + offsetof(
+         *       BufferEntry, __buf_oldPosition)
+         *    x3 <- value at x1 (the index into the Buffer)
+         *    x3 <- x3 (bbl index) + memopNumberInBlock
+         *    x3 <- x3 (memop index) * sizeof(BufferEntry)
+         *    x2 <- address of our BufferEntry = x2 + x3
+         */
+
+        // R1 <- address of __buf_oldPosition = BufferEntry* + offsetof(
+        //    BufferEntry, __buf_oldPosition)
+        //    R3 = offsetof(BufferEntry, __buf_oldPosition) FIXME
+        //    add R3, R2, R3 (BufferEntry* + offsetof)
+        //    ldr R1, [R3]
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+          __buf_oldPosition));
+        command.str("");
+        command << "add " << reg3 << ", " << reg2 << ", " << reg3;
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "ldr " << reg1 << ", [" << reg3 << "]";
+        pt->addSimpleCommand(command.str());
+
+        // R3 <- value of R1 (__buf_oldPosition, makes R3 index into the Buffer)
+        //    ldr R3, [R1]
+        command.str("");
+        command << "ldr " << reg3 << ", [" << reg1 << "]";
+        pt->addSimpleCommand(command.str());
+
+        // R3 <- R3 (bbl index) + memopNumberInBlock
+        //    add R3, R3, memopNumberInBlock
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", #" << std::dec <<
+          memopNumberInBlock;
+        pt->addSimpleCommand(command.str());
+
+        // R3 <- R3 (memop index) * sizeof(BufferEntry)
+        //    R1 = sizeof(BufferEntry) FIXME
+        //    mul R3, R3, R1
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, sizeof(BufferEntry));
+        command.str("");
+        command << "mul " << reg3 << ", " << reg3 << ", " << reg1;
+        pt->addSimpleCommand(command.str());
+
+        // R2 <- address of our BufferEntry = R2 + R3
+        // NOTE: R2 should have been set to start of Buffer by
+        //   putStartOfBufferInReg2
+        //    add R2, R2, R3
+        command.str("");
+        command << "add " << reg2 << ", " << reg2 << ", " << reg3;
+        pt->addSimpleCommand(command.str());
+    }
+
+    void FillBufferEntrySnippet::putStartOfBufferInReg2(InstrumentationPoint*
+      pt) {
+        /*
+         *    1. Get the Thread Data (an AddressStreamStats)
+         *    x1 <-- thread id
+         *    x1 <-- hash (thread id)
+         *    x1 <-- hash * sizeof(ThreadData)  (16)
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
+         *    x2 <-- address of ThreadData[hash].data
+         *    x1 <-- value at x2 (AddressStreamStats*)
+         *
+         *    2. Get the start of the buffer
+         *    x2 <-- value at x1 (BufferEntry*)
+         */
+        std::stringstream command;
+        // R1 <-- thread ID
+        //    mrs R1, tpidr_el0
+        //    sub R1, R1, #0x700
+        command.str("");
+        command << "mrs " << reg1 << ", tpidr_el0";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "sub " << reg1 << ", " << reg1 << ", #0x700";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- hash(threadID)
+        //    lsr R1, R1, #0x10
+        //    and R1, R1, #0x3ffff
+        command.str("");
+        command << "lsr " << reg1 << ", " << reg1 << ", #0x10";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "and " << reg1 << ", " << reg1 << ", #0x3ffff";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 * sizeof(ThreadData)
+        //    lsl R1, R1, #0x4
+        command.str("");
+        command << "lsl " << reg1 << ", " << reg1 << ", #0x4";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 + 8
+        //    add R1, R1, #0x8
+        command.str("");
+        command << "add " << reg1 << ", " << reg1 << ", #0x8";
+        pt->addSimpleCommand(command.str());
+
+        // R2 <-- address of ThreadData FIXME
+        pt->addLoadAddrCommand(EPAXRegister_x2, threadDataVariable, 0);
+
+        // R2 <-- address of ThreadData[hash].data
+        //    add R2, R2, R1
+        command.str("");
+        command << "add " << reg2 << ", " << reg2 << ", " << reg1;
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- value at x2 (AddressStreamStats*)
+        //    ldr R1, [R2]
+        command.str("");
+        command << "ldr " << reg1 << ", [" << reg2 << "]";
+        pt->addSimpleCommand(command.str());
+
+        // R2 <-- value at x1 (BufferEntry*)
+        //    ldr R2, [R1]
+        command.str("");
+        command << "ldr " << reg2 << ", [" << reg1 << "]";
+        pt->addSimpleCommand(command.str());
+    }
+
+    void FillBufferEntrySnippet::setBufferEntryValue(InstrumentationPoint* pt,
+      int64_t value, int64_t offset, int64_t intSize) {
+        // FIXME: Change registers based on int size
+        // R1 <- value  FIXME
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, value);
+        // R3 <- offset   FIXME
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offset);
+        // R3 <- address of type (R2 + R3)
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+        //    add R3, R3, R2
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+        pt->addSimpleCommand(command.str());
+        // Store R1 at R3
+        //    str R1, [R3]
+        command.str("");
+        command << "str " << reg1 << ", [" << reg3 << "]"
+        pt->addSimpleCommand(command.str());
+    }
+
+    void FillBufferEntryForImmSnippet::setAddressValue(
+      InstrumentationPoint* pt) {
+        uint64_t immediate = static_cast<uint64_t>(immValue);
+
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+
+        // The address we want to write to BufferEntry.address is the 
+        // immediate
+        
+        // Load immediate into R1
+        //     FIXME
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, immediate);
+
+        // R3 = offsetof(BufferEntry, address)
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+          address));
+
+        // R3 = BufferEntry.address
+        //    add R3, R3, R2
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+        pt->addSimpleCommand(command.str());
+
+        // Store R1 at R3
+        //    str R1, [R3]
+        command.str("");
+        command << "str " << reg1 << ", [" << reg3 << "]";
+        pt->addSimpleCommand(command.str());
+    }
+
     InitializeFieldWithIntSnippet::InitializeFieldWithIntSnippet(
       InstrumentationVariable *destVar, int64_t destOffset, int64_t val,
       int64_t size) : InitializeFieldSnippet(destVar, destOffset),
@@ -1117,73 +1373,73 @@ lowMemAddr  NZCV    sp
         }
     }
 
-    void InstrumentMemOpImmSnippet::insertInstructions(
-      InstrumentationPoint* pt) {
-        uint64_t disp = static_cast<uint64_t>(dispSigned);
-        // [d]ource[R]eg [str]ing
-        std::string drStr = EPAXRegisterString[destReg];
-        // [s]ource[R]eg [str]ing
-        std::string srStr = EPAXRegisterString[scratchReg];
-        // zero dest
-        // disp >> 48 into scratch
-        // and scratch scratch 0xffff
-        // orr dest dest scratch
-        // lsl dest 16
-        // disp >> 32 into scratch
-        // and scratch scratch 0xffff
-        // orr dest dest scratch
-        // lsl dest 16
-        // disp >> 16 into scratch
-        // and scratch scratch 0xffff
-        // orr dest dest scratch
-        // lsl dest 16
-        // disp into scratch
-        // and scratch scratch 0xffff
-        // orr dest dest scratch
-
-        // zero dest
-        std::string op = "mov " + drStr + ", xzr";
-        pt->addSimpleCommand(op);
-        // disp >> 48 into scratch 
-        // and scratch scratch 0xffff
-        uint64_t top16 = disp >> 48;
-        top16 = top16 & 0xffff;
-        op = "movz " + srStr + ", #" + std::to_string(top16);
-        pt->addSimpleCommand(op);
-        // orr dest dest scratch
-        // lsl dest 16
-        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-        pt->addSimpleCommand(op);
-        // disp >> 32 into scratch 
-        // and scratch scratch 0xffff
-        uint64_t second16 = disp >> 32;
-        second16 = second16 & 0xffff;
-        op = "movz " + srStr + ", #" + std::to_string(second16);
-        pt->addSimpleCommand(op);
-        // orr dest dest scratch 
-        // lsl dest 16
-        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-        pt->addSimpleCommand(op);
-        // disp >> 16 into scratch
-        // and scratch scratch 0xffff
-        uint64_t third16 = disp >> 16;
-        third16 = third16 & 0xffff;
-        op = "movz " + srStr + ", #" + std::to_string(third16);
-        pt->addSimpleCommand(op);
-        // orr dest dest scratch
-        // lsl dest 16
-        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-        pt->addSimpleCommand(op);
-        // disp into scratch
-        // and scratch scratch 0xffff
-        uint64_t bottom16 = disp & 0xffff;
-        op = "movz " + srStr + ", #" + std::to_string(bottom16);
-        pt->addSimpleCommand(op);
-        // orr dest dest scratch
-        op = "orr x4, x4, x5";
-        op = "orr " + drStr + ", " + drStr + ", " + srStr;
-        pt->addSimpleCommand(op);
-    }
+//    void InstrumentMemOpImmSnippet::insertInstructions(
+//      InstrumentationPoint* pt) {
+//        uint64_t disp = static_cast<uint64_t>(dispSigned);
+//        // [d]ource[R]eg [str]ing
+//        std::string drStr = EPAXRegisterString[destReg];
+//        // [s]ource[R]eg [str]ing
+//        std::string srStr = EPAXRegisterString[scratchReg];
+//        // zero dest
+//        // disp >> 48 into scratch
+//        // and scratch scratch 0xffff
+//        // orr dest dest scratch
+//        // lsl dest 16
+//        // disp >> 32 into scratch
+//        // and scratch scratch 0xffff
+//        // orr dest dest scratch
+//        // lsl dest 16
+//        // disp >> 16 into scratch
+//        // and scratch scratch 0xffff
+//        // orr dest dest scratch
+//        // lsl dest 16
+//        // disp into scratch
+//        // and scratch scratch 0xffff
+//        // orr dest dest scratch
+//
+//        // zero dest
+//        std::string op = "mov " + drStr + ", xzr";
+//        pt->addSimpleCommand(op);
+//        // disp >> 48 into scratch 
+//        // and scratch scratch 0xffff
+//        uint64_t top16 = disp >> 48;
+//        top16 = top16 & 0xffff;
+//        op = "movz " + srStr + ", #" + std::to_string(top16);
+//        pt->addSimpleCommand(op);
+//        // orr dest dest scratch
+//        // lsl dest 16
+//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
+//        pt->addSimpleCommand(op);
+//        // disp >> 32 into scratch 
+//        // and scratch scratch 0xffff
+//        uint64_t second16 = disp >> 32;
+//        second16 = second16 & 0xffff;
+//        op = "movz " + srStr + ", #" + std::to_string(second16);
+//        pt->addSimpleCommand(op);
+//        // orr dest dest scratch 
+//        // lsl dest 16
+//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
+//        pt->addSimpleCommand(op);
+//        // disp >> 16 into scratch
+//        // and scratch scratch 0xffff
+//        uint64_t third16 = disp >> 16;
+//        third16 = third16 & 0xffff;
+//        op = "movz " + srStr + ", #" + std::to_string(third16);
+//        pt->addSimpleCommand(op);
+//        // orr dest dest scratch
+//        // lsl dest 16
+//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
+//        pt->addSimpleCommand(op);
+//        // disp into scratch
+//        // and scratch scratch 0xffff
+//        uint64_t bottom16 = disp & 0xffff;
+//        op = "movz " + srStr + ", #" + std::to_string(bottom16);
+//        pt->addSimpleCommand(op);
+//        // orr dest dest scratch
+//        op = "orr x4, x4, x5";
+//        op = "orr " + drStr + ", " + drStr + ", " + srStr;
+//        pt->addSimpleCommand(op);
+//    }
 
     void InstrumentMemOpRegSnippet::insertInstructions(
       InstrumentationPoint* pt) {
@@ -1265,18 +1521,23 @@ lowMemAddr  NZCV    sp
 
     void InstrumentSveMemOpSnippet::insertInstructions(
       InstrumentationPoint* pt) {
-        // x0 <-- predBitsPtr (should hold bufEntryPtr->predBits))
+        // x0 <--&(MetaData.predBitsArray) (giant array in MetaData)
         // pt->addLoadAddrCommand(EPAXRegister_x0, dest, destOffset);
 
         pt->addLoadAddrCommand(EPAXRegister_x0, dest);
         // first parameter is src, second is dest
+        // x1 <- [x0]   (x1 is now MetaData.predBitsArr )
         pt->addLoadRegFromRegCommand(EPAXRegister_x0, EPAXRegister_x1);
 
+        // x2 <- offset into predBitsArr that we want to start writing
+        // So this should be bufferEntryNumber * sizeof(predicate reg)
         std::stringstream movOp;
         movOp << "mov x2, #" << destOffset;
         pt->addSimpleCommand(movOp.str());
-
+        
+        // x1 <- &(predBitsArr[bufferEntryNum * predReg])
         pt->addSimpleCommand("add x1, x1, x2");
+        // [x1] <- pN
         pt->addSimpleCommand(storePredString);
     }
 
@@ -1684,10 +1945,13 @@ lowMemAddr  NZCV    sp
         default:
             break;
         }
+
+        // x0 = stack address that holds the value of the predicate register?
         std::stringstream addOp;
         addOp << "add x0, sp, #" << std::dec << offset;
         pt->addSimpleCommand(addOp.str());
 
+        // ldr pN, [x0]
         uint64_t restorePredBits = 0x85800000 | predReg;
         std::stringstream ldrOpStream;
         ldrOpStream << "0x" << std::hex << restorePredBits;
@@ -1703,14 +1967,14 @@ lowMemAddr  NZCV    sp
 
     void LoadAddressOfIndexSnippet::insertInstructions(InstrumentationPoint* pt) {
 
-        // x0 <-- index
-        // ldr x1, [x0]
-        // x0 <-- size
-        // ldr x2, [x0]
-        // mul x1, x1, x2
-        // x0 <-- dest
-        // ldr x2, [x0]
-        // add x1, x1, x2
+        // x0 <-- ptr to index (into zRegArr)
+        // ldr x1, [x0]  (x1 <- index into zRegArr)
+        // x0 <-- size   (ptr to sveSize)
+        // ldr x2, [x0]  (x2 <- sveSize)
+        // mul x1, x1, x2  (x1 <- sveSize * index into zRegArr)
+        // x0 <-- dest    (ptr to MetaData.zRegArr)
+        // ldr x2, [x0]   (x2 <- ptr to zRegArr)
+        // add x1, x1, x2  (x1 <- ptr to zRegArr[x1])
 
         pt->addLoadAddrCommand(EPAXRegister_x0, index);
         pt->addSimpleCommand("ldr x1, [x0]");
@@ -1722,6 +1986,9 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("add x1, x1, x2");
     }
 
+    // x0 <- stack addr that hold value of z reg
+    // zN <- [x0] (original value of zN)
+    // [x1] <- zN
     void SaveOutZRegSnippet::insertInstructions(InstrumentationPoint* pt) {
         // restore zreg
         pt->restoreZRegFromStack(scaledDownZ);

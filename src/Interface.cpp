@@ -1842,69 +1842,98 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset, 
-      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset) {
+
+    typedef struct myStruct_s {
+        uint64_t vectorLength;
+        uint64_t sizeOfBufferEntry;
+    } myStruct;
+
+    void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
+      int64_t memopIndex, myStruct* data) {
+        FillBufferEntrySnippet* fillSnippet 
+        if (insn is a memopReg)
+            fillSnippet = new FillMemOpRegBufferEntrySnippet(threadData, 
+              memopIndex)
+            // Assume a union or struct or something to hold mem operand data
+            // fill that data
+        else if (insn is memopImm)
+            fillSnippet = new FillBufferEntryForImmSnippet(threadData, 
+              memopIndex);
+            fillSnippet->setImmediate(insn->getDisplacement());  // FIXME
+        else if 
+          ...
+        FillBufferEntrySnippet* fillSnippet = new 
+          FillBufferEntrynippet(threadDataVar, memopIndex);
+        fillSnippet->setVectorLength(data->vectorLength);
+        fillSnippet->setBufferEntrySize(data->sizeOfBufferEntry);
+
+
+
+
+        
+
+        insn->instrumentWithSnippet(fillSnippet);
+    }
+
+    void INSN_instrumentMemOp(INSN insn, VAR threadData, int64_t memopIndex) { 
         EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(VAR, bufEntry);
-        EPAXVerifyType(VAR, zReg);
-        EPAXVerifyType(VAR, index);
-        EPAXVerifyType(VAR, size);
-        insn->instrumentMemOp(bufEntry, memOffset, zReg, index, size, 
-          shiftOffset, zFlagOffset);
+        EPAXVerifyType(VAR, threadData);
+        insn->instrumentMemOp(threadData, memopIndex);
     }
 
-    void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset) {
-        EPAXVerifyType(VAR, varPtr);
-        insn->instrumentSveMemOp(varPtr, offset);
+    void INSN_instrumentSveMemOp(INSN insn, VAR threadData, int64_t memopIndex)
+    {
+        EPAXVerifyType(VAR, threadData);
+        insn->instrumentSveMemOp(threadData, memopIndex);
     }
 
-    void INSN_checkAndFlushBuffer(INSN insn, VAR bufIndex, uint32_t blockCount,
-      uint32_t maxBufSize, VAR buffer, IFUNC ifunc) {
-        EPAXVerifyType(INSN, insn);// the insntruction where we are inserting
-        EPAXVerifyType(VAR, bufIndex); // where into the index we currently are
-        EPAXVerifyType(VAR, buffer); // the start of the buffer
-        int32_t sBlockCount = blockCount; // get a signed block count
-        
-        // we need to add the block count to buf index to see what our final
-        // index would be at the end of the block
-        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(bufIndex, 0, 
-          sBlockCount, false, false);
-        insn->instrumentWithSnippet(avtiSnippet);
-        // We need to compare this new value to the max buffer size and see if
-        // we would have overflowed the buffer
-        CompareRegIntSnippet* criSnippet = new CompareRegIntSnippet(maxBufSize);
-        insn->instrumentWithSnippet(criSnippet);
-        // This was counted based on how many instructions are needed to do the
-        // actual flush
-        int32_t numOfInsnToJump = 11;
-        BranchLESnippet* bleSnippet = new BranchLESnippet(numOfInsnToJump);
-        insn->instrumentWithSnippet(bleSnippet);
-
-        INSN_flushBuffer(insn, bufIndex, buffer, ifunc);
-        
-        // reset the buffer index
-        InitializeFieldWithIntSnippet* ifwiSnippet = new 
-          InitializeFieldWithIntSnippet(bufIndex, 0, 0, 0);
-        insn->instrumentWithSnippet(ifwiSnippet);
-    }
-
-    void INSN_flushBuffer(INSN insn, VAR bufIndex, VAR buffer, IFUNC ifunc) {
-        EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(VAR, bufIndex);
-        EPAXVerifyType(VAR, buffer);
-        
-        // false, pointer to the start of array
-        AssignFunctionArgumentSnippet* afaSnippet1 = new 
-          AssignFunctionArgumentSnippet(buffer, 1, false);
-        insn->instrumentWithSnippet(afaSnippet1);
-        // true, plain old int
-        AssignFunctionArgumentSnippet* afaSnippet2 = new
-          AssignFunctionArgumentSnippet(bufIndex, 2, true);
-        insn->instrumentWithSnippet(afaSnippet2);
-
-        CallFunctionSnippet* cfSnippet = new CallFunctionSnippet(ifunc);
-        insn->instrumentWithSnippet(cfSnippet);
-    }
+//    void INSN_checkAndFlushBuffer(INSN insn, VAR bufIndex, uint32_t blockCount,
+//      uint32_t maxBufSize, VAR buffer, IFUNC ifunc) {
+//        EPAXVerifyType(INSN, insn);// the insntruction where we are inserting
+//        EPAXVerifyType(VAR, bufIndex); // where into the index we currently are
+//        EPAXVerifyType(VAR, buffer); // the start of the buffer
+//        int32_t sBlockCount = blockCount; // get a signed block count
+//        
+//        // we need to add the block count to buf index to see what our final
+//        // index would be at the end of the block
+//        AddIntToVarSnippet* avtiSnippet = new AddIntToVarSnippet(bufIndex, 0, 
+//          sBlockCount, false, false);
+//        insn->instrumentWithSnippet(avtiSnippet);
+//        // We need to compare this new value to the max buffer size and see if
+//        // we would have overflowed the buffer
+//        CompareRegIntSnippet* criSnippet = new CompareRegIntSnippet(maxBufSize);
+//        insn->instrumentWithSnippet(criSnippet);
+//        // This was counted based on how many instructions are needed to do the
+//        // actual flush
+//        int32_t numOfInsnToJump = 11;
+//        BranchLESnippet* bleSnippet = new BranchLESnippet(numOfInsnToJump);
+//        insn->instrumentWithSnippet(bleSnippet);
+//
+//        INSN_flushBuffer(insn, bufIndex, buffer, ifunc);
+//        
+//        // reset the buffer index
+//        InitializeFieldWithIntSnippet* ifwiSnippet = new 
+//          InitializeFieldWithIntSnippet(bufIndex, 0, 0, 0);
+//        insn->instrumentWithSnippet(ifwiSnippet);
+//    }
+//
+//    void INSN_flushBuffer(INSN insn, VAR bufIndex, VAR buffer, IFUNC ifunc) {
+//        EPAXVerifyType(INSN, insn);
+//        EPAXVerifyType(VAR, bufIndex);
+//        EPAXVerifyType(VAR, buffer);
+//        
+//        // false, pointer to the start of array
+//        AssignFunctionArgumentSnippet* afaSnippet1 = new 
+//          AssignFunctionArgumentSnippet(buffer, 1, false);
+//        insn->instrumentWithSnippet(afaSnippet1);
+//        // true, plain old int
+//        AssignFunctionArgumentSnippet* afaSnippet2 = new
+//          AssignFunctionArgumentSnippet(bufIndex, 2, true);
+//        insn->instrumentWithSnippet(afaSnippet2);
+//
+//        CallFunctionSnippet* cfSnippet = new CallFunctionSnippet(ifunc);
+//        insn->instrumentWithSnippet(cfSnippet);
+//    }
 
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
       VAR v) {

@@ -334,6 +334,71 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class DeadRegSquasherSnippet
 
+    // Fill a BufferEntry structure
+    class FillBufferEntrySnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* threadDataVariable;
+        int64_t memopNumberInBlock;   // The 0th? The 1st? 2nd? memop in the bbl
+        // BufferEntry Data
+        enum EntryType entryType;
+        uint8_t isSWPrefetch;
+        uint8_t isLoad;
+        uint64_t imageID;
+        uint64_t memseq;
+
+        // Address data
+        // FIXME -- make enum (gonna have to test the differences)
+        // 0 = memopImm  e.g. ldr x0, [#0x400400]
+        // 1 = memopReg  e.g. x0, [x1]
+        // 2 = memopMem  e.g. x0, [x1, x2, lsl #3]
+
+        // Instrumentation Data
+        bool saveRegs = true;
+        std::string reg1 = "x1";
+        std::string reg2 = "x2";
+        std::string reg3 = "x3";
+
+        // SVE Data (maybe requires another class?) FIXME
+        uint8_t vectorLength;
+        uint64_t shiftAmount
+        bool useZReg;
+        bool isPredicated;
+        uint8_t predicateReg;
+        uint8_t zReg;
+    public:
+        FillBufferEntrySnippet(InstrumentationVariable* threadVar, int64_t
+          memopInBlock) : threadDataVariable(threadVar), memopNumberInBlock(
+          memopInBlock) {}
+        virtual ~FillBufferEntrySnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+
+        void putStartOfBufferEntryInReg2(InstrumentationPoint* pt);
+        void putStartOfBufferInReg2(InstrumentationPoint* pt);
+        void setBufferEntryValue(InstrumentationPoint* pt, int64_t value,
+          int64_t offset);
+
+        virtual void setAddressValue(InstrumentationPoint* pt) = 0;
+    };
+
+    // Fill a buffer entry for a memory operand that contains an immediate
+    class FillBufferEntryForImmSnippet : public FillBufferEntrySnippet {
+    protected:
+        uint64_t immValue;
+    public:
+        FillBufferEntryForImmSnippet(InstrumentationVariable* threadVar, int64_t
+          memopInBlock) : FillBufferEntrySnippet(threadVar, memopInBlock) {}
+        virtual ~FillBufferEntryForImmSnippet() {}
+
+
+        // TODO Do we need insertInstructions for this class? If yes,
+        // just have it call FillBufferEntrySnippet::insertInstructions?
+        // OR have this call the FillBufferEntrySnippet::insertInstructions 
+        // and then call the setAddressValue function.
+        virtual void setAddressValue(InstrumentationPoint* pt);
+        void setImmediate(uint64_t immediate) { immValue = immediate; }
+    };
+
     // Initialize an instrumentation variable field (base class)
     class InitializeFieldSnippet : public InstrumentationSnippet {
     protected:
@@ -466,12 +531,12 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class InstrumentMemOpMemSnippet
 
-    // Instrument a memory op that reads from an immidiate value
+    // Instrument a memory op that reads from an immediate value
     class InstrumentMemOpImmSnippet : public InstrumentationSnippet {
     protected:
-        int64_t dispSigned;
-        EPAXRegister destReg;
-        EPAXRegister scratchReg;
+        int64_t dispSigned;     // The immediate value
+        EPAXRegister destReg;   // x4
+        EPAXRegister scratchReg;  // x5
     public:
         InstrumentMemOpImmSnippet(int64_t dispSigned, EPAXRegister destReg,
           EPAXRegister scratchReg) : dispSigned(dispSigned), destReg(destReg),
