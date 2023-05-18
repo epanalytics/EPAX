@@ -1026,72 +1026,8 @@ namespace EPAX {
         return amount;
     }
 
-    // Algorithm:
-    //  1. If SVE memop:
-    //      a. If index register is z reg, then call snippet to restore
-    //         value of z register to zN
-    //      b. Use snippet to load appropriate zRegArr address into x1
-    //      c. [x1] <- zN
-    //  2. Load a (base address?) into x4. This is the value that is stored 
-    //     in memAddress
-    //  3. Store the value of x4 in bufferEntry.memAddress (or equivalent)
-    void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable* 
-      bufferEntryPtr, int64_t memOffset, InstrumentationVariable* zRegArr,
-      InstrumentationVariable* index, InstrumentationVariable* sveSize,
-      int64_t shiftOffset, int64_t zFlagOffset) {
-
-        //figure out where we are grabbing the address from
-        uint64_t op = 0;
-        cs_arm64_op rightReg;
-        bool rightRegW = false;
-        std::string mnemonic(info->mnemonic);
-        std::string op_str(info->op_str);
-
-        // op = operand where memory operation is. Unless its 0. In which case
-        // we seem to hope that its the 3rd operand. If there aren't 3, we 
-        // throw up our hands. If there are 3 and the third isn't a mem,
-        // we just....skip?
-        op = this->getOperand(info->id);
-        bool zReg = false;
-        if (op == 1) {
-            //ops are reg and memory address for ldr and str
-            rightReg = info->detail->arm64.operands[1];
-        } else if (op == 2) {
-            //ops are reg1, reg2, and mem address for ldp and stp
-            // probably not a regular reg but sp and offset
-            rightReg = info->detail->arm64.operands[2];
-        } else if (op == 0) {
-            // check if we have 3rd operand, operands[2]
-            if (info->detail->arm64.op_count == 3) {
-                rightReg = info->detail->arm64.operands[2];
-                // Note: changed if statement to assert since we don't quite
-                // no what would happen if the if statement didn't succeed?
-                EPAXAssert(rightReg.type == ARM64_OP_MEM);
-                int indexx = rightReg.mem.index;
-                if (indexx >= ARM64_REG_Z0 && indexx <= ARM64_REG_Z31) {
-                    zReg = true;
-                    int scaledDownZ = indexx - ARM64_REG_Z0;
-                    LoadAddressOfIndexSnippet laoiSnippet = 
-                      LoadAddressOfIndexSnippet(zRegArr, index, sveSize);
-                    this->instrumentWithSnippet(&laoiSnippet);
-                    SaveOutZRegSnippet sozrSnippet =
-                      SaveOutZRegSnippet(scaledDownZ);
-                    this->instrumentWithSnippet(&sozrSnippet);
-                }
-            } else {
-                EPAXErr << "InsnAddr: " << HEX(info->address) 
-                  << std::endl;
-                EPAXErr << "Insn: " << mnemonic << " " << op_str 
-                  << std::endl;
-                EPAXDie("Insn was an sve op but didn't have 3rd operand");
-            }
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(info->address) 
-              << std::endl;
-            EPAXErr << "Insn: " << mnemonic << " " << op_str 
-              << std::endl;
-            EPAXDie("Insn was not a single or double memory access operation");
-        }
+    // TODO is this good?
+    // Figuring out the 
 
         EPAXRegister destReg = EPAXRegister_x4;
         EPAXRegister scratchReg = EPAXRegister_x5;

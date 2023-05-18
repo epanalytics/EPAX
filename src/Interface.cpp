@@ -47,6 +47,10 @@
 #include <iostream>
 #include <fstream>
 
+extern "C" {
+#include "capstone.h"
+};
+
 namespace EPAX {
 
     BIN BIN_create(std::string fileName){
@@ -1851,16 +1855,26 @@ namespace EPAX {
     void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, myStruct* data) {
         FillBufferEntrySnippet* fillSnippet 
-        if (insn is a memopReg)
+        cs_arm64_op regToCheck = insn->getMemOperand();
+        if (regToCheck.type == ARM64_OP_MEM 
+          && rightReg.shift.type == ARM64_SFT_INVALID ) {
             fillSnippet = new FillMemOpRegBufferEntrySnippet(threadData, 
-              memopIndex)
+              memopIndex);
+            // TODO move this into constructor?
+            fillSnippet->setRegInfo(regToCheck.mem.base, regToCheck.mem.disp);
             // Assume a union or struct or something to hold mem operand data
             // fill that data
-        else if (insn is memopImm)
+        } else if (regToCheck.type == ARM64_OP_IMM) {
             fillSnippet = new FillBufferEntryForImmSnippet(threadData, 
               memopIndex);
-            fillSnippet->setImmediate(insn->getDisplacement());  // FIXME
-        else if 
+            fillSnippet->setImmediate(regToCheck.imm);  // FIXME
+        } else if (regToCheck.type == ARM64_OP_MEM
+          && regToCheck.shift.type == ARM64_SFT_LSL) {
+            fillSnippet = new FillMemOpMemBufferEntrySnippet(threadData,
+              memopIndex);
+            fillSnippet->setRegInfo(regToCheck.mem.base, regToCheck.mem.index,
+              regToCheck.shift.value);
+        }
           ...
         FillBufferEntrySnippet* fillSnippet = new 
           FillBufferEntrynippet(threadDataVar, memopIndex);

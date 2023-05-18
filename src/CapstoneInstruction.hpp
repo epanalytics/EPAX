@@ -287,7 +287,7 @@ namespace EPAX {
         void printOperandTypes();
         // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
-        uint64_t getOperand(int id);
+        uint64_t getOperand();
 
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
