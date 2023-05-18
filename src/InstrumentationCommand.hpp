@@ -381,6 +381,22 @@ namespace EPAX {
         virtual void setAddressValue(InstrumentationPoint* pt) = 0;
     };
 
+    // Fill a ____ type of buffer entry structure
+    class FillMemOpRegBufferEntrySnippet : public FillBufferEntrySnippet {
+    protected: 
+        uint8_t base;
+        int32_t displacement;
+    publice:
+        FillMemOpRegBufferEntrySnippet(threadData, memopIndex, base, disp) :
+          FillBufferEntrySnippet(threadData, memopIndex), base(base),
+          displacement(disp) {}
+        virtual ~FillMemOpRegBufferEntrySnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+
+        virtual void setAddressValue(InstrumentationPoint* pt);
+    };
+
     // Fill a buffer entry for a memory operand that contains an immediate
     class FillBufferEntryForImmSnippet : public FillBufferEntrySnippet {
     protected:

@@ -943,6 +943,10 @@ lowMemAddr  NZCV    sp
         //    (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
         putStartOfBufferEntryInReg2(pt);
         // 4. Set entry type
+        Instruction* origInsn = pt->getInstrumentedInsn();
+        /*if (origInsn->isSve()) {// FIXME
+           // TODO    
+        }*/
         setBufferEntryValue(pt, entryType, offsetof(BufferEntry, type), sizeof(
           EntryType));
         // 5. Set isSWPrefetch
@@ -959,17 +963,19 @@ lowMemAddr  NZCV    sp
           sizeof(uint64_t));
 
         // 9. Set address based on memory operand type
-        setAddressValue(pt);
-//        switch (memOperandType) {
-//            case 0:   // memopImm
-//                break;
-//            case 1:  // memopReg
-//                break;
-//            case 2:  // memopMem
-//                break;
-//            default:
-//                // TODO error I guess
-//        }
+        switch (memOperandType) {
+            case 0:   // memopImm
+                setAddressValueImm(pt);
+                break;
+            case 1:  // memopReg
+                setAddressValueReg(pt);
+                break;
+            case 2:  // memopMem
+                setAddressValueMem(pt);
+                break;
+            default:
+                // TODO error I guess
+        }
 
         // Restore Registers!
         if (saveRegs) {
@@ -1130,7 +1136,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
     }
 
-    void FillBufferEntryForImmSnippet::setAddressValue(
+    void FillBufferEntrySnippet::setAddressValueImm(
       InstrumentationPoint* pt) {
         uint64_t immediate = static_cast<uint64_t>(immValue);
 
@@ -1142,10 +1148,50 @@ lowMemAddr  NZCV    sp
         // immediate
         
         // Load immediate into R1
-        //     FIXME
+        //     TODO implement getOperandImmediate
+        uint64_t immediate = pt->getInstrumentedInsn()->getOperandImmediate();
         pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, immediate);
 
-        // R3 = offsetof(BufferEntry, address)
+        // R3 = offsetof(BufferEntry, address) FIXME offsetof
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+          address));
+
+        // R3 = BufferEntry.address
+        //    add R3, R3, R2
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+        pt->addSimpleCommand(command.str());
+
+        // Store R1 at R3
+        //    str R1, [R3]
+        command.str("");
+        command << "str " << reg1 << ", [" << reg3 << "]";
+        pt->addSimpleCommand(command.str());
+    }
+
+    void FillBufferEntrySnippet::setAddressValueReg(InstrumentationPoint* pt) {
+        // TODO deal with SVE corner case
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+
+        // The address we want to write to BufferEntry.address is the sum of
+        // our base reg plus the displacement
+        // FIXME is base an enum or no?
+        EPAXRegister base = pt->getInstrumentedInsn()->getRegOperandBase();
+        uint64_t immediate = pt->getInstrumentedInsn()->getRegOperandImm();
+        // will also have
+        // pt->getInstrumentedInsn()->getSVERegOperandBase();
+        // pt->getInstrumentedInsn()->getSVERegOperandImm();
+
+        // TODO is base one of reg1-reg3
+
+        // Add our base to immediate and store into R1
+        command.str("");
+        command << "add " << reg1 << ", " << base << ", #" << std::dec
+          << immediate;
+
+        // R3 = offsetof(BufferEntry, address) FIXME offsetof
         pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
           address));
 

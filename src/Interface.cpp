@@ -1855,13 +1855,12 @@ namespace EPAX {
     void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, myStruct* data) {
         FillBufferEntrySnippet* fillSnippet 
-        cs_arm64_op regToCheck = insn->getMemOperand();
+        /*cs_arm64_op regToCheck = insn->getMemOperand();
+
         if (regToCheck.type == ARM64_OP_MEM 
           && rightReg.shift.type == ARM64_SFT_INVALID ) {
             fillSnippet = new FillMemOpRegBufferEntrySnippet(threadData, 
-              memopIndex);
-            // TODO move this into constructor?
-            fillSnippet->setRegInfo(regToCheck.mem.base, regToCheck.mem.disp);
+              memopIndex, regToCheck.mem.base, regToCheck.mem.disp);
             // Assume a union or struct or something to hold mem operand data
             // fill that data
         } else if (regToCheck.type == ARM64_OP_IMM) {
@@ -1875,7 +1874,7 @@ namespace EPAX {
             fillSnippet->setRegInfo(regToCheck.mem.base, regToCheck.mem.index,
               regToCheck.shift.value);
         }
-          ...
+          ...*/
         FillBufferEntrySnippet* fillSnippet = new 
           FillBufferEntrynippet(threadDataVar, memopIndex);
         fillSnippet->setVectorLength(data->vectorLength);
