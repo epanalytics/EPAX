@@ -378,42 +378,11 @@ namespace EPAX {
         void setBufferEntryValue(InstrumentationPoint* pt, int64_t value,
           int64_t offset);
 
-        virtual void setAddressValue(InstrumentationPoint* pt) = 0;
+        void setAddressValueFromImm(InstrumentationPoint* pt);
+        void setAddressValueWithIndex(InstrumentationPoint* pt);
+        void setAddressValueWithoutIndex(InstrumentationPoint* pt);
     };
 
-    // Fill a ____ type of buffer entry structure
-    class FillMemOpRegBufferEntrySnippet : public FillBufferEntrySnippet {
-    protected: 
-        uint8_t base;
-        int32_t displacement;
-    publice:
-        FillMemOpRegBufferEntrySnippet(threadData, memopIndex, base, disp) :
-          FillBufferEntrySnippet(threadData, memopIndex), base(base),
-          displacement(disp) {}
-        virtual ~FillMemOpRegBufferEntrySnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-
-        virtual void setAddressValue(InstrumentationPoint* pt);
-    };
-
-    // Fill a buffer entry for a memory operand that contains an immediate
-    class FillBufferEntryForImmSnippet : public FillBufferEntrySnippet {
-    protected:
-        uint64_t immValue;
-    public:
-        FillBufferEntryForImmSnippet(InstrumentationVariable* threadVar, int64_t
-          memopInBlock) : FillBufferEntrySnippet(threadVar, memopInBlock) {}
-        virtual ~FillBufferEntryForImmSnippet() {}
-
-
-        // TODO Do we need insertInstructions for this class? If yes,
-        // just have it call FillBufferEntrySnippet::insertInstructions?
-        // OR have this call the FillBufferEntrySnippet::insertInstructions 
-        // and then call the setAddressValue function.
-        virtual void setAddressValue(InstrumentationPoint* pt);
-        void setImmediate(uint64_t immediate) { immValue = immediate; }
-    };
 
     // Initialize an instrumentation variable field (base class)
     class InitializeFieldSnippet : public InstrumentationSnippet {
