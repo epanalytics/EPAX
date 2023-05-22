@@ -170,14 +170,32 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
 
+    // Restore a predicate register, currently only p0 - p7, from where we saved
+    // it on the stack. 
+    class RestorePredicateFromStackSnippet : public InstrumentationCommand {
+    protected:
+        uint64_t predRegNum;
+        EpaxRegister tempReg;   // Temporary x register for saving an address
+    public:
+        RestorePredicateFromStackCommand(InstrumentationPoint* instPoint,
+          uint64_t p, EpaxRegister t) : InstrumentationCommand(instPoint),
+          predRegNum(p), tempReg(t) {}
+        virtual ~RestorePredicateFromStackCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    };
+
     // This class restores the specified Z Register that, if it was saved onto 
     // the stack before entering into the instrumentation code, back into itself
     class RestoreZRegFromStackCommand : public InstrumentationCommand {
     protected:
-        int zReg;
+        uint64_t zRegNum;
+        EpaxRegister tempReg;   // Temporary x register for saving an address
     public:
-        RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg)
-          : InstrumentationCommand(instPoint), zReg(zReg) {};
+        RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg,
+          EpaxRegister t) : InstrumentationCommand(instPoint), zRegNum(zReg),
+          tempReg(t) {}
         virtual ~RestoreZRegFromStackCommand() {}
 
         void print();
@@ -185,6 +203,8 @@ namespace EPAX {
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreZRegFromStackCommand
 
+    // Store value in srcReg to address in destReg
+    // str srcReg, [destReg]    
     class StoreRegAtRegCommand : public InstrumentationCommand {
     protected:
         EPAXRegister srcReg;
@@ -197,6 +217,30 @@ namespace EPAX {
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreRegAtRegCommand
+
+    class StorePredicateRegAtRegCommand : public StoreRegAtRegCommand {
+    protected:
+        // srcReg must be predicate reg and destReg must be X reg
+    public: 
+        StorePredicateRegAtRegCommand(InstrumentationPoint* instPoint,
+          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
+          instPt, srcReg, destReg) {}
+        virtual ~StorePredicateRegAtRegCommand() {}
+
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class StorePredicateRegAtRegCommand
+
+    class StoreZRegAtRegCommand : public StoreRegAtRegCommand {
+    protected:
+        // srcReg must be z reg and destReg must be X reg
+    public: 
+        StoreZRegAtRegCommand(InstrumentationPoint* instPoint,
+          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
+          instPt, srcReg, destReg) {}
+        virtual ~StoreZRegAtRegCommand() {}
+
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class StoreZRegAtRegCommand
 
     // load from srcReg into destReg eg
     // ldr destReg, [srcReg]
@@ -359,7 +403,7 @@ namespace EPAX {
         std::string reg3 = "x3";
 
         // SVE Data (maybe requires another class?) FIXME
-        uint8_t vectorLength;
+        uint8_t vectorLength;  // In bits
         uint64_t shiftAmount
         bool useZReg;
         bool isPredicated;
@@ -381,6 +425,10 @@ namespace EPAX {
         void setAddressValueFromImm(InstrumentationPoint* pt);
         void setAddressValueWithIndex(InstrumentationPoint* pt);
         void setAddressValueWithoutIndex(InstrumentationPoint* pt);
+        void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
+        void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
+        void setAddressInfoForSVEScalarPlusVector(InstrumentationPoint* pt);
+        void setAddressInfoForSVEVectorPlusImm(InstrumentationPoint* pt);
     };
 
 
@@ -760,43 +808,31 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     };
 
-    // Restore a predicate register, currently only p0 - p7, from where we saved
-    // it on the stack. 
-    class RestorePredicateFromStackSnippet : public InstrumentationSnippet {
-    protected:
-        int predReg;
-    public:
-        RestorePredicateFromStackSnippet(int predReg) : predReg(predReg) {}
-        virtual ~RestorePredicateFromStackSnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-    };
-
-    // Load the address of start of array + ( index * elemSize) into x1
-    class LoadAddressOfIndexSnippet : public InstrumentationSnippet {
-    protected:
-        InstrumentationVariable* dest;
-        InstrumentationVariable* size;
-        InstrumentationVariable* index;
-    public:
-        LoadAddressOfIndexSnippet(InstrumentationVariable* dest,
-          InstrumentationVariable* size, InstrumentationVariable* index)
-          : dest(dest), size(size), index(index) {}
-        virtual ~LoadAddressOfIndexSnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-    }; // class LoadAddressOfIndexSnippet
-
-    // Save the indicated zReg to the address contained in x1
-    class SaveOutZRegSnippet : public InstrumentationSnippet {
-    protected:
-        int scaledDownZ;
-    public:
-        SaveOutZRegSnippet(int scaledDownZ) : scaledDownZ(scaledDownZ) {}
-        virtual ~SaveOutZRegSnippet() {}
-
-        void insertInstructions(InstrumentationPoint* pt);
-    }; // class SaveOutZRegSnippet
+//    // Load the address of start of array + ( index * elemSize) into x1
+//    class LoadAddressOfIndexSnippet : public InstrumentationSnippet {
+//    protected:
+//        InstrumentationVariable* dest;
+//        InstrumentationVariable* size;
+//        InstrumentationVariable* index;
+//    public:
+//        LoadAddressOfIndexSnippet(InstrumentationVariable* dest,
+//          InstrumentationVariable* size, InstrumentationVariable* index)
+//          : dest(dest), size(size), index(index) {}
+//        virtual ~LoadAddressOfIndexSnippet() {}
+//
+//        void insertInstructions(InstrumentationPoint* pt);
+//    }; // class LoadAddressOfIndexSnippet
+//
+//    // Save the indicated zReg to the address contained in x1
+//    class SaveOutZRegSnippet : public InstrumentationSnippet {
+//    protected:
+//        int scaledDownZ;
+//    public:
+//        SaveOutZRegSnippet(int scaledDownZ) : scaledDownZ(scaledDownZ) {}
+//        virtual ~SaveOutZRegSnippet() {}
+//
+//        void insertInstructions(InstrumentationPoint* pt);
+//    }; // class SaveOutZRegSnippet
 
     // a class for easily adding a simple command as a snippet
     class SimpleSnippet : public InstrumentationSnippet {

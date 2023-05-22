@@ -73,8 +73,16 @@ namespace EPAX {
         void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val);
+        void addRestorePredicateFromStackCommand(uint64_t predRegNum,
+          EPAXRegister tempReg);
+        void addRestoreZRegFromStackCommand(uint64_t zRegNum, EPAXRegister
+          tempReg);
         void addSimpleCommand(std::string simpleAssembly);
         void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
+        void addStorePredicateRegAtRegCommand(EPAXRegister srcReg, EPAXRegister
+          destReg);
+        void addStoreZRegAtRegCommand(EPAXRegister srcReg, EPAXRegister
+          destReg);
         void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void restoreZRegFromStack(int zReg);

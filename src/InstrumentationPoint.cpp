@@ -149,6 +149,15 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This function creates a RestorePredicateFromStackCommand and adds it to
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addRestorePredicateFromStackCommand(
+      uint64_t predRegNum, EpaxRegister tempReg) {
+        RestorePredicateFromStackCommand* c = new
+          RestorePredicateFromStackCommand(this, predRegNum, tempReg);
+        instCommands->push_back(c);
+    }
+
     // This function creates a SimpleInstrumentationCommand and then adds it
     // to the InstrumentationPoint's commands.
     void InstrumentationPoint::addSimpleCommand(std::string simpleAssembly) {
@@ -163,6 +172,15 @@ namespace EPAX {
       EPAXRegister destReg) {
         StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
           srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StorePredicateRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Stores p registers to [xN]
+    void InstrumentationPoint::addStorePredicateRegAtRegCommand(EPAXRegister
+      srcReg, EPAXRegister destReg) {
+        StorePredicateRegAtRegCommand* c = new StorePredicateRegAtRegCommand(
+          this, srcReg, destReg);
         instCommands->push_back(c);
     }
 
