@@ -1096,14 +1096,10 @@ lowMemAddr  NZCV    sp
                 setAddressValueWithIndex(pt);
         // Yes, SVE
         } else {
-            if (scalar plus imm)
-                setAddressInfoForSVEScalarPlusImm(pt);
-            else if (scalar plus scalar)
-                setAddressInfoForSVEScalarPlusScalar(pt);
-            else if (scalar plus vector)
-                setAddressInfoForSVEScalarPlusVector(pt);
+            if (scalar plus imm || scalar plus scalar)
+                setAddressInfoForContiguousSVE(pt);
             else
-                setAddressInfoForSVEVectorPlusImm(pt);
+                setAddressInfoForIndirectSVE(pt);
         }
 
         // Restore Registers!
@@ -1431,156 +1427,13 @@ lowMemAddr  NZCV    sp
         pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
     }
 
-    // Fill buffer entry for scalar + immediate memory accesses, or memory
+    // Fill buffer entry for contiguous memory accesses, or memory
     // instructions that look like:
     //    ld1d z0.d, p0/z, [x0, #imm, MUL VL]
-    // These are contiguous memory accesses, so we fill out the
-    // EPAXVectorAddress entry
-    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusImm(
-      InstrumentationPoint* pt) {
-        // Notes: Each address has the following:
-        //    * esize (or element size) is the number of bits for each element
-        //        in the destination/source. (i.e. not the memory operand). 
-        //        For example, we could load 8-bit elements into 64-bit 
-        //        elements (data type conversion). In this case, esize is 64
-        //    * msize (or memory size) is the number of bits for each element
-        //        being loaded from/stored to memory. (i.e. the memory operand).
-        //        For example, we could load 8-bit elements into 64-bit
-        //        elements (data type conversion). In this case, msize is 8
-
-        // Need to calculate the first address accessed
-        // addr = base + (offset * #elems)* mbytes
-        //    where base = x0   (in example)
-        //          offset = imm
-        //          #elems = VL / esize = VL / 64
-        //          mbytes = msize / 8 = 64 / 8
-
-        // TODO implement these functions
-        Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();
-        // TODO -- should return imm, not imm * mbytes
-        uint64_t offset = memInsn->getImmediate();
-        // TODO I'm assuming that these should be in bits
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
-
-        uint64_t numElements = vectorLength / elementSize;
-        uint64_t mBytes = memSize / 8;
-
-        // TODO -- could fill out entry here?
-        // R2 is start of BufferEntry
-        // NOTE: R2 should have been set to start of this BufferEntry by
-        //   putStartOfBufferEntryInReg2
-        // First calculate the first address accessed and load it into
-        // epaxVectorAddress.memAddress
-        //    R1 <-- baseReg + immediate
-        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        //    R3 <-- BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
-        //    Store R1 at R3
-        //
-        //  If base register is one of our temporary regs, then the register
-        //  must be restored. Restore it into R1 and reset baseReg
-        if (baseReg is reg1-reg3) {
-            // FIXME Restore baseReg into R1
-            pt->restoreFromStack(EPAXRegister_x1, baseReg);
-            baseReg = EPAXRegister_x1;
-        }
-        // R1 <-- baseReg + immediate
-        //   add R1, baseReg, immediate
-        uint64_t immediate = offset * numElements * mBytes;
-        pt->addAddRegImmCommand(EPAXRegister_x1, baseReg, EPAXRegister_x3,
-          immediate);
-        // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
-          epaxVectorAddress.memAddress));
-        // R3 = BufferEntry.epaxVectorAddress.memAddress
-        //   add R3, R3, R2
-        command.str("");
-        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
-        pt->addSimpleCommand(command.str());
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // Size of Access (in bits) = msize * #elems
-        //    R1 <-- sizeOfAccess
-        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
-        //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
-        //    Store R1 at R3
-        uint64_t sizeOfAccess = mSize * numElements;
-        // R1 = sizeOfAccess
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, sizeOfAccess);
-        // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
-          epaxVectorAddress.sizeOfAccess));
-        // R3 = BufferEntry.epaxVectorAddress.sizeOfAccess
-        //   add R3, R3, R2
-        command.str("");
-        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
-        pt->addSimpleCommand(command.str());
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // numElements
-        //    R3 already at BufferEntry.epaxVectorAddress.sizeOfAccess
-        //    We can save an instruction by adding the difference between the
-        //    offsets of numElements and sizeOfAccess
-        //    R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
-        //    R1 <-- numElements
-        //    Store R1 at R3
-        int64_t diffOffset = offsetof(BufferEntry,
-          epaxVectorAddress.numElements) - offsetof(BufferEntry,
-          epaxVectorAddress.sizeOfAccess);
-        // R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- numElements
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, numElements);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-       
-        // predicate register 
-        //    R3 already at BufferEntry.epaxVectorAddress.numElements
-        //    We can save an instruction by adding the difference between the
-        //    offsets of predReg and numElements
-        //    R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
-        //    if has a predicate register:
-        //        PN <-- restore pN from stack with R1 as temp reg
-        //    else
-        //        PN <-- fill with true (set PN to whatever)
-        //    Store PN at R3
-        diffOffset = offsetof(BufferEntry, epaxVectorAddress.predReg) -
-          offsetof(BufferEntry, epaxVectorAddress.numElements);
-        // R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // TODO Push this earlier?
-        EpaxRegister predReg = EpaxRegister_p1;
-        // TODO implement
-        if (memInsn->hasPredicateRegister()) {
-            // PN <-- restore pN from stack with R1 as temp reg
-            predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EpaxRegister_p0,
-              EpaxRegister_x1);
-        } else {
-            // PN <-- fill with 1s
-            //    ptrue p1.B   (use B to cover all cases)
-            command.str("")
-            command << "ptrue " << EpaxRegisterString[predReg] << ".B";
-            pt->addSimpleCommand(command.str());
-        }
-        // Store PN at R3
-        pt->addStorePredicateRegAtRegCommand(predReg, EpaxRegister_x3);
-    }
-
-    // Fill buffer entry for scalar + scalar memory accesses, or memory
-    // instructions that look like:
     //    ld1d z0.d, p0/z, [x0, x1, LSL #3]
     // These are contiguous memory accesses, so we fill out the
     // EPAXVectorAddress entry
-    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusScalar(
+    void FillBufferEntrySnippet::setAddressInfoForContiguousSVE(
       InstrumentationPoint* pt) {
         // Notes: Each address has the following:
         //    * esize (or element size) is the number of bits for each element
@@ -1592,74 +1445,22 @@ lowMemAddr  NZCV    sp
         //        For example, we could load 8-bit elements into 64-bit
         //        elements (data type conversion). In this case, msize is 8
 
-        // Need to calculate the first address accessed
-        // addr = base + offset * mbytes
-        //    where base = x0   (in example)
-        //          offset = x1  (in example)
-        //          #elems = VL / esize = VL / 64
-        //          mbytes = msize / 8 = 64 / 8
-
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();
-        EPAXRegister indexReg = memInsn->getIndexRegister();
+        // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
-
         uint64_t numElements = vectorLength / elementSize;
-        uint64_t mBytes = memSize / 8;
 
         // TODO -- could fill out entry here?
         // R2 is start of BufferEntry
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
-        // First calculate the first address accessed and load it into
-        // epaxVectorAddress.memAddress
-        //    R1 <-- indexReg * mBytes
-        //    R1 <-- baseReg + R1
-        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        //    R3 <-- BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
-        //    Store R1 at R3
-        //
-        //  If index register is one of our temporary regs, then the register
-        //  needs to be restored. Restore it into R1 and reset index Reg
-        if (indexReg is reg1-reg3) {
-            // FIXME Restore idexReg into R1
-            pt->restoreFromStack(EPAXRegister_x1, indexReg);
-            indexReg = EPAXRegister_x1;
-        }
-        // R1 <-- indexReg * mBytes
-        //   R3 = mBytes
-        //   mul R1, indexReg, R3
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, mBytes);
-        command.str("");
-        command << "mul " << reg1 << ", " << indexReg << ", " << reg3;
-        pt->addSimpleCommand(command.str());
 
-        //  If base register is one of our temporary regs, then the register
-        //  must be restored. Restore it into R3 and reset baseReg
-        if (baseReg is reg1-reg3) {
-            // FIXME Restore baseReg into R3
-            pt->restoreFromStack(EPAXRegister_x3, baseReg);
-            baseReg = EPAXRegister_x3;
-        }
-        // R1 <-- baseReg + R1
-        //   add R1, baseReg, R1
-        command.str("");
-        command << "add " << reg1 << ", " << baseReg << ", " << reg1;
-        pt->addSimpleCommand(command.str());
-
-        // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
-          epaxVectorAddress.memAddress));
-        // R3 = BufferEntry.epaxVectorAddress.memAddress
-        //   add R3, R3, R2
-        command.str("");
-        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
-        pt->addSimpleCommand(command.str());
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
+        // TODO -- implement these
+        if (memInsn is scalar plus imm)
+            setAddressInfoForSVEScalarPlusImm(pt);
+        else
+            setAddressInfoForSVEScalarPlusScalar(pt);
 
         // Size of Access (in bits) = msize * #elems
         //    R1 <-- sizeOfAccess
@@ -1734,12 +1535,13 @@ lowMemAddr  NZCV    sp
         pt->addStorePredicateRegAtRegCommand(predReg, EpaxRegister_x3);
     }
 
-    // Fill buffer entry for scalar + vector memory accesses, or memory
+    // Fill buffer entry for scatter/gather memory accesses, or memory
     // instructions that look like:
     //    ld1d z0.d, p0/z, [x0, z1.d, <mod>]
-    // These are scatter/gather memory accesses, so we fill out the
+    //    ld1d z0.d, p0/z, [z1.d{, #imm}]
+    // These are indirect memory accesses, so we fill out the
     // EPAXIndirectAddress entry
-    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusVector(
+    void FillBufferEntrySnippet::setAddressInfoForIndirectSVE(
       InstrumentationPoint* pt) {
         // Notes: Each address has the following:
         //    * esize (or element size) is the number of bits for each element
@@ -1760,21 +1562,23 @@ lowMemAddr  NZCV    sp
         uint64_t numElements = vectorLength / elementSize;
 
         // TODO -- could fill out entry here?
+
+        // Set some default variables for filling out the buffer entry
+        // TODO maybe change bool to uint8_t since that's just easier for
+        // assembly?
+        // doesExtension: 0 if not, 1 if yes
+        // signedExtension: 0 if not, 1 if yes (only if doesExtension is
+        //  true)
+        uint8_t doesExtension = 0;
+        uint8_t signedExtension = 0;
+        uint8_t shiftAmount = 0;
+        uint64_t immediate = 0;
+
+        // Next, set the base address. First, set
+        //    R3 = BufferEntry.epaxIndirectAddress.baseAddress
         // R2 is start of BufferEntry
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
-        // The base address is the value in the base register
-        //    R3 <-- offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
-        //    R3 <-- BufferEntry.epaxIndirectAddress.baseAddress (R3 + R2)
-        //    Store baseReg at R3
-        //
-        //  If base register is one of our temporary regs, then the register
-        //  must be restored. Restore it into R1 and reset baseReg
-        if (baseReg is reg1-reg3) {
-            // FIXME Restore baseReg into R1
-            pt->restoreFromStack(EPAXRegister_x1, baseReg);
-            baseReg = EPAXRegister_x1;
-        }
         // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
         pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
           epaxIndirectAddress.baseAddress));
@@ -1783,21 +1587,45 @@ lowMemAddr  NZCV    sp
         command.str("");
         command << "add " << reg3 << ", " << reg3 << ", " << reg2;
         pt->addSimpleCommand(command.str());
-        // Store baseReg at R3
-        //   str baseReg, [R3]
-        pt->addStoreRegAtRegCommand(baseReg, EpaxRegister_x3);
 
-        // TODO maybe change bool to uint8_t since that's just easier for
-        // assembly?
-        // doesExtension: 0 if not, 1 if yes
-        // signedExtension: 0 if not, 1 if yes (only if doesExtension is true)
-        // TODO implement
-        uint8_t doesExtension = 0;
-        uint8_t signedExtension = 0;
-        if (memInsn->doesExtension()) {
-            doesExtension = 1;
-            if (memInsn->doesSignedExtension())
-                signedExtension = 1;
+        // Next, set the base address and reset the default variables (e.g. 
+        // shiftAmount) based on the type of indirect access
+        if (memInsn is scalar plus vector) {
+            // Reset doesExtension, signedExtension, and shiftAmount
+            // TODO implement
+            if (memInsn->doesExtension()) {
+                doesExtension = 1;
+                if (memInsn->doesSignedExtension())
+                    signedExtension = 1;
+            }
+            // TODO implement -- 0 for no shift
+            shiftAmount = memInsn->getShiftAmount();
+
+            // Set the baseAddress to the value in the base register
+            //    Store baseReg at R3
+            EPAXRegister baseReg = memInsn->getBaseRegister();
+            //  If base register is one of our temporary regs, then the register
+            //  must be restored. Restore it into R1 and reset baseReg
+            if (baseReg is reg1-reg3) {
+                // FIXME Restore baseReg into R1
+                pt->restoreFromStack(EPAXRegister_x1, baseReg);
+                baseReg = EPAXRegister_x1;
+            }
+            // Store baseReg at R3
+            //   str baseReg, [R3]
+            pt->addStoreRegAtRegCommand(baseReg, EpaxRegister_x3);
+        } else {
+            // Reset immediate
+            // TODO implement
+            immediate = memInsn->getImmediate();
+            //setAddressInfoForSVEVectorPlusImm(pt);
+
+            // Set the base address to 0!
+            // R1 <-- 0 (no base address)
+            pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
+            // Store R1 at R3
+            //   str R1, [R3]
+            pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
         }
 
         // doesExtension
@@ -1849,8 +1677,6 @@ lowMemAddr  NZCV    sp
         //        (R3 + diffOffset)
         //    R1 <-- shiftAmount
         //    Store R1 at R3
-        // TODO implement -- 0 for no shift
-        uint8_t shiftAmount = memInsn->getShiftAmount();
         diffOffset = offsetof(BufferEntry, epaxIndirectAddress.shiftAmount) -
           offsetof(BufferEntry, epaxIndirectAddress.signedExtend);
         // R3 <-- BufferEntry.epaxIndirectAddress.shiftAmount 
@@ -1870,209 +1696,6 @@ lowMemAddr  NZCV    sp
         //    R3 <-- BufferEntry.epaxIndirectAddress.immediate (R3 + diffOffset)
         //    R1 <-- 0  // No immediates for scalar + vector
         //    Store R1 at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.immediate) -
-          offsetof(BufferEntry, epaxIndirectAddress.shiftAmount);
-        // R3 <-- BufferEntry.epaxIndirectAddress.immediate (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- 0
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // numElements
-        //    R3 already at BufferEntry.epaxIndirectAddress.immediate
-        //    We can save an instruction by adding the difference between the
-        //    offsets of numElements and immediate
-        //    R3 <-- BufferEntry.epaxIndirectAddress.numElements
-        //        (R3 + diffOffset)
-        //    R1 <-- numElements
-        //    Store R1 at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.numElements) -
-          offsetof(BufferEntry, epaxIndirectAddress.immediate);
-        // R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- numElements
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, numElements);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // predicate register 
-        //    R3 already at BufferEntry.epaxIndirectAddress.numElements
-        //    We can save an instruction by adding the difference between the
-        //    offsets of predReg and numElements
-        //    R3 <-- BufferEntry.epaxIndirectAddress.predReg (R3 + diffOffset)
-        //    if has a predicate register:
-        //        PN <-- restore pN from stack with R1 as temp reg
-        //    else
-        //        PN <-- fill with true (set PN to whatever)
-        //    Store PN at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.predReg) -
-          offsetof(BufferEntry, epaxIndirectAddress.numElements);
-        // R3 <-- BufferEntry.epaxIndirectAddress.predReg (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // TODO Push this earlier?
-        EpaxRegister predReg = EpaxRegister_p1;
-        // TODO implement
-        if (memInsn->hasPredicateRegister()) {
-            // PN <-- restore pN from stack with R1 as temp reg
-            predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EpaxRegister_p0,
-              EpaxRegister_x1);
-        } else {
-            // PN <-- fill with 1s
-            //    ptrue p1.B   (use B to cover all cases)
-            command.str("")
-            command << "ptrue " << EpaxRegisterString[predReg] << ".B";
-            pt->addSimpleCommand(command.str());
-        }
-        // Store PN at R3
-        pt->addStorePredicateRegAtRegCommand(predReg, EpaxRegister_x3);
-
-        // indexVector
-        //    R3 already at BufferEntry.epaxIndirectAddress.predReg
-        //    We can save an instruction by adding the difference between the
-        //    offsets of indexVector and predReg
-        //    R3 <-- BufferEntry.epaxIndirectAddress.indexVector
-        //          (R3 + diffOffset)
-        //    ZN <-- restore zN from stack with R1 as temp reg
-        //    Store ZN at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.indexVector) -
-          offsetof(BufferEntry, epaxIndirectAddress.predReg);
-        // R3 <-- BufferEntry.epaxIndirectAddress.indexVector (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // ZN <-- restore zN from stack with R1 as temp reg
-        pt->addRestoreZRegFromStackCommand(indexReg - EpaxRegister_z0,
-          EpaxRegister_x1);
-        // Store ZN at R3
-        pt->addStoreZRegAtRegCommand(indexReg, EpaxRegister_x3);
-    }
-
-    // Fill buffer entry for vector + immediate memory accesses, or memory
-    // instructions that look like:
-    //    ld1d z0.d, p0/z, [z1.d{, #imm}]
-    // These are scatter/gather memory accesses, so we fill out the
-    // EPAXIndirectAddress entry
-    void FillBufferEntrySnippet::setAddressInfoForSVEVectorPlusImm(
-      InstrumentationPoint* pt) {
-        // Notes: Each address has the following:
-        //    * esize (or element size) is the number of bits for each element
-        //        in the destination/source. (i.e. not the memory operand). 
-        //        For example, we could load 8-bit elements into 64-bit 
-        //        elements (data type conversion). In this case, esize is 64
-        //    * msize (or memory size) is the number of bits for each element
-        //        being loaded from/stored to memory. (i.e. the memory operand).
-        //        For example, we could load 8-bit elements into 64-bit
-        //        elements (data type conversion). In this case, msize is 8
-
-        // TODO implement these functions
-        Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();   // Which is z?
-        EPAXRegister indexReg = memInsn->getIndexRegister();  // base or index
-        // Assume that indexReg is correct register for now
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
-        uint64_t numElements = vectorLength / elementSize;
-
-        // TODO -- could fill out entry here?
-        // R2 is start of BufferEntry
-        // NOTE: R2 should have been set to start of this BufferEntry by
-        //   putStartOfBufferEntryInReg2
-        // baseAddress - 0 for vector + imm
-        //    R3 <-- offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
-        //    R3 <-- BufferEntry.epaxIndirectAddress.baseAddress (R3 + R2)
-        //    R1 <-- 0 (no base address)
-        //    Store baseReg at R3
-        //
-        // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
-          epaxIndirectAddress.baseAddress));
-        // R3 = BufferEntry.epaxIndirectAddress.baseAddress
-        //   add R3, R3, R2
-        command.str("");
-        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
-        pt->addSimpleCommand(command.str());
-        // R1 <-- 0
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // doesExtension -- 0 for vector + imm
-        //    R3 already at BufferEntry.epaxIndirectAddress.baseAddress
-        //    We can save an instruction by adding the difference between the
-        //    offsets of doesExtension and baseAddress
-        //    R3 <-- BufferEntry.epaxIndirectAddress.doesExtension 
-        //        (R3 + diffOffset)
-        //    R1 <-- 0
-        //    Store R1 at R3
-        int64_t diffOffset = offsetof(BufferEntry,
-          epaxIndirectAddress.doesExtension) - offsetof(BufferEntry,
-          epaxIndirectAddress.baseAddress);
-        // R3 <-- BufferEntry.epaxIndirectAddress.doesExtension 
-        //    (R3 + diffOffset)  FIXME
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- 0
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // signedExtend -- 0 for vector + imm
-        //    R3 already at BufferEntry.epaxIndirectAddress.doesExtension
-        //    We can save an instruction by adding the difference between the
-        //    offsets of signedExtend and doesExtension
-        //    R3 <-- BufferEntry.epaxIndirectAddress.signedExtend
-        //        (R3 + diffOffset)
-        //    R1 <-- 0
-        //    Store R1 at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.signedExtend) -
-          offsetof(BufferEntry, epaxIndirectAddress.doesExtension);
-        // R3 <-- BufferEntry.epaxIndirectAddress.signedExtend
-        //    (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- 0
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // shiftAmount -- 0 for vector + imm
-        //    R3 already at BufferEntry.epaxIndirectAddress.signedExtend
-        //    We can save an instruction by adding the difference between the
-        //    offsets of shiftAmount and signedExtend
-        //    R3 <-- BufferEntry.epaxIndirectAddress.shiftAmount 
-        //        (R3 + diffOffset)
-        //    R1 <-- 0
-        //    Store R1 at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.shiftAmount) -
-          offsetof(BufferEntry, epaxIndirectAddress.signedExtend);
-        // R3 <-- BufferEntry.epaxIndirectAddress.shiftAmount 
-        //    (R3 + diffOffset)
-        pt->addAddRegImmCommand(EPAXRegister_x3, EPAXRegister_x3,
-          EPAXRegister_x1, diffOffset);
-        // R1 <-- shiftAmount
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
-        // Store R1 at R3
-        //   str R1, [R3]
-        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
-
-        // immediate
-        //    R3 already at BufferEntry.epaxIndirectAddress.shiftAmount
-        //    We can save an instruction by adding the difference between the
-        //    offsets of immediate and shiftAmount
-        //    R3 <-- BufferEntry.epaxIndirectAddress.immediate (R3 + diffOffset)
-        //    R1 <-- immediate
-        //    Store R1 at R3
-        // TODO implement
-        uint64_t immediate = memInsn->getImmediate();
         diffOffset = offsetof(BufferEntry, epaxIndirectAddress.immediate) -
           offsetof(BufferEntry, epaxIndirectAddress.shiftAmount);
         // R3 <-- BufferEntry.epaxIndirectAddress.immediate (R3 + diffOffset)
@@ -2155,6 +1778,211 @@ lowMemAddr  NZCV    sp
         // Store ZN at R3
         pt->addStoreZRegAtRegCommand(indexReg, EpaxRegister_x3);
     }
+
+    // Fill the memAddress for scalar + immediate memory accesses, or memory
+    // instructions that look like:
+    //    ld1d z0.d, p0/z, [x0, #imm, MUL VL]
+    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusImm(
+      InstrumentationPoint* pt) {
+        // Need to calculate the first address accessed
+        // addr = base + (offset * #elems)* mbytes
+        //    where base = x0   (in example)
+        //          offset = imm
+        //          #elems = VL / esize = VL / 64
+        //          mbytes = msize / 8 = 64 / 8
+
+        // TODO implement these functions
+        Instruction* memInsn = pt->getInstrumentedInsn();
+        EPAXRegister baseReg = memInsn->getBaseRegister();
+        // TODO -- should return imm, not imm * mbytes
+        uint64_t offset = memInsn->getImmediate();
+        // TODO I'm assuming that these should be in bits
+        uint8_t elementSize = memInsn->getElementSize();
+        uint8_t memSize = memInsn->getMemoryElementSize();
+        uint64_t numElements = vectorLength / elementSize;
+        uint64_t mBytes = memSize / 8;
+
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+        // Calculate the first address accessed and load it into
+        // epaxVectorAddress.memAddress
+        //    R1 <-- baseReg + immediate
+        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.memAddress)
+        //    R3 <-- BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
+        //    Store R1 at R3
+        //
+        //  If base register is one of our temporary regs, then the register
+        //  must be restored. Restore it into R1 and reset baseReg
+        if (baseReg is reg1-reg3) {
+            // FIXME Restore baseReg into R1
+            pt->restoreFromStack(EPAXRegister_x1, baseReg);
+            baseReg = EPAXRegister_x1;
+        }
+        // R1 <-- baseReg + immediate
+        //   add R1, baseReg, immediate
+        uint64_t immediate = offset * numElements * mBytes;
+        pt->addAddRegImmCommand(EPAXRegister_x1, baseReg, EPAXRegister_x3,
+          immediate);
+        // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+          epaxVectorAddress.memAddress));
+        // R3 = BufferEntry.epaxVectorAddress.memAddress
+        //   add R3, R3, R2
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+        pt->addSimpleCommand(command.str());
+        // Store R1 at R3
+        //   str R1, [R3]
+        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
+    }
+
+    // Fill memAddress for scalar + scalar memory accesses, or memory
+    // instructions that look like:
+    //    ld1d z0.d, p0/z, [x0, x1, LSL #3]
+    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusScalar(
+      InstrumentationPoint* pt) {
+        // addr = base + offset * mbytes
+        //    where base = x0   (in example)
+        //          offset = x1  (in example)
+        //          #elems = VL / esize = VL / 64
+        //          mbytes = msize / 8 = 64 / 8
+
+        // TODO implement these functions
+        Instruction* memInsn = pt->getInstrumentedInsn();
+        EPAXRegister baseReg = memInsn->getBaseRegister();
+        EPAXRegister indexReg = memInsn->getIndexRegister();
+        uint8_t elementSize = memInsn->getElementSize();
+        uint8_t memSize = memInsn->getMemoryElementSize();
+
+        uint64_t numElements = vectorLength / elementSize;
+        uint64_t mBytes = memSize / 8;
+
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+        // Calculate the first address accessed and load it into
+        // epaxVectorAddress.memAddress
+        //    R1 <-- indexReg * mBytes
+        //    R1 <-- baseReg + R1
+        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.memAddress)
+        //    R3 <-- BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
+        //    Store R1 at R3
+        //
+        //  If index register is one of our temporary regs, then the register
+        //  needs to be restored. Restore it into R1 and reset index Reg
+        if (indexReg is reg1-reg3) {
+            // FIXME Restore indexReg into R1
+            pt->restoreFromStack(EPAXRegister_x1, indexReg);
+            indexReg = EPAXRegister_x1;
+        }
+        // R1 <-- indexReg * mBytes
+        //   R3 = mBytes
+        //   mul R1, indexReg, R3
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, mBytes);
+        command.str("");
+        command << "mul " << reg1 << ", " << indexReg << ", " << reg3;
+        pt->addSimpleCommand(command.str());
+
+        //  If base register is one of our temporary regs, then the register
+        //  must be restored. Restore it into R3 and reset baseReg
+        if (baseReg is reg1-reg3) {
+            // FIXME Restore baseReg into R3
+            pt->restoreFromStack(EPAXRegister_x3, baseReg);
+            baseReg = EPAXRegister_x3;
+        }
+        // R1 <-- baseReg + R1
+        //   add R1, baseReg, R1
+        command.str("");
+        command << "add " << reg1 << ", " << baseReg << ", " << reg1;
+        pt->addSimpleCommand(command.str());
+
+        // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
+        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+          epaxVectorAddress.memAddress));
+        // R3 = BufferEntry.epaxVectorAddress.memAddress
+        //   add R3, R3, R2
+        command.str("");
+        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+        pt->addSimpleCommand(command.str());
+        // Store R1 at R3
+        //   str R1, [R3]
+        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
+    }
+
+//    // Fill baseAddress for scalar + vector memory accesses, or memory
+//    // instructions that look like:
+//    //    ld1d z0.d, p0/z, [x0, z1.d, <mod>]
+//    void FillBufferEntrySnippet::setAddressInfoForSVEScalarPlusVector(
+//      InstrumentationPoint* pt) {
+//        // TODO implement these functions
+//        Instruction* memInsn = pt->getInstrumentedInsn();
+//        EPAXRegister baseReg = memInsn->getBaseRegister();
+//
+//        // R2 is start of BufferEntry
+//        // NOTE: R2 should have been set to start of this BufferEntry by
+//        //   putStartOfBufferEntryInReg2
+//        // The base address is the value in the base register
+//        //    R3 <-- offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
+//        //    R3 <-- BufferEntry.epaxIndirectAddress.baseAddress (R3 + R2)
+//        //    Store baseReg at R3
+//        //
+//        //  If base register is one of our temporary regs, then the register
+//        //  must be restored. Restore it into R1 and reset baseReg
+//        if (baseReg is reg1-reg3) {
+//            // FIXME Restore baseReg into R1
+//            pt->restoreFromStack(EPAXRegister_x1, baseReg);
+//            baseReg = EPAXRegister_x1;
+//        }
+//        // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
+//        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+//          epaxIndirectAddress.baseAddress));
+//        // R3 = BufferEntry.epaxIndirectAddress.baseAddress
+//        //   add R3, R3, R2
+//        command.str("");
+//        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+//        pt->addSimpleCommand(command.str());
+//        // Store baseReg at R3
+//        //   str baseReg, [R3]
+//        pt->addStoreRegAtRegCommand(baseReg, EpaxRegister_x3);
+//    }
+//
+//    // Fill baseAddress for vector + immediate memory accesses, or memory
+//    // instructions that look like:
+//    //    ld1d z0.d, p0/z, [z1.d{, #imm}]
+//    void FillBufferEntrySnippet::setAddressInfoForSVEVectorPlusImm(
+//      InstrumentationPoint* pt) {
+//        // TODO implement these functions
+//        Instruction* memInsn = pt->getInstrumentedInsn();
+//        EPAXRegister baseReg = memInsn->getBaseRegister();   // Which is z?
+//        EPAXRegister indexReg = memInsn->getIndexRegister();  // base or index
+//        // Assume that indexReg is correct register for now
+//        uint8_t elementSize = memInsn->getElementSize();
+//        uint8_t memSize = memInsn->getMemoryElementSize();
+//        uint64_t numElements = vectorLength / elementSize;
+//
+//        // NOTE: R2 should have been set to start of this BufferEntry by
+//        //   putStartOfBufferEntryInReg2
+//        // baseAddress - 0 for vector + imm
+//        //    R3 <-- offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
+//        //    R3 <-- BufferEntry.epaxIndirectAddress.baseAddress (R3 + R2)
+//        //    R1 <-- 0 (no base address)
+//        //    Store baseReg at R3
+//        //
+//        // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
+//        pt->addMoveAddressIntoRegCommand(EPAXRegister_x3, offsetof(BufferEntry,
+//          epaxIndirectAddress.baseAddress));
+//        // R3 = BufferEntry.epaxIndirectAddress.baseAddress
+//        //   add R3, R3, R2
+//        command.str("");
+//        command << "add " << reg3 << ", " << reg3 << ", " << reg2;
+//        pt->addSimpleCommand(command.str());
+//        // R1 <-- 0
+//        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, 0);
+//        // Store R1 at R3
+//        //   str R1, [R3]
+//        pt->addStoreRegAtRegCommand(EpaxRegister_x1, EpaxRegister_x3);
+//    }
 
     InitializeFieldWithIntSnippet::InitializeFieldWithIntSnippet(
       InstrumentationVariable *destVar, int64_t destOffset, int64_t val,

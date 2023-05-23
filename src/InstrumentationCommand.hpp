@@ -390,12 +390,6 @@ namespace EPAX {
         uint64_t imageID;
         uint64_t memseq;
 
-        // Address data
-        // FIXME -- make enum (gonna have to test the differences)
-        // 0 = memopImm  e.g. ldr x0, [#0x400400]
-        // 1 = memopReg  e.g. x0, [x1]
-        // 2 = memopMem  e.g. x0, [x1, x2, lsl #3]
-
         // Instrumentation Data
         bool saveRegs = true;
         std::string reg1 = "x1";
@@ -425,10 +419,12 @@ namespace EPAX {
         void setAddressValueFromImm(InstrumentationPoint* pt);
         void setAddressValueWithIndex(InstrumentationPoint* pt);
         void setAddressValueWithoutIndex(InstrumentationPoint* pt);
+        void setAddressInfoForContiguousSVE(InstrumentationPoint* pt);
+        void setAddressInfoForIndirectSVE(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
-        void setAddressInfoForSVEScalarPlusVector(InstrumentationPoint* pt);
-        void setAddressInfoForSVEVectorPlusImm(InstrumentationPoint* pt);
+        //void setAddressInfoForSVEScalarPlusVector(InstrumentationPoint* pt);
+        //void setAddressInfoForSVEVectorPlusImm(InstrumentationPoint* pt);
     };
 
 
