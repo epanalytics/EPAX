@@ -113,20 +113,25 @@ namespace EPAX {
     }; // class AddRegImmCommand
 
     // Move the 64 bits indicated by the passed in val into the specified reg
+    // TODO rename to Move value into Reg Command
+    // TODO Add a value size (64-bit will use X reg, smaller will use W reg)
     class MoveAddressIntoRegCommand : public InstrumentationCommand {
     protected:
-        std::string loadReg;
-        uint64_t val;
-        virtual uint64_t getAddress();
+        EPAXRegister loadRegister;
+        uint64_t value;
+        uint64_t sizeOfValue;
+        virtual uint64_t getValue();
     public: 
         MoveAddressIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
-          uint64_t val);
+          uint64_t val, uint64_t valSize = sizeof(uint64_t));
         MoveAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
-          uint64_t val); 
+          uint64_t val, uint64_t valSize = sizeof(uint64_t)); 
         virtual ~MoveAddressIntoRegCommand() {}
 
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
+        uint64_t submitInstructionsForSmallValue(uint64_t startAddr);
+        bool valueIsSmall();
     }; // class MoveAddressIntoRegCommand
 
     // Load the address for a user variable into a register
@@ -134,7 +139,7 @@ namespace EPAX {
     protected:
         int64_t loadOffset;
         InstrumentationVariable* variable;
-        virtual uint64_t getAddress();
+        virtual uint64_t getValue();
     public:
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
@@ -209,9 +214,14 @@ namespace EPAX {
     protected:
         EPAXRegister srcReg;
         EPAXRegister destReg;
+        std::string storeMnemonic
     public: 
         StoreRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg);
+        // Inludes size of the value being stored.  Set to 0 to base the size
+        // off of passed srcReg (or use other constructor)
+        StoreRegAtRegCommand(InstrumentationPoint* instPoint,
+          EPAXRegister srcReg, EPAXRegister destReg, uint64_t storeSize);
         virtual ~StoreRegAtRegCommand() {}
 
         void print();
@@ -392,24 +402,25 @@ namespace EPAX {
 
         // Instrumentation Data
         bool saveRegs = true;
-        std::string reg1 = "x1";
-        std::string reg2 = "x2";
-        std::string reg3 = "x3";
+        EPAXRegister reg1;
+        EPAXRegister reg2;
+        EPAXRegister reg3;
+        // TODO add predicate register?
+        std::string reg1Str;
+        std::string reg2Str;
+        std::string reg3Str;
 
-        // SVE Data (maybe requires another class?) FIXME
+        // SVE Data
         uint8_t vectorLength;  // In bits
-        uint64_t shiftAmount
-        bool useZReg;
-        bool isPredicated;
         uint8_t predicateReg;
-        uint8_t zReg;
     public:
         FillBufferEntrySnippet(InstrumentationVariable* threadVar, int64_t
           memopInBlock) : threadDataVariable(threadVar), memopNumberInBlock(
-          memopInBlock) {}
+          memopInBlock);
         virtual ~FillBufferEntrySnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
+        bool isScratchReg(EPAXRegister reg);
 
         void putStartOfBufferEntryInReg2(InstrumentationPoint* pt);
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
@@ -423,8 +434,6 @@ namespace EPAX {
         void setAddressInfoForIndirectSVE(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
-        //void setAddressInfoForSVEScalarPlusVector(InstrumentationPoint* pt);
-        //void setAddressInfoForSVEVectorPlusImm(InstrumentationPoint* pt);
     };
 
 

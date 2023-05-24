@@ -143,9 +143,17 @@ namespace EPAX {
     // the InstrumentationPoint's commands
     void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
       uint64_t val) {
-
         MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
           reg, val);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a MoveAddressIntoRegCommand with a specified 
+    // value size and then adds it to the InstrumentationPoint's commands
+    void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
+      uint64_t val, uint64_t valueSize) {
+        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
+          reg, val, valueSize);
         instCommands->push_back(c);
     }
 
@@ -167,11 +175,21 @@ namespace EPAX {
     }
 
     // This Function creates a StoreRegAtRegCommand and then adds it
-    // to the instrumentationPoint's commands. Stores x registers
+    // to the instrumentationPoint's commands. Stores x or x registers
     void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
       EPAXRegister destReg) {
         StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
           srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StoreRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Can store 8-bit, 16-bit,
+    // 32-bit, and 64-bit register values
+    void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg, uint64_t storeSize) {
+        StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
+          srcReg, destReg, storeSize);
         instCommands->push_back(c);
     }
 
