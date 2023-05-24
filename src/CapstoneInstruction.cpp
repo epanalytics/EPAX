@@ -1930,6 +1930,11 @@ namespace EPAX {
         return rgbits;
     }
 
+    // TODO implement this!
+    EPAXAddressingMode CapstoneInstructionV8::getAddressingMode() {
+        return EPAXAddressingMode_INVALID;
+    }
+
     // TODO clean up and comment this function.
     // TODO verify use case for this function, if there is one.
     uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){

@@ -125,6 +125,7 @@ namespace EPAX {
 
         virtual bool isNop() = 0;
 
+        virtual EPAXAddressingMode getAddressingMode() = 0;
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
@@ -235,6 +236,7 @@ namespace EPAX {
 
         bool isNop();
 
+        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
         uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
@@ -349,6 +351,7 @@ namespace EPAX {
 
         bool isNop();
 
+        EPAXAddressingMode getAddressingMode();
         uint32_t getDestinationRegisterSizeInBits();
         uint32_t getDestinationDatatypeSizeInBits();
         uint32_t getSourceRegisterSizeInBits();

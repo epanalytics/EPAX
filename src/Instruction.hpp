@@ -38,6 +38,18 @@ namespace EPAX {
     class Link;
     class MemoryBase;
 
+
+    typedef enum {
+      EPAXAddressingMode_Imm = 0,         // just immediate
+      EPAXAddressingMode_Base,            // has base but no index
+      EPAXAddressingMode_Base_Plus_Index, // has base and an index
+      EPAXAddressingMode_SVE_Scalar_Plus_Imm,
+      EPAXAddressingMode_SVE_Scalar_Plus_Scalar,
+      EPAXAddressingMode_SVE_Scalar_Plus_Vector,
+      EPAXAddressingMode_SVE_Vector_Plus_Imm,
+      EPAXAddressingMode_INVALID
+    } EPAXAddressingMode;
+
     typedef enum {
         PredCondition_EQ = 0,
         PredCondition_NE,
@@ -182,6 +194,7 @@ namespace EPAX {
 
         virtual bool isNop() = 0;
 
+        virtual EPAXAddressingMode getAddressingMode() = 0;
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
         virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;

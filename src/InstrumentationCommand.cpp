@@ -266,6 +266,9 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
+    // TODO Fix this! adrp requires an X register. So, passed W regs must be
+    // upgraded to x regs. Perhaps we need to verify that the value is
+    // contained in valSize?
     MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
       pt, EPAXRegister reg, uint64_t val, uint64_t valSize) :
       InstrumentationCommand(pt), value(val), sizeOfValue(valSize) {
@@ -808,7 +811,7 @@ lowMemAddr  NZCV    sp
                 storeMnemonic = "strb";
             // For a store that fits into 16 bits, use strh instead
             else if (storeSize <= sizeof(uint16_t))
-                storeMnemonic = "strb";
+                storeMnemonic = "strh";
         // For anything bigger, use the 64-bit register. Error if the user
         // tried to use a W register for such a big value
         } else {
@@ -1177,7 +1180,12 @@ lowMemAddr  NZCV    sp
         // 3. Get the start of the BufferEntry we need to modify. This is
         //    (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
         putStartOfBufferEntryInReg2(pt);
-        // 4. Set entry type -- done later
+        // 4. Set entry type -- SVE insns will add this when filling the
+        //    SVE entries
+        Instruction* memInsn = pt->getInstrumentedInsn();
+        if (!(memInsn->isSveOp()))
+            setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
+              sizeof(EntryType));
         // 5. Set isSWPrefetch
         setBufferEntryValue(pt, isSWPrefetch, offsetof(BufferEntry,
           swprefetchflag), sizeof(uint8_t));
@@ -1191,25 +1199,31 @@ lowMemAddr  NZCV    sp
         setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
           sizeof(uint64_t));
 
-        Instruction* origInsn = pt->getInstrumentedInsn();
         // 9. Set address based on addressing mode
         // TODO Assert/die if SIMD instruction since we don't know how to 
         // handle these yet
-        if (not SVE memory access) {
-            setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
-              sizeof(EntryType));
-            if (just an Immediate)
+        EPAXAddressingMode mode = memInsn->getAddressingMode();
+        switch(mode) {
+            case EPAXAddressingMode_Imm:
                 setAddressValueFromImm(pt);
-            else if (no index)
+                break;
+            case EPAXAddressingMode_Base:
                 setAddressValueWithoutIndex(pt);
-            else
+                break;
+            case EPAXAddressingMode_Base_Plus_Index:
                 setAddressValueWithIndex(pt);
-        // Yes, SVE
-        } else {
-            if (scalar plus imm || scalar plus scalar)
+                break;
+            case EPAXAddressingMode_SVE_Scalar_Plus_Imm: 
+            case EPAXAddressingMode_SVE_Scalar_Plus_Scalar: 
                 setAddressInfoForContiguousSVE(pt);
-            else
+                break;
+            case EPAXAddressingMode_SVE_Scalar_Plus_Vector: 
+            case EPAXAddressingMode_SVE_Vector_Plus_Imm: 
                 setAddressInfoForIndirectSVE(pt);
+                break;
+            default:
+                EPAXAssert(false, "Can't handle this AddressingMode: " <<
+                  DEC(mode));
         }
 
         // Restore Registers!
