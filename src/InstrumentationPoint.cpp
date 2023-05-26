@@ -132,12 +132,6 @@ namespace EPAX {
           reg, var, offset);
         instCommands->push_back(c);
     }
-    void InstrumentationPoint::addLoadAddrCommand(std::string reg,
-      InstrumentationVariable* var, int64_t offset) {
-        LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
-          reg, var, offset);
-        instCommands->push_back(c);
-    }
 
     // This function creates a MoveAddressIntoRegCommand and then adds it to 
     // the InstrumentationPoint's commands
@@ -160,9 +154,18 @@ namespace EPAX {
     // This function creates a RestorePredicateFromStackCommand and adds it to
     // the InstrumentationPoint's commands
     void InstrumentationPoint::addRestorePredicateFromStackCommand(
-      uint64_t predRegNum, EpaxRegister tempReg) {
+      uint64_t predRegNum, EPAXRegister tempReg) {
         RestorePredicateFromStackCommand* c = new
           RestorePredicateFromStackCommand(this, predRegNum, tempReg);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a RestoreZRegFromStackCommand and adds it to
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addRestoreZRegFromStackCommand(uint64_t zRegNum,
+      EPAXRegister tempReg) {
+        RestoreZRegFromStackCommand* c = new RestoreZRegFromStackCommand(this,
+          zRegNum, tempReg);
         instCommands->push_back(c);
     }
 
@@ -202,6 +205,15 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
+    // This Function creates a StoreZRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Stores z registers to [xN]
+    void InstrumentationPoint::addStoreZRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        StoreZRegAtRegCommand* c = new StoreZRegAtRegCommand(this, srcReg,
+          destReg);
+        instCommands->push_back(c);
+    }
+
     // This Function creates a LoadRegFromRegCommand and then adds it
     // to the instrumentationPoint's commands.
     void InstrumentationPoint::addLoadRegFromRegCommand(EPAXRegister srcReg,
@@ -217,12 +229,6 @@ namespace EPAX {
 
         RestoreFromStackCommand* c = new RestoreFromStackCommand(this, 
           dest, origReg);
-        instCommands->push_back(c);
-    }
-
-    // this loads a saved z register from the stack back into itself
-    void InstrumentationPoint::restoreZRegFromStack(int zReg) {
-        RestoreZRegFromStackCommand* c = new RestoreZRegFromStackCommand(this, zReg);
         instCommands->push_back(c);
     }
 
@@ -263,7 +269,7 @@ namespace EPAX {
         }
     }
 
-    void InstrumentationPoint::getDeadGPRs(std::queue<std::string>& regNames,
+    void InstrumentationPoint::getDeadGPRs(std::queue<EPAXRegister>& regNames,
       uint32_t numRegs) {
         getInstrumentedInsn()->getDeadGPRs(regNames, !executeInsnBefore(),
           numRegs);

@@ -34,6 +34,11 @@
 #include "Instruction.hpp"
 #include "OutputFile.hpp"
 
+#ifdef HAVE_EPA_INST_LIBS  // For snippets that use epa-inst-libs
+#include "Metasim.hpp"
+#include "AddressStreamStats.hpp"
+#endif
+
 namespace EPAX {
 
     const char* EPAXRegisterString[EPAXRegister_total] {
@@ -69,6 +74,85 @@ namespace EPAX {
         "x29",
         "x30",
         "sp",
+        "w0",
+        "w1",
+        "w2",
+        "w3",
+        "w4",
+        "w5",
+        "w6",
+        "w7",
+        "w8",
+        "w9",
+        "w10",
+        "w11",
+        "w12",
+        "w13",
+        "w14",
+        "w15",
+        "w16",
+        "w17",
+        "w18",
+        "w19",
+        "w20",
+        "w21",
+        "w22",
+        "w23",
+        "w24",
+        "w25",
+        "w26",
+        "w27",
+        "w28",
+        "w29",
+        "w30",
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5",
+        "p6",
+        "p7",
+        "p8",
+        "p9",
+        "p10",
+        "p11",
+        "p12",
+        "p13",
+        "p14",
+        "p15",
+        "z0",
+        "z1",
+        "z2",
+        "z3",
+        "z4",
+        "z5",
+        "z6",
+        "z7",
+        "z8",
+        "z9",
+        "z10",
+        "z11",
+        "z12",
+        "z13",
+        "z14",
+        "z15",
+        "z16",
+        "z17",
+        "z18",
+        "z19",
+        "z20",
+        "z21",
+        "z22",
+        "z23",
+        "z24",
+        "z25",
+        "z26",
+        "z27",
+        "z28",
+        "z29",
+        "z30",
+        "z31",
         "INVALID"
     };
 
@@ -274,8 +358,8 @@ namespace EPAX {
       InstrumentationCommand(pt), value(val), sizeOfValue(valSize) {
         // Set register based on size of value
         // First check to see what kind of register was passed
-        bool isXReg = (reg <= EPAXRegister_x31 && reg >= EPAXRegister_x0);
-        bool isWReg = (reg <= EPAXRegister_w31 && reg >= EPAXRegister_w0);
+        bool isXReg = (reg <= EPAXRegister_x30 && reg >= EPAXRegister_x0);
+        bool isWReg = (reg <= EPAXRegister_w30 && reg >= EPAXRegister_w0);
         EPAXAssert((isXReg || isWReg), "Passed an invalid register to "
           "MoveAddressIntoRegCommand. Must be a W or X register");
         int regNum = 0;
@@ -289,20 +373,15 @@ namespace EPAX {
           "MoveAddressIntoRegCommand to move an integer > 64-bits to a reg.");
         // For a value the fits into 32 bits, use 32-bit reg.
         if (sizeOfValue <= sizeof(uint32_t))
-            loadRegister = EPAXRegister_w0 + regNum;
+            loadRegister = (EPAXRegister) (EPAXRegister_w0 + regNum);
         // For anything bigger, use the 64-bit register. Error if the user
         // tried to use a W register for such a big value
         else {
             EPAXAssert(isXReg, "User passed a 32-bit register (W), but is "
               "requesting a 64-bit value. Pass a 64-bit register (X) instead.");
-            loadRegister = EPAXRegister_x0 + regNum;
+            loadRegister = (EPAXRegister) (EPAXRegister_x0 + regNum);
         }
     }
-
-//    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
-//      pt, std::string reg, uint64_t val, uint64_t valSize) :
-//      InstrumentationCommand(pt), loadReg(reg), value(val),
-//      sizeOfValue(valSize) {}
 
     uint64_t MoveAddressIntoRegCommand::getValue() {
         return value;
@@ -311,7 +390,7 @@ namespace EPAX {
     // TODO: Change based on sizeOfValue
     void MoveAddressIntoRegCommand::print() {
         EPAXOut("COMMAND: Move: 0x " << std::hex << value << " into " 
-          << EpaxRegisterString[loadRegister]);
+          << EPAXRegisterString[loadRegister]);
     }
 
     uint64_t MoveAddressIntoRegCommand::submitInstructions(uint64_t startAddr) {
@@ -325,7 +404,7 @@ namespace EPAX {
 
         // Otherwise, use adrp + add
         uint64_t varAddress = this->getValue();
-        std::string loadReg = EpaxRegisterString[loadRegister];
+        std::string loadReg = EPAXRegisterString[loadRegister];
 
         // adrp reg, <varAddress page>
         // add reg, reg, <offset>
@@ -354,7 +433,7 @@ namespace EPAX {
         instPoint->addInstrumentationInsn(addInsn);
 
         return (startAddr + addInsn->getNumBytes());
-
+    }
 
     uint64_t MoveAddressIntoRegCommand::submitInstructionsForSmallValue(
       uint64_t startAddr) {
@@ -363,7 +442,7 @@ namespace EPAX {
         // MOV R, #imm
         std::stringstream movStream;
         movStream.str("");
-        movStream << "mov " << EpaxRegisterString[loadRegister] << ", "
+        movStream << "mov " << EPAXRegisterString[loadRegister] << ", "
           << HEX(value);
         Instruction* movInsn = Instruction::createInstrumentationInstruction(
           nullptr, movStream.str(), startAddr, instPoint,
@@ -398,14 +477,6 @@ namespace EPAX {
         variable = instPoint->getBinary()->getGlobalVariable(varName);
     }
 
-    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
-      InstrumentationPoint* pt, std::string reg, InstrumentationVariable* var,
-      int64_t offset) : MoveAddressIntoRegCommand(pt, reg, 0),
-        loadOffset(offset),
-        variable(var)
-    {
-    }
-
     uint64_t LoadAddressIntoRegCommand::getValue() {
         // To load this address, we need the variable address:
         uint64_t varAddress = variable->getStartAddr();
@@ -419,7 +490,7 @@ namespace EPAX {
 
     void LoadAddressIntoRegCommand::print() {
         EPAXOut("COMMAND: Load address of " << variable->getName() 
-          << " into " << loadReg);
+          << " into " << EPAXRegisterString[loadRegister]);
     }
 
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
@@ -621,14 +692,14 @@ lowMemAddr  NZCV    sp
     }
 
     void RestorePredicateFromStackCommand::print() {
-        EPAXOut("COMMAND: Restore P register p" << std::dec << predReg 
-          << " into register " << EPAXRegisterString[destReg]);
+        EPAXOut("COMMAND: Restore P register p" << std::dec << predRegNum 
+          << " into register " << EPAXRegisterString[tempReg]);
     }
 
-    void RestorePredicateFromStackCommand::submitInstructions(uint64_t
+    uint64_t RestorePredicateFromStackCommand::submitInstructions(uint64_t
       startAddr) {
         uint64_t offset = 0;
-        uint64_t tempRegNum = tempReg - EpaxRegister_x0;
+        uint64_t tempRegNum = tempReg - EPAXRegister_x0;
         switch(predRegNum) {
         case 0:
             offset = 16+(256*8)+(16*16)+(32*7);
@@ -662,7 +733,8 @@ lowMemAddr  NZCV    sp
         // tempReg = stack address that holds the value of the predicate
         // register
         std::stringstream addOp;
-        addOp << "add " << tempRegStr << ", sp, #" << std::dec << offset;
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
+          std::dec << offset;
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
           nullptr, addOp.str(), startAddr, instPoint, instPoint->getBinary());
         instPoint->addInstrumentationInsn(addInsn);
@@ -688,7 +760,7 @@ lowMemAddr  NZCV    sp
     } 
 
     void RestoreZRegFromStackCommand::print() {
-        EPAXOut("COMMAND: Restore Z register z" << std::dec << zReg 
+        EPAXOut("COMMAND: Restore Z register z" << std::dec << zRegNum 
           << " back into itself");
     }
 
@@ -705,7 +777,7 @@ lowMemAddr  NZCV    sp
           "evenly divisible by 8.");
 
         std::stringstream addOp;
-        addOp << "add " << EpaxRegisterString[tempReg] << ", sp, #" <<
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
           std::dec << offset;
         Instruction* addInsn = Instruction::createInstrumentationInstruction(
           nullptr, addOp.str(), startAddr, instPoint, instPoint->getBinary());
@@ -713,7 +785,7 @@ lowMemAddr  NZCV    sp
         startAddr = startAddr + addInsn->getNumBytes();
 
         // TODO Add tempRegNum
-        uint64_t tempRegNum = tempReg - EpaxRegister_x0;
+        uint64_t tempRegNum = tempReg - EPAXRegister_x0;
         tempRegNum = tempRegNum << 5;
         uint64_t restoreRegBits = 0x85804000 | tempRegNum | zRegNum;
         std::stringstream ldrOpStream;
@@ -744,20 +816,20 @@ lowMemAddr  NZCV    sp
             z2      sp+16+(256*5)
             z1      sp+16+(256*6)
             z0      sp+16+(256*7)*/
-        if (zReg == 10) {
+        if (zRegNum == 10) {
             // load from sp+16
             return loadSPFromOffsetIntoZReg(startAddr, 16);
         }
-        if (zReg == 9) {
+        if (zRegNum == 9) {
             // load from sp+16+(256*1)
             return loadSPFromOffsetIntoZReg(startAddr, 16+256);
         }
-        if (zReg >= 0 && zReg <= 5) {
+        if (zRegNum >= 0 && zRegNum <= 5) {
             // z5 is sp+16+(256*2);
             // z0 is sp+16+(256*7)
             // since we are going in decreasing order, the multiple should go 
-            // down as zReg goes up, limits are 0 to 5
-            uint64_t multiple = 5 - zReg;
+            // down as zRegNum goes up, limits are 0 to 5
+            uint64_t multiple = 5 - zRegNum;
             // z5 >> 5-5=0;0+2=2; :) z0 >> 5-0=5;5+2=7; :)
             multiple = multiple + 2;
             uint64_t prelimOffset = 256*multiple;
@@ -767,12 +839,12 @@ lowMemAddr  NZCV    sp
             return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
         }
         EPAXAssert(false, "found a z reg we need that we haven't saved: " << 
-          std::dec << zReg);
+          std::dec << zRegNum);
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
-      EPAXRegister srcReg, EPAXRegister destReg) {
-        StoreRegAtRegCommand(instPoint, srcReg, destReg, 0);
+      EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
+      instPoint, srcReg, destReg, 0) {
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
@@ -780,8 +852,8 @@ lowMemAddr  NZCV    sp
       InstrumentationCommand(instPoint), srcReg(srcReg), destReg(destReg) {
         // Change the source register and mnemonic based on the size of 
         // the store
-        bool isXReg = (srcReg <= EPAXRegister_x31 && srcReg >= EPAXRegister_x0);
-        bool isWReg = (srcReg <= EPAXRegister_w31 && srcReg >= EPAXRegister_w0);
+        bool isXReg = (srcReg <= EPAXRegister_x30 && srcReg >= EPAXRegister_x0);
+        bool isWReg = (srcReg <= EPAXRegister_w30 && srcReg >= EPAXRegister_w0);
 
         // If this is not an X or W reg, then we don't need to do anything
         // (other class constructors will take care of this)
@@ -791,9 +863,9 @@ lowMemAddr  NZCV    sp
         int regNum = 0;
         // Figure out the register number
         if (isXReg)
-          regNum = reg - EPAXRegister_x0;
+          regNum = srcReg - EPAXRegister_x0;
         else
-          regNum = reg - EPAXRegister_w0;
+          regNum = srcReg - EPAXRegister_w0;
 
         // If the size is 0, then use the size of the given register
         if (storeSize == 0)
@@ -805,7 +877,7 @@ lowMemAddr  NZCV    sp
         // For a store that fits into 32 bits, use 32-bit reg.
         storeMnemonic = "str";
         if (storeSize <= sizeof(uint32_t)) {
-            srcReg = EPAXRegister_w0 + regNum;
+            srcReg = (EPAXRegister)(EPAXRegister_w0 + regNum);
             // For a store that fits into 8 bits, use strb instead
             if (storeSize <= sizeof(uint8_t))
                 storeMnemonic = "strb";
@@ -817,13 +889,13 @@ lowMemAddr  NZCV    sp
         } else {
             EPAXAssert(isXReg, "User passed a 32-bit register (W), but is "
               "requesting a 64-bit value. Pass a 64-bit register (X) instead.");
-            srcReg = EPAXRegister_x0 + regNum;
+            srcReg = (EPAXRegister)(EPAXRegister_x0 + regNum);
         }
     }
 
     void StoreRegAtRegCommand::print() {
-        EPAXOut("COMMAND: Store (with " << storeMnemomic << ") " <<
-          EpaxRegisterString[srcReg] << " at [" << EpaxRegisterString[destReg]
+        EPAXOut("COMMAND: Store (with " << storeMnemonic << ") " <<
+          EPAXRegisterString[srcReg] << " at [" << EPAXRegisterString[destReg]
           << "]");
     }
 
@@ -848,8 +920,8 @@ lowMemAddr  NZCV    sp
         instructionsSubmitted = true;
 
         // str srcReg, [destReg]
-        uint64_t predRegNum = srcReg - EpaxRegister_p0;
-        uint64_t destRegNum = destReg - EpaxRegister_x0;
+        uint64_t predRegNum = srcReg - EPAXRegister_p0;
+        uint64_t destRegNum = destReg - EPAXRegister_x0;
         destRegNum = destRegNum << 5;
         uint64_t storePredBits = 0xe5800000 | destRegNum | predRegNum;
         std::stringstream strOpStream;
@@ -872,8 +944,8 @@ lowMemAddr  NZCV    sp
     uint64_t StoreZRegAtRegCommand::submitInstructions(uint64_t startAddr) {
         // store zreg at address contained in destReg
         // str srcReg, [destReg]  where srcReg is a zRegister
-        uint64_t zRegNum = srcReg - EpaxRegister_z0;
-        uint64_t destRegNum = destReg - EpaxRegister_x0;
+        uint64_t zRegNum = srcReg - EPAXRegister_z0;
+        uint64_t destRegNum = destReg - EPAXRegister_x0;
         destRegNum = destRegNum << 5;
         uint64_t storeZRegBits = 0xe5804000 | destRegNum | zRegNum;
         std::stringstream strZStream;
@@ -979,6 +1051,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(branchStream.str());
     }
 
+#ifdef HAVE_EPA_INST_LIBS
     CheckBufferForFlushSnippet::CheckBufferForFlushSnippet(
       InstrumentationVariable* threadVar, uint64_t numMemops,
       InstrumentationFunction* func, InstrumentationVariable* imageID) :
@@ -988,9 +1061,9 @@ lowMemAddr  NZCV    sp
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
-        reg1Str = EpaxRegisterString[reg1];
-        reg2Str = EpaxRegisterString[reg2];
-        reg3Str = EpaxRegisterString[reg3];
+        reg1Str = EPAXRegisterString[reg1];
+        reg2Str = EPAXRegisterString[reg2];
+        reg3Str = EPAXRegisterString[reg3];
     }
 
     void CheckBufferForFlushSnippet::insertInstructions(
@@ -1075,7 +1148,7 @@ lowMemAddr  NZCV    sp
         pt->addBranchCommand(PredCondition_LT, 11);
 
         // 8. Call Function (assign imageID variable to x0)
-        pt->addLoadAddrCommand(EpaxRegister_x0, argumentVariable);
+        pt->addLoadAddrCommand(EPAXRegister_x0, imageIDVar);
         pt->addCallCommand(flushFunction);
 
         // 9. Get the current index and put it in R1
@@ -1206,6 +1279,7 @@ lowMemAddr  NZCV    sp
         command << "ldr " << reg2Str << ", [" << reg1Str << "]";
         pt->addSimpleCommand(command.str());
     }
+#endif // HAVE_EPA_INST_LIBS
 
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Closing a file with "close()":
@@ -1247,12 +1321,12 @@ lowMemAddr  NZCV    sp
         }
 
         // See if we have any dead registers. If not, store 2
-        std::queue<std::string> deadRegs;
+        std::queue<EPAXRegister> deadRegs;
         pt->getDeadGPRs(deadRegs, 2);
 
         bool saveRegs = false;
-        std::string reg1 = "x1";
-        std::string reg2 = "x2";
+        EPAXRegister reg1 = EPAXRegister_x1;
+        EPAXRegister reg2 = EPAXRegister_x2;
         // TODO Currently the only code that does not store back is
         // DMETA code which stores specific values in specific registers and
         // thus has to save registers
@@ -1271,20 +1345,22 @@ lowMemAddr  NZCV    sp
         }
 
         pt->addLoadAddrCommand(reg2, counterVariable, counterVariableOffset);
+        std::string reg1Str = EPAXRegisterString[reg1];
+        std::string reg2Str = EPAXRegisterString[reg2];
         std::stringstream commandStream;
         commandStream.str("");
-        commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
+        commandStream << "ldr " << reg1Str << ", [" << reg2Str << "]";
         pt->addSimpleCommand(commandStream.str());
 
         commandStream.str("");
-        commandStream << "add " << reg1 << ", " << reg1 << ", " << std::dec
-          << this->srcInt;
+        commandStream << "add " << reg1Str << ", " << reg1Str << ", "
+          << std::dec << this->srcInt;
         pt->addSimpleCommand(commandStream.str());
 
         // if we are storing back, store back
         if (storeBack) {
             commandStream.str("");
-            commandStream << "str " << reg1 << ", [" << reg2 << "]";
+            commandStream << "str " << reg1Str << ", [" << reg2Str << "]";
             pt->addSimpleCommand(commandStream.str());
         }
 
@@ -1344,7 +1420,7 @@ lowMemAddr  NZCV    sp
         pt->setInlineLength(32);
 
         // See if we have any dead registers
-        std::queue<std::string> deadRegs;
+        std::queue<EPAXRegister> deadRegs;
         pt->getDeadGPRs(deadRegs, 32); // Get all 32 GPRs
 
         // If there are no dead registers, inline a single nop
@@ -1355,13 +1431,14 @@ lowMemAddr  NZCV    sp
         // Zero out all dead registers
         while (!deadRegs.empty()) {
             sstream.str("");
-            std::string regName = deadRegs.front();
+            std::string regName = EPAXRegisterString[deadRegs.front()];
             sstream << "mov " << regName << ", 0" << ENDL;
             pt->addSimpleCommand(sstream.str());
             deadRegs.pop();
         }
     }
 
+#ifdef HAVE_EPA_INST_LIBS
     FillBufferEntrySnippet::FillBufferEntrySnippet(InstrumentationVariable*
       threadVar, int64_t memopInBlock) : threadDataVariable(threadVar),
       memopNumberInBlock(memopInBlock) {
@@ -1369,9 +1446,9 @@ lowMemAddr  NZCV    sp
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
-        reg1Str = EpaxRegisterString[reg1];
-        reg2Str = EpaxRegisterString[reg2];
-        reg3Str = EpaxRegisterString[reg3];
+        reg1Str = EPAXRegisterString[reg1];
+        reg2Str = EPAXRegisterString[reg2];
+        reg3Str = EPAXRegisterString[reg3];
     }
 
     void FillBufferEntrySnippet::insertInstructions(InstrumentationPoint* pt) {
@@ -1421,7 +1498,7 @@ lowMemAddr  NZCV    sp
         setBufferEntryValue(pt, isLoad, offsetof(BufferEntry,
           loadstoreflag), sizeof(uint8_t));
         // 7. Set imageID
-        setBufferEntryValue(pt, imageid, offsetof(BufferEntry, imageid),
+        setBufferEntryValue(pt, imageID, offsetof(BufferEntry, imageid),
           sizeof(uint64_t));
         // 8. Set memseq
         setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
@@ -1430,7 +1507,7 @@ lowMemAddr  NZCV    sp
         // 9. Set address based on addressing mode
         // TODO Assert/die if SIMD instruction since we don't know how to 
         // handle these yet
-        EPAXAddressingMode mode = memInsn->getMemOperandAddressingMode();
+        EPAXAddressingMode mode = memInsn->getAddressingMode();
         switch(mode) {
             case EPAXAddressingMode_Imm:
                 setAddressValueFromImm(pt);
@@ -1471,19 +1548,19 @@ lowMemAddr  NZCV    sp
 
     // Return true if the given register is one of our saved registers
     bool FillBufferEntrySnippet::isScratchReg(EPAXRegister reg) {
-        bool isXReg = (reg <= EPAXRegister_x31 && reg >= EPAXRegister_x0);
-        bool isWReg = (reg <= EPAXRegister_w31 && reg >= EPAXRegister_w0);
-        bool isPReg = (reg <= EPAXRegister_p31 && reg >= EPAXRegister_p0);
+        bool isXReg = (reg <= EPAXRegister_x30 && reg >= EPAXRegister_x0);
+        bool isWReg = (reg <= EPAXRegister_w30 && reg >= EPAXRegister_w0);
+        bool isPReg = (reg <= EPAXRegister_p15 && reg >= EPAXRegister_p0);
         bool isZReg = (reg <= EPAXRegister_z31 && reg >= EPAXRegister_z0);
 
         // Currently, we do not use P or Z regs as scratch registers
-        if (isPReg || isZreg)
+        if (isPReg || isZReg)
             return false;
 
         // We only save X registers. So convert the W register into an X
         // register
         if (isWReg)
-            reg = EPAXRegister_x0 + (reg - EPAXRegister_w0);
+            reg = (EPAXRegister)(EPAXRegister_x0 + (reg - EPAXRegister_w0));
 
         // If the register is one of our scratch registers, return true
         if ((reg == reg1) || (reg == reg2) || (reg == reg3))
@@ -1628,6 +1705,7 @@ lowMemAddr  NZCV    sp
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
         //    add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -1653,7 +1731,8 @@ lowMemAddr  NZCV    sp
         
         // Load immediate into R1
         //     TODO implement getOperandImmediate
-        uint64_t immediate = pt->getInstrumentedInsn()->getOperandImmediate();
+        uint64_t immediate = pt->getInstrumentedInsn()->
+          getMemOperandImmediate();
         pt->addMoveAddressIntoRegCommand(reg1, immediate);
 
         // R3 = offsetof(BufferEntry, address)
@@ -1661,6 +1740,7 @@ lowMemAddr  NZCV    sp
 
         // R3 = BufferEntry.address
         //    add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -1707,15 +1787,19 @@ lowMemAddr  NZCV    sp
             indexReg = reg1;
         }
 
-        // FIXME you can do a sign extend ans shift index
-        if (memInsn->getIndexRegister())
+        // FIXME you can do a sign extend and shift index
+        if (memInsn->isMemOperandSignedExtend()) {
             // sxtw R1 indexReg
+            EPAXAssert(false, "Still need to implement this");
         // It's my understanding that this does not have shift + extend
-        else if (memInsn->doesMemOperandShift)
+        } else if (memInsn->doesMemOperandShift()) {
             // lsl R1 indexReg #imm
+            EPAXAssert(false, "Still need to implement this");
         // Otherwise just move index reg into R1
-        else
+        } else {
             // mov R1, indexReg
+            EPAXAssert(false, "Still need to implement this");
+        }
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it
         // into R3. Then, reset base register to R3 for the rest of the
@@ -1727,9 +1811,10 @@ lowMemAddr  NZCV    sp
 
         // R1 = base + (index [mod imm])
         //    add R1, R1, R3
+        std::stringstream command;
         command.str("");
         command << "add " << reg1Str << ", " << reg1Str << ", " <<
-          EpaxRegisterString[baseReg];
+          EPAXRegisterString[baseReg];
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, address)
@@ -1787,6 +1872,7 @@ lowMemAddr  NZCV    sp
 
         // R3 = BufferEntry.address
         //    add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -1820,6 +1906,7 @@ lowMemAddr  NZCV    sp
         uint64_t offset = memInsn->getMemOperandImmediate();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
+        uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
         // Fill the entry type with EPAX_VECTOR_ENTRY
@@ -1831,17 +1918,18 @@ lowMemAddr  NZCV    sp
         //   putStartOfBufferEntryInReg2
 
         // TODO -- implement these
-        if (memInsn is scalar plus imm)
+        if (memInsn->getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Imm)
             setAddressInfoForSVEScalarPlusImm(pt);
         else
             setAddressInfoForSVEScalarPlusScalar(pt);
 
-        // Size of Access (in bits) = msize * #elems
+        // Size of Access (in bits) = memSize * #elems
         //    R1 <-- sizeOfAccess
         //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
         //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
         //    Store R1 at R3
-        uint64_t sizeOfAccess = mSize * numElements;
+        uint64_t sizeOfAccess = memSize * numElements;
         // R1 = sizeOfAccess
         pt->addMoveAddressIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
         // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
@@ -1849,6 +1937,7 @@ lowMemAddr  NZCV    sp
           epaxVectorAddress.sizeOfAccess));
         // R3 = BufferEntry.epaxVectorAddress.sizeOfAccess
         //   add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -1887,20 +1976,20 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // TODO Push this earlier?
-        EpaxRegister predReg = EpaxRegister_p1;
+        EPAXRegister predReg = EPAXRegister_p1;
         // TODO implement
         // //could do just getPredicateRegister and have it return invalid for 
         // no register?
         if (memInsn->hasPredicateRegister()) {
             // PN <-- restore pN from stack with R1 as temp reg
             predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EpaxRegister_p0,
+            pt->addRestorePredicateFromStackCommand(predReg - EPAXRegister_p0,
               reg1);
         } else {
             // PN <-- fill with 1s
             //    ptrue p1.B   (use B to cover all cases)
-            command.str("")
-            command << "ptrue " << EpaxRegisterString[predReg] << ".B";
+            command.str("");
+            command << "ptrue " << EPAXRegisterString[predReg] << ".B";
             pt->addSimpleCommand(command.str());
         }
         // Store PN at R3
@@ -1928,7 +2017,7 @@ lowMemAddr  NZCV    sp
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        EPAXRegister indexReg = memInsn->getIndexRegister();
+        EPAXRegister indexReg = memInsn->getMemIndexRegister();
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
@@ -1958,6 +2047,7 @@ lowMemAddr  NZCV    sp
           epaxIndirectAddress.baseAddress));
         // R3 = BufferEntry.epaxIndirectAddress.baseAddress
         //   add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -1966,7 +2056,8 @@ lowMemAddr  NZCV    sp
         // shiftAmount) based on the type of indirect access
         // if (memInsn is scalar plus vector) 
         // FIXME
-        if (memInsn->getMemOperandAddressingMode() == scalar_vector) {
+        if (memInsn->getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Vector) {
             // Reset doesExtension, signedExtension, and shiftAmount
             // TODO implement
             if (memInsn->doesMemOperandExtend()) {
@@ -2045,8 +2136,6 @@ lowMemAddr  NZCV    sp
         //        (R3 + diffOffset)
         //    R1 <-- shiftAmount
         //    Store R1 at R3
-        // TODO implement -- 0 for no shift
-        uint8_t shiftAmount = memInsn->getMemOperandShiftAmnt();
         diffOffset = offsetof(BufferEntry, epaxIndirectAddress.shiftAmount) -
           offsetof(BufferEntry, epaxIndirectAddress.signedExtend);
         // R3 <-- BufferEntry.epaxIndirectAddress.shiftAmount 
@@ -2105,18 +2194,18 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxIndirectAddress.predReg (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // TODO Push this earlier?
-        EpaxRegister predReg = EpaxRegister_p1;
+        EPAXRegister predReg = EPAXRegister_p1;
         // TODO implement
         if (memInsn->hasPredicateRegister()) {
             // PN <-- restore pN from stack with R1 as temp reg
             predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EpaxRegister_p0,
+            pt->addRestorePredicateFromStackCommand(predReg - EPAXRegister_p0,
               reg1);
         } else {
             // PN <-- fill with 1s
             //    ptrue p1.B   (use B to cover all cases)
-            command.str("")
-            command << "ptrue " << EpaxRegisterString[predReg] << ".B";
+            command.str("");
+            command << "ptrue " << EPAXRegisterString[predReg] << ".B";
             pt->addSimpleCommand(command.str());
         }
         // Store PN at R3
@@ -2135,7 +2224,7 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxIndirectAddress.indexVector (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // ZN <-- restore zN from stack with R1 as temp reg
-        pt->addRestoreZRegFromStackCommand(indexReg - EpaxRegister_z0,
+        pt->addRestoreZRegFromStackCommand(indexReg - EPAXRegister_z0,
           reg1);
         // Store ZN at R3
         pt->addStoreZRegAtRegCommand(indexReg, reg3);
@@ -2157,7 +2246,7 @@ lowMemAddr  NZCV    sp
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
-        uint64_t offset = memInsn->getImmediate();
+        uint64_t offset = memInsn->getMemOperandImmediate();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
@@ -2188,6 +2277,7 @@ lowMemAddr  NZCV    sp
           epaxVectorAddress.memAddress));
         // R3 = BufferEntry.epaxVectorAddress.memAddress
         //   add R3, R3, R2
+        std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
@@ -2237,8 +2327,9 @@ lowMemAddr  NZCV    sp
         //   R3 = mBytes
         //   mul R1, indexReg, R3
         pt->addMoveAddressIntoRegCommand(reg3, mBytes);
+        std::stringstream command;
         command.str("");
-        command << "mul " << reg1Str << ", " << EpaxRegisterString[indexReg]
+        command << "mul " << reg1Str << ", " << EPAXRegisterString[indexReg]
           << ", " << reg3Str;
         pt->addSimpleCommand(command.str());
 
@@ -2251,7 +2342,7 @@ lowMemAddr  NZCV    sp
         // R1 <-- baseReg + R1
         //   add R1, baseReg, R1
         command.str("");
-        command << "add " << reg1Str << ", " << EpaxRegisterString[baseReg]
+        command << "add " << reg1Str << ", " << EPAXRegisterString[baseReg]
           << ", " << reg1Str;
         pt->addSimpleCommand(command.str());
 
@@ -2266,6 +2357,7 @@ lowMemAddr  NZCV    sp
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3);
     }
+#endif // HAVE_EPA_INST_LIBS
 
     InitializeFieldWithIntSnippet::InitializeFieldWithIntSnippet(
       InstrumentationVariable *destVar, int64_t destOffset, int64_t val,
@@ -2779,12 +2871,12 @@ lowMemAddr  NZCV    sp
          */
         pt->setToInline();
         // See if we have any dead registers. If not, store 2
-        std::queue<std::string> deadRegs;
+        std::queue<EPAXRegister> deadRegs;
         pt->getDeadGPRs(deadRegs, 2);
 
         bool saveRegs = false;
-        std::string reg1 = "x1";
-        std::string reg2 = "x2";
+        EPAXRegister reg1 = EPAXRegister_x1;
+        EPAXRegister reg2 = EPAXRegister_x2;
         if (deadRegs.size() < 2) {
             saveRegs = true;
             pt->setInlineLength(7);
@@ -2800,14 +2892,16 @@ lowMemAddr  NZCV    sp
         pt->addLoadAddrCommand(reg2, variable, variableOffset);
         std::stringstream commandStream;
         commandStream.str("");
-        commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
+        commandStream << "ldr " << EPAXRegisterString[reg1] << ", ["
+          << EPAXRegisterString[reg2] << "]";
         pt->addSimpleCommand(commandStream.str());
         commandStream.str("");
-        commandStream << "sub " << reg1 << ", " << reg1 << ", " << std::dec
-          << amountToSubtract;
+        commandStream << "sub " << EPAXRegisterString[reg1] << ", "
+          << EPAXRegisterString[reg1] << ", " << std::dec << amountToSubtract;
         pt->addSimpleCommand(commandStream.str());
         commandStream.str("");
-        commandStream << "str " << reg1 << ", [" << reg2 << "]";
+        commandStream << "str " << EPAXRegisterString[reg1] << ", ["
+          << EPAXRegisterString[reg2] << "]";
         pt->addSimpleCommand(commandStream.str());
         if (saveRegs)
             pt->addSimpleCommand("ldp x1, x2, [sp], #16");
@@ -3018,51 +3112,6 @@ lowMemAddr  NZCV    sp
         pt->addLoadAddrCommand(EPAXRegister_x0, destVar);
         pt->addSimpleCommand("str x1, [x0]");
     }
-
-//    void LoadAddressOfIndexSnippet::insertInstructions(InstrumentationPoint* pt) {
-//
-//        // x0 <-- ptr to index (into zRegArr)
-//        // ldr x1, [x0]  (x1 <- index into zRegArr)
-//        // x0 <-- size   (ptr to sveSize)
-//        // ldr x2, [x0]  (x2 <- sveSize)
-//        // mul x1, x1, x2  (x1 <- sveSize * index into zRegArr)
-//        // x0 <-- dest    (ptr to MetaData.zRegArr)
-//        // ldr x2, [x0]   (x2 <- ptr to zRegArr)
-//        // add x1, x1, x2  (x1 <- ptr to zRegArr[x1])
-//
-//        pt->addLoadAddrCommand(EPAXRegister_x0, index);
-//        pt->addSimpleCommand("ldr x1, [x0]");
-//        pt->addLoadAddrCommand(EPAXRegister_x0, size);
-//        pt->addSimpleCommand("ldr x2, [x0]");
-//        pt->addSimpleCommand("mul x1, x1, x2");
-//        pt->addLoadAddrCommand(EPAXRegister_x0, dest);
-//        pt->addSimpleCommand("ldr x2, [x0]");
-//        pt->addSimpleCommand("add x1, x1, x2");
-//    }
-//
-//    // x0 <- stack addr that hold value of z reg
-//    // zN <- [x0] (original value of zN)
-//    // [x1] <- zN
-//    void SaveOutZRegSnippet::insertInstructions(InstrumentationPoint* pt) {
-//        // restore zreg
-//        pt->restoreZRegFromStack(scaledDownZ);
-//        // store zreg at address contained in x1
-//        /* Below is the string equivalent of what we are trying to do
-//        std::stringstream strOp;
-//        strOp << "str z" std::dec << scaledDownZ << ", [x1]";
-//        pt->addSimpleCommand(strOp.str()); */
-//        uint64_t storeZRegBits = 0xe5804020 | scaledDownZ;
-//        std::stringstream strZStream;
-//        strZStream << "0x" << std::hex << storeZRegBits;
-//        std::string strZString = strZStream.str();
-//        strZStream.str("");
-//        strZStream.clear();
-//        strZStream << "0x" << strZString.substr(8,2)
-//          << strZString.substr(6,2)
-//          << strZString.substr(4,2)
-//          << strZString.substr(2,2);
-//        pt->addSimpleCommand(strZStream.str());
-//    }
 
     void SimpleSnippet::insertInstructions(InstrumentationPoint* pt) {
         pt->addSimpleCommand(passThrough);

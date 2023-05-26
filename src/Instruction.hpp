@@ -116,15 +116,6 @@ namespace EPAX {
         Function* getFunction() { return function; }
         uint64_t getAddr() { return addr; }
 
-        // FIXME This really shouldn't be here.
-        // Fill a buffer entry. MemopIndex is the index of the memop into the
-        // block (buffer will be incremented at the beginning of the block
-        // so fill entry BUFFER_CURRENT - memopIndex, where the last memop
-        // in the block would pass 0?? Or 1??
-        virtual void instrumentMemOp(InstrumentationVariable* threadDataVar, 
-          int64_t memopIndex) = 0;
-        virtual void instrumentSveMemOp(InstrumentationVariable* threadDataVar,
-          int64_t memopIndex) = 0;
         void setFunction(Function* f) { function = f; }
 
         virtual const char* const getConditionName();
@@ -135,7 +126,7 @@ namespace EPAX {
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         // Get dead GPR for insn (for in, in = true, for out, in = false)
         virtual std::string getDeadGPR(bool in) = 0;
-        virtual void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
         virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
@@ -198,7 +189,7 @@ namespace EPAX {
 
         virtual bool isSVEMemop() = 0;
 
-        virtual uint8_t getMemOperandAddressingMode() = 0;
+        //virtual uint8_t getMemOperandAddressingMode() = 0;
         virtual EPAXRegister getMemBaseRegister() = 0;
         //virtual bool isMemOperandImmOnly() = 0;
         //virtual bool memOperandHasIndexReg() = 0;
@@ -209,8 +200,8 @@ namespace EPAX {
         virtual bool isMemOperandSignedExtend() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;
-        // getElementSize()
-        // getMemoryElementSize()
+        virtual uint8_t getElementSize() = 0;
+        virtual uint8_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
         virtual bool isMemOperandScalar2() = 0;

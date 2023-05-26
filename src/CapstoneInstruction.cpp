@@ -534,7 +534,7 @@ namespace EPAX {
     }
 
     //TODO this needs a better name
-    uint64_t CapstoneInstructionV8::getOperand(int id) {
+    uint64_t CapstoneInstructionV8::getOperand() {
         uint64_t op = 0;
         if (this->isSingleMemopHelper()) {
             return 1;
@@ -563,16 +563,18 @@ namespace EPAX {
     }
 
     std::string CapstoneInstructionV8::getDeadGPR(bool in) {
-        std::queue<std::string> deadRegNames;
-        getDeadGPRs(deadRegNames, in, 1);
+        std::set<arm64_reg> deadRegs;
+        getDeadGPRs(deadRegs, in);
         // If there are no dead registers, return ""
-        if (deadRegNames.empty())
+        if (deadRegs.empty())
             return "";
- 
-        return deadRegNames.front();
+
+        csh csHandle = getFunction()->getCapstoneHandle();
+        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));
+        return regName;
     }
 
-    void CapstoneInstructionV8::getDeadGPRs(std::queue<std::string>& regNames,
+    void CapstoneInstructionV8::getDeadGPRs(std::queue<EPAXRegister>& regs,
       bool in, uint32_t numRegs) {
         std::set<arm64_reg> deadRegs;
         getDeadGPRs(deadRegs, in);
@@ -592,8 +594,8 @@ namespace EPAX {
             it--;
             arm64_reg reg = *(it);
             // Get string for the register
-            std::string regName(cs_reg_name(csHandle, reg));
-            regNames.push(regName);
+            EPAXRegister epaxReg = getEPAXRegister(reg);
+            regs.push(epaxReg);
         }
     }
 
@@ -621,6 +623,19 @@ namespace EPAX {
             if (liveRegs.find(xReg) == liveRegs.end())
                 regs.insert(xReg);
         }
+    }
+
+    // FIXME
+    EPAXRegister CapstoneInstructionV8::getEPAXRegister(arm64_reg csRegister) {
+        // Check if X reg
+        if (csRegister >= ARM64_REG_X0 && csRegister <= ARM64_REG_X28)
+            return (EPAXRegister)(EPAXRegister_x0 + (csRegister -
+              ARM64_REG_X0));
+        else if (csRegister == ARM64_REG_FP)
+            return EPAXRegister_x29;
+        else if (csRegister == ARM64_REG_LR)
+            return EPAXRegister_x30;
+        return EPAXRegister_INVALID;
     }
 
     void CapstoneInstructionV8::setUseDefRegs() {
@@ -1025,139 +1040,6 @@ namespace EPAX {
         }
         return amount;
     }
-
-    // TODO is this good?
-    // Figuring out the 
-
-        EPAXRegister destReg = EPAXRegister_x4;
-        EPAXRegister scratchReg = EPAXRegister_x5;
-        // The goal of this section is load the address into x4
-        // ldr  x0, [x1]
-        if (rightReg.type == ARM64_OP_MEM 
-          && rightReg.shift.type == ARM64_SFT_INVALID) {
-            InstrumentMemOpMemSnippet snippet = InstrumentMemOpMemSnippet(
-              rightReg.mem.base, rightReg.mem.disp, destReg, scratchReg, zReg);
-            this->instrumentWithSnippet(&snippet);
-        // ldr x0, [#0x400400]
-        } else if (rightReg.type == ARM64_OP_IMM) {
-            InstrumentMemOpImmSnippet snippet = InstrumentMemOpImmSnippet(
-              rightReg.imm, destReg, scratchReg);
-            this->instrumentWithSnippet(&snippet);
-        // ldr x0, [x1, x2, {LSL #}]
-        } else if (rightReg.type == ARM64_OP_MEM 
-          && rightReg.shift.type == ARM64_SFT_LSL) {
-            InstrumentMemOpRegSnippet snippet = InstrumentMemOpRegSnippet(
-              rightReg.mem.base, rightReg.mem.index, rightReg.shift.value, 
-              destReg, scratchReg, zReg);
-            this->instrumentWithSnippet(&snippet);
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(info->address) 
-              << std::endl;
-            EPAXDie("Undefined operand type at above address");
-        }
-
-        //we should now have our memory address in x4
-        /* Initializing a variable:
-         *    x4 <-- value of ptr
-         *    x2 <-- address stored at variable
-         *    store x4 at x2 (*var + memOffset)
-         */
-        // It was the destination register in the above snippets, it is now the
-        // src register in the below snippet, doing this to make looking at 
-        // function definitions and implementations easier to follow
-        EPAXRegister srcReg = destReg; 
-        InitializeFieldWithRegSnippet snippet = InitializeFieldWithRegSnippet(
-          srcReg, bufferEntryPtr, memOffset);
-        this->instrumentWithSnippet(&snippet);
-
-        // if we need to save out the shift value, do it now
-        if (zReg) {
-            std::stringstream zOp;
-            zOp << "mov x4, #" << std::dec << rightReg.shift.value;
-            SimpleSnippet sSnippet = SimpleSnippet(zOp.str());
-            this->instrumentWithSnippet(&sSnippet);
-            // store to buffer entry
-            InitializeFieldWithRegSnippet ifrSnippet =
-              InitializeFieldWithRegSnippet(EPAXRegister_x4, bufferEntryPtr,
-              shiftOffset);
-            this->instrumentWithSnippet(&ifrSnippet);
-        }
-    }
-
-    //// This ONLY handles predicated SVE Insns (for the time being)
-    //// Algorithm:
-    //// 1. Find the predicate register used by this sve op
-    //// 2. Instrument with a restore from stack snippet which:
-    ////    a. x0 <- stack addr that hold value of pred reg
-    ////    b. pN <- [x0] (original value of pN)
-    //// 3. Instrument with InstrumentSveMemOp which:
-    ////    a. x0 <- &(metaData.predBitsArr)
-    ////    b. x1 <- [x0]
-    ////    c. x2 <- bufferEntryNum * predReg
-    ////    d. x1 <- &(predBitsArr[x2])
-    ////    e. [x1] <- pN
-    //void CapstoneInstructionV8::instrumentSveMemOp(InstrumentationVariable* 
-    //  threadDataVar, int64_t memopIndex) {
-
-    //    // x0 <-- predBitsPtr (should hold &(AddressStreamData.predBits))
-    //    // x1 <-- derefernce into
-    //    // store pred reg bits to x1
-    //    
-    //    // we need to grab pred bits
-    //    // get predicate Register number
-    //    uint64_t predRegNum;
-    //    cs_arm64_op predReg = info->detail->arm64.operands[1];
-    //    if (predReg.type == ARM64_OP_REG) {
-    //        uint32_t opInt = (uint32_t)predReg.reg;
-    //        if (opInt < ARM64_REG_P0 || opInt > ARM64_REG_P7) {
-    //            // issue not a pred reg that we save
-    //            EPAXAssert(false, "Trying to read pred register, operand [1] is"
-    //              " not a predicate reg that was saved but " << std::dec 
-    //              << opInt << " at insn addr: 0x" << std::hex << this->getAddr() 
-    //              << ENDL);
-    //        } else {
-    //            predRegNum = opInt - ARM64_REG_P0;
-    //        }
-    //    } else if (predReg.type == ARM64_OP_MEM) {
-    //        // set pred bits to all true since it is un predicated
-    //        // EEO CONTINUE HERE TODO
-    //        EPAXAssert(false, "Try blacklisting this function for now as this "
-    //          "instruction is not yet handled. Insn addr: 0x" << std::hex 
-    //          << this->getAddr() << ENDL);
-    //    } else {
-    //        // issue not a reg
-    //        EPAXOut("ARM64_OP_MEM: " << std::dec << ARM64_OP_MEM << ENDL);
-    //        EPAXAssert(false, "Trying to read pred register, operand [1] is not"
-    //          " a reg but type " << std::dec << predReg.type 
-    //          << " at insn addr: 0x" << std::hex << this->getAddr() << ENDL);
-    //    }
-
-    //    RestorePredicateFromStackSnippet* rpfsSnippet = 
-    //      new RestorePredicateFromStackSnippet(predRegNum);
-    //    this->instrumentWithSnippet(rpfsSnippet);
-    //    
-    //    // the hexadecimal representation of str Pred bits from reg N
-    //    // at reg x1 with an offset of 0. The last 4 bits indicate the predicate
-    //    // register so we can OR the below hexadecimal with the predacite reg
-    //    // number to get the bytes (in big endian) 
-    //    uint64_t storePredBits = 0xe5800020 | predRegNum;
-    //    std::stringstream bigEndianStream;
-    //    bigEndianStream << "0x" << std::hex << storePredBits;
-    //    std::string bigEndianString = bigEndianStream.str();
-    //    std::stringstream littleEndianStream;
-    //    // flip the endianess eg 0xb4b3b2b1 >> 0xb1b2b3b4
-    //    littleEndianStream << "0x" << bigEndianString.substr(8,2) 
-    //      << bigEndianString.substr(6,2) 
-    //      << bigEndianString.substr(4,2) << bigEndianString.substr(2,2) << "\n";
-    //    std::string littleEndianString = littleEndianStream.str();
-
-    //    InstrumentSveMemOpSnippet* snippet = new InstrumentSveMemOpSnippet(
-    //      dest, destOffset, littleEndianString);
-    //    this->instrumentWithSnippet(snippet);
-
-    //    // thats it folks
-    //    // need to double check bits are coming in the correct order
-    //}
 
     void CapstoneInstructionV7::print(std::ostream& stream){
         cs_detail* detail = info->detail;
@@ -1884,10 +1766,10 @@ namespace EPAX {
         return EPAXRegister_INVALID;
     }
 
-    // TODO FIXME
-    bool CapstoneInstructionV8::isMemOperandImmOnly() {
-        return false;
-    }
+  //  // TODO FIXME
+  //  bool CapstoneInstructionV8::isMemOperandImmOnly() {
+  //      return false;
+  //  }
 
     // TODO FIXME
     // return 0 if there is no immediate
@@ -1895,10 +1777,10 @@ namespace EPAX {
         return 0;
     }
 
-    // FIXME
-    bool CapstoneInstructionV8::memOperandHasIndexReg() {
-        return false;
-    }
+  //  // FIXME
+  //  bool CapstoneInstructionV8::memOperandHasIndexReg() {
+  //      return false;
+  //  }
 
     // TODO FIXME
     EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {

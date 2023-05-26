@@ -124,8 +124,6 @@ namespace EPAX {
     public: 
         MoveAddressIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
           uint64_t val, uint64_t valSize = sizeof(uint64_t));
-        MoveAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
-          uint64_t val, uint64_t valSize = sizeof(uint64_t)); 
         virtual ~MoveAddressIntoRegCommand() {}
 
         void print();
@@ -145,8 +143,6 @@ namespace EPAX {
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, std::string varName);
-        LoadAddressIntoRegCommand(InstrumentationPoint* pt, std::string reg,
-          InstrumentationVariable* variable, int64_t offset);
         virtual ~LoadAddressIntoRegCommand() {}
 
         void print();
@@ -177,13 +173,13 @@ namespace EPAX {
 
     // Restore a predicate register, currently only p0 - p7, from where we saved
     // it on the stack. 
-    class RestorePredicateFromStackSnippet : public InstrumentationCommand {
+    class RestorePredicateFromStackCommand : public InstrumentationCommand {
     protected:
         uint64_t predRegNum;
-        EpaxRegister tempReg;   // Temporary x register for saving an address
+        EPAXRegister tempReg;   // Temporary x register for saving an address
     public:
         RestorePredicateFromStackCommand(InstrumentationPoint* instPoint,
-          uint64_t p, EpaxRegister t) : InstrumentationCommand(instPoint),
+          uint64_t p, EPAXRegister t) : InstrumentationCommand(instPoint),
           predRegNum(p), tempReg(t) {}
         virtual ~RestorePredicateFromStackCommand() {}
 
@@ -196,10 +192,10 @@ namespace EPAX {
     class RestoreZRegFromStackCommand : public InstrumentationCommand {
     protected:
         uint64_t zRegNum;
-        EpaxRegister tempReg;   // Temporary x register for saving an address
+        EPAXRegister tempReg;   // Temporary x register for saving an address
     public:
         RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg,
-          EpaxRegister t) : InstrumentationCommand(instPoint), zRegNum(zReg),
+          EPAXRegister t) : InstrumentationCommand(instPoint), zRegNum(zReg),
           tempReg(t) {}
         virtual ~RestoreZRegFromStackCommand() {}
 
@@ -214,7 +210,7 @@ namespace EPAX {
     protected:
         EPAXRegister srcReg;
         EPAXRegister destReg;
-        std::string storeMnemonic
+        std::string storeMnemonic;
     public: 
         StoreRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg);
@@ -234,7 +230,7 @@ namespace EPAX {
     public: 
         StorePredicateRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPt, srcReg, destReg) {}
+          instPoint, srcReg, destReg) {}
         virtual ~StorePredicateRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
@@ -246,7 +242,7 @@ namespace EPAX {
     public: 
         StoreZRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPt, srcReg, destReg) {}
+          instPoint, srcReg, destReg) {}
         virtual ~StoreZRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
@@ -327,12 +323,13 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CallMPICommRankSnippet
 
+#ifdef HAVE_EPA_INST_LIBS
     class CheckBufferForFlushSnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* threadDataVariable;
         uint64_t numMemopsInBlock; // number of memops in the block
         InstrumentationFunction* flushFunction;
-        InstrumentationVariable imageIDVar;
+        InstrumentationVariable* imageIDVar;
 
         // Instrumentation Data
         bool saveRegs = true;
@@ -345,13 +342,15 @@ namespace EPAX {
 
     public:
         CheckBufferForFlushSnippet(InstrumentationVariable* threadVar, uint64_t
-          numMemops, InstrumentationFunction* func);
+          numMemops, InstrumentationFunction* func, InstrumentationVariable*
+          imaveID);
         virtual ~CheckBufferForFlushSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
 
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
     }; // class CheckBufferForFlushSnippet
+#endif // HAVE_EPA_INST_LIBS
 
     // Close a file
     class CloseFileSnippet : public InstrumentationSnippet {
@@ -414,13 +413,13 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class DeadRegSquasherSnippet
 
+#ifdef HAVE_EPA_INST_LIBS
     // Fill a BufferEntry structure
     class FillBufferEntrySnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* threadDataVariable;
         int64_t memopNumberInBlock;   // The 0th? The 1st? 2nd? memop in the bbl
         // BufferEntry Data
-        enum EntryType entryType;
         uint8_t isSWPrefetch;
         uint8_t isLoad;
         uint64_t imageID;
@@ -441,18 +440,24 @@ namespace EPAX {
         uint8_t predicateReg;
     public:
         FillBufferEntrySnippet(InstrumentationVariable* threadVar, int64_t
-          memopInBlock) : threadDataVariable(threadVar), memopNumberInBlock(
           memopInBlock);
         virtual ~FillBufferEntrySnippet() {}
+
+        // Setters
+        void setPrefetch(uint8_t p) { isSWPrefetch = p; }
+        void setIsLoad(uint8_t l) { isLoad = l; }
+        void setImageID(uint64_t i) { imageID = i; }
+        void setMemseq(uint64_t s) { memseq = s; }
+        void setVectorLength(uint8_t l) { vectorLength = l; }
 
         void insertInstructions(InstrumentationPoint* pt);
         bool isScratchReg(EPAXRegister reg);
 
         void putStartOfBufferEntryInReg2(InstrumentationPoint* pt);
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
-        void setBufferEntryValue(InstrumentationPoint* pt, int64_t value,
-          int64_t offset);
 
+        void setBufferEntryValue(InstrumentationPoint* pt, int64_t value,
+          int64_t offset, int64_t intSize);
         void setAddressValueFromImm(InstrumentationPoint* pt);
         void setAddressValueWithIndex(InstrumentationPoint* pt);
         void setAddressValueWithoutIndex(InstrumentationPoint* pt);
@@ -461,6 +466,7 @@ namespace EPAX {
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
     };
+#endif // HAVE_EPA_INST_LIBS
 
 
     // Initialize an instrumentation variable field (base class)

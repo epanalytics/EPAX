@@ -54,18 +54,13 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(InstrumentationVariable* threadDataVar, 
-          int64_t memopIndex) = 0;
-        virtual void instrumentSveMemOp(InstrumentationVariable* threadDataVar,
-          int64_t memopIndex) = 0;
-
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
         uint32_t getId();
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         std::string getDeadGPR(bool in) = 0;
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
         virtual uint8_t getWriteSize() = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
@@ -126,16 +121,16 @@ namespace EPAX {
         virtual bool isSVEMemop() = 0;
 
         virtual EPAXRegister getMemBaseRegister() = 0;
-        virtual bool isMemOperandImmOnly() = 0;
+        //virtual bool isMemOperandImmOnly() = 0;
         virtual uint64_t getMemOperandImmediate() = 0;
-        virtual bool memOperandHasIndexReg() = 0;
+        //virtual bool memOperandHasIndexReg() = 0;
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
         virtual bool isMemOperandSignedExtend() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;
-        // getElementSize()
-        // getMemoryElementSize()
+        virtual uint8_t getElementSize() = 0;
+        virtual uint8_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
         virtual bool isMemOperandScalar2() = 0;
@@ -188,13 +183,6 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
-          int64_t memOffset, InstrumentationVariable* zRegArr,
-          InstrumentationVariable* index, InstrumentationVariable* sveSize,
-          int64_t shiftOffset, int64_t zFlagOffset) { ShouldNotArrive; };
-        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
-          destOffset) { ShouldNotArrive; };
-
         PredCondition getCondition();
 
         uint32_t getOpCount();
@@ -203,7 +191,7 @@ namespace EPAX {
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
@@ -261,16 +249,16 @@ namespace EPAX {
 
         // FIXME
         EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
-        bool isMemOperandImmOnly() { ShouldNotArrive; }
+        //bool isMemOperandImmOnly() { ShouldNotArrive; }
         uint64_t getMemOperandImmediate() { ShouldNotArrive; }
-        bool memOperandHasIndexReg() { ShouldNotArrive; }
+        //bool memOperandHasIndexReg() { ShouldNotArrive; }
         EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
         bool doesMemOperandExtend() { ShouldNotArrive; }
         bool isMemOperandSignedExtend() { ShouldNotArrive; }
         bool doesMemOperandShift() { ShouldNotArrive; }
         uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
-        // getElementSize()
-        // getMemoryElementSize()
+        uint8_t getElementSize() { ShouldNotArrive; }
+        uint8_t getMemoryElementSize() { ShouldNotArrive; }
 
         // FIXME
         bool isMemOperandScalarImm() { ShouldNotArrive; }
@@ -322,13 +310,6 @@ namespace EPAX {
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(InstrumentationVariable* bufferEntryPtr, 
-          int64_t memOffset, InstrumentationVariable* zRegArr,
-          InstrumentationVariable* index, InstrumentationVariable* sveSize,
-          int64_t shiftOffset, int64_t zFlagOffset);
-        virtual void instrumentSveMemOp(InstrumentationVariable* dest, int64_t
-          destOffset);
-
         PredCondition getCondition();
 
         uint32_t getOpCount();
@@ -340,9 +321,10 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
         std::string getDeadGPR(bool in);
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
+        EPAXRegister getEPAXRegister(arm64_reg csRegister);
         void setUseDefRegs();
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);
@@ -400,16 +382,16 @@ namespace EPAX {
 
         // FIXME
         EPAXRegister getMemBaseRegister();
-        bool isMemOperandImmOnly();
+        //bool isMemOperandImmOnly();
         uint64_t getMemOperandImmediate();
-        bool memOperandHasIndexReg();
+        //bool memOperandHasIndexReg();
         EPAXRegister getMemIndexRegister();
         bool doesMemOperandExtend();
         bool isMemOperandSignedExtend();
         bool doesMemOperandShift();
         uint64_t getMemOperandShiftAmnt();
-        // getElementSize()
-        // getMemoryElementSize()
+        uint8_t getElementSize() { return 0; } // FIXME
+        uint8_t getMemoryElementSize() { return 0; }  // FIXME
 
         // FIXME
         bool isMemOperandScalarImm();

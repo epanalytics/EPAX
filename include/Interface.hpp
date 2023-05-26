@@ -1988,9 +1988,11 @@ namespace EPAX {
      * @param numMemops  the number of memops in the BBL
      * @param flush  the function to flush with
      * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * @param dynamicKey the key to give the instrumentation
      */
     extern void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR
-      threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID);
+      threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t
+      dynamicKey);
 
     /**
      * Instrument an instruction with assembly to fill an epa-inst-libs
@@ -2005,73 +2007,12 @@ namespace EPAX {
      * @param memseq  a unique ID for this memory operation (within the app)
      * @param vectorLength  the SVE vector register length (only used by
      *     SVE memory operations)
+     * @param dynamicKey the key to give the instrumentation
      */
     extern void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
-      uint64_t vectorLength);
-//    
-//
-//    /**
-//     * Instruments a memory op instruction (INSN) to read the address of memory
-//     * accessed and also the amount of memory accessed 
-//     *
-//     * @param insn a memory op (Load or stores only) instruction to trace
-//     * @param bufEntry the point into the buffer where the data of interest
-//     *        will be stored 
-//     * @param memOffset the offsett into bufEntry to store the memory address
-//     *        that is being accessed
-//     * @param zReg the start of the array of zRegs
-//     * @param index instrumentation var that holds the current index into the 
-//     *        buffer
-//     * @param size instrumentation var that holds the size of the sve reg 
-//     *        (in bytes?)
-//     * @param shiftOffset the offset into bufferEntry that the shift value
-//     *        will be stored
-//     * @param zFlagOffset the offset into bufferEntry that the flag for whether
-//     *        or not we need the zReg to calculate all addresses accessed
-//     */
-//    extern void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset,
-//      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset);
-//
-//    /**
-//     * The additional code necessary to instrument an SVE memory operation.
-//     * Essentially reads the predicate bytes to know which instructions we are
-//     * actually accessing.
-//     *
-//     * @param insn a memory op instruction that has a predicate register.
-//     * @param var the variable that holds where we want to store the pred bits
-//     *   array at.
-//     * @param offset the offset into var where we will specifically saving the
-//     *   pred bits array to.
-//     */
-//    extern void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset);
+      uint64_t vectorLength, uint64_t dynamicKey);
 
-    /** 
-     * Check if looping through the current block would cause a buffer overflow
-     * and if so, flush the buffer and reset the count.
-     *
-     * @param insn the instruction where we will put this instrumentation
-     * @param bufIndex the variable holding the next buf index we will be
-     * using
-     * @param blockCount the number of ops in the block that we are interested in
-     * @param maxBufSize the maximum amount of ops that the buffer can hold
-     * @param buffer a var pointing to the start of the buffer
-     * @param ifunc the function to call for the buffer flush
-     */
-    extern void INSN_checkAndFlushBuffer(INSN insn, VAR bufIndex, uint32_t
-      blockCount, uint32_t maxBufSize, VAR buffer, IFUNC ifunc);
-
-    /**
-     * Flush the buffer
-     *
-     * @param insn the instruction where we will put this instrumentation
-     * @param bufIndex the variables holding the next buf index we will be 
-     * using
-     * @param ifunc the function to call for the buffer flush
-     */
-    void INSN_flushBuffer(INSN insn, VAR bufIndex, VAR buffer, IFUNC ifunc);
-
-    
     /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for
      * a function call at the specified insn
