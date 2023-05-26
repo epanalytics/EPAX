@@ -1430,22 +1430,25 @@ lowMemAddr  NZCV    sp
         // 9. Set address based on addressing mode
         // TODO Assert/die if SIMD instruction since we don't know how to 
         // handle these yet
-        // TODO implement getAddressingMode
-        EPAXAddressingMode mode = memInsn->getAddressingMode();
+        EPAXAddressingMode mode = memInsn->getMemOperandAddressingMode();
         switch(mode) {
             case EPAXAddressingMode_Imm:
                 setAddressValueFromImm(pt);
                 break;
+
             case EPAXAddressingMode_Base:
                 setAddressValueWithoutIndex(pt);
                 break;
+
             case EPAXAddressingMode_Base_Plus_Index:
                 setAddressValueWithIndex(pt);
                 break;
+
             case EPAXAddressingMode_SVE_Scalar_Plus_Imm: 
             case EPAXAddressingMode_SVE_Scalar_Plus_Scalar: 
                 setAddressInfoForContiguousSVE(pt);
                 break;
+
             case EPAXAddressingMode_SVE_Scalar_Plus_Vector: 
             case EPAXAddressingMode_SVE_Vector_Plus_Imm: 
                 setAddressInfoForIndirectSVE(pt);
@@ -1683,16 +1686,16 @@ lowMemAddr  NZCV    sp
         // TODO assert that that this is memory instruction that does have 
         // an index register and a base register
         // TODO: implement
-        EPAXRegister baseReg = memInsn->getBaseRegister();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
         std::string baseRegStr = EPAXRegisterString[baseReg];
-        EPAXRegister indexReg = memInsn->getIndexRegister();
+        EPAXRegister indexReg = memInsn->getMemIndexRegister();
         // TODO double-check that base is an x reg for now
         //if (baseReg is W reg) {
         //    // Might need to treat differently...not sure
-        //} else if (baseReg is Z reg)
+        //} else if (baseReg is Z reg) {
         //    // Error
         //}
-        // if (indexReg is Z reg)
+        // if (indexReg is Z reg) {
         //    // Error
         //}
         //
@@ -1704,10 +1707,11 @@ lowMemAddr  NZCV    sp
             indexReg = reg1;
         }
 
-        if (need to sign extend index)
+        // FIXME you can do a sign extend ans shift index
+        if (memInsn->getIndexRegister())
             // sxtw R1 indexReg
         // It's my understanding that this does not have shift + extend
-        else if (need to shift index)
+        else if (memInsn->doesMemOperandShift)
             // lsl R1 indexReg #imm
         // Otherwise just move index reg into R1
         else
@@ -1752,7 +1756,7 @@ lowMemAddr  NZCV    sp
         // TODO assert that that this is memory instruction that does not have 
         // an index but does have a base register
         // TODO: implement
-        EPAXRegister baseReg = memInsn->getBaseRegister();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
         std::string baseRegStr = EPAXRegisterString[baseReg];
         // TODO double-check that base is an x reg for now
         //if (baseReg is W reg) {
@@ -1761,7 +1765,7 @@ lowMemAddr  NZCV    sp
         //    // Error because we probably don't want to be in this function
         //}
         // TODO: implement -- return 0 if no immediate?
-        uint64_t immediate = memInsn->getImmediate();
+        uint64_t immediate = memInsn->getMemOperandImmediate();
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it
         // into R1. Then, reset base register to R1 for the rest of the
@@ -1811,6 +1815,9 @@ lowMemAddr  NZCV    sp
 
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
+        // TODO -- should return imm, not imm * mbytes
+        uint64_t offset = memInsn->getMemOperandImmediate();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint64_t numElements = vectorLength / elementSize;
@@ -1882,6 +1889,8 @@ lowMemAddr  NZCV    sp
         // TODO Push this earlier?
         EpaxRegister predReg = EpaxRegister_p1;
         // TODO implement
+        // //could do just getPredicateRegister and have it return invalid for 
+        // no register?
         if (memInsn->hasPredicateRegister()) {
             // PN <-- restore pN from stack with R1 as temp reg
             predReg = memInsn->getPredicateRegister();
@@ -1918,7 +1927,7 @@ lowMemAddr  NZCV    sp
 
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getIndexRegister();
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
@@ -1955,20 +1964,22 @@ lowMemAddr  NZCV    sp
 
         // Next, set the base address and reset the default variables (e.g. 
         // shiftAmount) based on the type of indirect access
-        if (memInsn is scalar plus vector) {
+        // if (memInsn is scalar plus vector) 
+        // FIXME
+        if (memInsn->getMemOperandAddressingMode() == scalar_vector) {
             // Reset doesExtension, signedExtension, and shiftAmount
             // TODO implement
-            if (memInsn->doesExtension()) {
+            if (memInsn->doesMemOperandExtend()) {
                 doesExtension = 1;
-                if (memInsn->doesSignedExtension())
+                if (memInsn->isMemOperandSignedExtend())
                     signedExtension = 1;
             }
             // TODO implement -- 0 for no shift
-            shiftAmount = memInsn->getShiftAmount();
+            shiftAmount = memInsn->getMemOperandShiftAmnt();
 
             // Set the baseAddress to the value in the base register
             //    Store baseReg at R3
-            EPAXRegister baseReg = memInsn->getBaseRegister();
+            EPAXRegister baseReg = memInsn->getMemBaseRegister();
             //  If base register is one of our temporary regs, then the register
             //  must be restored. Restore it into R1 and reset baseReg
             if (isScratchReg(baseReg)) {
@@ -1980,7 +1991,7 @@ lowMemAddr  NZCV    sp
         } else {
             // Reset immediate
             // TODO implement
-            immediate = memInsn->getImmediate();
+            immediate = memInsn->getMemOperandImmediate();
 
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
@@ -2034,6 +2045,8 @@ lowMemAddr  NZCV    sp
         //        (R3 + diffOffset)
         //    R1 <-- shiftAmount
         //    Store R1 at R3
+        // TODO implement -- 0 for no shift
+        uint8_t shiftAmount = memInsn->getMemOperandShiftAmnt();
         diffOffset = offsetof(BufferEntry, epaxIndirectAddress.shiftAmount) -
           offsetof(BufferEntry, epaxIndirectAddress.signedExtend);
         // R3 <-- BufferEntry.epaxIndirectAddress.shiftAmount 
@@ -2142,7 +2155,7 @@ lowMemAddr  NZCV    sp
 
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
         uint64_t offset = memInsn->getImmediate();
         // TODO I'm assuming that these should be in bits
@@ -2195,8 +2208,8 @@ lowMemAddr  NZCV    sp
 
         // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
-        EPAXRegister baseReg = memInsn->getBaseRegister();
-        EPAXRegister indexReg = memInsn->getIndexRegister();
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
+        EPAXRegister indexReg = memInsn->getMemIndexRegister();
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
 

@@ -1874,6 +1874,90 @@ namespace EPAX {
         return isMultipleMemopHelper();
     }
 
+    bool CapstoneInstructionV8::isSVEMemop() {
+        // TODO FIXME
+        return false;
+    }
+
+    // TODO FIXME
+    EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
+        return EPAXRegister_INVALID;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::isMemOperandImmOnly() {
+        return false;
+    }
+
+    // TODO FIXME
+    // return 0 if there is no immediate
+    uint64_t CapstoneInstructionV8::getMemOperandImmediate() {
+        return 0;
+    }
+
+    // FIXME
+    bool CapstoneInstructionV8::memOperandHasIndexReg() {
+        return false;
+    }
+
+    // TODO FIXME
+    EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
+        return EPAXRegister_INVALID;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::doesMemOperandExtend() {
+        return false;
+    }
+
+    // TODO FIXME
+    // true means signed false means unsigned
+    // default to false if unextended?
+    bool CapstoneInstructionV8::isMemOperandSignedExtend() {
+        return false;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::doesMemOperandShift() {
+        return false;
+    }
+
+    // TODO FIXME
+    // return 0 if no shift amount??
+    uint64_t CapstoneInstructionV8::getMemOperandShiftAmnt() {
+        return 0;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::isMemOperandScalarImm() {
+        return false;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::isMemOperandScalar2() {
+        return false;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::isMemOperandScalarVector() {
+        return false;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::isMemOperandVectorImm() {
+        return false;
+    }
+
+    // TODO FIXME
+    bool CapstoneInstructionV8::hasPredicateRegister() {
+        return false;
+    }
+
+    // TODO FIXME
+    EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
+        return EPAXRegister_INVALID;
+    }
+
     bool CapstoneInstructionV7::isNop() {
         ShouldNotArrive;
     }
