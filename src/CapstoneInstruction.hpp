@@ -123,6 +123,27 @@ namespace EPAX {
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
 
+        virtual bool isSVEMemop() = 0;
+
+        virtual EPAXRegister getMemBaseRegister() = 0;
+        virtual bool isMemOperandImmOnly() = 0;
+        virtual uint64_t getMemOperandImmediate() = 0;
+        virtual bool memOperandHasIndexReg() = 0;
+        virtual EPAXRegister getMemIndexRegister() = 0;
+        virtual bool doesMemOperandExtend() = 0;
+        virtual bool isMemOperandSignedExtend() = 0;
+        virtual bool doesMemOperandShift() = 0;
+        virtual uint64_t getMemOperandShiftAmnt() = 0;
+        // getElementSize()
+        // getMemoryElementSize()
+
+        virtual bool isMemOperandScalarImm() = 0;
+        virtual bool isMemOperandScalar2() = 0;
+        virtual bool isMemOperandScalarVector() = 0;
+        virtual bool isMemOperandVectorImm() = 0;
+        virtual bool hasPredicateRegister() = 0;
+        virtual EPAXRegister getPredicateRegister() = 0;
+
         virtual bool isNop() = 0;
 
         virtual EPAXAddressingMode getAddressingMode() = 0;
@@ -132,6 +153,7 @@ namespace EPAX {
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
 
+        // FIXME are these doing what we need for get immediate?
         virtual int32_t getLdStImmediate() = 0;
         virtual bool isLdStImmediate() = 0;
 
@@ -233,6 +255,30 @@ namespace EPAX {
         bool isSingleMemop() { ShouldNotArrive; }
         bool isPairMemop() { ShouldNotArrive; }
         bool isMultipleMemop() { ShouldNotArrive; }
+
+        // FIXME
+        bool isSVEMemop() { ShouldNotArrive; }
+
+        // FIXME
+        EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
+        bool isMemOperandImmOnly() { ShouldNotArrive; }
+        uint64_t getMemOperandImmediate() { ShouldNotArrive; }
+        bool memOperandHasIndexReg() { ShouldNotArrive; }
+        EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
+        bool doesMemOperandExtend() { ShouldNotArrive; }
+        bool isMemOperandSignedExtend() { ShouldNotArrive; }
+        bool doesMemOperandShift() { ShouldNotArrive; }
+        uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
+        // getElementSize()
+        // getMemoryElementSize()
+
+        // FIXME
+        bool isMemOperandScalarImm() { ShouldNotArrive; }
+        bool isMemOperandScalar2() { ShouldNotArrive; }
+        bool isMemOperandScalarVector() { ShouldNotArrive; }
+        bool isMemOperandVectorImm() { ShouldNotArrive; }
+        bool hasPredicateRegister() { ShouldNotArrive; }
+        EPAXRegister getPredicateRegister() { ShouldNotArrive; }
 
         bool isNop();
 
@@ -348,6 +394,30 @@ namespace EPAX {
         bool isSingleMemop();
         bool isPairMemop();
         bool isMultipleMemop();
+
+        // FIXME
+        bool isSVEMemop();
+
+        // FIXME
+        EPAXRegister getMemBaseRegister();
+        bool isMemOperandImmOnly();
+        uint64_t getMemOperandImmediate();
+        bool memOperandHasIndexReg();
+        EPAXRegister getMemIndexRegister();
+        bool doesMemOperandExtend();
+        bool isMemOperandSignedExtend();
+        bool doesMemOperandShift();
+        uint64_t getMemOperandShiftAmnt();
+        // getElementSize()
+        // getMemoryElementSize()
+
+        // FIXME
+        bool isMemOperandScalarImm();
+        bool isMemOperandScalar2();
+        bool isMemOperandScalarVector();
+        bool isMemOperandVectorImm();
+        bool hasPredicateRegister();
+        EPAXRegister getPredicateRegister();
 
         bool isNop();
 

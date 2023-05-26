@@ -101,10 +101,14 @@ namespace EPAX {
         
         // NOTE: Unconditional jumps need to be an offset, not an address in 
         //       the instruction string
-        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
-        //static uint32_t assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, 
+          std::string insnString, uint64_t startAddr);
+        //static uint32_t assembleWithOffset(std::vector<uint8_t>& bytes, 
+        //  std::string insnString, uint64_t startAddr);
 
-        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
+        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, 
+          std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, 
+          DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
         static void freedisasm(std::vector<void*> handlers);
 
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
@@ -191,6 +195,29 @@ namespace EPAX {
         virtual bool isSingleMemop() = 0;
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
+
+        virtual bool isSVEMemop() = 0;
+
+        virtual uint8_t getMemOperandAddressingMode() = 0;
+        virtual EPAXRegister getMemBaseRegister() = 0;
+        //virtual bool isMemOperandImmOnly() = 0;
+        //virtual bool memOperandHasIndexReg() = 0;
+        virtual uint64_t getMemOperandImmediate() = 0;
+        // check for getBaseRegister
+        virtual EPAXRegister getMemIndexRegister() = 0;
+        virtual bool doesMemOperandExtend() = 0;
+        virtual bool isMemOperandSignedExtend() = 0;
+        virtual bool doesMemOperandShift() = 0;
+        virtual uint64_t getMemOperandShiftAmnt() = 0;
+        // getElementSize()
+        // getMemoryElementSize()
+
+        virtual bool isMemOperandScalarImm() = 0;
+        virtual bool isMemOperandScalar2() = 0;
+        virtual bool isMemOperandScalarVector() = 0;
+        virtual bool isMemOperandVectorImm() = 0;
+        virtual bool hasPredicateRegister() = 0;
+        virtual EPAXRegister getPredicateRegister() = 0;
 
         virtual bool isNop() = 0;
 
