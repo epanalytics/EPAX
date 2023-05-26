@@ -1978,39 +1978,73 @@ namespace EPAX {
     extern uint32_t INSN_getWriteSize(INSN insn);
 
     /**
-     * Instruments a memory op instruction (INSN) to read the address of memory
-     * accessed and also the amount of memory accessed 
+     * Instrument an instruction with assembly to check if an epa-inst-libs
+     * Buffer is full and flushes with given function if it is.
      *
-     * @param insn a memory op (Load or stores only) instruction to trace
-     * @param bufEntry the point into the buffer where the data of interest
-     *        will be stored 
-     * @param memOffset the offsett into bufEntry to store the memory address
-     *        that is being accessed
-     * @param zReg the start of the array of zRegs
-     * @param index instrumentation var that holds the current index into the 
-     *        buffer
-     * @param size instrumentation var that holds the size of the sve reg 
-     *        (in bytes?)
-     * @param shiftOffset the offset into bufferEntry that the shift value
-     *        will be stored
-     * @param zFlagOffset the offset into bufferEntry that the flag for whether
-     *        or not we need the zReg to calculate all addresses accessed
+     * @param insn an INSN object, this should only be called on memops and
+     *    should only be called once per block
+	   * @param threadDataVAR a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+     * @param numMemops  the number of memops in the BBL
+     * @param flush  the function to flush with
+     * @param imageID an epa-inst-libs image ID (see the repo for more info)
      */
-    extern void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset,
-      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset);
+    extern void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR
+      threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID);
 
     /**
-     * The additional code necessary to instrument an SVE memory operation.
-     * Essentially reads the predicate bytes to know which instructions we are
-     * actually accessing.
+     * Instrument an instruction with assembly to fill an epa-inst-libs
+     * BufferEntry object
      *
-     * @param insn a memory op instruction that has a predicate register.
-     * @param var the variable that holds where we want to store the pred bits
-     *   array at.
-     * @param offset the offset into var where we will specifically saving the
-     *   pred bits array to.
+     * @param insn an INSN object, this should only be called on memops
+	   * @param threadDataVAR a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+     * @param memopIndex  the index of this memory operation within the BBL
+     * @param isLoad  whether instrumenting a load or store
+     * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * @param memseq  a unique ID for this memory operation (within the app)
+     * @param vectorLength  the SVE vector register length (only used by
+     *     SVE memory operations)
      */
-    extern void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset);
+    extern void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
+      int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
+      uint64_t vectorLength);
+//    
+//
+//    /**
+//     * Instruments a memory op instruction (INSN) to read the address of memory
+//     * accessed and also the amount of memory accessed 
+//     *
+//     * @param insn a memory op (Load or stores only) instruction to trace
+//     * @param bufEntry the point into the buffer where the data of interest
+//     *        will be stored 
+//     * @param memOffset the offsett into bufEntry to store the memory address
+//     *        that is being accessed
+//     * @param zReg the start of the array of zRegs
+//     * @param index instrumentation var that holds the current index into the 
+//     *        buffer
+//     * @param size instrumentation var that holds the size of the sve reg 
+//     *        (in bytes?)
+//     * @param shiftOffset the offset into bufferEntry that the shift value
+//     *        will be stored
+//     * @param zFlagOffset the offset into bufferEntry that the flag for whether
+//     *        or not we need the zReg to calculate all addresses accessed
+//     */
+//    extern void INSN_instrumentMemOp(INSN insn, VAR bufEntry, int64_t memOffset,
+//      VAR zReg, VAR index, VAR size, int64_t shiftOffset, int64_t zFlagOffset);
+//
+//    /**
+//     * The additional code necessary to instrument an SVE memory operation.
+//     * Essentially reads the predicate bytes to know which instructions we are
+//     * actually accessing.
+//     *
+//     * @param insn a memory op instruction that has a predicate register.
+//     * @param var the variable that holds where we want to store the pred bits
+//     *   array at.
+//     * @param offset the offset into var where we will specifically saving the
+//     *   pred bits array to.
+//     */
+//    extern void INSN_instrumentSveMemOp(INSN insn, VAR varPtr, int64_t offset);
 
     /** 
      * Check if looping through the current block would cause a buffer overflow

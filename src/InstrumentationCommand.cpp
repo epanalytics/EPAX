@@ -979,6 +979,234 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(branchStream.str());
     }
 
+    CheckBufferForFlushSnippet::CheckBufferForFlushSnippet(
+      InstrumentationVariable* threadVar, uint64_t numMemops,
+      InstrumentationFunction* func, InstrumentationVariable* imageID) :
+      threadDataVariable(threadVar), numMemopsInBlock(numMemops),
+      flushFunction(func), imageIDVar(imageID) {
+        // FIXME hard-code registers and register strings
+        reg1 = EPAXRegister_x1;
+        reg2 = EPAXRegister_x2;
+        reg3 = EPAXRegister_x3;
+        reg1Str = EpaxRegisterString[reg1];
+        reg2Str = EpaxRegisterString[reg2];
+        reg3Str = EpaxRegisterString[reg3];
+    }
+
+    void CheckBufferForFlushSnippet::insertInstructions(
+      InstrumentationPoint* pt) {
+        // TODO -- Shouldn't inline this since it calls a function
+        // Which means it probably can be rewritten to:
+        // a) not save registers
+        // b) use more registers and save values to optimize assembly
+
+        /* Check that the buffer is full
+         *    1. Get the Thread Data (an AddressStreamStats)
+         *    2. Get the start of the buffer
+         *    3. Get the current index
+         *    4. Add current index to number of memops
+         *    5. Get the capacity
+         *    6. Compare capacity and new index
+         *    7. Branch 11 instructions (making a guess here)
+         *    8. Call Function
+         *    9. Get the current index and put it in R1
+         *    10. Get the address of oldPosition and store R1 there
+         *    11. Add number of memops to R1
+         *    12. Get the address of current and store R1 there
+         */
+        std::stringstream command;
+        // Save registers for use by instrumentation
+        if (saveRegs) {
+            command.str("");
+            command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
+            pt->addSimpleCommand(command.str());
+            command.str("");
+            command << "str " << reg3Str << ", [sp, #-16]!";
+            pt->addSimpleCommand(command.str());
+        }
+
+        // 2. Get the start of the buffer and put it in R2
+        putStartOfBufferInReg2(pt);
+
+        // 3. Get the current index and put it in R1
+        // TODO could push these repeated values to the stack to optimize asm
+        //    R1 <- address of __buf_current = BufferEntry* + offsetof(
+        //       BufferEntry, __buf_current)
+        // R1 = offsetof(BufferEntry, __buf_current)
+        pt->addMoveAddressIntoRegCommand(reg1, offsetof(BufferEntry,
+          __buf_current));
+        // add R1, R2, R1 (BufferEntry* + offsetof())
+        command.str("");
+        command << "add " << reg1Str << ", " << reg2Str << ", " << reg1Str;
+        pt->addSimpleCommand(command.str());
+        // R1 <- value at R1 (the current index)
+        //    ldr R1, [R1]
+        command.str("");
+        command << "ldr " << reg1Str << ", [" << reg1Str << "]";
+        pt->addSimpleCommand(command.str());
+
+        // 4. Add number of memops to R1
+        //    R1 <- R1 + numMemopsInBlock (using R3 as temporary reg)
+        pt->addAddRegImmCommand(reg1, reg1, reg3, numMemopsInBlock);
+
+        // 5. Get the capacity and put it in R3
+        //    R3 <- address of __buf_capacity = BufferEntry* + offsetof(
+        //       BufferEntry, __buf_capacity)
+        // R3 = offsetof(BufferEntry, __buf_capacity)
+        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+          __buf_capacity));
+        // add R3, R2, R3 (BufferEntry* + offsetof())
+        command.str("");
+        command << "add " << reg3Str << ", " << reg2Str << ", " << reg3Str;
+        pt->addSimpleCommand(command.str());
+        // R3 <- value at R3 (the capacity)
+        //    ldr R3, [R3]
+        command.str("");
+        command << "ldr " << reg3Str << ", [" << reg3Str << "]";
+        pt->addSimpleCommand(command.str());
+
+        // 6. Compare new index and capacity
+        //    cmp R1, R3
+        command.str("");
+        command << "cmp " << reg1Str << ", " << reg3Str;
+        pt->addSimpleCommand(command.str());
+
+        // 7. Branch 11 instructions (making a guess here)
+        pt->addBranchCommand(PredCondition_LT, 11);
+
+        // 8. Call Function (assign imageID variable to x0)
+        pt->addLoadAddrCommand(EpaxRegister_x0, argumentVariable);
+        pt->addCallCommand(flushFunction);
+
+        // 9. Get the current index and put it in R1
+        //    R1 <- address of __buf_current = BufferEntry* + offsetof(
+        //       BufferEntry, __buf_current)
+        // R1 = offsetof(BufferEntry, __buf_current)
+        pt->addMoveAddressIntoRegCommand(reg1, offsetof(BufferEntry,
+          __buf_current));
+        // add R1, R2, R1 (BufferEntry* + offsetof())
+        command.str("");
+        command << "add " << reg1Str << ", " << reg2Str << ", " << reg1Str;
+        pt->addSimpleCommand(command.str());
+        // R1 <- value at R1 (the current index)
+        //    ldr R1, [R1]
+        command.str("");
+        command << "ldr " << reg1Str << ", [" << reg1Str << "]";
+        pt->addSimpleCommand(command.str());
+
+        // 10. Get the address of oldPosition and store R1 there
+        //    R3 <- address of __buf_oldPosition = BufferEntry* + offsetof(
+        //       BufferEntry, __buf_oldPosition)
+        // R3 = offsetof(BufferEntry, __buf_oldPosition)
+        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+          __buf_oldPosition));
+        // add R3, R2, R3 (BufferEntry* + offsetof())
+        command.str("");
+        command << "add " << reg3Str << ", " << reg2Str << ", " << reg3Str;
+        pt->addSimpleCommand(command.str());
+        // R3 <- R1
+        //    str R1, [R3]
+        pt->addStoreRegAtRegCommand(reg1, reg3);
+
+        // 11. Add number of memops to R1
+        //    R1 <- R1 + numMemopsInBlock (using R3 as temporary reg)
+        pt->addAddRegImmCommand(reg1, reg1, reg3, numMemopsInBlock);
+
+        // 12. Get the address of current and store R1 there
+        //    R3 <- address of __buf_current = BufferEntry* + offsetof(
+        //       BufferEntry, __buf_current)
+        // R3 = offsetof(BufferEntry, __buf_current)
+        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+          __buf_current));
+        // add R3, R2, R3 (BufferEntry* + offsetof())
+        command.str("");
+        command << "add " << reg3Str << ", " << reg2Str << ", " << reg3Str;
+        pt->addSimpleCommand(command.str());
+        // R3 <- R1
+        //    str R1, [R3]
+        pt->addStoreRegAtRegCommand(reg1, reg3);
+
+        // Restore Registers!
+        if (saveRegs) {
+            command.str("");
+            command << "ldr " << reg3Str << ", [sp], #16";
+            pt->addSimpleCommand(command.str());
+            command.str("");
+            command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
+            pt->addSimpleCommand(command.str());
+        }
+    }
+
+    void CheckBufferForFlushSnippet::putStartOfBufferInReg2(
+      InstrumentationPoint* pt) {
+        /*
+         *    1. Get the Thread Data (an AddressStreamStats)
+         *    x1 <-- thread id
+         *    x1 <-- hash (thread id)
+         *    x1 <-- hash * sizeof(ThreadData)  (16)
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
+         *    x2 <-- address of ThreadData[hash].data
+         *    x1 <-- value at x2 (AddressStreamStats*)
+         *
+         *    2. Get the start of the buffer
+         *    x2 <-- value at x1 (BufferEntry*)
+         */
+        std::stringstream command;
+        // R1 <-- thread ID
+        //    mrs R1, tpidr_el0
+        //    sub R1, R1, #0x700
+        command.str("");
+        command << "mrs " << reg1Str << ", tpidr_el0";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "sub " << reg1Str << ", " << reg1Str << ", #0x700";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- hash(threadID)
+        //    lsr R1, R1, #0x10
+        //    and R1, R1, #0x3ffff
+        command.str("");
+        command << "lsr " << reg1Str << ", " << reg1Str << ", #0x10";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "and " << reg1Str << ", " << reg1Str << ", #0x3ffff";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 * sizeof(ThreadData)
+        //    lsl R1, R1, #0x4
+        command.str("");
+        command << "lsl " << reg1Str << ", " << reg1Str << ", #0x4";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 + 8
+        //    add R1, R1, #0x8
+        command.str("");
+        command << "add " << reg1Str << ", " << reg1Str << ", #0x8";
+        pt->addSimpleCommand(command.str());
+
+        // R2 <-- address of ThreadData
+        pt->addLoadAddrCommand(reg2, threadDataVariable, 0);
+
+        // R2 <-- address of ThreadData[hash].data
+        //    add R2, R2, R1
+        command.str("");
+        command << "add " << reg2Str << ", " << reg2Str << ", " << reg1Str;
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- value at x2 (AddressStreamStats*)
+        //    ldr R1, [R2]
+        command.str("");
+        command << "ldr " << reg1Str << ", [" << reg2Str << "]";
+        pt->addSimpleCommand(command.str());
+
+        // R2 <-- value at x1 (BufferEntry*)
+        //    ldr R2, [R1]
+        command.str("");
+        command << "ldr " << reg2Str << ", [" << reg1Str << "]";
+        pt->addSimpleCommand(command.str());
+    }
+
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Closing a file with "close()":
          *    x1 <-- address of file descriptor variable
@@ -1202,6 +1430,7 @@ lowMemAddr  NZCV    sp
         // 9. Set address based on addressing mode
         // TODO Assert/die if SIMD instruction since we don't know how to 
         // handle these yet
+        // TODO implement getAddressingMode
         EPAXAddressingMode mode = memInsn->getAddressingMode();
         switch(mode) {
             case EPAXAddressingMode_Imm:
@@ -1278,7 +1507,7 @@ lowMemAddr  NZCV    sp
         //    BufferEntry, __buf_oldPosition)
         //    R3 = offsetof(BufferEntry, __buf_oldPosition)
         //    add R3, R2, R3 (BufferEntry* + offsetof())
-        //    ldr R1, [R3]
+        //    ldr R1, [R3]  // TODO Is this right? Seems like R1 is oldPosition
         pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
           __buf_oldPosition));
         std::stringstream command;

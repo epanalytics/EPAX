@@ -327,6 +327,32 @@ namespace EPAX {
         void insertInstructions(InstrumentationPoint* pt);
     }; // class CallMPICommRankSnippet
 
+    class CheckBufferForFlushSnippet : public InstrumentationSnippet {
+    protected:
+        InstrumentationVariable* threadDataVariable;
+        uint64_t numMemopsInBlock; // number of memops in the block
+        InstrumentationFunction* flushFunction;
+        InstrumentationVariable imageIDVar;
+
+        // Instrumentation Data
+        bool saveRegs = true;
+        EPAXRegister reg1;
+        EPAXRegister reg2;
+        EPAXRegister reg3;
+        std::string reg1Str;
+        std::string reg2Str;
+        std::string reg3Str;
+
+    public:
+        CheckBufferForFlushSnippet(InstrumentationVariable* threadVar, uint64_t
+          numMemops, InstrumentationFunction* func);
+        virtual ~CheckBufferForFlushSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+
+        void putStartOfBufferInReg2(InstrumentationPoint* pt);
+    }; // class CheckBufferForFlushSnippet
+
     // Close a file
     class CloseFileSnippet : public InstrumentationSnippet {
     protected:
