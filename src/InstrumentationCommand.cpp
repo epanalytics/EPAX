@@ -698,6 +698,98 @@ namespace EPAX {
         pt->addSimpleCommand("msr nzcv, x0");
     }
 
+    void SubIntFromVarSnippet::insertInstructions(InstrumentationPoint* pt) {
+        EPAXAssert(variableOffset % 8 == 0, "Offset must be multiple of 8");
+        /* Incrementing a counter:
+         *    x2 <-- address of variable
+         *    x1 <-- value at x2 (variable)
+         *    x1 <-- subtract by amountToSubtract
+         *    store x1 at x2 (variable)
+         */
+        pt->setToInline();
+        // See if we have any dead registers. If not, store 2
+        std::queue<std::string> deadRegs;
+        pt->getDeadGPRs(deadRegs, 2);
+
+        bool saveRegs = false;
+        std::string reg1 = "x1";
+        std::string reg2 = "x2";
+        if (deadRegs.size() < 2) {
+            saveRegs = true;
+            pt->setInlineLength(7);
+        } else {
+            reg1 = deadRegs.front();
+            deadRegs.pop();
+            reg2 = deadRegs.front();
+            pt->setInlineLength(5);
+        }
+
+        if (saveRegs)
+            pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
+        pt->addLoadAddrCommand(reg2, variable, variableOffset);
+        std::stringstream commandStream;
+        commandStream.str("");
+        commandStream << "ldr " << reg1 << ", [" << reg2 << "]";
+        pt->addSimpleCommand(commandStream.str());
+        commandStream.str("");
+        commandStream << "sub " << reg1 << ", " << reg1 << ", " << std::dec
+          << amountToSubtract;
+        pt->addSimpleCommand(commandStream.str());
+        commandStream.str("");
+        commandStream << "str " << reg1 << ", [" << reg2 << "]";
+        pt->addSimpleCommand(commandStream.str());
+        if (saveRegs)
+            pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+    }
+
+    void ThreadSafeSubIntFromVarSnippet::insertInstructions(
+      InstrumentationPoint* pt){
+        EPAXAssert(variableOffset % 8 == 0, "Offset must be multiple of 8");
+        /* Incrementing a counter:
+         *    x1 <-- thread id
+         *    x1 <-- hash (thread id)
+         *    x1 <-- hash * sizeof(ThreadData)  (16)
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
+         *    x2 <-- address of ThreadData[hash].data
+         *    x1 <-- value at x2 (counts)
+         *    x2 <-- address of counts[variableOffset]
+         *    x1 <-- value at x2
+         *    x1 <-- subtract by amountToSubtract
+         *    store x1 at x2 (counts[variableOffset])
+         */
+        pt->setToInline();
+        pt->setInlineLength(18);
+        // save x1 and x2
+        pt->addSimpleCommand("stp x1, x2, [sp, #-16]!");
+        // x1 <-- thread ID
+        pt->addSimpleCommand("mrs x1, tpidr_el0");
+        pt->addSimpleCommand("sub x1, x1, #0x700");
+        // x1 <-- hash(threadID)
+        pt->addSimpleCommand("lsr x1, x1, #0x10");
+        pt->addSimpleCommand("and x1, x1, #0x3ffff");
+        // x1 <-- x1 * sizeof(ThreadData)
+        pt->addSimpleCommand("lsl x1, x1, #0x4");
+        // x1 <-- x1 + 8
+        pt->addSimpleCommand("add x1, x1, #0x8");
+        // x2 <-- address of ThreadData (stored in variable)
+        pt->addLoadAddrCommand(EPAXRegister_x2, variable, 0);
+        // x2 <-- address of ThreadData[hash].data
+        pt->addSimpleCommand("add x2, x2, x1");
+        pt->addSimpleCommand("ldr x1, [x2]");
+        // x2 <-- address of counts[variableOffset]
+        pt->addAddRegImmCommand(EPAXRegister_x2, EPAXRegister_x1,
+          EPAXRegister_x2, variableOffset);
+        pt->addSimpleCommand("ldr x1, [x2]");
+        std::stringstream commandStream;
+        commandStream.str("");
+        commandStream << "sub x1, x1, " << std::dec << amountToSubtract;
+        pt->addSimpleCommand(commandStream.str());
+        pt->addSimpleCommand("str x1, [x2]");
+        // restore x1 and x2
+        pt->addSimpleCommand("ldp x1, x2, [sp], #16");
+    }
+
     void StoreMPICommWorldSnippet::insertInstructions(InstrumentationPoint* pt)
     {
         /* Storing the commworld address (should be where x1 was saved to stack)

@@ -1592,16 +1592,95 @@ namespace EPAX {
 #ifdef ASSUME_NOT_SVE
             insnStrs.push_back("ldr q10, [sp], #16");
             insnStrs.push_back("ldr q9, [sp], #16");
+            insnStrs.push_back("ldr q4, [sp], #16");
             insnStrs.push_back("ldr q3, [sp], #16");
             insnStrs.push_back("ldr q2, [sp], #16");
             insnStrs.push_back("ldr q1, [sp], #16");
             insnStrs.push_back("ldr q0, [sp], #16");
 #else
+            // ldr z31, [sp]
+            insnStrs.push_back("0xff438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z30, [sp]
+            insnStrs.push_back("0xfe438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z29, [sp]
+            insnStrs.push_back("0xfd438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z28, [sp]
+            insnStrs.push_back("0xfc438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z27, [sp]
+            insnStrs.push_back("0xfb438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z26, [sp]
+            insnStrs.push_back("0xfa438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z25, [sp]
+            insnStrs.push_back("0xf9438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z24, [sp]
+            insnStrs.push_back("0xf8438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z23, [sp]
+            insnStrs.push_back("0xf7438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z22, [sp]
+            insnStrs.push_back("0xf6438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z21, [sp]
+            insnStrs.push_back("0xf5438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z20, [sp]
+            insnStrs.push_back("0xf4438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z19, [sp]
+            insnStrs.push_back("0xf3438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z18, [sp]
+            insnStrs.push_back("0xf2438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z17, [sp]
+            insnStrs.push_back("0xf1438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z16, [sp]
+            insnStrs.push_back("0xf0438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z15, [sp]
+            insnStrs.push_back("0xef438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z14, [sp]
+            insnStrs.push_back("0xee438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z13, [sp]
+            insnStrs.push_back("0xed438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z12, [sp]
+            insnStrs.push_back("0xec438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z11, [sp]
+            insnStrs.push_back("0xeb438085");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z10, [sp]
             insnStrs.push_back("0xea438085");
             insnStrs.push_back("add sp, sp, #0x100");
             // ldr z9, [sp]
             insnStrs.push_back("0xe9438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z8, [sp]
+            insnStrs.push_back("0xe8438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z7, [sp]
+            insnStrs.push_back("0xe7438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z6, [sp]
+            insnStrs.push_back("0xe6438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z5, [sp]
+            insnStrs.push_back("0xe5438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z4, [sp]
+            insnStrs.push_back("0xe4438085");
             insnStrs.push_back("add sp, sp, #0x100");
             // ldr z3, [sp]
             insnStrs.push_back("0xe3438085");
@@ -1627,6 +1706,37 @@ namespace EPAX {
                 insnStrs.push_back(stream.str());
             } 
 
+#ifndef ASSUME_NOT_SVE
+            // TODO NOTE: This should cause a merge conflict with
+            // feature/DMETA, but the encodings were copy/pasted.
+            // During merge, remove this comment and keep the ones
+            // that Emmet added
+            // ldr p7, [sp]
+            insnStrs.push_back("0xe7038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p6, [sp]
+            insnStrs.push_back("0xe6038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p5, [sp]
+            insnStrs.push_back("0xe5038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p4, [sp]
+            insnStrs.push_back("0xe4038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p3, [sp]
+            insnStrs.push_back("0xe3038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p2, [sp]
+            insnStrs.push_back("0xe2038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p1, [sp]
+            insnStrs.push_back("0xe1038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+            // ldr p0, [sp]
+            insnStrs.push_back("0xe0038085");
+            insnStrs.push_back("add sp, sp, #0x20");
+#endif // ASSUME_NOT_SVE
+
             // Reset the stack
             insnStrs.push_back("add sp, sp, #0x80");
         }
@@ -1648,6 +1758,37 @@ namespace EPAX {
             // Keystone had an error assembling this string with decimal 
             // (not always...just as a weird fluke)
             insnStrs.push_back("sub sp, sp, #0x80");
+
+#ifndef ASSUME_NOT_SVE
+            // TODO NOTE: This should cause a merge conflict with
+            // feature/DMETA, but the encodings were copy/pasted.
+            // During merge, remove this comment and keep the ones
+            // that Emmet added
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p0, [sp]
+            insnStrs.push_back("0xe00380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p1, [sp]
+            insnStrs.push_back("0xe10380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p2, [sp]
+            insnStrs.push_back("0xe20380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p3, [sp]
+            insnStrs.push_back("0xe30380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p4, [sp]
+            insnStrs.push_back("0xe40380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p5, [sp]
+            insnStrs.push_back("0xe50380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p6, [sp]
+            insnStrs.push_back("0xe60380e5");
+            insnStrs.push_back("sub sp, sp, #0x20");
+            // str p7, [sp]
+            insnStrs.push_back("0xe70380e5");
+#endif // ASSUME_NOT_SVE
  
             // Save the x registers
             std::stringstream stream;
@@ -1681,6 +1822,7 @@ namespace EPAX {
             insnStrs.push_back("str q1, [sp, #-16]!");
             insnStrs.push_back("str q2, [sp, #-16]!");
             insnStrs.push_back("str q3, [sp, #-16]!");
+            insnStrs.push_back("str q4, [sp, #-16]!");
             insnStrs.push_back("str q9, [sp, #-16]!");
             insnStrs.push_back("str q10, [sp, #-16]!");
 #else
@@ -1697,11 +1839,89 @@ namespace EPAX {
             // str z3, [sp]
             insnStrs.push_back("0xe34380e5");
             insnStrs.push_back("sub sp, sp, #0x100");
+            // str z4, [sp]
+            insnStrs.push_back("0xe44380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z5, [sp]
+            insnStrs.push_back("0xe54380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z6, [sp]
+            insnStrs.push_back("0xe64380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z7, [sp]
+            insnStrs.push_back("0xe74380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z8, [sp]
+            insnStrs.push_back("0xe84380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z9, [sp]
             insnStrs.push_back("0xe94380e5");
             insnStrs.push_back("sub sp, sp, #0x100");
             // str z10, [sp]
             insnStrs.push_back("0xea4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z11, [sp]
+            insnStrs.push_back("0xeb4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z12, [sp]
+            insnStrs.push_back("0xec4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z13, [sp]
+            insnStrs.push_back("0xed4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z14, [sp]
+            insnStrs.push_back("0xee4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z15, [sp]
+            insnStrs.push_back("0xef4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z16, [sp]
+            insnStrs.push_back("0xf04380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z17, [sp]
+            insnStrs.push_back("0xf14380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z18, [sp]
+            insnStrs.push_back("0xf24380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z19, [sp]
+            insnStrs.push_back("0xf34380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z20, [sp]
+            insnStrs.push_back("0xf44380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z21, [sp]
+            insnStrs.push_back("0xf54380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z22, [sp]
+            insnStrs.push_back("0xf64380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z23, [sp]
+            insnStrs.push_back("0xf74380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z24, [sp]
+            insnStrs.push_back("0xf84380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z25, [sp]
+            insnStrs.push_back("0xf94380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z26, [sp]
+            insnStrs.push_back("0xfa4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z27, [sp]
+            insnStrs.push_back("0xfb4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z28, [sp]
+            insnStrs.push_back("0xfc4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z29, [sp]
+            insnStrs.push_back("0xfd4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z30, [sp]
+            insnStrs.push_back("0xfe4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z31, [sp]
+            insnStrs.push_back("0xff4380e5");
 #endif
 
             // Save NZCV register (negative, zero, carry, overflow)
@@ -3615,6 +3835,7 @@ namespace EPAX {
                 Instruction* startOfPrevInstPt = INVALID_PTR;
                 bool resetStartOfPrevInstPt = false;
                 uint32_t jumpIndex = 0;
+                Instruction* prevInsn = INVALID_PTR;
 
                 // Get the first inst pt and first insn
                 InstrumentationPoint* nextInstPt = instPts.front();
@@ -3639,12 +3860,19 @@ namespace EPAX {
                       (nextInstPt->getInstrumentedInsn() == nextInsn) &&
                       (!nextInstPt->executeInsnBefore())) 
                         createInsn = false;
+                    if (IS_VALID_PTR(prevInsn) && IS_VALID_PTR(nextInstPt) &&
+                      (nextInstPt->getInstrumentedInsn() == prevInsn) &&
+                      (nextInstPt->executeInsnBefore()))
+                        createInsn = false;
 
                     // If we are relocating an instruction
                     if (createInsn) {
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Supposed to add "
                           "an insn to the relocated function but there are "
                           "no more left.");
+
+                        // Reset prevInsn
+                        prevInsn = nextInsn;
 
                         // Make a copy of the original instruction, setting the 
                         // address to the next relocation address

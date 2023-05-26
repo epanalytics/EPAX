@@ -38,6 +38,9 @@
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
 
+// EPA Libs
+#include "InstrumentationCommon.hpp"
+#include "DataManager.hpp"
 #include "Metasim.hpp"
 
 #include <iostream>
@@ -63,8 +66,8 @@ namespace EPAX {
           sizeof(uint64_t), 1);
         VAR dynStart = BIN_declareVariable(bin, "_internal_EPAX_dynamicArray",
           sizeof(DynamicInst**), 1);
-        VAR threads = BIN_declareVariable(bin, "_internal_EPAX_dynamicThreads",
-          sizeof(bool), threaded);
+        VAR threads = BIN_declareVariableWithInt(bin,
+          "_internal_EPAX_dynamicThreads", sizeof(bool), threaded);
         // Make the call
         FUNC_assignArgumentWithVariableAddress(initFunction, 1, dynCount);
         FUNC_assignArgumentWithVariableAddress(initFunction, 2, dynStart);
@@ -72,6 +75,45 @@ namespace EPAX {
         FUNC_callLibraryFunction(initFunction, dynFunction);
         // Let the binary know that we should expect dynamic inst points
         bin->setUpForDynamicInstrumentation();
+    }
+
+    void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC finiFunction,
+      VAR imageID) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(FUNC, finiFunction);
+        EPAXVerifyType(VAR, imageID);
+
+        // Add tool_image_fini as a library function
+        IFUNC imageFini = BIN_declareLibraryFunction(bin, "tool_image_fini");
+
+        // Make the call
+        FUNC_assignArgumentWithVariableAddress(finiFunction, 1, imageID);
+        FUNC_callLibraryFunction(finiFunction, imageFini);
+    }
+
+    void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC initFunction,
+      VAR args, VAR imageID, VAR threadData) {
+        EPAXVerifyType(BIN, bin);
+        EPAXVerifyType(FUNC, initFunction);
+        EPAXVerifyType(VAR, args);
+        EPAXVerifyType(VAR, imageID);
+        EPAXVerifyType(VAR, threadData);
+
+        // Add tool_image_init as a library function
+        IFUNC imageInit = BIN_declareLibraryFunction(bin, "tool_image_init");
+
+        // Get the image ID for dynamic instrumentation key
+        uint64_t imageNum = BIN_getImageID(bin);
+
+        // Make the call
+        FUNC_assignArgumentWithVariableAddress(initFunction, 1, args, true,
+          GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_assignArgumentWithVariableAddress(initFunction, 2, imageID, true,
+          GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_assignArgumentWithVariableAddress(initFunction, 3, threadData,
+          true, GENERATE_KEY(imageNum, PointType_inits));
+        FUNC_callLibraryFunction(initFunction, imageInit, true,
+          GENERATE_KEY(imageNum, PointType_inits));
     }
 
     void BIN_setSVERegisterLength(BIN bin, int sveLength){
@@ -135,6 +177,19 @@ namespace EPAX {
         EPAXVerifyType(BIN, bin);
         return bin->createInstrumentationVariable(varName, eSize, 1,
           initialValue);
+    }
+
+    VAR BIN_declareImageIDVariable(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        uint64_t imageID = BIN_getImageID(bin);
+        return BIN_declareVariableWithInt(bin, "_internal_EPAX_imageID",
+          sizeof(uint64_t), imageID);
+    }
+
+    VAR BIN_declareThreadDataTableVariable(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        return BIN_declareVariable(bin, "_internal_EPAX_threadData",
+          sizeof(ThreadData), ThreadHashMod + 1);
     }
 
     void BIN_setInstrumentedBinaryName(BIN bin, std::string fileName) {
@@ -1035,7 +1090,7 @@ namespace EPAX {
 
     BBL LOOP_firstBbl(LOOP loop){
         EPAXVerifyType(LOOP, loop);
-        return loop->getBasicBlock(0);
+        return LOOP_head(loop);
     }
 
     BBL LOOP_nextBbl(LOOP loop, BBL bbl){
@@ -1142,30 +1197,45 @@ namespace EPAX {
     }
 
     void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
-      VAR v, int64_t offset) {
+      VAR v, bool dynamic, uint64_t dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
           arg, false);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
-    void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg, VAR v) {
+    void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg, VAR v,
+      bool dynamic, uint64_t dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(v,
           arg);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
-    void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc) {
+    void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc, bool dynamic, uint64_t
+      dynamicKey) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(INSTFUNC, ifunc);
         CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
-        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet,
+          dynamic, dynamicKey);
     }
 
     bool BBL_entryIsInstrumentable(BBL bbl, bool after) {
+        EPAXVerifyType(BBL, bbl);
+        if (after) {
+          return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+            InsnPosition_after);
+        }
+        return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
+          InsnPosition_before);
+    }
+
+    bool BBL_exitIsInstrumentable(BBL bbl, bool after) {
         EPAXVerifyType(BBL, bbl);
         if (after) {
           return ((InstrumentedBasicBlock*)bbl)->entryIsInstrumentable(
@@ -1190,6 +1260,40 @@ namespace EPAX {
         ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
           threadDataVar, offset);
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithCounterDecrement(BBL bbl, VAR counterVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        SubIntFromVarSnippet snippet = SubIntFromVarSnippet(counterVar, offset,
+          1);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentEntryWithThreadSafeCounterDecrement(BBL bbl, VAR
+      threadDataVar, int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeSubIntFromVarSnippet snippet = ThreadSafeSubIntFromVarSnippet(
+          threadDataVar, offset, 1);
+        ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar, int64_t offset){
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, counterVar);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentExitWithSnippet(&snippet);
+    }
+
+    void BBL_instrumentExitWithThreadSafeCounter(BBL bbl, VAR threadDataVar,
+      int64_t offset) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(VAR, threadDataVar);
+        ThreadSafeCounterSnippet snippet = ThreadSafeCounterSnippet(
+          threadDataVar, offset);
+        ((InstrumentedBasicBlock*)bbl)->instrumentExitWithSnippet(&snippet);
     }
 
     void BBL_instrumentEntryWithDeadRegSquash(BBL bbl) {
@@ -1317,7 +1421,21 @@ namespace EPAX {
 
     BBL BBL_fallthroughTarget(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        ShouldNotArrive; // TODO
+        INSN tailInsn = BBL_tail(bbl);
+        if (!tailInsn->hasFallthrough())
+            return INVALID_PTR;
+        uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
+        std::vector<BBL> bblsTargets;
+        if (BBL_targets(bbl, bblsTargets) <= 0)
+            return INVALID_PTR;
+        for (auto itr = bblsTargets.begin(); itr != bblsTargets.end(); itr++) {
+            BBL targetBBL = (*itr);
+            INSN targetInsn = BBL_head(targetBBL);
+            if (INSN_addr(targetInsn) == fallthroughTargetAddr)
+                return targetBBL;
+        } // for each of bbls targets
+        // If never found a BBL with matching target, then return invalid
+        return INVALID_PTR;
     }
 
     uint32_t BBL_countJumpTargets(BBL bbl){
@@ -1584,6 +1702,11 @@ namespace EPAX {
     bool INSN_isFunctionCall(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isFunctionCall();
+    }
+
+    bool INSN_isReturn(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isReturn();
     }
 
     
