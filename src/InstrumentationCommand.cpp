@@ -1486,7 +1486,8 @@ lowMemAddr  NZCV    sp
          *    1. Get the Thread Data (an AddressStreamStats)
          *    2. Get the start of the buffer
          *    3. Get the start of the BufferEntry we need to modify. This is
-         *       (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+         *       (__buf_oldPosition + memopNumberInBlock + 1) *
+         *       sizeof(BufferEntry)
          *    4. Set entry type
          *    5. Set swprefetchflag
          *    6. Set loadstoreflag
@@ -1508,7 +1509,8 @@ lowMemAddr  NZCV    sp
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
         // 3. Get the start of the BufferEntry we need to modify. This is
-        //    (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+        //    (__buf_oldPosition + memopNumberInBlock + 1) *
+        //    sizeof(BufferEntry)
         putStartOfBufferEntryInReg2(pt);
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
@@ -1599,11 +1601,12 @@ lowMemAddr  NZCV    sp
       InstrumentationPoint* pt) {
         /*
          *    3. Get the start of the BufferEntry we need to modify. This is
-         *       (__buf_oldPosition + memopNumberInBlock) * sizeof(BufferEntry)
+         *       (__buf_oldPosition + memopNumberInBlock + 1) *
+         *       sizeof(BufferEntry)
          *    x1 <- address of __buf_oldPosition = BufferEntry* + offsetof(
          *       BufferEntry, __buf_oldPosition)
          *    x3 <- value at x1 (the index into the Buffer)
-         *    x3 <- x3 (bbl index) + memopNumberInBlock
+         *    x3 <- x3 (bbl index) + memopNumberInBlock + 1
          *    x3 <- x3 (memop index) * sizeof(BufferEntry)
          *    x2 <- address of our BufferEntry = x2 + x3
          */
@@ -1612,16 +1615,12 @@ lowMemAddr  NZCV    sp
         //    BufferEntry, __buf_oldPosition)
         //    R3 = offsetof(BufferEntry, __buf_oldPosition)
         //    add R3, R2, R3 (BufferEntry* + offsetof())
-        ///////////    ldr R1, [R3]  // TODO Is this right? Seems like R1 is oldPosition
         pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
           __buf_oldPosition));
         std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg2Str << ", " << reg3Str;
         pt->addSimpleCommand(command.str());
-        //command.str("");
-        //command << "ldr " << reg1Str << ", [" << reg3Str << "]";
-        //pt->addSimpleCommand(command.str());
 
         // R3 <- value of R3 (__buf_oldPosition, makes R3 index into the Buffer)
         //    ldr R3, [R1]
@@ -1629,8 +1628,9 @@ lowMemAddr  NZCV    sp
         command << "ldr " << reg3Str << ", [" << reg3Str << "]";
         pt->addSimpleCommand(command.str());
 
-        // R3 <- R3 (bbl index) + memopNumberInBlock using R1 as temporary reg
-        pt->addAddRegImmCommand(reg3, reg3, reg1, memopNumberInBlock);
+        // R3 <- R3 (bbl index) + memopNumberInBlock + 1 using R1 as temporary
+        // reg
+        pt->addAddRegImmCommand(reg3, reg3, reg1, memopNumberInBlock + 1);
 
         // R3 <- R3 (memop index) * sizeof(BufferEntry)
         //    R1 = sizeof(BufferEntry)

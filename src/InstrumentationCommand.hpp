@@ -418,7 +418,7 @@ namespace EPAX {
     class FillBufferEntrySnippet : public InstrumentationSnippet {
     protected:
         InstrumentationVariable* threadDataVariable;
-        int64_t memopNumberInBlock;   // The 0th? The 1st? 2nd? memop in the bbl
+        int64_t memopNumberInBlock;   // 0-indexed
         // BufferEntry Data
         uint8_t isSWPrefetch;
         uint8_t isLoad;

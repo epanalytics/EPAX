@@ -304,6 +304,9 @@ namespace EPAX {
     }; // class CapstoneInstructionV7
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
+    protected:
+        cs_arm64_op getMemoryOperand();
+
     public:
         CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();

@@ -1756,88 +1756,172 @@ namespace EPAX {
         return isMultipleMemopHelper();
     }
 
+    // TODO verify this is adquate
     bool CapstoneInstructionV8::isSVEMemop() {
-        // TODO FIXME
-        return false;
+        return isSveOp();
     }
 
-    // TODO FIXME
+    cs_arm64_op CapstoneInstructionV8::getMemoryOperand() {
+        uint64_t op = this->getOperand();
+        cs_arm64_op memOp;
+        std::string mnemonic(info->mnemonic);
+        std::string op_str(info->op_str);
+        if (op == 1) {
+            memOp = info->detail->arm64.operands[1];
+        } else if (op == 2) {
+            memOp = info->detail->arm64.operands[2];
+        } else if (op == 0) {
+           if (info->detail->arm64.op_count != 3) { // error condition
+                EPAXErr << "InsnAddr: " << HEX(info->address) 
+                  << std::endl;
+                EPAXErr << "Insn: " << mnemonic << " " << op_str 
+                  << std::endl;
+                EPAXDie("Insn was an sve op but didn't have 3rd operand");
+            }
+            memOp = info->detail->arm64.operands[2];
+            EPAXAssert(memOp.type == ARM64_OP_MEM, "Sve memory operation "
+              "operand must be of type ARM64_OP_MEM");
+        } else
+            ShouldNotArrive;
+
+        return memOp;
+    }
+
     EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
-        return EPAXRegister_INVALID;
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"
+          " from operand that is not of type ARM64_OP_MEM");
+        uint64_t reg = memOp.mem.base;
+        EPAXAssert( (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) ||
+                (reg == ARM64_REG_SP) || (reg == ARM64_REG_FP) ||
+                (reg == ARM64_REG_LR) , "Reg should be sp or an x register");
+        // TODO verify, can this ever be a non x register?
+        if (reg == ARM64_REG_FP) { return EPAXRegister_x29; }
+        if (reg == ARM64_REG_LR) { return EPAXRegister_x30; }
+        if (reg == ARM64_REG_SP) { return EPAXRegister_sp; }
+        EPAXRegister epaxReg = EPAXRegister_INVALID;
+        if (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) {
+            uint64_t offset = reg - ARM64_REG_X0;
+            epaxReg = (EPAXRegister) offset;
+        }
+        return epaxReg;
     }
 
-  //  // TODO FIXME
-  //  bool CapstoneInstructionV8::isMemOperandImmOnly() {
-  //      return false;
-  //  }
-
-    // TODO FIXME
     // return 0 if there is no immediate
     int64_t CapstoneInstructionV8::getMemOperandImmediate() {
-        return 0;
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type == ARM64_OP_IMM) {
+            return memOp.imm;
+        } else {
+            return 0;
+        }
     }
 
-  //  // FIXME
-  //  bool CapstoneInstructionV8::memOperandHasIndexReg() {
-  //      return false;
-  //  }
-
-    // TODO FIXME
     EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
-        return EPAXRegister_INVALID;
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
+          "from an operand that is not of type ARM64_OP_MEM");
+        uint64_t reg = memOp.mem.index;
+        EPAXRegister epaxReg = EPAXRegister_INVALID;
+        if (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) {
+            uint64_t offset = reg - ARM64_REG_X0;
+            epaxReg = (EPAXRegister) offset;
+            return epaxReg;
+        }
+        if (reg == ARM64_REG_FP) { return EPAXRegister_x29; }
+        if (reg == ARM64_REG_LR) { return EPAXRegister_x30; }
+        if (reg == ARM64_REG_SP) { return EPAXRegister_sp; }
+        // TODO what about wsp?
+        if (reg >= ARM64_REG_W0 && reg <= ARM64_REG_W30) {
+            uint64_t offset = reg - ARM64_REG_W0;
+            epaxReg = (EPAXRegister) (offset + EPAXRegister_w0);
+            return epaxReg;
+        }
+        return epaxReg;
     }
 
-    // TODO FIXME
     bool CapstoneInstructionV8::doesMemOperandExtend() {
-        return false;
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type ARM64_OP_MEM");
+        if (memOp.ext != ARM64_EXT_INVALID) {
+            return true;
+        } else {
+            return false;
+        }
     }
 
-    // TODO FIXME
     // true means signed false means unsigned
-    // default to false if unextended?
+    // default to false if unextended
     bool CapstoneInstructionV8::isMemOperandSignedExtend() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) { 
+            return false;
+        }
+        if (memOp.ext >= ARM64_EXT_SXTB) {
+            return true;
+        }
+        // invalid should default to false in this code path
         return false;
     }
 
-    // TODO FIXME
+    // Currently we really only handle LSL but this covers other types
     bool CapstoneInstructionV8::doesMemOperandShift() {
-        return false;
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.shift.type == ARM64_SFT_INVALID) { 
+            return false;
+        } else {
+            return true;
+        }
     }
 
-    // TODO FIXME
-    // return 0 if no shift amount??
+    // return 0 if no shift amount
     uint64_t CapstoneInstructionV8::getMemOperandShiftAmnt() {
-        return 0;
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.shift.type == ARM64_SFT_INVALID) { 
+            return 0;
+        }
+        // value is of type unsigned int
+        return (uint64_t) memOp.shift.value;
     }
 
-    // TODO FIXME
     bool CapstoneInstructionV8::isMemOperandScalarImm() {
-        return false;
+        return (getAddressingMode() == EPAXAddressingMode_Imm);
     }
 
-    // TODO FIXME
     bool CapstoneInstructionV8::isMemOperandScalar2() {
-        return false;
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
     }
 
-    // TODO FIXME
     bool CapstoneInstructionV8::isMemOperandScalarVector() {
-        return false;
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Vector);
     }
 
-    // TODO FIXME
     bool CapstoneInstructionV8::isMemOperandVectorImm() {
-        return false;
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
     }
 
-    // TODO FIXME
+    // TODO verify, that p register is always second operand
     bool CapstoneInstructionV8::hasPredicateRegister() {
+        cs_arm64_op predOp = info->detail->arm64.operands[1];
+        if (predOp.type != ARM64_OP_REG) { 
+            return false;
+        }
+        if (predOp.reg >= ARM64_REG_P0 && predOp.reg <= ARM64_REG_P15) {
+            return true;
+        }
         return false;
     }
 
-    // TODO FIXME
+    // TODO FIXME do we just fill p0 or p1 with true if there is no predicate?
     EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
-        return EPAXRegister_INVALID;
+        if (!hasPredicateRegister()) {
+            // TODO fill p0 with all 1s?
+        }
+        uint64_t reg = info->detail->arm64.operands[1].reg;
+        uint64_t offset = reg - ARM64_REG_P0;
+        EPAXRegister epaxReg = (EPAXRegister)(offset + EPAXRegister_p0);
+        return epaxReg;
     }
 
     bool CapstoneInstructionV7::isNop() {
@@ -1898,7 +1982,37 @@ namespace EPAX {
 
     // TODO implement this!
     EPAXAddressingMode CapstoneInstructionV8::getAddressingMode() {
-        return EPAXAddressingMode_INVALID;
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type == ARM64_OP_IMM) {
+            return EPAXAddressingMode_Imm;
+        }
+        // FIXME epax assert?
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get addressing "
+          "Mode from an operand that is not of type ARM64_OP_MEM");
+        // FIXME do we need to do the special checks for registers 
+        // x16,x17,x29,x30,x31? probably
+        uint64_t base = memOp.mem.base;
+        if( (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) ||
+            (base == ARM64_REG_SP) || (base == ARM64_REG_FP) ||
+            (base == ARM64_REG_LR) ) {
+            if (memOp.mem.index == ARM64_REG_INVALID) {
+                return EPAXAddressingMode_Base; 
+            } else {
+                return EPAXAddressingMode_Base_Plus_Index; 
+            }
+        }
+        if (memOp.mem.base >= ARM64_REG_Z0 && memOp.mem.base <= ARM64_REG_Z31) {
+            return EPAXAddressingMode_SVE_Vector_Plus_Imm;
+        }
+        if (memOp.mem.index == ARM64_REG_INVALID) {
+            return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
+        }
+        // TODO verify, if not a z reg either x or w reg??
+        if (memOp.mem.index < ARM64_REG_Z0 || memOp.mem.index > ARM64_REG_Z31) {
+            return EPAXAddressingMode_SVE_Scalar_Plus_Scalar;
+        }
+        return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
+        //return EPAXAddressingMode_INVALID;
     }
 
     // TODO clean up and comment this function.
