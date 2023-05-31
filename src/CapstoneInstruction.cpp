@@ -1773,7 +1773,7 @@ namespace EPAX {
 
     // TODO FIXME
     // return 0 if there is no immediate
-    uint64_t CapstoneInstructionV8::getMemOperandImmediate() {
+    int64_t CapstoneInstructionV8::getMemOperandImmediate() {
         return 0;
     }
 

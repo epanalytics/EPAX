@@ -283,6 +283,8 @@ namespace EPAX {
           "were already submitted.");
         instructionsSubmitted = true;
 
+        int64_t subImmediate = -1 * immediate;
+
         std::stringstream stream;
         Instruction* addInsn;
         // add only has range 0 - 4095, otherwise we have to use the
@@ -306,6 +308,29 @@ namespace EPAX {
             startAddr = startAddr + movInsn->getNumBytes();
             stream.str("");
             stream << "add " << EPAXRegisterString[destinationReg] << ", "
+              << EPAXRegisterString[sourceReg] << ", "
+              << EPAXRegisterString[tempReg];
+        // If this is negative number, do a subtraction instead
+        // If in range 0 - 4095, then we can use
+        // sub dst, src, #0ximm
+        } else if (immediate < 0 && subImmediate <= 0xfff) {
+            stream.str("");
+            stream << "sub " << EPAXRegisterString[destinationReg] << ", "
+              << EPAXRegisterString[sourceReg] << ", #" << HEX(subImmediate);
+        // can do a 16-bit mov instead
+        // mov tmp, #0ximm
+        // add dst, src, tmp
+        } else if (immediate < 0 && subImmediate <= 0xffff) {
+            stream.str("");
+            stream << "movz " << EPAXRegisterString[tempReg] << ", #"
+              << HEX(immediate);
+            Instruction* movInsn =
+              Instruction::createInstrumentationInstruction(nullptr,
+              stream.str(), startAddr, instPoint, instPoint->getBinary());
+            instPoint->addInstrumentationInsn(movInsn);
+            startAddr = startAddr + movInsn->getNumBytes();
+            stream.str("");
+            stream << "sub " << EPAXRegisterString[destinationReg] << ", "
               << EPAXRegisterString[sourceReg] << ", "
               << EPAXRegisterString[tempReg];
         // Otherwise use adrp
@@ -848,8 +873,8 @@ lowMemAddr  NZCV    sp
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
-      EPAXRegister srcReg, EPAXRegister destReg, uint64_t storeSize) :
-      InstrumentationCommand(instPoint), srcReg(srcReg), destReg(destReg) {
+      EPAXRegister sReg, EPAXRegister dReg, uint64_t storeSize) :
+      InstrumentationCommand(instPoint), srcReg(sReg), destReg(dReg) {
         // Change the source register and mnemonic based on the size of 
         // the store
         bool isXReg = (srcReg <= EPAXRegister_x30 && srcReg >= EPAXRegister_x0);
@@ -1587,21 +1612,21 @@ lowMemAddr  NZCV    sp
         //    BufferEntry, __buf_oldPosition)
         //    R3 = offsetof(BufferEntry, __buf_oldPosition)
         //    add R3, R2, R3 (BufferEntry* + offsetof())
-        //    ldr R1, [R3]  // TODO Is this right? Seems like R1 is oldPosition
+        ///////////    ldr R1, [R3]  // TODO Is this right? Seems like R1 is oldPosition
         pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
           __buf_oldPosition));
         std::stringstream command;
         command.str("");
         command << "add " << reg3Str << ", " << reg2Str << ", " << reg3Str;
         pt->addSimpleCommand(command.str());
-        command.str("");
-        command << "ldr " << reg1Str << ", [" << reg3Str << "]";
-        pt->addSimpleCommand(command.str());
+        //command.str("");
+        //command << "ldr " << reg1Str << ", [" << reg3Str << "]";
+        //pt->addSimpleCommand(command.str());
 
-        // R3 <- value of R1 (__buf_oldPosition, makes R3 index into the Buffer)
+        // R3 <- value of R3 (__buf_oldPosition, makes R3 index into the Buffer)
         //    ldr R3, [R1]
         command.str("");
-        command << "ldr " << reg3Str << ", [" << reg1Str << "]";
+        command << "ldr " << reg3Str << ", [" << reg3Str << "]";
         pt->addSimpleCommand(command.str());
 
         // R3 <- R3 (bbl index) + memopNumberInBlock using R1 as temporary reg
@@ -1850,7 +1875,7 @@ lowMemAddr  NZCV    sp
         //    // Error because we probably don't want to be in this function
         //}
         // TODO: implement -- return 0 if no immediate?
-        uint64_t immediate = memInsn->getMemOperandImmediate();
+        int64_t immediate = memInsn->getMemOperandImmediate();
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it
         // into R1. Then, reset base register to R1 for the rest of the
@@ -1903,7 +1928,7 @@ lowMemAddr  NZCV    sp
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
-        uint64_t offset = memInsn->getMemOperandImmediate();
+        int64_t offset = memInsn->getMemOperandImmediate();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
@@ -2035,7 +2060,7 @@ lowMemAddr  NZCV    sp
         uint8_t doesExtension = 0;
         uint8_t signedExtension = 0;
         uint8_t shiftAmount = 0;
-        uint64_t immediate = 0;
+        int64_t immediate = 0;
 
         // Next, set the base address. First, set
         //    R3 = BufferEntry.epaxIndirectAddress.baseAddress

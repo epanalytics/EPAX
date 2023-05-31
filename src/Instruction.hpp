@@ -193,7 +193,7 @@ namespace EPAX {
         virtual EPAXRegister getMemBaseRegister() = 0;
         //virtual bool isMemOperandImmOnly() = 0;
         //virtual bool memOperandHasIndexReg() = 0;
-        virtual uint64_t getMemOperandImmediate() = 0;
+        virtual int64_t getMemOperandImmediate() = 0;
         // check for getBaseRegister
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
