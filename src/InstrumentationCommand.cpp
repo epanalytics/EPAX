@@ -1113,15 +1113,15 @@ lowMemAddr  NZCV    sp
          *    12. Get the address of current and store R1 there
          */
         std::stringstream command;
-        // Save registers for use by instrumentation
-        if (saveRegs) {
-            command.str("");
-            command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
-            pt->addSimpleCommand(command.str());
-            command.str("");
-            command << "str " << reg3Str << ", [sp, #-16]!";
-            pt->addSimpleCommand(command.str());
-        }
+    //    // Save registers for use by instrumentation
+    //    if (saveRegs) {
+    //        command.str("");
+    //        command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
+    //        pt->addSimpleCommand(command.str());
+    //        command.str("");
+    //        command << "str " << reg3Str << ", [sp, #-16]!";
+    //        pt->addSimpleCommand(command.str());
+    //    }
 
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
@@ -1234,15 +1234,15 @@ lowMemAddr  NZCV    sp
         //    str R1, [R3]
         pt->addStoreRegAtRegCommand(reg1, reg3);
 
-        // Restore Registers!
-        if (saveRegs) {
-            command.str("");
-            command << "ldr " << reg3Str << ", [sp], #16";
-            pt->addSimpleCommand(command.str());
-            command.str("");
-            command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
-            pt->addSimpleCommand(command.str());
-        }
+    //    // Restore Registers!
+    //    if (saveRegs) {
+    //        command.str("");
+    //        command << "ldr " << reg3Str << ", [sp], #16";
+    //        pt->addSimpleCommand(command.str());
+    //        command.str("");
+    //        command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
+    //        pt->addSimpleCommand(command.str());
+    //    }
     }
 
     void CheckBufferForFlushSnippet::putStartOfBufferInReg2(
