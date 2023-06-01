@@ -1169,12 +1169,22 @@ lowMemAddr  NZCV    sp
         command << "cmp " << reg1Str << ", " << reg3Str;
         pt->addSimpleCommand(command.str());
 
-        // 7. Branch 11 instructions (making a guess here)
-        pt->addBranchCommand(PredCondition_LT, 11);
+        // 7. Branch forward 6 instructions
+        //    (The function call requires 5 instructions)
+        pt->addBranchCommand(PredCondition_LT, 6);
 
         // 8. Call Function (assign imageID variable to x0)
+        //    First save R2 to stack
+        //    Then call
+        //    Then restore R2
+        command.str("");
+        command << "str " << reg2Str << ", [sp, #-16]!";
+        pt->addSimpleCommand(command.str());
         pt->addLoadAddrCommand(EPAXRegister_x0, imageIDVar);
         pt->addCallCommand(flushFunction);
+        command.str("");
+        command << "ldr " << reg2Str << ", [sp], #16";
+        pt->addSimpleCommand(command.str());
 
         // 9. Get the current index and put it in R1
         //    R1 <- address of __buf_current = BufferEntry* + offsetof(
@@ -1497,14 +1507,17 @@ lowMemAddr  NZCV    sp
          */
         std::stringstream command;
         // Save registers for use by instrumentation
-        if (saveRegs) {
-            command.str("");
-            command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
-            pt->addSimpleCommand(command.str());
-            command.str("");
-            command << "str " << reg3Str << ", [sp, #-16]!";
-            pt->addSimpleCommand(command.str());
-        }
+        // TODO -- Currently not inlined so this is not necessary
+        // There are a lot of places where we "restore" regs. That code
+        // will break (as of 06/01/2023) if we push more to the stack
+        //if (saveRegs) {
+        //    command.str("");
+        //    command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
+        //    pt->addSimpleCommand(command.str());
+        //    command.str("");
+        //    command << "str " << reg3Str << ", [sp, #-16]!";
+        //    pt->addSimpleCommand(command.str());
+        //}
 
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
@@ -1562,15 +1575,15 @@ lowMemAddr  NZCV    sp
                   DEC(mode));
         }
 
-        // Restore Registers!
-        if (saveRegs) {
-            command.str("");
-            command << "ldr " << reg3Str << ", [sp], #16";
-            pt->addSimpleCommand(command.str());
-            command.str("");
-            command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
-            pt->addSimpleCommand(command.str());
-        }
+        //// Restore Registers!
+        //if (saveRegs) {
+        //    command.str("");
+        //    command << "ldr " << reg3Str << ", [sp], #16";
+        //    pt->addSimpleCommand(command.str());
+        //    command.str("");
+        //    command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
+        //    pt->addSimpleCommand(command.str());
+        //}
     }
 
     // Return true if the given register is one of our saved registers
@@ -1755,7 +1768,6 @@ lowMemAddr  NZCV    sp
         // immediate
         
         // Load immediate into R1
-        //     TODO implement getOperandImmediate
         uint64_t immediate = pt->getInstrumentedInsn()->
           getMemOperandImmediate();
         pt->addMoveAddressIntoRegCommand(reg1, immediate);
@@ -1812,14 +1824,19 @@ lowMemAddr  NZCV    sp
             indexReg = reg1;
         }
 
+        std::stringstream command;
         // FIXME you can do a sign extend and shift index
         if (memInsn->isMemOperandSignedExtend()) {
             // sxtw R1 indexReg
             EPAXAssert(false, "Still need to implement this");
         // It's my understanding that this does not have shift + extend
         } else if (memInsn->doesMemOperandShift()) {
-            // lsl R1 indexReg #imm
-            EPAXAssert(false, "Still need to implement this");
+            uint64_t shiftAmount = memInsn->getMemOperandShiftAmnt();
+            // lsl R1, indexReg, #shiftAmount
+            command.str("");
+            command << "lsl " << reg1Str << ", " <<
+              EPAXRegisterString[indexReg] << ", #" << DEC(shiftAmount);
+            pt->addSimpleCommand(command.str());
         // Otherwise just move index reg into R1
         } else {
             // mov R1, indexReg
@@ -1836,7 +1853,6 @@ lowMemAddr  NZCV    sp
 
         // R1 = base + (index [mod imm])
         //    add R1, R1, R3
-        std::stringstream command;
         command.str("");
         command << "add " << reg1Str << ", " << reg1Str << ", " <<
           EPAXRegisterString[baseReg];
@@ -1874,8 +1890,7 @@ lowMemAddr  NZCV    sp
         //} else if (baseReg is Z reg)
         //    // Error because we probably don't want to be in this function
         //}
-        // TODO: implement -- return 0 if no immediate?
-        int64_t immediate = memInsn->getMemOperandImmediate();
+        int64_t immediate = memInsn->getMemOperandDisplacement();
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it
         // into R1. Then, reset base register to R1 for the rest of the
@@ -1928,7 +1943,7 @@ lowMemAddr  NZCV    sp
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
-        int64_t offset = memInsn->getMemOperandImmediate();
+        int64_t offset = memInsn->getMemOperandDisplacement();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
@@ -2106,8 +2121,7 @@ lowMemAddr  NZCV    sp
             pt->addStoreRegAtRegCommand(baseReg, reg3);
         } else {
             // Reset immediate
-            // TODO implement
-            immediate = memInsn->getMemOperandImmediate();
+            immediate = memInsn->getMemOperandDisplacement();
 
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
@@ -2271,7 +2285,7 @@ lowMemAddr  NZCV    sp
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
-        uint64_t offset = memInsn->getMemOperandImmediate();
+        uint64_t offset = memInsn->getMemOperandDisplacement();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();

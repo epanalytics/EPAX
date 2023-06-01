@@ -122,6 +122,7 @@ namespace EPAX {
 
         virtual EPAXRegister getMemBaseRegister() = 0;
         //virtual bool isMemOperandImmOnly() = 0;
+        virtual int64_t getMemOperandDisplacement() = 0;
         virtual int64_t getMemOperandImmediate() = 0;
         //virtual bool memOperandHasIndexReg() = 0;
         virtual EPAXRegister getMemIndexRegister() = 0;
@@ -250,6 +251,7 @@ namespace EPAX {
         // FIXME
         EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
         //bool isMemOperandImmOnly() { ShouldNotArrive; }
+        int64_t getMemOperandDisplacement() { ShouldNotArrive; }
         int64_t getMemOperandImmediate() { ShouldNotArrive; }
         //bool memOperandHasIndexReg() { ShouldNotArrive; }
         EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
@@ -386,6 +388,7 @@ namespace EPAX {
         // FIXME
         EPAXRegister getMemBaseRegister();
         //bool isMemOperandImmOnly();
+        int64_t getMemOperandDisplacement();
         int64_t getMemOperandImmediate();
         //bool memOperandHasIndexReg();
         EPAXRegister getMemIndexRegister();

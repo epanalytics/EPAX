@@ -1807,7 +1807,20 @@ namespace EPAX {
         return epaxReg;
     }
 
+    // TODO Consider adding asserts to make sure this function and the one 
+    // below it are being used correctly
+    int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type == ARM64_OP_MEM) {
+            return memOp.mem.disp;
+        } else {
+            return 0;
+        }
+    }
     // return 0 if there is no immediate
+    // This should only be used to get immediates (like a label). If you
+    // need an offset from a base e.g. ldr x0, [x1, #80] then you want
+    // getMemOperandDisplacment
     int64_t CapstoneInstructionV8::getMemOperandImmediate() {
         cs_arm64_op memOp = getMemoryOperand();
         if (memOp.type == ARM64_OP_IMM) {
@@ -2275,6 +2288,7 @@ namespace EPAX {
     }
 
     // Returns 0 
+    // FIXME -- Should *probably* use new function getMemOperandImmediate()
     int32_t CapstoneInstructionV8::getLdStImmediate() {
         if (!(isLoad() || isStore())) {
             return 0;
@@ -2288,6 +2302,7 @@ namespace EPAX {
     }
 
     // Returns 0 
+    // FIXME -- Should *probably* use new function getMemOperandDisplacement()
     int32_t CapstoneInstructionV8::getLdStMemOffset() {
         if (!(isLoad() || isStore())) {
             return 0;
