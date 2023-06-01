@@ -1996,7 +1996,9 @@ namespace EPAX {
     // TODO implement this!
     EPAXAddressingMode CapstoneInstructionV8::getAddressingMode() {
         cs_arm64_op memOp = getMemoryOperand();
+        fprintf(stderr, "getAddressingMode 0x%llx\n", this->getAddr());
         if (memOp.type == ARM64_OP_IMM) {
+            fprintf(stderr, "\tIMM\n");
             return EPAXAddressingMode_Imm;
         }
         // FIXME epax assert?
@@ -2005,25 +2007,35 @@ namespace EPAX {
         // FIXME do we need to do the special checks for registers 
         // x16,x17,x29,x30,x31? probably
         uint64_t base = memOp.mem.base;
-        if( (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) ||
-            (base == ARM64_REG_SP) || (base == ARM64_REG_FP) ||
-            (base == ARM64_REG_LR) ) {
-            if (memOp.mem.index == ARM64_REG_INVALID) {
-                return EPAXAddressingMode_Base; 
-            } else {
-                return EPAXAddressingMode_Base_Plus_Index; 
+        fprintf(stderr, "\tARM64_REG_X0: %u\n", ARM64_REG_X0);
+        fprintf(stderr, "\tbase %u\n", base);
+        if (!isSveOp()) {
+            if( (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) ||
+                (base == ARM64_REG_SP) || (base == ARM64_REG_FP) ||
+                (base == ARM64_REG_LR) ) {
+                if (memOp.mem.index == ARM64_REG_INVALID) {
+                    fprintf(stderr, "\tindex is invalid, base only\n");
+                    return EPAXAddressingMode_Base; 
+                } else {
+                    fprintf(stderr, "\tindex is invalid, base only\n");
+                    return EPAXAddressingMode_Base_Plus_Index; 
+                }
             }
         }
         if (memOp.mem.base >= ARM64_REG_Z0 && memOp.mem.base <= ARM64_REG_Z31) {
+            fprintf(stderr, "\tbase is ze, vec plus imm\n");
             return EPAXAddressingMode_SVE_Vector_Plus_Imm;
         }
         if (memOp.mem.index == ARM64_REG_INVALID) {
+            fprintf(stderr, "\tindex is invalid, scal plus imm\n");
             return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
         }
         // TODO verify, if not a z reg either x or w reg??
         if (memOp.mem.index < ARM64_REG_Z0 || memOp.mem.index > ARM64_REG_Z31) {
+            fprintf(stderr, "\tindex reg is not z, scal plus scal\n");
             return EPAXAddressingMode_SVE_Scalar_Plus_Scalar;
         }
+        fprintf(stderr, "\tdefaulting to scal plus vec\n");
         return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
         //return EPAXAddressingMode_INVALID;
     }
