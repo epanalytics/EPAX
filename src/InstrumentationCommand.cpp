@@ -519,9 +519,25 @@ namespace EPAX {
     }
 
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
-      instPoint, EPAXRegister destRegEnum, EPAXRegister origRegEnum) 
-      : InstrumentationCommand(instPoint), destRegEnum(destRegEnum), 
-      origRegEnum(origRegEnum) {
+      instPoint, EPAXRegister dRegEnum, EPAXRegister oRegEnum) 
+      : InstrumentationCommand(instPoint), destRegEnum(dRegEnum), 
+      origRegEnum(oRegEnum) {
+        // If this the original reg is a W reg, then upgrade to X
+        bool isXReg = (origRegEnum <= EPAXRegister_x30 && origRegEnum >=
+          EPAXRegister_x0);
+        bool isWReg = (origRegEnum <= EPAXRegister_w30 && origRegEnum >=
+          EPAXRegister_w0);
+
+        // If this is not an X or W reg, then we are trying to use the wrong
+        // command. Error.
+        EPAXAssert((isXReg || isWReg), "RestoreFromStackCommand is only "
+          "for X or W registers. Try another command for other registers");
+
+        // If this the original reg is a W reg, then upgrade to X
+        if (isWReg) {
+            int regNum = origRegEnum - EPAXRegister_w0;
+            origRegEnum = (EPAXRegister)(EPAXRegister_x0 + regNum);
+        }
 
         destRegStr = EPAXRegisterString[destRegEnum];
         origRegStr = EPAXRegisterString[origRegEnum];
@@ -863,8 +879,10 @@ lowMemAddr  NZCV    sp
             // load from sp+finalOffset
             return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
         }
-        EPAXAssert(false, "found a z reg we need that we haven't saved: " << 
+        // Did not save this register. Warn? and return
+        EPAXWarn("Found a z reg we need that we haven't saved: " << 
           std::dec << zRegNum);
+        return startAddr;
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
@@ -1827,11 +1845,20 @@ lowMemAddr  NZCV    sp
         }
 
         std::stringstream command;
-        // FIXME you can do a sign extend and shift index
-        if (memInsn->isMemOperandSignedExtend()) {
-            // sxtw R1 indexReg
-            EPAXAssert(false, "Still need to implement this");
-        // It's my understanding that this does not have shift + extend
+        if (memInsn->doesMemOperandExtend()) {
+            std::string extString = memInsn->getMemOperandExtendString();
+            command.str("");
+            command << extString << reg1Str << ", " <<
+              EPAXRegisterString[indexReg];
+            // FIXME This be super ugly
+            if (memInsn->doesMemOperandShift()) {
+                uint64_t shiftAmount = memInsn->getMemOperandShiftAmnt();
+                // lsl R1, R1, #shiftAmount
+                command.str("");
+                command << "lsl " << reg1Str << ", " << reg1Str <<
+                  ", #" << DEC(shiftAmount);
+                pt->addSimpleCommand(command.str());
+            }
         } else if (memInsn->doesMemOperandShift()) {
             uint64_t shiftAmount = memInsn->getMemOperandShiftAmnt();
             // lsl R1, indexReg, #shiftAmount
@@ -1842,7 +1869,10 @@ lowMemAddr  NZCV    sp
         // Otherwise just move index reg into R1
         } else {
             // mov R1, indexReg
-            EPAXAssert(false, "Still need to implement this");
+            command.str("");
+            command << "mov " << reg1Str << ", " <<
+              EPAXRegisterString[indexReg];
+            pt->addSimpleCommand(command.str());
         }
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it

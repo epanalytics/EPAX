@@ -198,6 +198,7 @@ namespace EPAX {
         // check for getBaseRegister
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
+        virtual std::string getMemOperandExtendString() = 0;
         virtual bool isMemOperandSignedExtend() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;

@@ -1864,6 +1864,41 @@ namespace EPAX {
         }
     }
 
+    std::string CapstoneInstructionV8::getMemOperandExtendString() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type ARM64_OP_MEM");
+        switch (memOp.ext) {
+            case ARM64_EXT_UXTB:
+                return "uxtb";
+                break;
+            case ARM64_EXT_UXTH:
+                return "uxth";
+                break;
+            case ARM64_EXT_UXTW:
+                return "uxtw";
+                break;
+            case ARM64_EXT_UXTX:
+                return "uxtx";
+                break;
+            case ARM64_EXT_SXTB:
+                return "sxtb";
+                break;
+            case ARM64_EXT_SXTH:
+                return "sxth";
+                break;
+            case ARM64_EXT_SXTW:
+                return "sxtw";
+                break;
+            case ARM64_EXT_SXTX:
+                return "sxtx";
+                break;
+            default:
+              EPAXAssert(false, "Unimplemented extension type");
+        }
+        return "";
+    }
+
     // true means signed false means unsigned
     // default to false if unextended
     bool CapstoneInstructionV8::isMemOperandSignedExtend() {

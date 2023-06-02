@@ -128,6 +128,7 @@ namespace EPAX {
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
         virtual bool isMemOperandSignedExtend() = 0;
+        virtual std::string getMemOperandExtendString() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;
         virtual uint8_t getElementSize() = 0;
@@ -256,6 +257,7 @@ namespace EPAX {
         //bool memOperandHasIndexReg() { ShouldNotArrive; }
         EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
         bool doesMemOperandExtend() { ShouldNotArrive; }
+        std::string getMemOperandExtendString() { ShouldNotArrive; }
         bool isMemOperandSignedExtend() { ShouldNotArrive; }
         bool doesMemOperandShift() { ShouldNotArrive; }
         uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
@@ -393,6 +395,7 @@ namespace EPAX {
         //bool memOperandHasIndexReg();
         EPAXRegister getMemIndexRegister();
         bool doesMemOperandExtend();
+        std::string getMemOperandExtendString();
         bool isMemOperandSignedExtend();
         bool doesMemOperandShift();
         uint64_t getMemOperandShiftAmnt();
