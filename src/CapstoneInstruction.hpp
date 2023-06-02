@@ -396,8 +396,8 @@ namespace EPAX {
         bool isMemOperandSignedExtend();
         bool doesMemOperandShift();
         uint64_t getMemOperandShiftAmnt();
-        uint8_t getElementSize() { return 0; } // FIXME
-        uint8_t getMemoryElementSize() { return 0; }  // FIXME
+        uint8_t getElementSize();
+        uint8_t getMemoryElementSize();
 
         // FIXME
         bool isMemOperandScalarImm();

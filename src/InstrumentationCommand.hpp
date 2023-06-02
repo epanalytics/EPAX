@@ -436,7 +436,7 @@ namespace EPAX {
         std::string reg3Str;
 
         // SVE Data
-        uint8_t vectorLength;  // In bits
+        uint64_t vectorLength;  // In bits
         uint8_t predicateReg;
     public:
         FillBufferEntrySnippet(InstrumentationVariable* threadVar, int64_t
@@ -448,7 +448,7 @@ namespace EPAX {
         void setIsLoad(uint8_t l) { isLoad = l; }
         void setImageID(uint64_t i) { imageID = i; }
         void setMemseq(uint64_t s) { memseq = s; }
-        void setVectorLength(uint8_t l) { vectorLength = l; }
+        void setVectorLength(uint64_t l) { vectorLength = l; }
 
         void insertInstructions(InstrumentationPoint* pt);
         bool isScratchReg(EPAXRegister reg);

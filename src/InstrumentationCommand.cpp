@@ -1528,6 +1528,7 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         Instruction* memInsn = pt->getInstrumentedInsn();
+        fprintf(stderr, "ACC: fill buffer for addr %llx\n", memInsn->getMemoryAddress());
         if (!(memInsn->isSveOp()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
@@ -1548,6 +1549,7 @@ lowMemAddr  NZCV    sp
         // TODO Assert/die if SIMD instruction since we don't know how to 
         // handle these yet
         EPAXAddressingMode mode = memInsn->getAddressingMode();
+        fprintf(stderr, "ACC: mode = %d\n", mode);
         switch(mode) {
             case EPAXAddressingMode_Imm:
                 setAddressValueFromImm(pt);
@@ -1943,11 +1945,16 @@ lowMemAddr  NZCV    sp
         Instruction* memInsn = pt->getInstrumentedInsn();
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // TODO -- should return imm, not imm * mbytes
-        int64_t offset = memInsn->getMemOperandDisplacement();
+        //int64_t offset = memInsn->getMemOperandDisplacement();
         // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
+
+        fprintf(stderr, "ACC: Instrumenting insn %lx\n",
+          memInsn->getMemoryAddress());
+        fprintf(stderr, "ACC: , elementSize = %d, memSize = %d\n", elementSize, memSize);
+        fprintf(stderr, "ACC: , vectorLentgh = %d, numElements = %d\n", vectorLength, numElements);
 
         // Fill the entry type with EPAX_VECTOR_ENTRY
         setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
@@ -1970,6 +1977,7 @@ lowMemAddr  NZCV    sp
         //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
         //    Store R1 at R3
         uint64_t sizeOfAccess = memSize * numElements;
+        fprintf(stderr, "ACC: sizeOfAccess = %u\n", sizeOfAccess);
         // R1 = sizeOfAccess
         pt->addMoveAddressIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
         // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)

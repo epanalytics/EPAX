@@ -1898,6 +1898,20 @@ namespace EPAX {
         return (uint64_t) memOp.shift.value;
     }
 
+    // Get esize -- final size of the element being loaded/stored
+    uint8_t CapstoneInstructionV8::getElementSize() {
+        if (isLoad())
+            return getDestinationDatatypeSizeInBits();
+        return getSourceDatatypeSizeInBits();
+    }
+
+    // Get msize -- original size of the element being loaded/stored
+    uint8_t CapstoneInstructionV8::getMemoryElementSize() {
+        if (isLoad())
+            return getSourceDatatypeSizeInBits();
+        return getDestinationDatatypeSizeInBits();
+    }
+
     bool CapstoneInstructionV8::isMemOperandScalarImm() {
         return (getAddressingMode() == EPAXAddressingMode_Imm);
     }
