@@ -1607,6 +1607,11 @@ namespace EPAX {
         return insn->isAlias();
     }
 
+    bool INSN_isPredicated(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isPredicated();
+    }
+
     // ALU ops
     bool INSN_isSveOp(INSN insn){
         EPAXVerifyType(INSN, insn);

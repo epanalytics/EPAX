@@ -118,6 +118,7 @@ namespace EPAX {
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
 
+        virtual bool isPredicated() = 0;
         virtual bool isSVEMemop() = 0;
 
         virtual EPAXRegister getMemBaseRegister() = 0;
@@ -247,6 +248,7 @@ namespace EPAX {
         bool isMultipleMemop() { ShouldNotArrive; }
 
         // FIXME
+        bool isPredicated() { ShouldNotArrive; }
         bool isSVEMemop() { ShouldNotArrive; }
 
         // FIXME
@@ -385,6 +387,7 @@ namespace EPAX {
         bool isMultipleMemop();
 
         // FIXME
+        bool isPredicated();
         bool isSVEMemop();
 
         // FIXME

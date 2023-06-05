@@ -198,7 +198,7 @@ typedef enum {
     EPAXRegister_x29,
     EPAXRegister_x30,
     EPAXRegister_sp,
-    EPAXRegister_w0,
+    EPAXRegister_w0,   // 32
     EPAXRegister_w1,
     EPAXRegister_w2,
     EPAXRegister_w3,
@@ -228,8 +228,8 @@ typedef enum {
     EPAXRegister_w27,
     EPAXRegister_w28,
     EPAXRegister_w29,
-    EPAXRegister_w30,
-    EPAXRegister_p0,
+    EPAXRegister_w30,  // 62
+    EPAXRegister_p0,   // 63
     EPAXRegister_p1,
     EPAXRegister_p2,
     EPAXRegister_p3,
@@ -244,8 +244,8 @@ typedef enum {
     EPAXRegister_p12,
     EPAXRegister_p13,
     EPAXRegister_p14,
-    EPAXRegister_p15,
-    EPAXRegister_z0,
+    EPAXRegister_p15,   // 78
+    EPAXRegister_z0,    // 79
     EPAXRegister_z1,
     EPAXRegister_z2,
     EPAXRegister_z3,
@@ -276,8 +276,8 @@ typedef enum {
     EPAXRegister_z28,
     EPAXRegister_z29,
     EPAXRegister_z30,
-    EPAXRegister_z31,
-    EPAXRegister_INVALID,
+    EPAXRegister_z31,       // 110
+    EPAXRegister_INVALID,   // 111
     EPAXRegister_total
 } EPAXRegister;
 

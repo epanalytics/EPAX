@@ -39,6 +39,9 @@ extern "C" {
 #include "capstone.h"
 };
 
+// FIXME -- Add "is highest P register" and stuff like that so that if 
+// regs are ever added, our code is still correct
+
 namespace EPAX {
 
     void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8){
@@ -1756,6 +1759,20 @@ namespace EPAX {
         return isMultipleMemopHelper();
     }
 
+    bool CapstoneInstructionV8::isPredicated() {
+        if (!isSveOp())
+            return false;
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            // If this operand is a register and the register is a P reg
+            if (currOp->type == ARM64_OP_REG && (
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15))
+                return true;
+        }
+        return false;
+    }
+
     // TODO verify this is adquate
     bool CapstoneInstructionV8::isSVEMemop() {
         return isSveOp();
@@ -1830,6 +1847,8 @@ namespace EPAX {
         }
     }
 
+    // TODO Should this be callable if there is no index register? Or should
+    // this be left up to the function user to check if it's invalid?
     EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
@@ -1848,6 +1867,11 @@ namespace EPAX {
         if (reg >= ARM64_REG_W0 && reg <= ARM64_REG_W30) {
             uint64_t offset = reg - ARM64_REG_W0;
             epaxReg = (EPAXRegister) (offset + EPAXRegister_w0);
+            return epaxReg;
+        }
+        if (reg >= ARM64_REG_Z0 && reg <= ARM64_REG_Z31) {
+            uint64_t offset = reg - ARM64_REG_Z0;
+            epaxReg = (EPAXRegister) (offset + EPAXRegister_z0);
             return epaxReg;
         }
         return epaxReg;

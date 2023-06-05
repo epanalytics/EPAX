@@ -1607,6 +1607,14 @@ namespace EPAX {
      */
     extern bool INSN_isAlias(INSN insn);
 
+    /**
+     * Is an INSN predicated (or masked)
+     *
+     * @param insn an INSN object
+     * @return true iff insn is predicated
+     */
+    extern bool INSN_isPredicated(INSN insn);
+
     /**** ALU OPS ****/
 
     /**

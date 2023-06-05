@@ -187,6 +187,7 @@ namespace EPAX {
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
 
+        virtual bool isPredicated() = 0;
         virtual bool isSVEMemop() = 0;
 
         //virtual uint8_t getMemOperandAddressingMode() = 0;

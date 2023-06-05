@@ -2146,6 +2146,13 @@ lowMemAddr  NZCV    sp
             // TODO implement -- 0 for no shift
             shiftAmount = memInsn->getMemOperandShiftAmnt();
 
+            // Make sure we found an index register (or maybe assert that it
+            // is a z reg?)
+            EPAXAssert(indexReg >= EPAXRegister_z0 && indexReg <=
+              EPAXRegister_z31, "Found an instruction with the SVE Scalar "
+              "plus Vector addressing mode, but did not find a Z register for "
+              "the index.");
+
             // Set the baseAddress to the value in the base register
             //    Store baseReg at R3
             EPAXRegister baseReg = memInsn->getMemBaseRegister();
