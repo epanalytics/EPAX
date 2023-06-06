@@ -2303,7 +2303,7 @@ lowMemAddr  NZCV    sp
         //          (R3 + diffOffset)
         //    ZN <-- restore zN from stack with R1 as temp reg
         //    Store ZN at R3
-        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.indexVector) -
+        diffOffset = offsetof(BufferEntry, epaxIndirectAddress.baseVector) -
           offsetof(BufferEntry, epaxIndirectAddress.predReg);
         // R3 <-- BufferEntry.epaxIndirectAddress.indexVector (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
