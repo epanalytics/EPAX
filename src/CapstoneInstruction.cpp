@@ -1856,8 +1856,6 @@ namespace EPAX {
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
           "from an operand that is not of type ARM64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.index);
-        //EPAXAssert( convert >= EPAXRegister_x0 && convert <= EPAXRegsiter_w30,
-        //  "Reg should be sp, x, or w register");
         // TODO what about wsp?
         EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
           "and grabbing index register\n");
