@@ -634,10 +634,21 @@ namespace EPAX {
         if (csRegister >= ARM64_REG_X0 && csRegister <= ARM64_REG_X28)
             return (EPAXRegister)(EPAXRegister_x0 + (csRegister -
               ARM64_REG_X0));
-        else if (csRegister == ARM64_REG_FP)
+        if (csRegister == ARM64_REG_FP)
             return EPAXRegister_x29;
-        else if (csRegister == ARM64_REG_LR)
+        if (csRegister == ARM64_REG_LR)
             return EPAXRegister_x30;
+        if (csRegister == ARM64_REG_SP)
+            return EPAXRegister_sp;
+        if (csRegister >= ARM64_REG_W0 && csRegister <= ARM64_REG_W30)
+            return (EPAXRegister)(EPAXRegister_w0 + (csRegister -
+              ARM64_REG_W0));
+        if (csRegister >= ARM64_REG_P0 && csRegister <= ARM64_REG_P15)
+            return (EPAXRegister)(EPAXRegister_p0 + (csRegister -
+              ARM64_REG_P0));
+        if (csRegister >= ARM64_REG_Z0 && csRegister <= ARM64_REG_Z31)
+            return (EPAXRegister)(EPAXRegister_z0 + (csRegister -
+              ARM64_REG_Z0));
         return EPAXRegister_INVALID;
     }
 
@@ -1808,20 +1819,11 @@ namespace EPAX {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"
           " from operand that is not of type ARM64_OP_MEM");
-        uint64_t reg = memOp.mem.base;
-        EPAXAssert( (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) ||
-                (reg == ARM64_REG_SP) || (reg == ARM64_REG_FP) ||
-                (reg == ARM64_REG_LR) , "Reg should be sp or an x register");
+        EPAXRegister convert = getEPAXRegister(memOp.mem.base);
+        EPAXAssert( convert >= EPAXRegister_x0 && 
+          convert <= EPAXRegister_sp , "Reg should be sp or an x register\n");
         // TODO verify, can this ever be a non x register?
-        if (reg == ARM64_REG_FP) { return EPAXRegister_x29; }
-        if (reg == ARM64_REG_LR) { return EPAXRegister_x30; }
-        if (reg == ARM64_REG_SP) { return EPAXRegister_sp; }
-        EPAXRegister epaxReg = EPAXRegister_INVALID;
-        if (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) {
-            uint64_t offset = reg - ARM64_REG_X0;
-            epaxReg = (EPAXRegister) offset;
-        }
-        return epaxReg;
+        return convert;
     }
 
     // TODO Consider adding asserts to make sure this function and the one 
@@ -1853,28 +1855,13 @@ namespace EPAX {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
           "from an operand that is not of type ARM64_OP_MEM");
-        uint64_t reg = memOp.mem.index;
-        EPAXRegister epaxReg = EPAXRegister_INVALID;
-        if (reg >= ARM64_REG_X0 && reg <= ARM64_REG_X28) {
-            uint64_t offset = reg - ARM64_REG_X0;
-            epaxReg = (EPAXRegister) offset;
-            return epaxReg;
-        }
-        if (reg == ARM64_REG_FP) { return EPAXRegister_x29; }
-        if (reg == ARM64_REG_LR) { return EPAXRegister_x30; }
-        if (reg == ARM64_REG_SP) { return EPAXRegister_sp; }
+        EPAXRegister convert = getEPAXRegister(memOp.mem.index);
+        //EPAXAssert( convert >= EPAXRegister_x0 && convert <= EPAXRegsiter_w30,
+        //  "Reg should be sp, x, or w register");
         // TODO what about wsp?
-        if (reg >= ARM64_REG_W0 && reg <= ARM64_REG_W30) {
-            uint64_t offset = reg - ARM64_REG_W0;
-            epaxReg = (EPAXRegister) (offset + EPAXRegister_w0);
-            return epaxReg;
-        }
-        if (reg >= ARM64_REG_Z0 && reg <= ARM64_REG_Z31) {
-            uint64_t offset = reg - ARM64_REG_Z0;
-            epaxReg = (EPAXRegister) (offset + EPAXRegister_z0);
-            return epaxReg;
-        }
-        return epaxReg;
+        EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
+          "and grabbing index register\n");
+        return convert;
     }
 
     bool CapstoneInstructionV8::doesMemOperandExtend() {

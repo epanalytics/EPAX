@@ -1988,6 +1988,9 @@ namespace EPAX {
     /**
      * Instrument an instruction with assembly to check if an epa-inst-libs
      * Buffer is full and flushes with given function if it is.
+     * This instrumentation is very specific and should probably only be used
+     * with AddressStreamTool. Can be used not with that tool but its 
+     * implementation is very specific
      *
      * @param insn an INSN object, this should only be called on memops and
      *    should only be called once per block
@@ -2005,6 +2008,9 @@ namespace EPAX {
     /**
      * Instrument an instruction with assembly to fill an epa-inst-libs
      * BufferEntry object
+     * This instrumentation is very specific and should probably only be used
+     * with AddressStreamTool. Can be used not with that tool but its 
+     * implementation is very specific
      *
      * @param insn an INSN object, this should only be called on memops
 	   * @param threadDataVAR a pointer to a threadData table
