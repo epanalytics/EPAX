@@ -330,6 +330,7 @@ namespace EPAX {
         uint64_t numMemopsInBlock; // number of memops in the block
         InstrumentationFunction* flushFunction;
         InstrumentationVariable* imageIDVar;
+        uint64_t bbIndex;   // Block index -- used for incrementing count
 
         // Instrumentation Data
         bool saveRegs = true;
@@ -343,11 +344,12 @@ namespace EPAX {
     public:
         CheckBufferForFlushSnippet(InstrumentationVariable* threadVar, uint64_t
           numMemops, InstrumentationFunction* func, InstrumentationVariable*
-          imaveID);
+          imageID, uint64_t bbID);
         virtual ~CheckBufferForFlushSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
 
+        void putStartOfAddressStreamStatsInReg1(InstrumentationPoint* pt);
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
     }; // class CheckBufferForFlushSnippet
 #endif // HAVE_EPA_INST_LIBS

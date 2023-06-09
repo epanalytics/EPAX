@@ -1852,13 +1852,14 @@ namespace EPAX {
     }
 
     void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR threadDataVar,
-      uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t dynamicKey) {
+      uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t bbID,
+      uint64_t dynamicKey) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, threadDataVar);
         EPAXVerifyType(INSTFUNC, flush);
         EPAXVerifyType(VAR, imageID);
         CheckBufferForFlushSnippet checkSnippet = CheckBufferForFlushSnippet(
-          threadDataVar, numMemops, flush, imageID);
+          threadDataVar, numMemops, flush, imageID, bbID);
         insn->instrumentWithSnippet(&checkSnippet, true, dynamicKey);
     }
 

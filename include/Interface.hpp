@@ -1999,11 +1999,12 @@ namespace EPAX {
      * @param numMemops  the number of memops in the BBL
      * @param flush  the function to flush with
      * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * @param bbID the unique BB ID (index into Counters)
      * @param dynamicKey the key to give the instrumentation
      */
     extern void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR
       threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t
-      dynamicKey);
+      bbID, uint64_t dynamicKey);
 
     /**
      * Instrument an instruction with assembly to fill an epa-inst-libs

@@ -1097,9 +1097,10 @@ lowMemAddr  NZCV    sp
 #ifdef HAVE_EPA_INST_LIBS
     CheckBufferForFlushSnippet::CheckBufferForFlushSnippet(
       InstrumentationVariable* threadVar, uint64_t numMemops,
-      InstrumentationFunction* func, InstrumentationVariable* imageID) :
-      threadDataVariable(threadVar), numMemopsInBlock(numMemops),
-      flushFunction(func), imageIDVar(imageID) {
+      InstrumentationFunction* func, InstrumentationVariable* imageID,
+      uint64_t bbID) : threadDataVariable(threadVar),
+      numMemopsInBlock(numMemops), flushFunction(func), imageIDVar(imageID),
+      bbIndex(bbID) {
         // FIXME hard-code registers and register strings
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
@@ -1131,18 +1132,54 @@ lowMemAddr  NZCV    sp
          *    12. Get the address of current and store R1 there
          */
         std::stringstream command;
-    //    // Save registers for use by instrumentation
-    //    if (saveRegs) {
-    //        command.str("");
-    //        command << "stp " << reg1Str << ", " << reg2Str << ", [sp, #-16]!";
-    //        pt->addSimpleCommand(command.str());
-    //        command.str("");
-    //        command << "str " << reg3Str << ", [sp, #-16]!";
-    //        pt->addSimpleCommand(command.str());
-    //    }
+
+        // 1. Get the Thread Data (an AddressStreamStats)
+        putStartOfAddressStreamStatsInReg1(pt);
+        // 1.5 Increment the count for this bb:
+        //   R2 <- address of Counters in AddressStreamStats
+        //   R3 <- the start of the Counters array
+        //   R2 <- the address of Counters[bbIndex]
+        //   R3 <- the value at Counters[bbIndex]
+        //   R3 <- R3 + 1
+        //   store R3 at R2
+        //
+        //  R2 <- address of Counters = AddressStreamStats* + offsetof(
+        //    AddressStreamStats, Counters)
+        //  R3 = offsetof(AddressStreamStats, Counters)
+        pt->addMoveAddressIntoRegCommand(reg3, offsetof(AddressStreamStats,
+          Counters));
+        //  add R2, R1, R3 (AddressStreamStats* + offsetof())
+        command.str("");
+        command << "add " << reg2Str << ", " << reg1Str << ", " << reg3Str;
+        pt->addSimpleCommand(command.str());
+        //  R3 <- the start of the counters array (the value at R2)
+        //    ldr R3, [R2]
+        command.str("");
+        command << "ldr " << reg3Str << ", [" << reg2Str << "]";
+        pt->addSimpleCommand(command.str());
+        //  R2 <- the address of Counters[bbIndex]
+        //  R2 = sizeof(uint64_t) * bbIndex
+        pt->addMoveAddressIntoRegCommand(reg2, sizeof(uint64_t) * bbIndex);
+        //  add R2, R3, R2 (start of Counters + sizeof(uint64_t) * bbIndex)
+        command.str("");
+        command << "add " << reg2Str << ", " << reg3Str << ", " << reg2Str;
+        pt->addSimpleCommand(command.str());
+        //  R3 <- the value at Counters[bbIndex]
+        //    ldr R3, [R2]
+        command.str("");
+        command << "ldr " << reg3Str << ", [" << reg2Str << "]";
+        pt->addSimpleCommand(command.str());
+        //  R3 <- R3 + 1
+        //  R3 = R3 + 1 (using R4 as temporary reg but shouldn't be needed)
+        pt->addAddRegImmCommand(reg3, reg3, EPAXRegister_x4, 1);
+        //   store R3 at R2
+        pt->addStoreRegAtRegCommand(reg3, reg2);
+
+
 
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
+
 
         // 3. Get the current index and put it in R1
         // TODO could push these repeated values to the stack to optimize asm
@@ -1251,19 +1288,9 @@ lowMemAddr  NZCV    sp
         // R3 <- R1
         //    str R1, [R3]
         pt->addStoreRegAtRegCommand(reg1, reg3);
-
-    //    // Restore Registers!
-    //    if (saveRegs) {
-    //        command.str("");
-    //        command << "ldr " << reg3Str << ", [sp], #16";
-    //        pt->addSimpleCommand(command.str());
-    //        command.str("");
-    //        command << "ldp " << reg1Str << ", " << reg2Str << ", [sp], #16";
-    //        pt->addSimpleCommand(command.str());
-    //    }
     }
 
-    void CheckBufferForFlushSnippet::putStartOfBufferInReg2(
+    void CheckBufferForFlushSnippet::putStartOfAddressStreamStatsInReg1(
       InstrumentationPoint* pt) {
         /*
          *    1. Get the Thread Data (an AddressStreamStats)
@@ -1274,9 +1301,6 @@ lowMemAddr  NZCV    sp
          *    x2 <-- address of ThreadData Table
          *    x2 <-- address of ThreadData[hash].data
          *    x1 <-- value at x2 (AddressStreamStats*)
-         *
-         *    2. Get the start of the buffer
-         *    x2 <-- value at x1 (BufferEntry*)
          */
         std::stringstream command;
         // R1 <-- thread ID
@@ -1325,7 +1349,17 @@ lowMemAddr  NZCV    sp
         command.str("");
         command << "ldr " << reg1Str << ", [" << reg2Str << "]";
         pt->addSimpleCommand(command.str());
+    }
 
+    void CheckBufferForFlushSnippet::putStartOfBufferInReg2(
+      InstrumentationPoint* pt) {
+        /*
+         *    2. Get the start of the buffer
+         *    x2 <-- value at x1 (BufferEntry*)
+         */
+        std::stringstream command;
+        // NOTE: R1 should have been set to start of AddressStreamStats by
+        //   putStartOfAddressStreamStatsInReg1
         // R2 <-- value at x1 (BufferEntry*)
         //    ldr R2, [R1]
         command.str("");
