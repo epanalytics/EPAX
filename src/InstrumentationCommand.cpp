@@ -1170,8 +1170,8 @@ lowMemAddr  NZCV    sp
         command << "ldr " << reg3Str << ", [" << reg2Str << "]";
         pt->addSimpleCommand(command.str());
         //  R3 <- R3 + 1
-        //  R3 = R3 + 1 (using R4 as temporary reg but shouldn't be needed)
-        pt->addAddRegImmCommand(reg3, reg3, EPAXRegister_x4, 1);
+        //  R3 = R3 + 1 (Pass invalid as temp reg since 1 will not need a temp)
+        pt->addAddRegImmCommand(reg3, reg3, EPAXRegister_INVALID, 1);
         //   store R3 at R2
         pt->addStoreRegAtRegCommand(reg3, reg2);
 
