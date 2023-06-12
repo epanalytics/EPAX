@@ -1815,6 +1815,40 @@ namespace EPAX {
         return memOp;
     }
 
+    bool CapstoneInstructionV8::hasMemBaseRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) {
+            return false;
+        }
+        return memOp.mem.base != ARM64_REG_INVALID;
+    }
+
+    bool CapstoneInstructionV8::hasMemDisplacementRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) {
+            return false;
+        }
+        // TODO we need to discuss exactly how we want this to work
+        // other options below
+        return memOp.mem.index == ARM64_REG_INVALID;
+        //return memOp.mem.base != ARM64_REG_INVALID;
+        //return (memOp.mem.base != ARM64_REG_INVALID) &&
+        //  (memOp.mem.index == ARM64_REG_INVALID);
+    }
+
+    bool CapstoneInstructionV8::hasMemIndexRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) {
+            return false;
+        }
+        return memOp.mem.index != ARM64_REG_INVALID;
+    }
+
+    bool CapstoneInstructionV8::hasMemImmediate() {
+        cs_arm64_op memOp = getMemoryOperand();
+        return memOp.type == ARM64_OP_IMM;
+    }
+
     EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"

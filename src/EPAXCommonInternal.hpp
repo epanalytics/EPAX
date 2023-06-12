@@ -281,4 +281,13 @@ typedef enum {
     EPAXRegister_total
 } EPAXRegister;
 
+#define X_MAX EPAXRegister_x30
+#define W_MAX EPAXRegister_w30
+#define P_MAX EPAXRegister_p15
+#define Z_MAX EPAXRegister_z31
+#define IS_X_REG(__reg) (EPAXRegister_x0 <= __reg && __reg <= EPAXRegister_x30)
+#define IS_W_REG(__reg) (EPAXRegister_w0 <= __reg && __reg <= EPAXRegister_w30)
+#define IS_P_REG(__reg) (EPAXRegister_p0 <= __reg && __reg <= EPAXRegister_p15)
+#define IS_Z_REG(__reg) (EPAXRegister_z0 <= __reg && __reg <= EPAXRegister_z31)
+
 #endif // __EPAX_EPAXCommonInternal_hpp__

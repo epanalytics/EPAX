@@ -121,11 +121,13 @@ namespace EPAX {
         virtual bool isPredicated() = 0;
         virtual bool isSVEMemop() = 0;
 
+        virtual bool hasMemBaseRegister() = 0;
+        virtual bool hasMemDisplacementRegister() = 0;
+        virtual bool hasMemIndexRegister() = 0;
+        virtual bool hasMemImmediate() = 0;
         virtual EPAXRegister getMemBaseRegister() = 0;
-        //virtual bool isMemOperandImmOnly() = 0;
         virtual int64_t getMemOperandDisplacement() = 0;
         virtual int64_t getMemOperandImmediate() = 0;
-        //virtual bool memOperandHasIndexReg() = 0;
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
         virtual bool isMemOperandSignedExtend() = 0;
@@ -252,11 +254,13 @@ namespace EPAX {
         bool isSVEMemop() { ShouldNotArrive; }
 
         // FIXME
+        bool hasMemBaseRegister() { ShouldNotArrive; }
+        bool hasMemDisplacementRegister() { ShouldNotArrive; }
+        bool hasMemIndexRegister() { ShouldNotArrive; }
+        bool hasMemImmediate() { ShouldNotArrive; }
         EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
-        //bool isMemOperandImmOnly() { ShouldNotArrive; }
         int64_t getMemOperandDisplacement() { ShouldNotArrive; }
         int64_t getMemOperandImmediate() { ShouldNotArrive; }
-        //bool memOperandHasIndexReg() { ShouldNotArrive; }
         EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
         bool doesMemOperandExtend() { ShouldNotArrive; }
         std::string getMemOperandExtendString() { ShouldNotArrive; }
@@ -391,11 +395,13 @@ namespace EPAX {
         bool isSVEMemop();
 
         // FIXME
+        bool hasMemBaseRegister();
+        bool hasMemDisplacementRegister();
+        bool hasMemIndexRegister();
+        bool hasMemImmediate();
         EPAXRegister getMemBaseRegister();
-        //bool isMemOperandImmOnly();
         int64_t getMemOperandDisplacement();
         int64_t getMemOperandImmediate();
-        //bool memOperandHasIndexReg();
         EPAXRegister getMemIndexRegister();
         bool doesMemOperandExtend();
         std::string getMemOperandExtendString();

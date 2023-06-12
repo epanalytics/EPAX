@@ -190,13 +190,13 @@ namespace EPAX {
         virtual bool isPredicated() = 0;
         virtual bool isSVEMemop() = 0;
 
-        //virtual uint8_t getMemOperandAddressingMode() = 0;
+        virtual bool hasMemBaseRegister() = 0;
+        virtual bool hasMemDisplacementRegister() = 0;
+        virtual bool hasMemIndexRegister() = 0;
+        virtual bool hasMemImmediate() = 0;
         virtual EPAXRegister getMemBaseRegister() = 0;
-        //virtual bool isMemOperandImmOnly() = 0;
-        //virtual bool memOperandHasIndexReg() = 0;
         virtual int64_t getMemOperandDisplacement() = 0;
         virtual int64_t getMemOperandImmediate() = 0;
-        // check for getBaseRegister
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
         virtual std::string getMemOperandExtendString() = 0;
