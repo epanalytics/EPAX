@@ -1770,6 +1770,8 @@ namespace EPAX {
         return isMultipleMemopHelper();
     }
 
+    // FIXME Not all instructions that have a predicate register, are predicated
+    // They do work on predicate registers but are unpredictated.
     bool CapstoneInstructionV8::isPredicated() {
         if (!isSveOp())
             return false;
@@ -1815,6 +1817,8 @@ namespace EPAX {
         return memOp;
     }
 
+    // Return the base register from the memory operand for a given memory 
+    // instruction -- This MUST be an instruction with a base register.
     EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"
@@ -1828,6 +1832,7 @@ namespace EPAX {
 
     // TODO Consider adding asserts to make sure this function and the one 
     // below it are being used correctly
+    // Get the displacement from the memory operand, return 0 if not applicable
     int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
         cs_arm64_op memOp = getMemoryOperand();
         if (memOp.type == ARM64_OP_MEM) {
@@ -1849,19 +1854,18 @@ namespace EPAX {
         }
     }
 
-    // TODO Should this be callable if there is no index register? Or should
-    // this be left up to the function user to check if it's invalid?
+    // get the index register from the memory operand of an instruction
     EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
           "from an operand that is not of type ARM64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.index);
-        // TODO what about wsp?
         EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
           "and grabbing index register\n");
         return convert;
     }
 
+    // Check if the memory operand for the current instruction does an extension
     bool CapstoneInstructionV8::doesMemOperandExtend() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
@@ -1873,32 +1877,47 @@ namespace EPAX {
         }
     }
 
+    // two types of extensions, signed and unsigned.
+    // unsigned means bring a smaller bit sized element to a bigger one,
+    // making the higher order bits all 0's
+    // signed means we need to check the current most significant bit
+    // and make all the higher order bits the same as that. While there is 
+    // an extension from 64 bits, since we are only extending to 64 bits, those
+    // extensions don't really do anything
     std::string CapstoneInstructionV8::getMemOperandExtendString() {
         cs_arm64_op memOp = getMemoryOperand();
         EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
           "extends that is not of type ARM64_OP_MEM");
         switch (memOp.ext) {
+            // unsigned extend 8 bits to 64 bits
             case ARM64_EXT_UXTB:
                 return "uxtb";
                 break;
+            // unsigned extend 16 bits to 64 bits
             case ARM64_EXT_UXTH:
                 return "uxth";
                 break;
+            // unsigned extend 32 bits to 64 bits
             case ARM64_EXT_UXTW:
                 return "uxtw";
                 break;
+            // unsigned extend 64 bits to 64 bits, doesn't do anything 
             case ARM64_EXT_UXTX:
                 return "uxtx";
                 break;
+            // signed extend 8 bits to 64 bits
             case ARM64_EXT_SXTB:
                 return "sxtb";
                 break;
+            // signed extend 16 bits to 64 bits
             case ARM64_EXT_SXTH:
                 return "sxth";
                 break;
+            // signed extend 32 bits to 64 bits
             case ARM64_EXT_SXTW:
                 return "sxtw";
                 break;
+            // signed extend 64 bits to 64 bits, doesn't do anything
             case ARM64_EXT_SXTX:
                 return "sxtx";
                 break;
@@ -1922,7 +1941,7 @@ namespace EPAX {
         return false;
     }
 
-    // Currently we really only handle LSL but this covers other types
+    // Note, we only handle LSL on the tool side but this covers other types
     bool CapstoneInstructionV8::doesMemOperandShift() {
         cs_arm64_op memOp = getMemoryOperand();
         if (memOp.shift.type == ARM64_SFT_INVALID) { 
@@ -1960,7 +1979,7 @@ namespace EPAX {
         return (getAddressingMode() == EPAXAddressingMode_Imm);
     }
 
-    bool CapstoneInstructionV8::isMemOperandScalar2() {
+    bool CapstoneInstructionV8::isMemOperandScalarScalar() {
         return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
     }
 
@@ -1984,15 +2003,14 @@ namespace EPAX {
         return false;
     }
 
-    // TODO FIXME do we just fill p0 or p1 with true if there is no predicate?
+    // grabs the appropriate capstone operand and converts it to an 
+    // EPAXRegister
     EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
         if (!hasPredicateRegister()) {
-            // TODO fill p0 with all 1s?
+            return EPAXRegister_INVALID;
         }
-        uint64_t reg = info->detail->arm64.operands[1].reg;
-        uint64_t offset = reg - ARM64_REG_P0;
-        EPAXRegister epaxReg = (EPAXRegister)(offset + EPAXRegister_p0);
-        return epaxReg;
+        // FIXME make more robust
+        return getEPAXRegister(info->detail->arm64.operands[1].reg);
     }
 
     bool CapstoneInstructionV7::isNop() {
@@ -2051,51 +2069,62 @@ namespace EPAX {
         return rgbits;
     }
 
-    // TODO implement this!
+    // There are a few different ways to combine registers to get different
+    // number of addresses and this function returns an enum telling you
+    // what registers to use and how to use them. Please refer to 
+    // EPAXCOmmonInternal.hpp for examples of each mode
     EPAXAddressingMode CapstoneInstructionV8::getAddressingMode() {
+        // This returns the capstone operand that has the info we need to look
+        // into
         cs_arm64_op memOp = getMemoryOperand();
-        fprintf(stderr, "getAddressingMode 0x%llx\n", this->getAddr());
+        // first case is very straight forward, if the type is immediate than
+        // we are loading an immediate
         if (memOp.type == ARM64_OP_IMM) {
-            fprintf(stderr, "\tIMM\n");
             return EPAXAddressingMode_Imm;
         }
-        // FIXME epax assert?
+        // If it is not an immediate the type must be then a memory operand
         EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get addressing "
           "Mode from an operand that is not of type ARM64_OP_MEM");
-        // FIXME do we need to do the special checks for registers 
-        // x16,x17,x29,x30,x31? probably
+        // All memory operands have a base register and we can narrow it down
+        // a little bit from here
         uint64_t base = memOp.mem.base;
-        fprintf(stderr, "\tARM64_REG_X0: %u\n", ARM64_REG_X0);
-        fprintf(stderr, "\tbase %u\n", base);
+        // Immediate, base, and base + index are the only non sve memory 
+        // addressing modes, and we have already taken care of Immediate
         if (!isSveOp()) {
+            // Additionally the base register should be an x reg or sp
+            // SP and FP are alternate names for x29 & x30
             if( (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) ||
                 (base == ARM64_REG_SP) || (base == ARM64_REG_FP) ||
                 (base == ARM64_REG_LR) ) {
                 if (memOp.mem.index == ARM64_REG_INVALID) {
-                    fprintf(stderr, "\tindex is invalid, base only\n");
+                    // No index register means just base
                     return EPAXAddressingMode_Base; 
                 } else {
-                    fprintf(stderr, "\tindex is invalid, base only\n");
+                    // With index register means base + index
                     return EPAXAddressingMode_Base_Plus_Index; 
                 }
             }
         }
+        // Last are the sve addressing modes
+        // if the base register is a z register then it has to be vector plus 
+        // immediate
         if (memOp.mem.base >= ARM64_REG_Z0 && memOp.mem.base <= ARM64_REG_Z31) {
-            fprintf(stderr, "\tbase is ze, vec plus imm\n");
             return EPAXAddressingMode_SVE_Vector_Plus_Imm;
         }
+        // of the addressing modes left, only scalr plus immediate does not have
+        // an index register, so if index is invalid, than it is scalar plus
+        // immediate
         if (memOp.mem.index == ARM64_REG_INVALID) {
-            fprintf(stderr, "\tindex is invalid, scal plus imm\n");
             return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
         }
         // TODO verify, if not a z reg either x or w reg??
+        // If the index register is not a z register, than it must be an x or w 
+        // register making it scalar plus scalar
         if (memOp.mem.index < ARM64_REG_Z0 || memOp.mem.index > ARM64_REG_Z31) {
-            fprintf(stderr, "\tindex reg is not z, scal plus scal\n");
             return EPAXAddressingMode_SVE_Scalar_Plus_Scalar;
         }
-        fprintf(stderr, "\tdefaulting to scal plus vec\n");
+        // the only addressing mode left for it to be is scalar plus vector
         return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
-        //return EPAXAddressingMode_INVALID;
     }
 
     // TODO clean up and comment this function.
@@ -2373,6 +2402,8 @@ namespace EPAX {
 
     // Returns 0 
     // FIXME -- Should *probably* use new function getMemOperandDisplacement()
+    // Very similar, small important differences, might want to add the first
+    // check to getMemOperandDisplacement
     int32_t CapstoneInstructionV8::getLdStMemOffset() {
         if (!(isLoad() || isStore())) {
             return 0;

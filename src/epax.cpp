@@ -49,8 +49,6 @@ int main(int argc, char** argv){
 
     // TODO remove this code? this seems to be for static analysis
     // it also doesn't seem to be called while running addressStream
-    // the if statement below is not hit at all
-    // READ SVE env var
     const char* env = std::getenv("SVELENGTH");
     std::string envStr;
     if (env == nullptr) {
