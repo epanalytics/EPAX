@@ -2012,6 +2012,10 @@ lowMemAddr  NZCV    sp
         EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
+        // FIXME: getElementSize will not return the right size for ldr or str
+        // (should be 8 but will instead return the vectorLength). 
+        // We suspect that future changes to static analysis can alleviate this,
+        // so we will wait for those rather than try to fix it now
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
@@ -2346,16 +2350,20 @@ lowMemAddr  NZCV    sp
         //          #elems = VL / esize = VL / 64
         //          mbytes = msize / 8 = 64 / 8
 
-        // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
+        // Just double-check that this memory instruction has a base register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Scalar + imm addressing "
+          "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        // TODO -- should return imm, not imm * mbytes
+        // Returns imm, not imm * mbytes
         uint64_t offset = memInsn->getMemOperandDisplacement();
-        // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
         uint64_t mBytes = memSize / 8;
+
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should be an X "
+          " register or sp.");
 
         // R2 is start of BufferEntry
         // NOTE: R2 should have been set to start of this BufferEntry by
@@ -2400,8 +2408,13 @@ lowMemAddr  NZCV    sp
         //          #elems = VL / esize = VL / 64
         //          mbytes = msize / 8 = 64 / 8
 
-        // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
+        // Just double-check that this memory instruction has a base register
+        // and an index register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Scalar + scalar addressing "
+          "modes should have a base register.");
+        EPAXAssert(memInsn->hasMemIndexRegister(), "Scalar + scalar addressing "
+          "modes should have an index register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
         uint8_t elementSize = memInsn->getElementSize();
@@ -2409,6 +2422,11 @@ lowMemAddr  NZCV    sp
 
         uint64_t numElements = vectorLength / elementSize;
         uint64_t mBytes = memSize / 8;
+
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should be an X "
+          " register or sp.");
+        EPAXAssert(IS_X_REG(indexReg), "Index registers should be an X "
+          " register.");
 
         // R2 is start of BufferEntry
         // NOTE: R2 should have been set to start of this BufferEntry by
@@ -2632,215 +2650,6 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand("add x1, x1, x2");
         pt->addLoadAddrCommand(EPAXRegister_x2, destVar);
         pt->addSimpleCommand("str x1, [x2]");
-    }
-
-//    void InstrumentMemOpMemSnippet::insertInstructions(
-//      InstrumentationPoint* pt) {
-//        //convert from arm64_reg to EPAXRegister
-//        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
-//          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
-//          (base != ARM64_REG_LR)) ) {
-//            // error condition
-//            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-//        }
-//
-//        EPAXRegister epaxBase = EPAXRegister_INVALID;
-//        if (base == ARM64_REG_SP) {
-//            epaxBase = EPAXRegister_sp;
-//        } else if (base == ARM64_REG_FP) {
-//            epaxBase = EPAXRegister_x29;
-//        } else if (base == ARM64_REG_LR) {
-//            epaxBase = EPAXRegister_x30;
-//        } else if (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) {
-//            uint64_t scaledDown = base - ARM64_REG_X0;
-//            epaxBase = (EPAXRegister) scaledDown;
-//        }  
-//        
-//        pt->restoreFromStack(destReg, epaxBase);
-//
-//        if (!zReg) {
-//            std::stringstream movOp;
-//            movOp << "mov " << EPAXRegisterString[scratchReg] << ", #" 
-//              << std::to_string(disp);
-//            pt->addSimpleCommand(movOp.str());
-//
-//            std::stringstream addOp;
-//            addOp << "add " << EPAXRegisterString[destReg] << ", " << 
-//              EPAXRegisterString[destReg] << ", " << EPAXRegisterString[scratchReg];
-//            pt->addSimpleCommand(addOp.str());
-//        } else {
-//            // just use destReg
-//            return;
-//        }
-//    }
-
-//    void InstrumentMemOpImmSnippet::insertInstructions(
-//      InstrumentationPoint* pt) {
-//        uint64_t disp = static_cast<uint64_t>(dispSigned);
-//        // [d]ource[R]eg [str]ing
-//        std::string drStr = EPAXRegisterString[destReg];
-//        // [s]ource[R]eg [str]ing
-//        std::string srStr = EPAXRegisterString[scratchReg];
-//        // zero dest
-//        // disp >> 48 into scratch
-//        // and scratch scratch 0xffff
-//        // orr dest dest scratch
-//        // lsl dest 16
-//        // disp >> 32 into scratch
-//        // and scratch scratch 0xffff
-//        // orr dest dest scratch
-//        // lsl dest 16
-//        // disp >> 16 into scratch
-//        // and scratch scratch 0xffff
-//        // orr dest dest scratch
-//        // lsl dest 16
-//        // disp into scratch
-//        // and scratch scratch 0xffff
-//        // orr dest dest scratch
-//
-//        // zero dest
-//        std::string op = "mov " + drStr + ", xzr";
-//        pt->addSimpleCommand(op);
-//        // disp >> 48 into scratch 
-//        // and scratch scratch 0xffff
-//        uint64_t top16 = disp >> 48;
-//        top16 = top16 & 0xffff;
-//        op = "movz " + srStr + ", #" + std::to_string(top16);
-//        pt->addSimpleCommand(op);
-//        // orr dest dest scratch
-//        // lsl dest 16
-//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-//        pt->addSimpleCommand(op);
-//        // disp >> 32 into scratch 
-//        // and scratch scratch 0xffff
-//        uint64_t second16 = disp >> 32;
-//        second16 = second16 & 0xffff;
-//        op = "movz " + srStr + ", #" + std::to_string(second16);
-//        pt->addSimpleCommand(op);
-//        // orr dest dest scratch 
-//        // lsl dest 16
-//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-//        pt->addSimpleCommand(op);
-//        // disp >> 16 into scratch
-//        // and scratch scratch 0xffff
-//        uint64_t third16 = disp >> 16;
-//        third16 = third16 & 0xffff;
-//        op = "movz " + srStr + ", #" + std::to_string(third16);
-//        pt->addSimpleCommand(op);
-//        // orr dest dest scratch
-//        // lsl dest 16
-//        op = "orr " + drStr + ", " + drStr + ", " + srStr + ", lsl #16";
-//        pt->addSimpleCommand(op);
-//        // disp into scratch
-//        // and scratch scratch 0xffff
-//        uint64_t bottom16 = disp & 0xffff;
-//        op = "movz " + srStr + ", #" + std::to_string(bottom16);
-//        pt->addSimpleCommand(op);
-//        // orr dest dest scratch
-//        op = "orr x4, x4, x5";
-//        op = "orr " + drStr + ", " + drStr + ", " + srStr;
-//        pt->addSimpleCommand(op);
-//    }
-
-//    void InstrumentMemOpRegSnippet::insertInstructions(
-//      InstrumentationPoint* pt) {
-//        // logic check
-//        if ( (base > ARM64_REG_X30 || base < ARM64_REG_X0) &&
-//          !((base != ARM64_REG_SP) || (base != ARM64_REG_FP) || 
-//          (base != ARM64_REG_LR)) ) {
-//            // error condition
-//            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-//        }
-//        // convert from capstone reg enum to epax reg enum
-//        EPAXRegister epaxBase;
-//        if (base == ARM64_REG_SP) {
-//            epaxBase = EPAXRegister_sp;
-//        } else if (base == ARM64_REG_FP) {
-//            epaxBase = EPAXRegister_x29;
-//        } else if (base == ARM64_REG_LR) {
-//            epaxBase = EPAXRegister_x30;
-//        } else if (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) {
-//            uint64_t scaledDown = base - ARM64_REG_X0;
-//            epaxBase = (EPAXRegister) scaledDown;
-//        } else {
-//            epaxBase = EPAXRegister_INVALID;
-//        }
-//
-//        if (zReg) {
-//            // restore base into dest
-//            // TODO save shift value out for use in library
-//            pt->restoreFromStack(destReg, epaxBase);
-//            return;
-//        }
-//
-//        // check if index is a w register and promote to x reg if so
-//        if( (index >= ARM64_REG_W0) && (index <= ARM64_REG_W30) ) {
-//            index += ARM64_REG_X0 - ARM64_REG_W0;
-//            EPAXWarn("promoting w reg to x reg without regard to extend or "
-//              "shift type at addr: 0x" << std::hex << 
-//              pt->getInstrumentedInsn()->getAddr());
-//        } 
-//
-//        // now check if index is an x register
-//        if ( (index > ARM64_REG_X30 || index < ARM64_REG_X0) &&
-//          !((index != ARM64_REG_SP) || (index != ARM64_REG_FP) || 
-//          (index != ARM64_REG_LR)) ) {
-//            // error condition
-//            EPAXAssert(false, "memop is not instrumenting an x register or sp.");
-//        }
-//
-//        // convert from capstone reg enum to epax reg enum
-//        EPAXRegister epaxIndex;
-//        if (index == ARM64_REG_SP) {
-//            epaxIndex = EPAXRegister_sp;
-//        } else if (index == ARM64_REG_FP) {
-//            epaxIndex = EPAXRegister_x29;
-//        } else if (index == ARM64_REG_LR) {
-//            epaxIndex = EPAXRegister_x30;
-//        } else if (index >= ARM64_REG_X0 && index <= ARM64_REG_X28) {
-//            uint64_t scaledDown = index - ARM64_REG_X0;
-//            epaxIndex = (EPAXRegister) scaledDown;
-//        } else {
-//            epaxIndex = EPAXRegister_INVALID;
-//        }
-//
-//        // restore base into dest
-//        // restore index into scratch
-//        // scratch lsl shift
-//        // add dest to scratch into dest 
-//        // [d]ource[R]eg [str]ing
-//        std::string drStr = EPAXRegisterString[destReg];
-//        // [s]ource[R]eg [str]ing
-//        std::string srStr = EPAXRegisterString[scratchReg];
-//        pt->restoreFromStack(destReg, epaxBase);
-//        pt->restoreFromStack(scratchReg, epaxIndex);
-//
-//        std::string op = "lsl " + srStr + ", " + srStr + ", #" 
-//          + std::to_string(shift);
-//        pt->addSimpleCommand(op);
-//        pt->addSimpleCommand("add " + drStr + ", " + drStr + ", " + srStr);
-//    }
-
-    void InstrumentSveMemOpSnippet::insertInstructions(
-      InstrumentationPoint* pt) {
-        // x0 <--&(MetaData.predBitsArray) (giant array in MetaData)
-        // pt->addLoadAddrCommand(EPAXRegister_x0, dest, destOffset);
-
-        pt->addLoadAddrCommand(EPAXRegister_x0, dest);
-        // first parameter is src, second is dest
-        // x1 <- [x0]   (x1 is now MetaData.predBitsArr )
-        pt->addLoadRegFromRegCommand(EPAXRegister_x0, EPAXRegister_x1);
-
-        // x2 <- offset into predBitsArr that we want to start writing
-        // So this should be bufferEntryNumber * sizeof(predicate reg)
-        std::stringstream movOp;
-        movOp << "mov x2, #" << destOffset;
-        pt->addSimpleCommand(movOp.str());
-        
-        // x1 <- &(predBitsArr[bufferEntryNum * predReg])
-        pt->addSimpleCommand("add x1, x1, x2");
-        // [x1] <- pN
-        pt->addSimpleCommand(storePredString);
     }
 
     void NopSnippet::insertInstructions(InstrumentationPoint* pt) {
