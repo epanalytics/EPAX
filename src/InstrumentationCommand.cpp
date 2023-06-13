@@ -1885,7 +1885,7 @@ lowMemAddr  NZCV    sp
               << std::hex << memInsn->getMemoryAddress() << " does an "
               "extension that we currently don't handle\n");
             command.str("");
-            command << extString << reg1Str << ", " <<
+            command << extString << " " << reg1Str << ", " <<
               EPAXRegisterString[indexReg];
             pt->addSimpleCommand(command.str());
             // Reset indexReg to R1 in case this does a shift
