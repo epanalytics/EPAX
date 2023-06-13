@@ -319,7 +319,7 @@ namespace EPAX {
               << EPAXRegisterString[sourceReg] << ", #" << HEX(subImmediate);
         // can do a 16-bit mov instead
         // mov tmp, #0ximm
-        // add dst, src, tmp
+        // sub dst, src, tmp
         } else if (immediate < 0 && subImmediate <= 0xffff) {
             stream.str("");
             stream << "movz " << EPAXRegisterString[tempReg] << ", #"
@@ -375,36 +375,39 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
-    // TODO Fix this! adrp requires an X register. So, passed W regs must be
-    // upgraded to x regs. Perhaps we need to verify that the value is
-    // contained in valSize?
     MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
       pt, EPAXRegister reg, uint64_t val, uint64_t valSize) :
       InstrumentationCommand(pt), value(val), sizeOfValue(valSize) {
         // Set register based on size of value
         // First check to see what kind of register was passed
-        bool isXReg = (reg <= EPAXRegister_x30 && reg >= EPAXRegister_x0);
-        bool isWReg = (reg <= EPAXRegister_w30 && reg >= EPAXRegister_w0);
+        bool isXReg = IS_X_REG(reg);
+        bool isWReg = IS_W_REG(reg);
         EPAXAssert((isXReg || isWReg), "Passed an invalid register to "
           "MoveAddressIntoRegCommand. Must be a W or X register");
-        int regNum = 0;
+
+        // If value is not small, assert that the passed register is an X
+        // register
+        if (!valueIsSmall())
+            EPAXAssert(isXReg, "The passed value " << std::hex << sizeOfValue
+              << "is not small enough to be moved directly into a register. "
+              << "The move will require an adrp instruction, which can only "
+              << "be used with X registers.");
+
         // Figure out the register number
-        if (isXReg)
-          regNum = reg - EPAXRegister_x0;
-        else
-          regNum = reg - EPAXRegister_w0;
+        int regNum = 0;
+        regNum = isXReg ? GET_X_REG_NUM(reg) : GET_W_REG_NUM(reg);
 
         EPAXAssert(sizeOfValue <= sizeof(uint64_t), "Cannot use "
           "MoveAddressIntoRegCommand to move an integer > 64-bits to a reg.");
         // For a value the fits into 32 bits, use 32-bit reg.
         if (sizeOfValue <= sizeof(uint32_t))
-            loadRegister = (EPAXRegister) (EPAXRegister_w0 + regNum);
+            loadRegister = EPAX_W_REG(regNum);
         // For anything bigger, use the 64-bit register. Error if the user
         // tried to use a W register for such a big value
         else {
             EPAXAssert(isXReg, "User passed a 32-bit register (W), but is "
               "requesting a 64-bit value. Pass a 64-bit register (X) instead.");
-            loadRegister = (EPAXRegister) (EPAXRegister_x0 + regNum);
+            loadRegister = EPAX_X_REG(regNum);
         }
     }
 
@@ -460,9 +463,11 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
+    // Add instructions for a small value
+    // Does NOT check to see that the value is small. Do this before using
+    // this function with valueIsSmall
     uint64_t MoveAddressIntoRegCommand::submitInstructionsForSmallValue(
       uint64_t startAddr) {
-        // TODO assert that value is small?
         // The register was set during construction
         // MOV R, #imm
         std::stringstream movStream;
@@ -476,6 +481,7 @@ namespace EPAX {
         return (startAddr + movInsn->getNumBytes());
     }
 
+    // 16-bit values can be moved directly and so are special cases
     bool MoveAddressIntoRegCommand::valueIsSmall() {
         // The value needs to be at most 16 bits
         if (getValue() <= 0xffff)
@@ -523,10 +529,8 @@ namespace EPAX {
       : InstrumentationCommand(instPoint), destRegEnum(dRegEnum), 
       origRegEnum(oRegEnum) {
         // If this the original reg is a W reg, then upgrade to X
-        bool isXReg = (origRegEnum <= EPAXRegister_x30 && origRegEnum >=
-          EPAXRegister_x0);
-        bool isWReg = (origRegEnum <= EPAXRegister_w30 && origRegEnum >=
-          EPAXRegister_w0);
+        bool isXReg = IS_X_REG(origRegEnum);
+        bool isWReg = IS_W_REG(origRegEnum);
 
         // If this is not an X or W reg, then we are trying to use the wrong
         // command. Error.
@@ -535,8 +539,8 @@ namespace EPAX {
 
         // If this the original reg is a W reg, then upgrade to X
         if (isWReg) {
-            int regNum = origRegEnum - EPAXRegister_w0;
-            origRegEnum = (EPAXRegister)(EPAXRegister_x0 + regNum);
+            int regNum = GET_W_REG_NUM(origRegEnum);
+            origRegEnum = EPAX_X_REG(regNum);
         }
 
         destRegStr = EPAXRegisterString[destRegEnum];
@@ -805,8 +809,6 @@ lowMemAddr  NZCV    sp
           << " back into itself");
     }
 
-    //    a. tempReg <- stack addr that hold value of z reg
-    //    b. zN <- [tempReg] (original value of zN)
     uint64_t RestoreZRegFromStackCommand::loadSPFromOffsetIntoZReg(
       uint64_t startAddr, uint64_t offset) {
 
@@ -817,6 +819,7 @@ lowMemAddr  NZCV    sp
         EPAXAssert((offset%8)==0, "loading from SP here must have an offset "
           "evenly divisible by 8.");
 
+        // tempReg = stack address that holds the value of the Z register
         std::stringstream addOp;
         addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
           std::dec << offset;
@@ -825,7 +828,7 @@ lowMemAddr  NZCV    sp
         instPoint->addInstrumentationInsn(addInsn);
         startAddr = startAddr + addInsn->getNumBytes();
 
-        // TODO Add tempRegNum
+        // ldr zN, [tempReg]
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
         tempRegNum = tempRegNum << 5;
         uint64_t restoreRegBits = 0x85804000 | tempRegNum | zRegNum;
@@ -895,20 +898,17 @@ lowMemAddr  NZCV    sp
       InstrumentationCommand(instPoint), srcReg(sReg), destReg(dReg) {
         // Change the source register and mnemonic based on the size of 
         // the store
-        bool isXReg = (srcReg <= EPAXRegister_x30 && srcReg >= EPAXRegister_x0);
-        bool isWReg = (srcReg <= EPAXRegister_w30 && srcReg >= EPAXRegister_w0);
+        bool isXReg = IS_X_REG(srcReg);
+        bool isWReg = IS_W_REG(srcReg);
 
         // If this is not an X or W reg, then we don't need to do anything
         // (other class constructors will take care of this)
         if (!(isXReg || isWReg))
             return;
 
-        int regNum = 0;
         // Figure out the register number
-        if (isXReg)
-          regNum = srcReg - EPAXRegister_x0;
-        else
-          regNum = srcReg - EPAXRegister_w0;
+        int regNum = 0;
+        regNum = isXReg ? GET_X_REG_NUM(srcReg) : GET_W_REG_NUM(srcReg);
 
         // If the size is 0, then use the size of the given register
         if (storeSize == 0)
@@ -920,7 +920,7 @@ lowMemAddr  NZCV    sp
         // For a store that fits into 32 bits, use 32-bit reg.
         storeMnemonic = "str";
         if (storeSize <= sizeof(uint32_t)) {
-            srcReg = (EPAXRegister)(EPAXRegister_w0 + regNum);
+            srcReg = EPAX_W_REG(regNum);
             // For a store that fits into 8 bits, use strb instead
             if (storeSize <= sizeof(uint8_t))
                 storeMnemonic = "strb";
@@ -932,7 +932,7 @@ lowMemAddr  NZCV    sp
         } else {
             EPAXAssert(isXReg, "User passed a 32-bit register (W), but is "
               "requesting a 64-bit value. Pass a 64-bit register (X) instead.");
-            srcReg = (EPAXRegister)(EPAXRegister_x0 + regNum);
+            srcReg = EPAX_X_REG(regNum);
         }
     }
 
@@ -946,7 +946,11 @@ lowMemAddr  NZCV    sp
         EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
           " already submitted.");
         instructionsSubmitted = true;
-        
+
+        EPAXAssert(IS_X_REG(srcReg) || IS_W_REG(srcReg), "Trying to store "
+          << "a register that isn't an X or W reg. Try using one of the "
+          << "inherited classes");
+ 
         std::stringstream storeStr;
         storeStr << storeMnemonic << " " << EPAXRegisterString[srcReg] <<
           ", [" << EPAXRegisterString[destReg] << "]";
@@ -1101,7 +1105,6 @@ lowMemAddr  NZCV    sp
       uint64_t bbID) : threadDataVariable(threadVar),
       numMemopsInBlock(numMemops), flushFunction(func), imageIDVar(imageID),
       bbIndex(bbID) {
-        // FIXME hard-code registers and register strings
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
@@ -1112,11 +1115,6 @@ lowMemAddr  NZCV    sp
 
     void CheckBufferForFlushSnippet::insertInstructions(
       InstrumentationPoint* pt) {
-        // TODO -- Shouldn't inline this since it calls a function
-        // Which means it probably can be rewritten to:
-        // a) not save registers
-        // b) use more registers and save values to optimize assembly
-
         /* Check that the buffer is full
          *    1. Get the Thread Data (an AddressStreamStats)
          *    2. Get the start of the buffer
@@ -1175,11 +1173,8 @@ lowMemAddr  NZCV    sp
         //   store R3 at R2
         pt->addStoreRegAtRegCommand(reg3, reg2);
 
-
-
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
-
 
         // 3. Get the current index and put it in R1
         // TODO could push these repeated values to the stack to optimize asm
@@ -1533,6 +1528,7 @@ lowMemAddr  NZCV    sp
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
+        sPredReg = EPAXRegister_p1;
         reg1Str = EPAXRegisterString[reg1];
         reg2Str = EPAXRegisterString[reg2];
         reg3Str = EPAXRegisterString[reg3];
@@ -1580,7 +1576,6 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         Instruction* memInsn = pt->getInstrumentedInsn();
-        fprintf(stderr, "ACC: fill buffer for addr %llx\n", memInsn->getMemoryAddress());
         if (!(memInsn->isSveOp()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
@@ -1598,10 +1593,7 @@ lowMemAddr  NZCV    sp
           sizeof(uint64_t));
 
         // 9. Set address based on addressing mode
-        // TODO Assert/die if SIMD instruction since we don't know how to 
-        // handle these yet
         EPAXAddressingMode mode = memInsn->getAddressingMode();
-        fprintf(stderr, "ACC: mode = %d\n", mode);
         switch(mode) {
             case EPAXAddressingMode_Imm:
                 setAddressValueFromImm(pt);
@@ -1642,10 +1634,10 @@ lowMemAddr  NZCV    sp
 
     // Return true if the given register is one of our saved registers
     bool FillBufferEntrySnippet::isScratchReg(EPAXRegister reg) {
-        bool isXReg = (reg <= EPAXRegister_x30 && reg >= EPAXRegister_x0);
-        bool isWReg = (reg <= EPAXRegister_w30 && reg >= EPAXRegister_w0);
-        bool isPReg = (reg <= EPAXRegister_p15 && reg >= EPAXRegister_p0);
-        bool isZReg = (reg <= EPAXRegister_z31 && reg >= EPAXRegister_z0);
+        bool isXReg = IS_X_REG(reg);
+        bool isWReg = IS_W_REG(reg);
+        bool isPReg = IS_P_REG(reg);
+        bool isZReg = IS_Z_REG(reg);
 
         // Currently, we do not use P or Z regs as scratch registers
         if (isPReg || isZReg)
@@ -1654,7 +1646,7 @@ lowMemAddr  NZCV    sp
         // We only save X registers. So convert the W register into an X
         // register
         if (isWReg)
-            reg = (EPAXRegister)(EPAXRegister_x0 + (reg - EPAXRegister_w0));
+            reg = EPAX_X_REG(GET_W_REG_NUM(reg));
 
         // If the register is one of our scratch registers, return true
         if ((reg == reg1) || (reg == reg2) || (reg == reg3))
@@ -1854,22 +1846,23 @@ lowMemAddr  NZCV    sp
         //   [R3] <-- R1
         
         Instruction* memInsn = pt->getInstrumentedInsn();
-        // TODO assert that that this is memory instruction that does have 
-        // an index register and a base register
-        // TODO: implement
+        // Just double-check that this memory instruction has both an index
+        // register and a base register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Regular addressing modes "
+          "that have an index register should have a base register too.");
+        EPAXAssert(memInsn->hasMemIndexRegister(), "Regular addressing modes "
+          "that have an index register should have an index register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        std::string baseRegStr = EPAXRegisterString[baseReg];
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
-        // TODO double-check that base is an x reg for now
-        //if (baseReg is W reg) {
-        //    // Might need to treat differently...not sure
-        //} else if (baseReg is Z reg) {
-        //    // Error
-        //}
-        // if (indexReg is Z reg) {
-        //    // Error
-        //}
-        //
+
+        // Note: if the index register is a W register, then it should be
+        // extended, which our code should handle correctly
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
+          "registers or sp.");
+        EPAXAssert(IS_X_REG(indexReg) || IS_W_REG(indexReg), "Index registers "
+          "shoud be X or W registers for the simple addressing mode with an "
+          "index. P or Z registers would be an SVE addressing mode.");
+
         // Is index one of reg1-reg3? If yes, restore from stack and put it
         // into R1. Then, reset index register to R1 for the rest of the
         // algorithm
@@ -1878,34 +1871,46 @@ lowMemAddr  NZCV    sp
             indexReg = reg1;
         }
 
+        // By default we just move the index register into R1. We won't do that
+        // if we do an extension or a shift
+        bool doMove = true;
         std::stringstream command;
+        // If we do an extension (can do extension and a shift)
         if (memInsn->doesMemOperandExtend()) {
+            doMove = false;
+            // NOTE: This really will only work for sxtw. If the extend string
+            // is uxtw or sxtx, then we throw up our hands?
             std::string extString = memInsn->getMemOperandExtendString();
+            EPAXAssert(!extString.compare("sxtw"), "Memory Instruction @ "
+              << std::hex << memInsn->getMemoryAddress() << " does an "
+              "extension that we currently don't handle\n");
             command.str("");
             command << extString << reg1Str << ", " <<
               EPAXRegisterString[indexReg];
-            // FIXME This be super ugly
-            if (memInsn->doesMemOperandShift()) {
-                uint64_t shiftAmount = memInsn->getMemOperandShiftAmnt();
-                // lsl R1, R1, #shiftAmount
-                command.str("");
-                command << "lsl " << reg1Str << ", " << reg1Str <<
-                  ", #" << DEC(shiftAmount);
-                pt->addSimpleCommand(command.str());
-            }
-        } else if (memInsn->doesMemOperandShift()) {
+            pt->addSimpleCommand(command.str());
+            // Reset indexReg to R1 in case this does a shift
+            indexReg = reg1;
+        }
+
+        // If we do a shift
+        if (memInsn->doesMemOperandShift()) {
+            doMove = false;
             uint64_t shiftAmount = memInsn->getMemOperandShiftAmnt();
             // lsl R1, indexReg, #shiftAmount
             command.str("");
             command << "lsl " << reg1Str << ", " <<
               EPAXRegisterString[indexReg] << ", #" << DEC(shiftAmount);
             pt->addSimpleCommand(command.str());
-        // Otherwise just move index reg into R1
-        } else {
+        } 
+
+        // If this does not do an extension or a shift
+        if (doMove) {
+            EPAXAssert(IS_X_REG(indexReg), "If the index register is not an X "
+              "register, it should have been extended and we shouldn't have "
+              "ended up here.");
             // mov R1, indexReg
             command.str("");
-            command << "mov " << reg1Str << ", " <<
-              EPAXRegisterString[indexReg];
+            command << "mov " << reg1Str << ", "<< EPAXRegisterString[indexReg];
             pt->addSimpleCommand(command.str());
         }
 
@@ -1945,31 +1950,28 @@ lowMemAddr  NZCV    sp
         //   putStartOfBufferEntryInReg2
         
         Instruction* memInsn = pt->getInstrumentedInsn();
-        // TODO assert that that this is memory instruction that does not have 
-        // an index but does have a base register
-        // TODO: implement
+        // Just double-check that this memory instruction has a base register
+        // but not an index register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Regular addressing modes "
+          "that have a base register should have a base register.");
+        EPAXAssert(!memInsn->hasMemIndexRegister(), "Regular addressing modes "
+          "that have a base register but no index should not have an index "
+          "register");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        std::string baseRegStr = EPAXRegisterString[baseReg];
-        // TODO double-check that base is an x reg for now
-        //if (baseReg is W reg) {
-        //    // Might need to treat differently...not sure
-        //} else if (baseReg is Z reg)
-        //    // Error because we probably don't want to be in this function
-        //}
         int64_t immediate = memInsn->getMemOperandDisplacement();
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
+          "registers or sp.");
 
         // Is base one of reg1-reg3? If yes, restore from stack and put it
         // into R1. Then, reset base register to R1 for the rest of the
         // algorithm
         if (isScratchReg(baseReg)) {
-            // FIXME Restore baseReg into R1
             pt->restoreFromStack(reg1, baseReg);
             baseReg = reg1;
         }
 
         // The address we want to write to BufferEntry.address is the sum of
-        // our base reg plus the immediate
-
+        // our base reg and the immediate
         // Add our base to immediate and store into R1 (use R3 as temporary reg)
         pt->addAddRegImmCommand(reg1, baseReg, reg3, immediate);
 
@@ -2005,20 +2007,17 @@ lowMemAddr  NZCV    sp
         //        For example, we could load 8-bit elements into 64-bit
         //        elements (data type conversion). In this case, msize is 8
 
-        // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
+        // Just double-check that this memory instruction has a base register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
+          "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        // TODO -- should return imm, not imm * mbytes
-        //int64_t offset = memInsn->getMemOperandDisplacement();
-        // TODO I'm assuming that these should be in bits
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
-        fprintf(stderr, "ACC: Instrumenting insn %lx\n",
-          memInsn->getMemoryAddress());
-        fprintf(stderr, "ACC: , elementSize = %d, memSize = %d\n", elementSize, memSize);
-        fprintf(stderr, "ACC: , vectorLentgh = %d, numElements = %d\n", vectorLength, numElements);
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
+          "registers or sp.");
 
         // Fill the entry type with EPAX_VECTOR_ENTRY
         setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
@@ -2028,7 +2027,7 @@ lowMemAddr  NZCV    sp
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
 
-        // TODO -- implement these
+        // Set the address based on the addressing mode
         if (memInsn->getAddressingMode() ==
           EPAXAddressingMode_SVE_Scalar_Plus_Imm)
             setAddressInfoForSVEScalarPlusImm(pt);
@@ -2041,7 +2040,6 @@ lowMemAddr  NZCV    sp
         //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
         //    Store R1 at R3
         uint64_t sizeOfAccess = memSize * numElements;
-        fprintf(stderr, "ACC: sizeOfAccess = %u\n", sizeOfAccess);
         // R1 = sizeOfAccess
         pt->addMoveAddressIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
         // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
@@ -2087,19 +2085,15 @@ lowMemAddr  NZCV    sp
           offsetof(BufferEntry, epaxVectorAddress.numElements);
         // R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
-        // TODO Push this earlier?
-        EPAXRegister predReg = EPAXRegister_p1;
-        // TODO implement
-        // //could do just getPredicateRegister and have it return invalid for 
-        // no register?
-        if (memInsn->hasPredicateRegister()) {
+        EPAXRegister predReg = memInsn->getPredicateRegister();
+        if (IS_VALID_REG(predReg)) {
             // PN <-- restore pN from stack with R1 as temp reg
-            predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EPAXRegister_p0,
+            pt->addRestorePredicateFromStackCommand(GET_P_REG_NUM(predReg),
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue p1.B   (use B to cover all cases)
+            //    ptrue pN.B   (use B to cover all cases)
+            predReg = sPredReg;  // use scratch predicate register
             command.str("");
             command << "ptrue " << EPAXRegisterString[predReg] << ".B";
             pt->addSimpleCommand(command.str());
@@ -2126,28 +2120,32 @@ lowMemAddr  NZCV    sp
         //        For example, we could load 8-bit elements into 64-bit
         //        elements (data type conversion). In this case, msize is 8
 
-        // TODO implement these functions
         Instruction* memInsn = pt->getInstrumentedInsn();
+        // Just double-check that this memory instruction has a base register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
+          "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
         uint8_t elementSize = memInsn->getElementSize();
         uint8_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
+        EPAXAssert(IS_X_OR_SP_REG(baseReg) || IS_Z_REG(baseReg), "Base "
+          "registers should be an X or Z register or sp.");
+
         // Fill out the entry type
         setBufferEntryValue(pt, EPAX_INDIRECT_ENTRY, offsetof(BufferEntry,
           type), sizeof(EntryType));
 
         // Set some default variables for filling out the buffer entry
-        // TODO maybe change bool to uint8_t since that's just easier for
-        // assembly?
         // doesExtension: 0 if not, 1 if yes
         // signedExtension: 0 if not, 1 if yes (only if doesExtension is
         //  true)
         uint8_t doesExtension = 0;
         uint8_t signedExtension = 0;
         uint8_t shiftAmount = 0;
-        int64_t immediate = 0;
+        // This will return 0 if there is no displacement
+        int64_t immediate = memInsn->getMemOperandDisplacement();
 
         // Next, set the base address. First, set
         //    R3 = BufferEntry.epaxIndirectAddress.baseAddress
@@ -2167,29 +2165,23 @@ lowMemAddr  NZCV    sp
         // Next, set the base address and reset the default variables (e.g. 
         // shiftAmount) based on the type of indirect access
         // if (memInsn is scalar plus vector) 
-        // FIXME
         if (memInsn->getAddressingMode() ==
           EPAXAddressingMode_SVE_Scalar_Plus_Vector) {
             // Reset doesExtension, signedExtension, and shiftAmount
-            // TODO implement
             if (memInsn->doesMemOperandExtend()) {
                 doesExtension = 1;
                 if (memInsn->isMemOperandSignedExtend())
                     signedExtension = 1;
             }
-            // TODO implement -- 0 for no shift
             shiftAmount = memInsn->getMemOperandShiftAmnt();
 
-            // Make sure we found an index register (or maybe assert that it
-            // is a z reg?)
-            EPAXAssert(indexReg >= EPAXRegister_z0 && indexReg <=
-              EPAXRegister_z31, "Found an instruction with the SVE Scalar "
-              "plus Vector addressing mode, but did not find a Z register for "
-              "the index.");
+            // Double-check that the index register is a Z register
+            EPAXAssert(IS_Z_REG(indexReg), "Found an instruction with the SVE "
+              "Scalar plus Vector addressing mode, but did not find a Z "
+              "register for the index.");
 
             // Set the baseAddress to the value in the base register
             //    Store baseReg at R3
-            EPAXRegister baseReg = memInsn->getMemBaseRegister();
             //  If base register is one of our temporary regs, then the register
             //  must be restored. Restore it into R1 and reset baseReg
             if (isScratchReg(baseReg)) {
@@ -2199,9 +2191,6 @@ lowMemAddr  NZCV    sp
             // Store baseReg at R3
             pt->addStoreRegAtRegCommand(baseReg, reg3);
         } else {
-            // Reset immediate
-            immediate = memInsn->getMemOperandDisplacement();
-
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
             pt->addMoveAddressIntoRegCommand(reg1, 0);
@@ -2311,17 +2300,15 @@ lowMemAddr  NZCV    sp
           offsetof(BufferEntry, epaxIndirectAddress.numElements);
         // R3 <-- BufferEntry.epaxIndirectAddress.predReg (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
-        // TODO Push this earlier?
-        EPAXRegister predReg = EPAXRegister_p1;
-        // TODO implement
-        if (memInsn->hasPredicateRegister()) {
+        EPAXRegister predReg = memInsn->getPredicateRegister();
+        if (IS_VALID_REG(predReg)) {
             // PN <-- restore pN from stack with R1 as temp reg
-            predReg = memInsn->getPredicateRegister();
-            pt->addRestorePredicateFromStackCommand(predReg - EPAXRegister_p0,
+            pt->addRestorePredicateFromStackCommand(GET_P_REG_NUM(predReg),
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue p1.B   (use B to cover all cases)
+            //    ptrue pN.B   (use B to cover all cases)
+            predReg = sPredReg;  // use scratch predicate register
             command.str("");
             command << "ptrue " << EPAXRegisterString[predReg] << ".B";
             pt->addSimpleCommand(command.str());
@@ -2342,8 +2329,7 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxIndirectAddress.indexVector (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // ZN <-- restore zN from stack with R1 as temp reg
-        pt->addRestoreZRegFromStackCommand(indexReg - EPAXRegister_z0,
-          reg1);
+        pt->addRestoreZRegFromStackCommand(GET_Z_REG_NUM(indexReg), reg1);
         // Store ZN at R3
         pt->addStoreZRegAtRegCommand(indexReg, reg3);
     }

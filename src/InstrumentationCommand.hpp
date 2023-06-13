@@ -432,7 +432,7 @@ namespace EPAX {
         EPAXRegister reg1;
         EPAXRegister reg2;
         EPAXRegister reg3;
-        // TODO add predicate register?
+        EPAXRegister sPredReg;  // scratch predicate register
         std::string reg1Str;
         std::string reg2Str;
         std::string reg3Str;

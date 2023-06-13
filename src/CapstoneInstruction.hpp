@@ -122,7 +122,6 @@ namespace EPAX {
         virtual bool isSVEMemop() = 0;
 
         virtual bool hasMemBaseRegister() = 0;
-        virtual bool hasMemDisplacementRegister() = 0;
         virtual bool hasMemIndexRegister() = 0;
         virtual bool hasMemImmediate() = 0;
         virtual EPAXRegister getMemBaseRegister() = 0;
@@ -249,13 +248,10 @@ namespace EPAX {
         bool isPairMemop() { ShouldNotArrive; }
         bool isMultipleMemop() { ShouldNotArrive; }
 
-        // FIXME
         bool isPredicated() { ShouldNotArrive; }
         bool isSVEMemop() { ShouldNotArrive; }
 
-        // FIXME
         bool hasMemBaseRegister() { ShouldNotArrive; }
-        bool hasMemDisplacementRegister() { ShouldNotArrive; }
         bool hasMemIndexRegister() { ShouldNotArrive; }
         bool hasMemImmediate() { ShouldNotArrive; }
         EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
@@ -270,7 +266,6 @@ namespace EPAX {
         uint8_t getElementSize() { ShouldNotArrive; }
         uint8_t getMemoryElementSize() { ShouldNotArrive; }
 
-        // FIXME
         bool isMemOperandScalarImm() { ShouldNotArrive; }
         bool isMemOperandScalar2() { ShouldNotArrive; }
         bool isMemOperandScalarVector() { ShouldNotArrive; }
@@ -390,13 +385,10 @@ namespace EPAX {
         bool isPairMemop();
         bool isMultipleMemop();
 
-        // FIXME
         bool isPredicated();
         bool isSVEMemop();
 
-        // FIXME
         bool hasMemBaseRegister();
-        bool hasMemDisplacementRegister();
         bool hasMemIndexRegister();
         bool hasMemImmediate();
         EPAXRegister getMemBaseRegister();
@@ -411,7 +403,6 @@ namespace EPAX {
         uint8_t getElementSize();
         uint8_t getMemoryElementSize();
 
-        // FIXME
         bool isMemOperandScalarImm();
         bool isMemOperandScalar2();
         bool isMemOperandScalarVector();

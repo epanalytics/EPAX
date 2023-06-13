@@ -191,7 +191,6 @@ namespace EPAX {
         virtual bool isSVEMemop() = 0;
 
         virtual bool hasMemBaseRegister() = 0;
-        virtual bool hasMemDisplacementRegister() = 0;
         virtual bool hasMemIndexRegister() = 0;
         virtual bool hasMemImmediate() = 0;
         virtual EPAXRegister getMemBaseRegister() = 0;

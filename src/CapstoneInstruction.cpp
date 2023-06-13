@@ -1823,19 +1823,6 @@ namespace EPAX {
         return memOp.mem.base != ARM64_REG_INVALID;
     }
 
-    bool CapstoneInstructionV8::hasMemDisplacementRegister() {
-        cs_arm64_op memOp = getMemoryOperand();
-        if (memOp.type != ARM64_OP_MEM) {
-            return false;
-        }
-        // TODO we need to discuss exactly how we want this to work
-        // other options below
-        return memOp.mem.index == ARM64_REG_INVALID;
-        //return memOp.mem.base != ARM64_REG_INVALID;
-        //return (memOp.mem.base != ARM64_REG_INVALID) &&
-        //  (memOp.mem.index == ARM64_REG_INVALID);
-    }
-
     bool CapstoneInstructionV8::hasMemIndexRegister() {
         cs_arm64_op memOp = getMemoryOperand();
         if (memOp.type != ARM64_OP_MEM) {
@@ -1854,28 +1841,36 @@ namespace EPAX {
         EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"
           " from operand that is not of type ARM64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.base);
-        EPAXAssert( convert >= EPAXRegister_x0 && 
-          convert <= EPAXRegister_sp , "Reg should be sp or an x register\n");
-        // TODO verify, can this ever be a non x register?
+        // The base should be an X register, SP, or a Z register
+        // TODO: For SVE scatter/gather vector + immediate instructions, we
+        // believe that the z register should be stored as a base. But, we have
+        // not encountered this insn type yet, so we have not verified it.
+        EPAXAssert(IS_X_OR_SP_REG(convert) || IS_Z_REG(convert), "Base reg "
+          "should be an X, SP, or Z register");
         return convert;
     }
 
-    // TODO Consider adding asserts to make sure this function and the one 
-    // below it are being used correctly
+    // Returns the displacement, which can be 0
     int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
         cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "getMemOperandDisplacement "
+          "should only be used on memory operands. Perhaps you want "
+          "getMemOperandImmediate?");
         if (memOp.type == ARM64_OP_MEM) {
             return memOp.mem.disp;
         } else {
             return 0;
         }
     }
-    // return 0 if there is no immediate
+    // Returns the immediate, which can be 0
     // This should only be used to get immediates (like a label). If you
     // need an offset from a base e.g. ldr x0, [x1, #80] then you want
     // getMemOperandDisplacment
     int64_t CapstoneInstructionV8::getMemOperandImmediate() {
         cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_IMM, "getMemOperandImmediate "
+          "should only be used on immediate operands. Perhaps you want "
+          "getMemOperandDisplacement?");
         if (memOp.type == ARM64_OP_IMM) {
             return memOp.imm;
         } else {

@@ -285,9 +285,19 @@ typedef enum {
 #define W_MAX EPAXRegister_w30
 #define P_MAX EPAXRegister_p15
 #define Z_MAX EPAXRegister_z31
-#define IS_X_REG(__reg) (EPAXRegister_x0 <= __reg && __reg <= EPAXRegister_x30)
-#define IS_W_REG(__reg) (EPAXRegister_w0 <= __reg && __reg <= EPAXRegister_w30)
-#define IS_P_REG(__reg) (EPAXRegister_p0 <= __reg && __reg <= EPAXRegister_p15)
-#define IS_Z_REG(__reg) (EPAXRegister_z0 <= __reg && __reg <= EPAXRegister_z31)
+#define IS_X_REG(__reg) (EPAXRegister_x0 <= __reg && __reg <= X_MAX)
+#define IS_X_OR_SP_REG(__reg) (IS_X_REG(__reg) || __reg == EPAXRegister_sp)
+#define IS_W_REG(__reg) (EPAXRegister_w0 <= __reg && __reg <= W_MAX)
+#define IS_P_REG(__reg) (EPAXRegister_p0 <= __reg && __reg <= P_MAX)
+#define IS_Z_REG(__reg) (EPAXRegister_z0 <= __reg && __reg <= Z_MAX)
+#define IS_VALID_REG(__reg) (__reg != EPAXRegister_INVALID)
+#define EPAX_X_REG(__num) ((EPAXRegister) (EPAXRegister_x0 + __num))
+#define EPAX_W_REG(__num) ((EPAXRegister) (EPAXRegister_w0 + __num))
+#define EPAX_P_REG(__num) ((EPAXRegister) (EPAXRegister_p0 + __num))
+#define EPAX_Z_REG(__num) ((EPAXRegister) (EPAXRegister_z0 + __num))
+#define GET_X_REG_NUM(__reg) (__reg - EPAXRegister_x0)
+#define GET_W_REG_NUM(__reg) (__reg - EPAXRegister_w0)
+#define GET_P_REG_NUM(__reg) (__reg - EPAXRegister_p0)
+#define GET_Z_REG_NUM(__reg) (__reg - EPAXRegister_z0)
 
 #endif // __EPAX_EPAXCommonInternal_hpp__
