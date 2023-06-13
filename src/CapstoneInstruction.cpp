@@ -39,9 +39,6 @@ extern "C" {
 #include "capstone.h"
 };
 
-// FIXME -- Add "is highest P register" and stuff like that so that if 
-// regs are ever added, our code is still correct
-
 namespace EPAX {
 
     void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8){
@@ -1975,7 +1972,7 @@ namespace EPAX {
         return false;
     }
 
-    // Note, we only handle LSL on the tool side but this covers other types
+    // Note: this covers all types of shifts, not just the more common LSL
     bool CapstoneInstructionV8::doesMemOperandShift() {
         cs_arm64_op memOp = getMemoryOperand();
         if (memOp.shift.type == ARM64_SFT_INVALID) { 
