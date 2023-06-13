@@ -41,11 +41,17 @@ namespace EPAX {
 
     typedef enum {
       EPAXAddressingMode_Imm = 0,         // just immediate
+      // ldr x0, [x1, #16]
       EPAXAddressingMode_Base,            // has base but no index
+      // ldr x0, [x1, x2]
       EPAXAddressingMode_Base_Plus_Index, // has base and an index
+      // ld1d z0.d, p0/z, [x0, #1, MUL VL]
       EPAXAddressingMode_SVE_Scalar_Plus_Imm,
+      // ld1d z1.d, p0/z, [x0, x1, LSL #3]
       EPAXAddressingMode_SVE_Scalar_Plus_Scalar,
+      // ld1d z0.d. p0/z, [x0 z1.d, sxtw #3]
       EPAXAddressingMode_SVE_Scalar_Plus_Vector,
+      // ld1d z0.d, p0/z, [z1.d, #8]
       EPAXAddressingMode_SVE_Vector_Plus_Imm,
       EPAXAddressingMode_INVALID
     } EPAXAddressingMode;
@@ -103,8 +109,6 @@ namespace EPAX {
         //       the instruction string
         static uint32_t assembleFromString(std::vector<uint8_t>& bytes, 
           std::string insnString, uint64_t startAddr);
-        //static uint32_t assembleWithOffset(std::vector<uint8_t>& bytes, 
-        //  std::string insnString, uint64_t startAddr);
 
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, 
           std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, 
@@ -206,7 +210,7 @@ namespace EPAX {
         virtual uint8_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
-        virtual bool isMemOperandScalar2() = 0;
+        virtual bool isMemOperandScalarScalar() = 0;
         virtual bool isMemOperandScalarVector() = 0;
         virtual bool isMemOperandVectorImm() = 0;
         virtual bool hasPredicateRegister() = 0;

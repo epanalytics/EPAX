@@ -137,7 +137,7 @@ namespace EPAX {
         virtual uint8_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
-        virtual bool isMemOperandScalar2() = 0;
+        virtual bool isMemOperandScalarScalar() = 0;
         virtual bool isMemOperandScalarVector() = 0;
         virtual bool isMemOperandVectorImm() = 0;
         virtual bool hasPredicateRegister() = 0;
@@ -267,7 +267,7 @@ namespace EPAX {
         uint8_t getMemoryElementSize() { ShouldNotArrive; }
 
         bool isMemOperandScalarImm() { ShouldNotArrive; }
-        bool isMemOperandScalar2() { ShouldNotArrive; }
+        bool isMemOperandScalarScalar() { ShouldNotArrive; }
         bool isMemOperandScalarVector() { ShouldNotArrive; }
         bool isMemOperandVectorImm() { ShouldNotArrive; }
         bool hasPredicateRegister() { ShouldNotArrive; }
@@ -404,7 +404,7 @@ namespace EPAX {
         uint8_t getMemoryElementSize();
 
         bool isMemOperandScalarImm();
-        bool isMemOperandScalar2();
+        bool isMemOperandScalarScalar();
         bool isMemOperandScalarVector();
         bool isMemOperandVectorImm();
         bool hasPredicateRegister();
