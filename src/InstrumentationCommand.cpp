@@ -736,6 +736,14 @@ lowMemAddr  NZCV    sp
         return (uint64_t)-1;
     }
 
+    RestorePredicateFromStackCommand::RestorePredicateFromStackCommand(
+      InstrumentationPoint* instPoint, uint64_t p, EPAXRegister t) :
+      InstrumentationCommand(instPoint), predRegNum(p), tempReg(t) {
+        EPAXAssert(IS_X_REG(tempReg), "When restoring a predicate register "
+          "from the stack, the temporary register for holding the stack "
+          "address must be an X register.");
+    }
+
     void RestorePredicateFromStackCommand::print() {
         EPAXOut("COMMAND: Restore P register p" << std::dec << predRegNum 
           << " into register " << EPAXRegisterString[tempReg]);
@@ -802,7 +810,15 @@ lowMemAddr  NZCV    sp
           instPoint->getBinary());
         instPoint->addInstrumentationInsn(ldrRegInsn);
         return startAddr + ldrRegInsn->getNumBytes();
-    } 
+    }
+
+    RestoreZRegFromStackCommand::RestoreZRegFromStackCommand(
+      InstrumentationPoint* instPoint, int zReg, EPAXRegister t) :
+      InstrumentationCommand(instPoint), zRegNum(zReg), tempReg(t) {
+        EPAXAssert(IS_X_REG(tempReg), "When restoring a Z register "
+          "from the stack, the temporary register for holding the stack "
+          "address must be an X register.");
+    }
 
     void RestoreZRegFromStackCommand::print() {
         EPAXOut("COMMAND: Restore Z register z" << std::dec << zRegNum 

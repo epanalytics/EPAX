@@ -179,8 +179,7 @@ namespace EPAX {
         EPAXRegister tempReg;   // Temporary x register for saving an address
     public:
         RestorePredicateFromStackCommand(InstrumentationPoint* instPoint,
-          uint64_t p, EPAXRegister t) : InstrumentationCommand(instPoint),
-          predRegNum(p), tempReg(t) {}
+          uint64_t p, EPAXRegister t);
         virtual ~RestorePredicateFromStackCommand() {}
 
         void print();
@@ -195,8 +194,7 @@ namespace EPAX {
         EPAXRegister tempReg;   // Temporary x register for saving an address
     public:
         RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg,
-          EPAXRegister t) : InstrumentationCommand(instPoint), zRegNum(zReg),
-          tempReg(t) {}
+          EPAXRegister t);
         virtual ~RestoreZRegFromStackCommand() {}
 
         void print();
