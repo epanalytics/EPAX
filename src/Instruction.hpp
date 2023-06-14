@@ -56,7 +56,7 @@ namespace EPAX {
       EPAXAddressingMode_INVALID
     } EPAXAddressingMode;
 
-    typedef enum {
+    typedef enum PredCondition_e : int {
         PredCondition_EQ = 0,
         PredCondition_NE,
         PredCondition_HS,

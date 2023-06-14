@@ -26,9 +26,10 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
-#include <Instruction.hpp>
-
 namespace EPAX {
+
+    enum PredCondition_e : int;
+    typedef PredCondition_e PredCondition;
 
     // InstrumentationCommands are a limited interface for users to
     // generate instrumentation code. For the most part, a user can
