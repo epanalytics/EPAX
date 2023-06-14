@@ -976,6 +976,16 @@ lowMemAddr  NZCV    sp
         return startAddr + storeInsn->getNumBytes();
     }
 
+    StorePredicateRegAtRegCommand::StorePredicateRegAtRegCommand(
+      InstrumentationPoint* instPoint, EPAXRegister srcReg, EPAXRegister
+      destReg) : StoreRegAtRegCommand(instPoint, srcReg, destReg) {
+        EPAXAssert(IS_P_REG(srcReg), "The source register for a store "
+          "predicate register at register command must be a predicate "
+          "register.");
+        EPAXAssert(IS_X_REG(destReg), "The destination register for a store "
+          "predicate register at register command must be an X register.");
+    }
+
     uint64_t StorePredicateRegAtRegCommand::submitInstructions(uint64_t
       startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
@@ -983,8 +993,8 @@ lowMemAddr  NZCV    sp
         instructionsSubmitted = true;
 
         // str srcReg, [destReg]
-        uint64_t predRegNum = srcReg - EPAXRegister_p0;
-        uint64_t destRegNum = destReg - EPAXRegister_x0;
+        uint64_t predRegNum = GET_P_REG_NUM(srcReg);
+        uint64_t destRegNum = GET_X_REG_NUM(destReg);
         destRegNum = destRegNum << 5;
         uint64_t storePredBits = 0xe5800000 | destRegNum | predRegNum;
         std::stringstream strOpStream;
@@ -1003,12 +1013,21 @@ lowMemAddr  NZCV    sp
         return startAddr + strRegInsn->getNumBytes();
     }
 
+    StoreZRegAtRegCommand::StoreZRegAtRegCommand(InstrumentationPoint*
+      instPoint, EPAXRegister srcReg, EPAXRegister destReg) :
+      StoreRegAtRegCommand(instPoint, srcReg, destReg) {
+        EPAXAssert(IS_Z_REG(srcReg), "The source register for a store Z "
+          "register at register command must be a Z register.");
+        EPAXAssert(IS_X_REG(destReg), "The destination register for a store "
+          "predicate register at register command must be an X register.");
+    }
+
     // [destReg] <- zN
     uint64_t StoreZRegAtRegCommand::submitInstructions(uint64_t startAddr) {
         // store zreg at address contained in destReg
         // str srcReg, [destReg]  where srcReg is a zRegister
-        uint64_t zRegNum = srcReg - EPAXRegister_z0;
-        uint64_t destRegNum = destReg - EPAXRegister_x0;
+        uint64_t zRegNum = GET_Z_REG_NUM(srcReg);
+        uint64_t destRegNum = GET_X_REG_NUM(destReg);
         destRegNum = destRegNum << 5;
         uint64_t storeZRegBits = 0xe5804000 | destRegNum | zRegNum;
         std::stringstream strZStream;

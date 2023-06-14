@@ -228,8 +228,7 @@ namespace EPAX {
         // srcReg must be predicate reg and destReg must be X reg
     public: 
         StorePredicateRegAtRegCommand(InstrumentationPoint* instPoint,
-          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPoint, srcReg, destReg) {}
+          EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StorePredicateRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
@@ -240,8 +239,7 @@ namespace EPAX {
         // srcReg must be z reg and destReg must be X reg
     public: 
         StoreZRegAtRegCommand(InstrumentationPoint* instPoint,
-          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPoint, srcReg, destReg) {}
+          EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StoreZRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
