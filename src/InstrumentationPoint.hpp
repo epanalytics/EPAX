@@ -70,8 +70,8 @@ namespace EPAX {
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
-        void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val);
-        void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val,
+        void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val);
+        void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val,
           uint64_t valueSize);
         void addRestorePredicateFromStackCommand(uint64_t predRegNum,
           EPAXRegister tempReg);

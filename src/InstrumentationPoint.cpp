@@ -133,20 +133,20 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    // This function creates a MoveAddressIntoRegCommand and then adds it to 
+    // This function creates a MoveValueIntoRegCommand and then adds it to 
     // the InstrumentationPoint's commands
-    void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
+    void InstrumentationPoint::addMoveValueIntoRegCommand(EPAXRegister reg, 
       uint64_t val) {
-        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
+        MoveValueIntoRegCommand* c = new MoveValueIntoRegCommand(this, 
           reg, val);
         instCommands->push_back(c);
     }
 
-    // This function creates a MoveAddressIntoRegCommand with a specified 
+    // This function creates a MoveValueIntoRegCommand with a specified 
     // value size and then adds it to the InstrumentationPoint's commands
-    void InstrumentationPoint::addMoveAddressIntoRegCommand(EPAXRegister reg, 
+    void InstrumentationPoint::addMoveValueIntoRegCommand(EPAXRegister reg, 
       uint64_t val, uint64_t valueSize) {
-        MoveAddressIntoRegCommand* c = new MoveAddressIntoRegCommand(this, 
+        MoveValueIntoRegCommand* c = new MoveValueIntoRegCommand(this, 
           reg, val, valueSize);
         instCommands->push_back(c);
     }
