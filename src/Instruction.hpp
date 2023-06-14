@@ -224,12 +224,9 @@ namespace EPAX {
         virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getADRPImmediate() = 0;
-        virtual int32_t getLdStImmediate() = 0;
-        virtual int32_t getLdStMemOffset() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
-        virtual bool isLdStImmediate() = 0;
         virtual bool isSveOp() = 0;
 
         // Workaround for insns that are not in the assembler yet

@@ -150,10 +150,6 @@ namespace EPAX {
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
 
-        // FIXME are these doing what we need for get immediate?
-        virtual int32_t getLdStImmediate() = 0;
-        virtual bool isLdStImmediate() = 0;
-
         // More specific insns
         virtual bool isADRPInsn() = 0;
         virtual bool isSVELoopInsn() = 0;
@@ -279,13 +275,9 @@ namespace EPAX {
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate() { ShouldNotArrive; }
-        int32_t getLdStImmediate() { ShouldNotArrive; }
-        int32_t getLdStMemOffset() { ShouldNotArrive; }
-
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate() { ShouldNotArrive; }
         bool isSVELoopInsn() { ShouldNotArrive; }
         bool isSveOp() { ShouldNotArrive; }
 
@@ -413,12 +405,9 @@ namespace EPAX {
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
-        int32_t getLdStImmediate();
-        int32_t getLdStMemOffset();
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate();
         bool isSVELoopInsn();
         bool isSveOp();
 

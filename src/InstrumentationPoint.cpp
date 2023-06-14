@@ -351,8 +351,8 @@ namespace EPAX {
         Instruction* toCheck = this->getInstrumentedInsn();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
             if ( toCheck->isLoad() || toCheck->isStore() ) {
-                if ( toCheck->isLdStImmediate()) {
-                    int32_t opImm = toCheck->getLdStImmediate();
+                if ( toCheck->hasMemImmediate()) {
+                    int32_t opImm = toCheck->getMemOperandImmediate();
                     if (currAddr - opImm >= 0x100000) {
                         return true;
                     }

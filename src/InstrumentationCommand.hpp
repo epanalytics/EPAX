@@ -114,8 +114,6 @@ namespace EPAX {
     }; // class AddRegImmCommand
 
     // Move the 64 bits indicated by the passed in val into the specified reg
-    // TODO rename to Move value into Reg Command
-    // TODO Add a value size (64-bit will use X reg, smaller will use W reg)
     class MoveValueIntoRegCommand : public InstrumentationCommand {
     protected:
         EPAXRegister loadRegister;

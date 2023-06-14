@@ -120,8 +120,8 @@ namespace EPAX {
         }
         // LDR and STR only allows a label within 0x100000
         if (insn->isLoad() || insn->isStore()) {
-            if (insn->isLdStImmediate()) {
-                int32_t opImm = insn->getLdStImmediate();
+            if (insn->hasMemImmediate()) {
+                int32_t opImm = insn->getMemOperandImmediate();
                 if (insnAddr - opImm >= 0x100000) {
                     EPAXErr << "Loads and stores that "
                       " use a label can only access immediates within 12 bits "
@@ -2374,37 +2374,6 @@ namespace EPAX {
         return 0;
     }
 
-    // Returns 0 
-    // FIXME -- Should *probably* use new function getMemOperandImmediate()
-    int32_t CapstoneInstructionV8::getLdStImmediate() {
-        if (!(isLoad() || isStore())) {
-            return 0;
-        }
-        // Immediate is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_IMM){
-            return op->imm;
-        }
-        return 0;
-    }
-
-    // Returns 0 
-    // FIXME -- Should *probably* use new function getMemOperandDisplacement()
-    // Very similar, small important differences, might want to add the first
-    // check to getMemOperandDisplacement
-    int32_t CapstoneInstructionV8::getLdStMemOffset() {
-        if (!(isLoad() || isStore())) {
-            return 0;
-        }
-        // Memory Operand is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_MEM){
-            return op->mem.disp;
-        }
-        // If register, the offset would be 0...
-        return 0;
-    }
-
     bool CapstoneInstructionV7::isADRPInsn() {
         ShouldNotArrive;
     }
@@ -2416,18 +2385,6 @@ namespace EPAX {
         }
         return false;
         
-    }
-
-    bool CapstoneInstructionV8::isLdStImmediate() {
-        if (!(isLoad() || isStore())) {
-            return false;
-        }
-        // Immediate is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_IMM) {
-            return true;
-        }
-        return false;
     }
 
     bool CapstoneInstructionV8::isSVELoopInsn() {
