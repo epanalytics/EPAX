@@ -192,7 +192,6 @@ namespace EPAX {
         virtual bool isMultipleMemop() = 0;
 
         virtual bool isPredicated() = 0;
-        virtual bool isSVEMemop() = 0;
 
         virtual bool hasMemBaseRegister() = 0;
         virtual bool hasMemIndexRegister() = 0;
@@ -213,7 +212,6 @@ namespace EPAX {
         virtual bool isMemOperandScalarScalar() = 0;
         virtual bool isMemOperandScalarVector() = 0;
         virtual bool isMemOperandVectorImm() = 0;
-        virtual bool hasPredicateRegister() = 0;
         virtual EPAXRegister getPredicateRegister() = 0;
 
         virtual bool isNop() = 0;

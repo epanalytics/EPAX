@@ -533,23 +533,6 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
-    //TODO this needs a better name
-    uint64_t CapstoneInstructionV8::getOperand() {
-        uint64_t op = 0;
-        if (this->isSingleMemopHelper()) {
-            return 1;
-        } else if (this->isPairMemopHelper()) {
-            return 2;
-        } else if (this->isSveOp()) {
-            return 0;
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(this->getMemoryAddress()) 
-              << std::endl;
-            EPAXDie("Attempting to instrument unsuported operation at above address");
-        }
-        return op;
-    }
-
     void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
         if (!useDefRegsSet)
             setUseDefRegs();
@@ -625,12 +608,10 @@ namespace EPAX {
         }
     }
 
-    // FIXME
+    // Turn a Capstone Register into an EPAX Register
     EPAXRegister CapstoneInstructionV8::getEPAXRegister(arm64_reg csRegister) {
-        // Check if X reg
         if (csRegister >= ARM64_REG_X0 && csRegister <= ARM64_REG_X28)
-            return (EPAXRegister)(EPAXRegister_x0 + (csRegister -
-              ARM64_REG_X0));
+            return EPAX_X_REG(csRegister - ARM64_REG_X0);
         if (csRegister == ARM64_REG_FP)
             return EPAXRegister_x29;
         if (csRegister == ARM64_REG_LR)
@@ -638,14 +619,13 @@ namespace EPAX {
         if (csRegister == ARM64_REG_SP)
             return EPAXRegister_sp;
         if (csRegister >= ARM64_REG_W0 && csRegister <= ARM64_REG_W30)
-            return (EPAXRegister)(EPAXRegister_w0 + (csRegister -
-              ARM64_REG_W0));
+            return EPAX_W_REG(csRegister - ARM64_REG_W0);
         if (csRegister >= ARM64_REG_P0 && csRegister <= ARM64_REG_P15)
-            return (EPAXRegister)(EPAXRegister_p0 + (csRegister -
-              ARM64_REG_P0));
+            return EPAX_P_REG(csRegister - ARM64_REG_P0);
         if (csRegister >= ARM64_REG_Z0 && csRegister <= ARM64_REG_Z31)
-            return (EPAXRegister)(EPAXRegister_z0 + (csRegister -
-              ARM64_REG_Z0));
+            return EPAX_Z_REG(csRegister - ARM64_REG_Z0);
+        EPAXAssert(csRegister != ARM64_REG_WSP, "Trying to convert Capstone "
+          "WSP reg to EPAX; EPAX doesn't have that register yet.");
         return EPAXRegister_INVALID;
     }
 
@@ -1783,34 +1763,27 @@ namespace EPAX {
         return false;
     }
 
-    // TODO verify this is adquate
-    bool CapstoneInstructionV8::isSVEMemop() {
-        return isSveOp();
-    }
-
+    // Get the operand that would represent the memory operand
+    // This is not necessarily ARM64_OP_MEM -- can be of type IMM
     cs_arm64_op CapstoneInstructionV8::getMemoryOperand() {
-        uint64_t op = this->getOperand();
+        // Determine memory operand placement based on insn type
         cs_arm64_op memOp;
-        std::string mnemonic(info->mnemonic);
-        std::string op_str(info->op_str);
-        if (op == 1) {
+        if (this->isSingleMemopHelper()) {
             memOp = info->detail->arm64.operands[1];
-        } else if (op == 2) {
+        } else if (this->isPairMemopHelper()) {
             memOp = info->detail->arm64.operands[2];
-        } else if (op == 0) {
+        } else if (this->isSveOp()) {
            if (info->detail->arm64.op_count != 3) { // error condition
-                EPAXErr << "InsnAddr: " << HEX(info->address) 
-                  << std::endl;
-                EPAXErr << "Insn: " << mnemonic << " " << op_str 
-                  << std::endl;
-                EPAXDie("Insn was an sve op but didn't have 3rd operand");
+                EPAXAssert(false, "Insn at " << HEX(getMemoryAddress()) <<
+                  " was an sve op but it didn't have a 3rd operand");
             }
             memOp = info->detail->arm64.operands[2];
             EPAXAssert(memOp.type == ARM64_OP_MEM, "Sve memory operation "
               "operand must be of type ARM64_OP_MEM");
-        } else
-            ShouldNotArrive;
-
+        } else {
+            EPAXAssert(false, "Attempting to instrument unsupported operation "
+              "at address " << HEX(this->getMemoryAddress()))
+        }
         return memOp;
     }
 
@@ -2016,25 +1989,13 @@ namespace EPAX {
         return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
     }
 
-    // TODO verify, that p register is always second operand
-    bool CapstoneInstructionV8::hasPredicateRegister() {
-        cs_arm64_op predOp = info->detail->arm64.operands[1];
-        if (predOp.type != ARM64_OP_REG) { 
-            return false;
-        }
-        if (predOp.reg >= ARM64_REG_P0 && predOp.reg <= ARM64_REG_P15) {
-            return true;
-        }
-        return false;
-    }
-
     // grabs the appropriate capstone operand and converts it to an 
     // EPAXRegister
     EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
-        if (!hasPredicateRegister()) {
+        if (!isPredicated()) {
             return EPAXRegister_INVALID;
         }
-        // FIXME make more robust
+        // FIXME make more robust -- see isPredicated
         return getEPAXRegister(info->detail->arm64.operands[1].reg);
     }
 
@@ -2112,44 +2073,46 @@ namespace EPAX {
           "Mode from an operand that is not of type ARM64_OP_MEM");
         // All memory operands have a base register and we can narrow it down
         // a little bit from here
-        uint64_t base = memOp.mem.base;
-        // Immediate, base, and base + index are the only non sve memory 
-        // addressing modes, and we have already taken care of Immediate
+        EPAXRegister baseReg = getEPAXRegister(memOp.mem.base);
+
+        // If not an SVE op, then there are three addressing modes: Immediate
+        // (already checked for), base, and base + index.
         if (!isSveOp()) {
-            // Additionally the base register should be an x reg or sp
-            // SP and FP are alternate names for x29 & x30
-            if( (base >= ARM64_REG_X0 && base <= ARM64_REG_X28) ||
-                (base == ARM64_REG_SP) || (base == ARM64_REG_FP) ||
-                (base == ARM64_REG_LR) ) {
-                if (memOp.mem.index == ARM64_REG_INVALID) {
-                    // No index register means just base
-                    return EPAXAddressingMode_Base; 
-                } else {
-                    // With index register means base + index
-                    return EPAXAddressingMode_Base_Plus_Index; 
-                }
-            }
+            // Check that the base is register is an X or SP reg
+            EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found a non-sve operation, "
+              "but the base register is not an X or SP reg");
+            // No index register means just base
+            if (memOp.mem.index == ARM64_REG_INVALID)
+                return EPAXAddressingMode_Base;
+            // Otherwise, it must be base + index
+            return EPAXAddressingMode_Base_Plus_Index;
         }
+
         // Last are the sve addressing modes
         // if the base register is a z register then it has to be vector plus 
         // immediate
-        if (memOp.mem.base >= ARM64_REG_Z0 && memOp.mem.base <= ARM64_REG_Z31) {
+        if (IS_Z_REG(baseReg))
             return EPAXAddressingMode_SVE_Vector_Plus_Imm;
-        }
-        // of the addressing modes left, only scalr plus immediate does not have
-        // an index register, so if index is invalid, than it is scalar plus
-        // immediate
-        if (memOp.mem.index == ARM64_REG_INVALID) {
+
+        // Check that the base is register is an X or SP reg
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found an sve operation that was "
+          "not vector + imm, but the base register is not an X or SP reg");
+
+        // If there is no index, then it must be Scalar + immediate
+        if (memOp.mem.index == ARM64_REG_INVALID)
             return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
-        }
-        // TODO verify, if not a z reg either x or w reg??
-        // If the index register is not a z register, than it must be an x or w 
-        // register making it scalar plus scalar
-        if (memOp.mem.index < ARM64_REG_Z0 || memOp.mem.index > ARM64_REG_Z31) {
+
+        // If the index is a Z register, it must be scalar + vector
+        EPAXRegister indexReg = getEPAXRegister(memOp.mem.index);
+        if (IS_Z_REG(indexReg))
+            return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
+
+        // If the index is an X register, it must be Scalar + Scalar
+        if (IS_X_REG(indexReg))
             return EPAXAddressingMode_SVE_Scalar_Plus_Scalar;
-        }
-        // the only addressing mode left for it to be is scalar plus vector
-        return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
+
+        // Did not recognize the addressing mode so return INVALID
+        return EPAXAddressingMode_INVALID;
     }
 
     // TODO clean up and comment this function.
