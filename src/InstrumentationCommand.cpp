@@ -375,15 +375,15 @@ namespace EPAX {
         return (startAddr + addInsn->getNumBytes());
     }
 
-    MoveAddressIntoRegCommand::MoveAddressIntoRegCommand(InstrumentationPoint*
-      pt, EPAXRegister reg, uint64_t val, uint64_t valSize) :
+    MoveValueIntoRegCommand::MoveValueIntoRegCommand(InstrumentationPoint* pt,
+      EPAXRegister reg, uint64_t val, uint64_t valSize) :
       InstrumentationCommand(pt), value(val), sizeOfValue(valSize) {
         // Set register based on size of value
         // First check to see what kind of register was passed
         bool isXReg = IS_X_REG(reg);
         bool isWReg = IS_W_REG(reg);
         EPAXAssert((isXReg || isWReg), "Passed an invalid register to "
-          "MoveAddressIntoRegCommand. Must be a W or X register");
+          "MoveValueIntoRegCommand. Must be a W or X register");
 
         // If value is not small, assert that the passed register is an X
         // register
@@ -398,7 +398,7 @@ namespace EPAX {
         regNum = isXReg ? GET_X_REG_NUM(reg) : GET_W_REG_NUM(reg);
 
         EPAXAssert(sizeOfValue <= sizeof(uint64_t), "Cannot use "
-          "MoveAddressIntoRegCommand to move an integer > 64-bits to a reg.");
+          "MoveValueIntoRegCommand to move an integer > 64-bits to a reg.");
         // For a value the fits into 32 bits, use 32-bit reg.
         if (sizeOfValue <= sizeof(uint32_t))
             loadRegister = EPAX_W_REG(regNum);
@@ -411,17 +411,16 @@ namespace EPAX {
         }
     }
 
-    uint64_t MoveAddressIntoRegCommand::getValue() {
+    uint64_t MoveValueIntoRegCommand::getValue() {
         return value;
     }
 
-    // TODO: Change based on sizeOfValue
-    void MoveAddressIntoRegCommand::print() {
+    void MoveValueIntoRegCommand::print() {
         EPAXOut("COMMAND: Move: 0x " << std::hex << value << " into " 
           << EPAXRegisterString[loadRegister]);
     }
 
-    uint64_t MoveAddressIntoRegCommand::submitInstructions(uint64_t startAddr) {
+    uint64_t MoveValueIntoRegCommand::submitInstructions(uint64_t startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command "
           "were already submitted.");
         instructionsSubmitted = true;
@@ -466,7 +465,7 @@ namespace EPAX {
     // Add instructions for a small value
     // Does NOT check to see that the value is small. Do this before using
     // this function with valueIsSmall
-    uint64_t MoveAddressIntoRegCommand::submitInstructionsForSmallValue(
+    uint64_t MoveValueIntoRegCommand::submitInstructionsForSmallValue(
       uint64_t startAddr) {
         // The register was set during construction
         // MOV R, #imm
@@ -482,7 +481,7 @@ namespace EPAX {
     }
 
     // 16-bit values can be moved directly and so are special cases
-    bool MoveAddressIntoRegCommand::valueIsSmall() {
+    bool MoveValueIntoRegCommand::valueIsSmall() {
         // The value needs to be at most 16 bits
         if (getValue() <= 0xffff)
             return true;
@@ -491,14 +490,14 @@ namespace EPAX {
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand( InstrumentationPoint* 
       pt, EPAXRegister reg, InstrumentationVariable* var, int64_t offset)
-      : MoveAddressIntoRegCommand(pt, reg, 0), 
+      : MoveValueIntoRegCommand(pt, reg, 0), 
       loadOffset(offset), variable(var)
     {
     }
 
     LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(InstrumentationPoint* 
       pt, EPAXRegister reg, std::string varName) 
-      : MoveAddressIntoRegCommand(pt, reg, 0),
+      : MoveValueIntoRegCommand(pt, reg, 0),
         loadOffset(0),
         variable(INVALID_PTR)
     {
@@ -1026,6 +1025,16 @@ lowMemAddr  NZCV    sp
         return startAddr + storeInsn->getNumBytes();
     }
 
+    StorePredicateRegAtRegCommand::StorePredicateRegAtRegCommand(
+      InstrumentationPoint* instPoint, EPAXRegister srcReg, EPAXRegister
+      destReg) : StoreRegAtRegCommand(instPoint, srcReg, destReg) {
+        EPAXAssert(IS_P_REG(srcReg), "The source register for a store "
+          "predicate register at register command must be a predicate "
+          "register.");
+        EPAXAssert(IS_X_REG(destReg), "The destination register for a store "
+          "predicate register at register command must be an X register.");
+    }
+
     uint64_t StorePredicateRegAtRegCommand::submitInstructions(uint64_t
       startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
@@ -1033,8 +1042,8 @@ lowMemAddr  NZCV    sp
         instructionsSubmitted = true;
 
         // str srcReg, [destReg]
-        uint64_t predRegNum = srcReg - EPAXRegister_p0;
-        uint64_t destRegNum = destReg - EPAXRegister_x0;
+        uint64_t predRegNum = GET_P_REG_NUM(srcReg);
+        uint64_t destRegNum = GET_X_REG_NUM(destReg);
         destRegNum = destRegNum << 5;
         uint64_t storePredBits = 0xe5800000 | destRegNum | predRegNum;
         std::stringstream strOpStream;
@@ -1053,12 +1062,21 @@ lowMemAddr  NZCV    sp
         return startAddr + strRegInsn->getNumBytes();
     }
 
+    StoreZRegAtRegCommand::StoreZRegAtRegCommand(InstrumentationPoint*
+      instPoint, EPAXRegister srcReg, EPAXRegister destReg) :
+      StoreRegAtRegCommand(instPoint, srcReg, destReg) {
+        EPAXAssert(IS_Z_REG(srcReg), "The source register for a store Z "
+          "register at register command must be a Z register.");
+        EPAXAssert(IS_X_REG(destReg), "The destination register for a store "
+          "predicate register at register command must be an X register.");
+    }
+
     // [destReg] <- zN
     uint64_t StoreZRegAtRegCommand::submitInstructions(uint64_t startAddr) {
         // store zreg at address contained in destReg
         // str srcReg, [destReg]  where srcReg is a zRegister
-        uint64_t zRegNum = srcReg - EPAXRegister_z0;
-        uint64_t destRegNum = destReg - EPAXRegister_x0;
+        uint64_t zRegNum = GET_Z_REG_NUM(srcReg);
+        uint64_t destRegNum = GET_X_REG_NUM(destReg);
         destRegNum = destRegNum << 5;
         uint64_t storeZRegBits = 0xe5804000 | destRegNum | zRegNum;
         std::stringstream strZStream;
@@ -1210,7 +1228,7 @@ lowMemAddr  NZCV    sp
         //  R2 <- address of Counters = AddressStreamStats* + offsetof(
         //    AddressStreamStats, Counters)
         //  R3 = offsetof(AddressStreamStats, Counters)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(AddressStreamStats,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(AddressStreamStats,
           Counters));
         //  add R2, R1, R3 (AddressStreamStats* + offsetof())
         command.str("");
@@ -1223,7 +1241,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
         //  R2 <- the address of Counters[bbIndex]
         //  R2 = sizeof(uint64_t) * bbIndex
-        pt->addMoveAddressIntoRegCommand(reg2, sizeof(uint64_t) * bbIndex);
+        pt->addMoveValueIntoRegCommand(reg2, sizeof(uint64_t) * bbIndex);
         //  add R2, R3, R2 (start of Counters + sizeof(uint64_t) * bbIndex)
         command.str("");
         command << "add " << reg2Str << ", " << reg3Str << ", " << reg2Str;
@@ -1247,7 +1265,7 @@ lowMemAddr  NZCV    sp
         //    R1 <- address of __buf_current = BufferEntry* + offsetof(
         //       BufferEntry, __buf_current)
         // R1 = offsetof(BufferEntry, __buf_current)
-        pt->addMoveAddressIntoRegCommand(reg1, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg1, offsetof(BufferEntry,
           __buf_current));
         // add R1, R2, R1 (BufferEntry* + offsetof())
         command.str("");
@@ -1267,7 +1285,7 @@ lowMemAddr  NZCV    sp
         //    R3 <- address of __buf_capacity = BufferEntry* + offsetof(
         //       BufferEntry, __buf_capacity)
         // R3 = offsetof(BufferEntry, __buf_capacity)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, 
           __buf_capacity));
         // add R3, R2, R3 (BufferEntry* + offsetof())
         command.str("");
@@ -1306,7 +1324,7 @@ lowMemAddr  NZCV    sp
         //    R1 <- address of __buf_current = BufferEntry* + offsetof(
         //       BufferEntry, __buf_current)
         // R1 = offsetof(BufferEntry, __buf_current)
-        pt->addMoveAddressIntoRegCommand(reg1, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg1, offsetof(BufferEntry,
           __buf_current));
         // add R1, R2, R1 (BufferEntry* + offsetof())
         command.str("");
@@ -1322,7 +1340,7 @@ lowMemAddr  NZCV    sp
         //    R3 <- address of __buf_oldPosition = BufferEntry* + offsetof(
         //       BufferEntry, __buf_oldPosition)
         // R3 = offsetof(BufferEntry, __buf_oldPosition)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, 
           __buf_oldPosition));
         // add R3, R2, R3 (BufferEntry* + offsetof())
         command.str("");
@@ -1340,7 +1358,7 @@ lowMemAddr  NZCV    sp
         //    R3 <- address of __buf_current = BufferEntry* + offsetof(
         //       BufferEntry, __buf_current)
         // R3 = offsetof(BufferEntry, __buf_current)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, 
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, 
           __buf_current));
         // add R3, R2, R3 (BufferEntry* + offsetof())
         command.str("");
@@ -1740,7 +1758,7 @@ lowMemAddr  NZCV    sp
         //    BufferEntry, __buf_oldPosition)
         //    R3 = offsetof(BufferEntry, __buf_oldPosition)
         //    add R3, R2, R3 (BufferEntry* + offsetof())
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           __buf_oldPosition));
         std::stringstream command;
         command.str("");
@@ -1760,7 +1778,7 @@ lowMemAddr  NZCV    sp
         // R3 <- R3 (memop index) * sizeof(BufferEntry)
         //    R1 = sizeof(BufferEntry)
         //    mul R3, R3, R1
-        pt->addMoveAddressIntoRegCommand(reg1, sizeof(BufferEntry));
+        pt->addMoveValueIntoRegCommand(reg1, sizeof(BufferEntry));
         command.str("");
         command << "mul " << reg3Str << ", " << reg3Str << ", " << reg1Str;
         pt->addSimpleCommand(command.str());
@@ -1848,9 +1866,9 @@ lowMemAddr  NZCV    sp
     void FillBufferEntrySnippet::setBufferEntryValue(InstrumentationPoint* pt,
       int64_t value, int64_t offset, int64_t intSize) {
         // R1 <- value
-        pt->addMoveAddressIntoRegCommand(reg1, value, intSize);
+        pt->addMoveValueIntoRegCommand(reg1, value, intSize);
         // R3 <- offset
-        pt->addMoveAddressIntoRegCommand(reg3, offset);
+        pt->addMoveValueIntoRegCommand(reg3, offset);
         // R3 <- address of BufferEntry member (R2 + R3)
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
@@ -1882,10 +1900,10 @@ lowMemAddr  NZCV    sp
         // Load immediate into R1
         uint64_t immediate = pt->getInstrumentedInsn()->
           getMemOperandImmediate();
-        pt->addMoveAddressIntoRegCommand(reg1, immediate);
+        pt->addMoveValueIntoRegCommand(reg1, immediate);
 
         // R3 = offsetof(BufferEntry, address)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, address));
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, address));
 
         // R3 = BufferEntry.address
         //    add R3, R3, R2
@@ -1996,7 +2014,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, address)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, address));
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, address));
 
         // R3 = BufferEntry.address
         //    add R3, R3, R2
@@ -2042,7 +2060,7 @@ lowMemAddr  NZCV    sp
         pt->addAddRegImmCommand(reg1, baseReg, reg3, immediate);
 
         // R3 = offsetof(BufferEntry, address)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry, address));
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry, address));
 
         // R3 = BufferEntry.address
         //    add R3, R3, R2
@@ -2114,9 +2132,9 @@ lowMemAddr  NZCV    sp
         //    Store R1 at R3
         uint64_t sizeOfAccess = memSize * numElements;
         // R1 = sizeOfAccess
-        pt->addMoveAddressIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
+        pt->addMoveValueIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
         // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxVectorAddress.sizeOfAccess));
         // R3 = BufferEntry.epaxVectorAddress.sizeOfAccess
         //   add R3, R3, R2
@@ -2140,7 +2158,7 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- numElements
-        pt->addMoveAddressIntoRegCommand(reg1, numElements, sizeof(uint16_t));
+        pt->addMoveValueIntoRegCommand(reg1, numElements, sizeof(uint16_t));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint16_t));
        
@@ -2225,7 +2243,7 @@ lowMemAddr  NZCV    sp
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
         // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxIndirectAddress.baseAddress));
         // R3 = BufferEntry.epaxIndirectAddress.baseAddress
         //   add R3, R3, R2
@@ -2265,7 +2283,7 @@ lowMemAddr  NZCV    sp
         } else {
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
-            pt->addMoveAddressIntoRegCommand(reg1, 0);
+            pt->addMoveValueIntoRegCommand(reg1, 0);
             // Store R1 at R3
             pt->addStoreRegAtRegCommand(reg1, reg3);
         }
@@ -2285,7 +2303,7 @@ lowMemAddr  NZCV    sp
         //    (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- doesExtension
-        pt->addMoveAddressIntoRegCommand(reg1, doesExtension, sizeof(bool));
+        pt->addMoveValueIntoRegCommand(reg1, doesExtension, sizeof(bool));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(bool));
 
@@ -2303,7 +2321,7 @@ lowMemAddr  NZCV    sp
         //    (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- signedExtension
-        pt->addMoveAddressIntoRegCommand(reg1, signedExtension, sizeof(bool));
+        pt->addMoveValueIntoRegCommand(reg1, signedExtension, sizeof(bool));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(bool));
 
@@ -2321,7 +2339,7 @@ lowMemAddr  NZCV    sp
         //    (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- shiftAmount
-        pt->addMoveAddressIntoRegCommand(reg1, shiftAmount, sizeof(uint8_t));
+        pt->addMoveValueIntoRegCommand(reg1, shiftAmount, sizeof(uint8_t));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint8_t));
 
@@ -2337,7 +2355,7 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxIndirectAddress.immediate (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- immediate
-        pt->addMoveAddressIntoRegCommand(reg1, immediate, sizeof(uint64_t));
+        pt->addMoveValueIntoRegCommand(reg1, immediate, sizeof(uint64_t));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint64_t));
 
@@ -2354,7 +2372,7 @@ lowMemAddr  NZCV    sp
         // R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // R1 <-- numElements
-        pt->addMoveAddressIntoRegCommand(reg1, numElements, sizeof(uint16_t));
+        pt->addMoveValueIntoRegCommand(reg1, numElements, sizeof(uint16_t));
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint16_t));
 
@@ -2453,7 +2471,7 @@ lowMemAddr  NZCV    sp
         uint64_t immediate = offset * numElements * mBytes;
         pt->addAddRegImmCommand(reg1, baseReg, reg3, immediate);
         // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxVectorAddress.memAddress));
         // R3 = BufferEntry.epaxVectorAddress.memAddress
         //   add R3, R3, R2
@@ -2516,7 +2534,7 @@ lowMemAddr  NZCV    sp
         // R1 <-- indexReg * mBytes
         //   R3 = mBytes
         //   mul R1, indexReg, R3
-        pt->addMoveAddressIntoRegCommand(reg3, mBytes);
+        pt->addMoveValueIntoRegCommand(reg3, mBytes);
         std::stringstream command;
         command.str("");
         command << "mul " << reg1Str << ", " << EPAXRegisterString[indexReg]
@@ -2537,7 +2555,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        pt->addMoveAddressIntoRegCommand(reg3, offsetof(BufferEntry,
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxVectorAddress.memAddress));
         // R3 = BufferEntry.epaxVectorAddress.memAddress
         //   add R3, R3, R2
@@ -2594,7 +2612,7 @@ lowMemAddr  NZCV    sp
             pt->addSimpleCommand(initStream.str());
         } else if (srcVal <= 0xffffffff) {
             // FIXME
-            // Use MoveAddressIntoRegCommand so that we can use ADRP
+            // Use MoveValueIntoRegCommand so that we can use ADRP
             uint16_t top = srcVal >> 16;
             uint16_t bottom = srcVal & 0xffff;
             initStream << "movz " << x1Reg << ", #0x" << std::hex << top
@@ -2687,7 +2705,7 @@ lowMemAddr  NZCV    sp
 
         pt->addLoadAddrCommand(EPAXRegister_x1, destVar);
         pt->addSimpleCommand("ldr x0, [x1]");
-        pt->addMoveAddressIntoRegCommand(EPAXRegister_x1, srcVal);
+        pt->addMoveValueIntoRegCommand(EPAXRegister_x1, srcVal);
         std::stringstream storeOp;
         storeOp << "str x1, [x0, #" << destOffset << "]";
         pt->addSimpleCommand(storeOp.str());

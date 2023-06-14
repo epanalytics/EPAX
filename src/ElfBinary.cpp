@@ -834,7 +834,7 @@ namespace EPAX {
                 EPAXAssert(currInsn->isLoad(), "Disassembling the plt section: "
                   "found an adrp insn but it was not followed by a ldr. This "
                   "does not follow the appropriate format. Aborting.");
-                reloAddr += currInsn->getLdStMemOffset();
+                reloAddr += currInsn->getMemOperandDisplacement();
                 
                 ElfRelocation* reloEntry = INVALID_PTR;
                 reloEntry = getRelocationWithAddr(reloAddr);

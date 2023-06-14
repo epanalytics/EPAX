@@ -119,7 +119,6 @@ namespace EPAX {
         virtual bool isMultipleMemop() = 0;
 
         virtual bool isPredicated() = 0;
-        virtual bool isSVEMemop() = 0;
 
         virtual bool hasMemBaseRegister() = 0;
         virtual bool hasMemIndexRegister() = 0;
@@ -140,7 +139,6 @@ namespace EPAX {
         virtual bool isMemOperandScalarScalar() = 0;
         virtual bool isMemOperandScalarVector() = 0;
         virtual bool isMemOperandVectorImm() = 0;
-        virtual bool hasPredicateRegister() = 0;
         virtual EPAXRegister getPredicateRegister() = 0;
 
         virtual bool isNop() = 0;
@@ -151,10 +149,6 @@ namespace EPAX {
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
-
-        // FIXME are these doing what we need for get immediate?
-        virtual int32_t getLdStImmediate() = 0;
-        virtual bool isLdStImmediate() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
@@ -249,7 +243,6 @@ namespace EPAX {
         bool isMultipleMemop() { ShouldNotArrive; }
 
         bool isPredicated() { ShouldNotArrive; }
-        bool isSVEMemop() { ShouldNotArrive; }
 
         bool hasMemBaseRegister() { ShouldNotArrive; }
         bool hasMemIndexRegister() { ShouldNotArrive; }
@@ -270,7 +263,6 @@ namespace EPAX {
         bool isMemOperandScalarScalar() { ShouldNotArrive; }
         bool isMemOperandScalarVector() { ShouldNotArrive; }
         bool isMemOperandVectorImm() { ShouldNotArrive; }
-        bool hasPredicateRegister() { ShouldNotArrive; }
         EPAXRegister getPredicateRegister() { ShouldNotArrive; }
 
         bool isNop();
@@ -283,13 +275,9 @@ namespace EPAX {
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate() { ShouldNotArrive; }
-        int32_t getLdStImmediate() { ShouldNotArrive; }
-        int32_t getLdStMemOffset() { ShouldNotArrive; }
-
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate() { ShouldNotArrive; }
         bool isSVELoopInsn() { ShouldNotArrive; }
         bool isSveOp() { ShouldNotArrive; }
 
@@ -324,7 +312,6 @@ namespace EPAX {
         void printOperandTypes();
         // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
-        uint64_t getOperand();
 
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
@@ -386,7 +373,6 @@ namespace EPAX {
         bool isMultipleMemop();
 
         bool isPredicated();
-        bool isSVEMemop();
 
         bool hasMemBaseRegister();
         bool hasMemIndexRegister();
@@ -407,7 +393,6 @@ namespace EPAX {
         bool isMemOperandScalarScalar();
         bool isMemOperandScalarVector();
         bool isMemOperandVectorImm();
-        bool hasPredicateRegister();
         EPAXRegister getPredicateRegister();
 
         bool isNop();
@@ -420,12 +405,9 @@ namespace EPAX {
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
-        int32_t getLdStImmediate();
-        int32_t getLdStMemOffset();
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate();
         bool isSVELoopInsn();
         bool isSveOp();
 

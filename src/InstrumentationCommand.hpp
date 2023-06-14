@@ -26,9 +26,10 @@
 #ifndef __EPAX_InstrumentationCommand_hpp__
 #define __EPAX_InstrumentationCommand_hpp__
 
-#include <Instruction.hpp>
-
 namespace EPAX {
+
+    enum PredCondition_e : int;
+    typedef PredCondition_e PredCondition;
 
     // InstrumentationCommands are a limited interface for users to
     // generate instrumentation code. For the most part, a user can
@@ -113,27 +114,25 @@ namespace EPAX {
     }; // class AddRegImmCommand
 
     // Move the 64 bits indicated by the passed in val into the specified reg
-    // TODO rename to Move value into Reg Command
-    // TODO Add a value size (64-bit will use X reg, smaller will use W reg)
-    class MoveAddressIntoRegCommand : public InstrumentationCommand {
+    class MoveValueIntoRegCommand : public InstrumentationCommand {
     protected:
         EPAXRegister loadRegister;
         uint64_t value;
         uint64_t sizeOfValue;
         virtual uint64_t getValue();
     public: 
-        MoveAddressIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
+        MoveValueIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
           uint64_t val, uint64_t valSize = sizeof(uint64_t));
-        virtual ~MoveAddressIntoRegCommand() {}
+        virtual ~MoveValueIntoRegCommand() {}
 
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
         uint64_t submitInstructionsForSmallValue(uint64_t startAddr);
         bool valueIsSmall();
-    }; // class MoveAddressIntoRegCommand
+    }; // class MoveValueIntoRegCommand
 
     // Load the address for a user variable into a register
-    class LoadAddressIntoRegCommand : public MoveAddressIntoRegCommand {
+    class LoadAddressIntoRegCommand : public MoveValueIntoRegCommand {
     protected:
         int64_t loadOffset;
         InstrumentationVariable* variable;
@@ -244,8 +243,7 @@ namespace EPAX {
         // srcReg must be predicate reg and destReg must be X reg
     public: 
         StorePredicateRegAtRegCommand(InstrumentationPoint* instPoint,
-          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPoint, srcReg, destReg) {}
+          EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StorePredicateRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
@@ -256,8 +254,7 @@ namespace EPAX {
         // srcReg must be z reg and destReg must be X reg
     public: 
         StoreZRegAtRegCommand(InstrumentationPoint* instPoint,
-          EPAXRegister srcReg, EPAXRegister destReg) : StoreRegAtRegCommand(
-          instPoint, srcReg, destReg) {}
+          EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StoreZRegAtRegCommand() {}
 
         uint64_t submitInstructions(uint64_t startAddr);
