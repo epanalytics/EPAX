@@ -133,8 +133,8 @@ namespace EPAX {
         virtual std::string getMemOperandExtendString() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;
-        virtual uint8_t getElementSize() = 0;
-        virtual uint8_t getMemoryElementSize() = 0;
+        virtual uint64_t getElementSize() = 0;
+        virtual uint64_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
         virtual bool isMemOperandScalarScalar() = 0;
@@ -263,8 +263,8 @@ namespace EPAX {
         bool isMemOperandSignedExtend() { ShouldNotArrive; }
         bool doesMemOperandShift() { ShouldNotArrive; }
         uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
-        uint8_t getElementSize() { ShouldNotArrive; }
-        uint8_t getMemoryElementSize() { ShouldNotArrive; }
+        uint64_t getElementSize() { ShouldNotArrive; }
+        uint64_t getMemoryElementSize() { ShouldNotArrive; }
 
         bool isMemOperandScalarImm() { ShouldNotArrive; }
         bool isMemOperandScalarScalar() { ShouldNotArrive; }
@@ -400,8 +400,8 @@ namespace EPAX {
         bool isMemOperandSignedExtend();
         bool doesMemOperandShift();
         uint64_t getMemOperandShiftAmnt();
-        uint8_t getElementSize();
-        uint8_t getMemoryElementSize();
+        uint64_t getElementSize();
+        uint64_t getMemoryElementSize();
 
         bool isMemOperandScalarImm();
         bool isMemOperandScalarScalar();

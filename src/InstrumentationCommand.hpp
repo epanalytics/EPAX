@@ -148,6 +148,23 @@ namespace EPAX {
         void print();
     }; // class LoadAddressIntoRegCommand
 
+    // This class creates a ptrue command with the specified elem size
+    // and predicate register to set to true, this is a stand alone command
+    // becuase the assembler doesn't do sve specific instructions
+    class PTrueCommand : public InstrumentationCommand {
+    protected:
+        uint64_t elemBits;
+        uint64_t predReg;
+    public:
+        PTrueCommand(InstrumentationPoint* instPoint, uint64_t elemBits,
+          uint64_t predReg) : InstrumentationCommand(instPoint),
+          elemBits(elemBits), predReg(predReg) {}
+        virtual ~PTrueCommand() {}
+
+        void print();
+        uint64_t submitInstructions(uint64_t startAddr);
+    }; // class PTrueCommand
+
     // This class restores a specified X Register, that was saved before
     // entering into the instrumentation code by saving onto the stack, into 
     // the specified x Register. Can restore from any x reg into any x reg.

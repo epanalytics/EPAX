@@ -73,6 +73,7 @@ namespace EPAX {
         void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val);
         void addMoveAddressIntoRegCommand(EPAXRegister reg, uint64_t val,
           uint64_t valueSize);
+        void addPtrueCommand(uint64_t elemBits, uint64_t predReg);
         void addRestorePredicateFromStackCommand(uint64_t predRegNum,
           EPAXRegister tempReg);
         void addRestoreZRegFromStackCommand(uint64_t zRegNum, EPAXRegister

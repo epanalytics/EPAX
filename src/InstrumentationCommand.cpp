@@ -524,6 +524,53 @@ namespace EPAX {
           << " into " << EPAXRegisterString[loadRegister]);
     }
 
+    void PTrueCommand::print() {
+        EPAXOut("COMMAND: PTrue, elemBits: " << elemBits << ", predReg: "
+          << predReg);
+    }
+
+    uint64_t PTrueCommand::submitInstructions(uint64_t startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
+
+        // ptrue
+        uint8_t size;
+        switch(elemBits) {
+        case 8:
+            size = 0;
+            break;
+        case 16:
+            size = 1;
+            break;
+        case 32:
+            size = 2;
+            break;
+        case 64:
+            size = 3;
+            break;
+
+        default:
+            EPAXAssert(false, "Unrecognized element size, " << elemBits);
+        }
+
+        uint64_t ptrueBits = 0x2519e3e0 | (size << 22) | predReg;
+        std::stringstream ptrueStream;
+        ptrueStream << "0x" << std::hex << ptrueBits;
+        std::string ptrueString = ptrueStream.str();
+        std::stringstream ptrueRevStream;
+        ptrueRevStream << "0x" << ptrueString.substr(8,2)
+          << ptrueString.substr(6,2)
+          << ptrueString.substr(4,2)
+          << ptrueString.substr(2,2);
+
+        Instruction* ptrueInsn = Instruction::createInstrumentationInstruction(
+          nullptr, ptrueRevStream.str(), startAddr, instPoint, 
+          instPoint->getBinary());
+        instPoint->addInstrumentationInsn(ptrueInsn);
+        return startAddr + ptrueInsn->getNumBytes();
+    }
+
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
       instPoint, EPAXRegister dRegEnum, EPAXRegister oRegEnum) 
       : InstrumentationCommand(instPoint), destRegEnum(dRegEnum), 
@@ -751,6 +798,9 @@ lowMemAddr  NZCV    sp
 
     uint64_t RestorePredicateFromStackCommand::submitInstructions(uint64_t
       startAddr) {
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
         uint64_t offset = 0;
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
         switch(predRegNum) {
@@ -2028,12 +2078,15 @@ lowMemAddr  NZCV    sp
         EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        // FIXME: getElementSize will not return the right size for ldr or str
+        // TODO: getElementSize will not return the right size for ldr or str
         // (should be 8 but will instead return the vectorLength). 
         // We suspect that future changes to static analysis can alleviate this,
         // so we will wait for those rather than try to fix it now
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
+        // TODO -- should return imm, not imm * mbytes
+        //int64_t offset = memInsn->getMemOperandDisplacement();
+        // TODO I'm assuming that these should be in bits
+        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
@@ -2112,11 +2165,9 @@ lowMemAddr  NZCV    sp
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue pN.B   (use B to cover all cases)
-            predReg = sPredReg;  // use scratch predicate register
-            command.str("");
-            command << "ptrue " << EPAXRegisterString[predReg] << ".B";
-            pt->addSimpleCommand(command.str());
+            //    ptrue p1.B ALL  (use B to cover all cases)
+            // EEO FIXME add conversion to int define
+            pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
@@ -2146,8 +2197,8 @@ lowMemAddr  NZCV    sp
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
+        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg) || IS_Z_REG(baseReg), "Base "
@@ -2327,11 +2378,9 @@ lowMemAddr  NZCV    sp
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue pN.B   (use B to cover all cases)
-            predReg = sPredReg;  // use scratch predicate register
-            command.str("");
-            command << "ptrue " << EPAXRegisterString[predReg] << ".B";
-            pt->addSimpleCommand(command.str());
+            //    ptrue p1.B ALL (use B to cover all cases)
+            // EEO FIXME
+            pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
@@ -2373,8 +2422,9 @@ lowMemAddr  NZCV    sp
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // Returns imm, not imm * mbytes
         uint64_t offset = memInsn->getMemOperandDisplacement();
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
+        // TODO I'm assuming that these should be in bits
+        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
         uint64_t mBytes = memSize / 8;
 
@@ -2433,8 +2483,8 @@ lowMemAddr  NZCV    sp
           "modes should have an index register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
-        uint8_t elementSize = memInsn->getElementSize();
-        uint8_t memSize = memInsn->getMemoryElementSize();
+        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t memSize = memInsn->getMemoryElementSize();
 
         uint64_t numElements = vectorLength / elementSize;
         uint64_t mBytes = memSize / 8;

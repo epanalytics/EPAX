@@ -206,8 +206,8 @@ namespace EPAX {
         virtual bool isMemOperandSignedExtend() = 0;
         virtual bool doesMemOperandShift() = 0;
         virtual uint64_t getMemOperandShiftAmnt() = 0;
-        virtual uint8_t getElementSize() = 0;
-        virtual uint8_t getMemoryElementSize() = 0;
+        virtual uint64_t getElementSize() = 0;
+        virtual uint64_t getMemoryElementSize() = 0;
 
         virtual bool isMemOperandScalarImm() = 0;
         virtual bool isMemOperandScalarScalar() = 0;

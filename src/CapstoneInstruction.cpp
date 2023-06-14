@@ -197,6 +197,10 @@ namespace EPAX {
 
         csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
           0, &csInsn);
+        if (csCount != 1) {
+            // FIXME delete after debugging
+            fprintf(stderr, "csCount: %d\n", csCount);
+        }
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
         EPAXAssert(csInsn != nullptr, "Bad csInsn");
@@ -1987,17 +1991,61 @@ namespace EPAX {
     }
 
     // Get esize -- final size of the element being loaded/stored
-    uint8_t CapstoneInstructionV8::getElementSize() {
-        if (isLoad())
-            return getDestinationDatatypeSizeInBits();
-        return getSourceDatatypeSizeInBits();
+    // TODO this will need to get changed with static analysis revamp
+    // DOES NOT work for ldr and str on storing z reg (probably not p reg either)
+    uint64_t CapstoneInstructionV8::getElementSize() {
+        // This grabs element size for the 0th operand
+        return getDestinationDatatypeSizeInBits();
+        // use VAS Specifier
     }
 
     // Get msize -- original size of the element being loaded/stored
-    uint8_t CapstoneInstructionV8::getMemoryElementSize() {
-        if (isLoad())
-            return getSourceDatatypeSizeInBits();
-        return getDestinationDatatypeSizeInBits();
+    uint64_t CapstoneInstructionV8::getMemoryElementSize() {
+        // look at mnemonic, if ends in b,h,w,d, return 8,16,32,64
+        // if str or ldr, 8
+        //return getSourceDatatypeSizeInBits();
+        // stp or ldp, 16
+        // assert(false, print mneominc);
+        // once static analysis gets fixed, this should be easier to implment
+        int length = 0;
+        for (int index=0;index<32;index++) {
+            if (info->mnemonic[index] != '\0') {
+                length++;
+            } else {
+                break;
+            }
+        }
+        char lastChar = info->mnemonic[length-1];
+        uint32_t bitCount;
+        switch(lastChar) {
+        case 'b':
+            bitCount = 8;
+            return 8;
+            break;
+        case 'h':
+            bitCount = 16;
+            return 16;
+            break;
+        case 'w':
+            bitCount = 32;
+            return 32;
+            break;
+        case 'd':
+            bitCount = 64;
+            return 64;
+            break;
+        default:
+            if (!strcmp(info->mnemonic, "ldr") || !strcmp(info->mnemonic, "str")) {
+                return 8;
+            }
+            if (!strcmp(info->mnemonic, "ldp") || !strcmp(info->mnemonic, "stp")) {
+                return 16;
+            }
+            EPAXAssert(false, "Bad mnemonic ending: " << info->mnemonic 
+              << std::endl);
+            return 0;
+        }
+        
     }
 
     bool CapstoneInstructionV8::isMemOperandScalarImm() {
