@@ -2165,7 +2165,8 @@ lowMemAddr  NZCV    sp
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue p1.B ALL  (use B to cover all cases)
+            predReg = sPredReg; // use scratch predicate register
+            //    ptrue pN.B ALL  (use B to cover all cases)
             // EEO FIXME add conversion to int define
             pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
         }
@@ -2378,7 +2379,8 @@ lowMemAddr  NZCV    sp
               reg1);
         } else {
             // PN <-- fill with 1s
-            //    ptrue p1.B ALL (use B to cover all cases)
+            predReg = sPredReg; // use scratch predicate register
+            //    ptrue pN.B ALL (use B to cover all cases)
             // EEO FIXME
             pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
         }
