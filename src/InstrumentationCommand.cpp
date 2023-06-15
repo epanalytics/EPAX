@@ -523,37 +523,23 @@ namespace EPAX {
           << " into " << EPAXRegisterString[loadRegister]);
     }
 
-    void PTrueCommand::print() {
-        EPAXOut("COMMAND: PTrue, elemBits: " << elemBits << ", predReg: "
-          << predReg);
+    void PtrueCommand::print() {
+        EPAXOut("COMMAND: Ptrue, elemSize: " << elemSize << ", predReg #: "
+          << predRegNum);
     }
 
-    uint64_t PTrueCommand::submitInstructions(uint64_t startAddr) {
+    uint64_t PtrueCommand::submitInstructions(uint64_t startAddr) {
         EPAXAssert(!instructionsSubmitted, "Instructions for this command "
           "were already submitted.");
         instructionsSubmitted = true;
 
-        // ptrue
-        uint8_t size;
-        switch(elemBits) {
-        case 8:
-            size = 0;
-            break;
-        case 16:
-            size = 1;
-            break;
-        case 32:
-            size = 2;
-            break;
-        case 64:
-            size = 3;
-            break;
+        EPAXAssert(elemSize <= sizeof(int64_t), "ptrue requires an element size"
+          " that is at most 64 bits/8 bytes but found " << std::dec <<
+           elemSize);
+        EPAXAssert(elemSize > 0, "ptrue requires an element size "
+          "that is at least 8 bits/1 bytes but found " << std::dec << elemSize);
 
-        default:
-            EPAXAssert(false, "Unrecognized element size, " << elemBits);
-        }
-
-        uint64_t ptrueBits = 0x2519e3e0 | (size << 22) | predReg;
+        uint64_t ptrueBits = 0x2519e3e0 | (elemSize << 22) | predRegNum;
         std::stringstream ptrueStream;
         ptrueStream << "0x" << std::hex << ptrueBits;
         std::string ptrueString = ptrueStream.str();
@@ -1680,6 +1666,9 @@ lowMemAddr  NZCV    sp
         EPAXAddressingMode mode = memInsn->getAddressingMode();
         switch(mode) {
             case EPAXAddressingMode_Imm:
+                EPAXWarn("Memory Instruction at 0x" << std::hex << memInsn->
+                  getMemoryAddress() << " uses the untested addressing mode "
+                  "immediate. Instrumentation could be incorrect.");
                 setAddressValueFromImm(pt);
                 break;
 
@@ -1962,12 +1951,16 @@ lowMemAddr  NZCV    sp
         // If we do an extension (can do extension and a shift)
         if (memInsn->doesMemOperandExtend()) {
             doMove = false;
-            // NOTE: This really will only work for sxtw. If the extend string
-            // is uxtw or sxtx, then we throw up our hands?
+            // NOTE: According to the ARM documentation, sxtw exists but not
+            // uxtw or sxtx. However, Keystone recognizes uxtw so we can use
+            // that string. It doesn't recognize sxtx, so if that string is
+            // returned, we will have to modify the code below to accommodate
+            // it. The assertion below should tell us if we encounter this
+            // problem
             std::string extString = memInsn->getMemOperandExtendString();
-            EPAXAssert(!extString.compare("sxtw"), "Memory Instruction @ "
-              << std::hex << memInsn->getMemoryAddress() << " does an "
-              "extension that we currently don't handle\n");
+            EPAXAssert(!extString.compare("sxtw") || !extString.compare("uxtw"),
+              "Memory Instruction @ "<< std::hex << memInsn->getMemoryAddress()
+              << " does an extension that we currently don't handle\n");
             command.str("");
             command << extString << " " << reg1Str << ", " <<
               EPAXRegisterString[indexReg];
@@ -2185,8 +2178,7 @@ lowMemAddr  NZCV    sp
             // PN <-- fill with 1s
             predReg = sPredReg; // use scratch predicate register
             //    ptrue pN.B ALL  (use B to cover all cases)
-            // EEO FIXME add conversion to int define
-            pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
+            pt->addPtrueCommand(sizeof(uint8_t), GET_P_REG_NUM(predReg));
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
@@ -2281,6 +2273,9 @@ lowMemAddr  NZCV    sp
             // Store baseReg at R3
             pt->addStoreRegAtRegCommand(baseReg, reg3);
         } else {
+            EPAXWarn("Memory Instruction at 0x" << std::hex << memInsn->
+              getMemoryAddress() << " uses the untested SVE addressing mode "
+              "vector plus immediate. Instrumentation could be incorrect.");
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
             pt->addMoveValueIntoRegCommand(reg1, 0);
@@ -2399,8 +2394,7 @@ lowMemAddr  NZCV    sp
             // PN <-- fill with 1s
             predReg = sPredReg; // use scratch predicate register
             //    ptrue pN.B ALL (use B to cover all cases)
-            // EEO FIXME
-            pt->addPtrueCommand(8, GET_P_REG_NUM(predReg));
+            pt->addPtrueCommand(sizeof(uint8_t), GET_P_REG_NUM(predReg));
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);

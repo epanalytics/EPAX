@@ -1965,7 +1965,9 @@ namespace EPAX {
 
     // Get esize -- final size of the element being loaded/stored
     // TODO this will need to get changed with static analysis revamp
-    // DOES NOT work for ldr and str on storing z reg (probably not p reg either)
+    // DOES NOT work for ldr and str on storing z reg since it will return
+    // the sve length (instead of 8). This also will not work for the p
+    // registers since it will return 0.
     uint64_t CapstoneInstructionV8::getElementSize() {
         // This grabs element size for the 0th operand
         return getDestinationDatatypeSizeInBits();
@@ -1974,12 +1976,14 @@ namespace EPAX {
 
     // Get msize -- original size of the element being loaded/stored
     uint64_t CapstoneInstructionV8::getMemoryElementSize() {
+        EPAXAssert(isSveOp(), "getMemoryElementSize is supposed to return "
+          "the size of the element being loaded/stored. We have only "
+          "implemented this for SVE instructions. This will need to be "
+          "rewritten for SIMD instructions (like ldr d1, [MEM]) or other "
+          "non-sve instructions (like ldp), if this is desired.");
+        // 06/15/2023:
+        // HACK until static analysis is updated to get us this information
         // look at mnemonic, if ends in b,h,w,d, return 8,16,32,64
-        // if str or ldr, 8
-        //return getSourceDatatypeSizeInBits();
-        // stp or ldp, 16
-        // assert(false, print mneominc);
-        // once static analysis gets fixed, this should be easier to implment
         int length = 0;
         for (int index=0;index<32;index++) {
             if (info->mnemonic[index] != '\0') {
@@ -2008,10 +2012,12 @@ namespace EPAX {
             return 64;
             break;
         default:
-            if (!strcmp(info->mnemonic, "ldr") || !strcmp(info->mnemonic, "str")) {
+            if (!strcmp(info->mnemonic, "ldr") ||
+              !strcmp(info->mnemonic, "str")) {
                 return 8;
             }
-            if (!strcmp(info->mnemonic, "ldp") || !strcmp(info->mnemonic, "stp")) {
+            if (!strcmp(info->mnemonic, "ldp") ||
+              !strcmp(info->mnemonic, "stp")) {
                 return 16;
             }
             EPAXAssert(false, "Bad mnemonic ending: " << info->mnemonic 

@@ -149,20 +149,20 @@ namespace EPAX {
 
     // This class creates a ptrue command with the specified elem size
     // and predicate register to set to true, this is a stand alone command
-    // becuase the assembler doesn't do sve specific instructions
-    class PTrueCommand : public InstrumentationCommand {
+    // because the assembler doesn't do sve specific instructions
+    class PtrueCommand : public InstrumentationCommand {
     protected:
-        uint64_t elemBits;
-        uint64_t predReg;
+        uint64_t elemSize;
+        uint64_t predRegNum;
     public:
-        PTrueCommand(InstrumentationPoint* instPoint, uint64_t elemBits,
-          uint64_t predReg) : InstrumentationCommand(instPoint),
-          elemBits(elemBits), predReg(predReg) {}
-        virtual ~PTrueCommand() {}
+        PtrueCommand(InstrumentationPoint* instPoint, uint64_t elementSize,
+          uint64_t predRegNumber) : InstrumentationCommand(instPoint),
+          elemSize(elementSize), predRegNum(predRegNumber) {}
+        virtual ~PtrueCommand() {}
 
         void print();
         uint64_t submitInstructions(uint64_t startAddr);
-    }; // class PTrueCommand
+    }; // class PtrueCommand
 
     // This class restores a specified X Register, that was saved before
     // entering into the instrumentation code by saving onto the stack, into 

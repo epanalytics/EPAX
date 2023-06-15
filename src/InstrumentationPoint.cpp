@@ -151,11 +151,11 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    // This function creates a PTrueCommand with the specified element size
-    // and number of elements to set to true
-    void InstrumentationPoint::addPtrueCommand(uint64_t elemBits, uint64_t 
-      predReg) {
-        PTrueCommand* c = new PTrueCommand(this, elemBits, predReg);
+    // This function creates a PtrueCommand with the specified element size
+    // (in bytes) and number of elements to set to true
+    void InstrumentationPoint::addPtrueCommand(uint64_t elemSize, uint64_t
+      predRegNum) {
+        PtrueCommand* c = new PtrueCommand(this, elemSize, predRegNum);
         instCommands->push_back(c);
     }
 
