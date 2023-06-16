@@ -1016,7 +1016,7 @@ lowMemAddr  NZCV    sp
       destReg) : StoreRegAtRegCommand(instPoint, srcReg, destReg) {
         EPAXAssert(IS_P_REG(srcReg), "The source register for a store "
           "predicate register at register command must be a predicate "
-          "register.");
+          "register. srcReg: " << std::dec << srcReg);
         EPAXAssert(IS_X_REG(destReg), "The destination register for a store "
           "predicate register at register command must be an X register.");
     }

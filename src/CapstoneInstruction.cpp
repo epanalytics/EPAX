@@ -2058,7 +2058,14 @@ namespace EPAX {
             return EPAXRegister_INVALID;
         }
         // FIXME make more robust -- see isPredicated
-        return getEPAXRegister(info->detail->arm64.operands[1].reg);
+        uint32_t opCnt = info->detail->arm64.op_count;
+        for (int opNum=0;opNum<opCnt;opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            if (currOp->type == ARM64_OP_REG && IS_P_REG(currOp->reg) ) {
+                return getEPAXRegister(currOp->reg);
+            }
+        }
+        return EPAXRegister_INVALID;
     }
 
     bool CapstoneInstructionV7::isNop() {
