@@ -1770,25 +1770,33 @@ namespace EPAX {
     // Get the operand that would represent the memory operand
     // This is not necessarily ARM64_OP_MEM -- can be of type IMM
     cs_arm64_op CapstoneInstructionV8::getMemoryOperand() {
-        // Determine memory operand placement based on insn type
-        cs_arm64_op memOp;
-        if (this->isSingleMemopHelper()) {
-            memOp = info->detail->arm64.operands[1];
-        } else if (this->isPairMemopHelper()) {
-            memOp = info->detail->arm64.operands[2];
-        } else if (this->isSveOp()) {
-           if (info->detail->arm64.op_count != 3) { // error condition
-                EPAXAssert(false, "Insn at " << HEX(getMemoryAddress()) <<
-                  " was an sve op but it didn't have a 3rd operand");
+        cs_arm64_op immOp;
+        bool foundImmOperand = false;
+        uint32_t opCnt = info->detail->arm64.op_count;
+        // Go through and search for a memory operand. Save immediate operand
+        // in case we don't find a memory operand
+        for (uint32_t opNum = 0; opNum < opCnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            // If this operand is of type mem then return it
+            if (currOp->type == ARM64_OP_MEM)
+                return *currOp;
+
+            // If this operand is of type imm, save it in case we need it
+            if (currOp->type == ARM64_OP_IMM) {
+                foundImmOperand = true;
+                immOp = *currOp;
             }
-            memOp = info->detail->arm64.operands[2];
-            EPAXAssert(memOp.type == ARM64_OP_MEM, "Sve memory operation "
-              "operand must be of type ARM64_OP_MEM");
-        } else {
-            EPAXAssert(false, "Attempting to instrument unsupported operation "
-              "at address " << HEX(this->getMemoryAddress()))
         }
-        return memOp;
+
+        // If we didn't return a memory operand, check to see if we have an
+        // immediate operand
+        if (foundImmOperand)
+            return immOp;
+        // If we didn't find a memory operand or an immediate, then something
+        // went wrong
+        EPAXAssert(false, "Could not find a memory operand for instruction "
+          "at 0x" << std::hex << getMemoryAddress());
+        return immOp; // Should not arrive; placed for compiler
     }
 
     bool CapstoneInstructionV8::hasMemBaseRegister() {
