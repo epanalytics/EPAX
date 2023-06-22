@@ -198,8 +198,106 @@ typedef enum {
     EPAXRegister_x29,
     EPAXRegister_x30,
     EPAXRegister_sp,
-    EPAXRegister_INVALID,
+    EPAXRegister_w0,   // 32
+    EPAXRegister_w1,
+    EPAXRegister_w2,
+    EPAXRegister_w3,
+    EPAXRegister_w4,
+    EPAXRegister_w5,
+    EPAXRegister_w6,
+    EPAXRegister_w7,
+    EPAXRegister_w8,
+    EPAXRegister_w9,
+    EPAXRegister_w10,
+    EPAXRegister_w11,
+    EPAXRegister_w12,
+    EPAXRegister_w13,
+    EPAXRegister_w14,
+    EPAXRegister_w15,
+    EPAXRegister_w16,
+    EPAXRegister_w17,
+    EPAXRegister_w18,
+    EPAXRegister_w19,
+    EPAXRegister_w20,
+    EPAXRegister_w21,
+    EPAXRegister_w22,
+    EPAXRegister_w23,
+    EPAXRegister_w24,
+    EPAXRegister_w25,
+    EPAXRegister_w26,
+    EPAXRegister_w27,
+    EPAXRegister_w28,
+    EPAXRegister_w29,
+    EPAXRegister_w30,  // 62
+    EPAXRegister_p0,   // 63
+    EPAXRegister_p1,
+    EPAXRegister_p2,
+    EPAXRegister_p3,
+    EPAXRegister_p4,
+    EPAXRegister_p5,
+    EPAXRegister_p6,
+    EPAXRegister_p7,
+    EPAXRegister_p8,
+    EPAXRegister_p9,
+    EPAXRegister_p10,
+    EPAXRegister_p11,
+    EPAXRegister_p12,
+    EPAXRegister_p13,
+    EPAXRegister_p14,
+    EPAXRegister_p15,   // 78
+    EPAXRegister_z0,    // 79
+    EPAXRegister_z1,
+    EPAXRegister_z2,
+    EPAXRegister_z3,
+    EPAXRegister_z4,
+    EPAXRegister_z5,
+    EPAXRegister_z6,
+    EPAXRegister_z7,
+    EPAXRegister_z8,
+    EPAXRegister_z9,
+    EPAXRegister_z10,
+    EPAXRegister_z11,
+    EPAXRegister_z12,
+    EPAXRegister_z13,
+    EPAXRegister_z14,
+    EPAXRegister_z15,
+    EPAXRegister_z16,
+    EPAXRegister_z17,
+    EPAXRegister_z18,
+    EPAXRegister_z19,
+    EPAXRegister_z20,
+    EPAXRegister_z21,
+    EPAXRegister_z22,
+    EPAXRegister_z23,
+    EPAXRegister_z24,
+    EPAXRegister_z25,
+    EPAXRegister_z26,
+    EPAXRegister_z27,
+    EPAXRegister_z28,
+    EPAXRegister_z29,
+    EPAXRegister_z30,
+    EPAXRegister_z31,       // 110
+    EPAXRegister_INVALID,   // 111
     EPAXRegister_total
 } EPAXRegister;
+
+#define X_MAX EPAXRegister_x30
+#define W_MAX EPAXRegister_w30
+#define P_MAX EPAXRegister_p15
+#define Z_MAX EPAXRegister_z31
+#define IS_X_REG(__reg) (EPAXRegister_x0 <= __reg && __reg <= X_MAX)
+#define IS_X_OR_SP_REG(__reg) (IS_X_REG(__reg) || __reg == EPAXRegister_sp)
+#define IS_W_REG(__reg) (EPAXRegister_w0 <= __reg && __reg <= W_MAX)
+#define IS_P_REG(__reg) (EPAXRegister_p0 <= __reg && __reg <= P_MAX)
+#define IS_Z_REG(__reg) (EPAXRegister_z0 <= __reg && __reg <= Z_MAX)
+#define IS_VALID_REG(__reg) (__reg != EPAXRegister_INVALID)
+#define EPAX_X_REG(__num) ((EPAXRegister) (EPAXRegister_x0 + __num))
+#define EPAX_W_REG(__num) ((EPAXRegister) (EPAXRegister_w0 + __num))
+#define EPAX_P_REG(__num) ((EPAXRegister) (EPAXRegister_p0 + __num))
+#define EPAX_Z_REG(__num) ((EPAXRegister) (EPAXRegister_z0 + __num))
+#define GET_X_REG_NUM(__reg) (__reg - EPAXRegister_x0)
+#define GET_W_REG_NUM(__reg) (__reg - EPAXRegister_w0)
+#define GET_P_REG_NUM(__reg) (__reg - EPAXRegister_p0)
+#define GET_Z_REG_NUM(__reg) (__reg - EPAXRegister_z0)
 
 #endif // __EPAX_EPAXCommonInternal_hpp__

@@ -29,6 +29,7 @@
 #include "Instruction.hpp"
 
 #include "CapstoneInstruction.hpp"
+#include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
@@ -119,8 +120,8 @@ namespace EPAX {
         }
         // LDR and STR only allows a label within 0x100000
         if (insn->isLoad() || insn->isStore()) {
-            if (insn->isLdStImmediate()) {
-                int32_t opImm = insn->getLdStImmediate();
+            if (insn->hasMemImmediate()) {
+                int32_t opImm = insn->getMemOperandImmediate();
                 if (insnAddr - opImm >= 0x100000) {
                     EPAXErr << "Loads and stores that "
                       " use a label can only access immediates within 12 bits "
@@ -183,7 +184,7 @@ namespace EPAX {
 
         csh csHandle = binary->getCapstoneHandle();
         size_t csCount;
-        cs_insn* csInsn;
+        cs_insn* csInsn = nullptr;
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t bytesNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
@@ -196,8 +197,13 @@ namespace EPAX {
 
         csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
           0, &csInsn);
+        if (csCount != 1) {
+            // FIXME delete after debugging
+            fprintf(stderr, "csCount: %d\n", csCount);
+        }
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
+        EPAXAssert(csInsn != nullptr, "Bad csInsn");
         instPt->addToHandlers((void*)csInsn);
         instPt->addToHandlers((void*)csCount);
         delete[] buf;
@@ -217,6 +223,20 @@ namespace EPAX {
         }
 
         return INVALID_PTR;
+    }
+
+    void Instruction::instrumentWithSnippet(InstrumentationSnippet* snippet,
+      bool makeDynamic, uint64_t dynamicKey) {
+        //sanity check?
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(this, InsnPosition_after, makeDynamic,
+          dynamicKey);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut("Didn't find inst point for " << getAddr() 
+              << ". Returning.");
+            return;
+        } 
+        snippet->insertInstructions(instPt);
     }
 
 //    void Instruction::createInstrumentationInstructions(
@@ -517,21 +537,6 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
-    //TODO this needs a better name
-    uint64_t CapstoneInstructionV8::getOperand(int id) {
-        uint64_t op = 0;
-        if (this->isSingleMemopHelper()) {
-            return 1;
-        } else if (this->isPairMemopHelper()) {
-            return 2;
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(this->getMemoryAddress()) 
-              << std::endl;
-            EPAXDie("Attempting to instrument unsuported operation at above address");
-        }
-        return op;
-    }
-
     void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
         if (!useDefRegsSet)
             setUseDefRegs();
@@ -545,16 +550,18 @@ namespace EPAX {
     }
 
     std::string CapstoneInstructionV8::getDeadGPR(bool in) {
-        std::queue<std::string> deadRegNames;
-        getDeadGPRs(deadRegNames, in, 1);
+        std::set<arm64_reg> deadRegs;
+        getDeadGPRs(deadRegs, in);
         // If there are no dead registers, return ""
-        if (deadRegNames.empty())
+        if (deadRegs.empty())
             return "";
- 
-        return deadRegNames.front();
+
+        csh csHandle = getFunction()->getCapstoneHandle();
+        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));
+        return regName;
     }
 
-    void CapstoneInstructionV8::getDeadGPRs(std::queue<std::string>& regNames,
+    void CapstoneInstructionV8::getDeadGPRs(std::queue<EPAXRegister>& regs,
       bool in, uint32_t numRegs) {
         std::set<arm64_reg> deadRegs;
         getDeadGPRs(deadRegs, in);
@@ -574,8 +581,8 @@ namespace EPAX {
             it--;
             arm64_reg reg = *(it);
             // Get string for the register
-            std::string regName(cs_reg_name(csHandle, reg));
-            regNames.push(regName);
+            EPAXRegister epaxReg = getEPAXRegister(reg);
+            regs.push(epaxReg);
         }
     }
 
@@ -603,6 +610,27 @@ namespace EPAX {
             if (liveRegs.find(xReg) == liveRegs.end())
                 regs.insert(xReg);
         }
+    }
+
+    // Turn a Capstone Register into an EPAX Register
+    EPAXRegister CapstoneInstructionV8::getEPAXRegister(arm64_reg csRegister) {
+        if (csRegister >= ARM64_REG_X0 && csRegister <= ARM64_REG_X28)
+            return EPAX_X_REG(csRegister - ARM64_REG_X0);
+        if (csRegister == ARM64_REG_FP)
+            return EPAXRegister_x29;
+        if (csRegister == ARM64_REG_LR)
+            return EPAXRegister_x30;
+        if (csRegister == ARM64_REG_SP)
+            return EPAXRegister_sp;
+        if (csRegister >= ARM64_REG_W0 && csRegister <= ARM64_REG_W30)
+            return EPAX_W_REG(csRegister - ARM64_REG_W0);
+        if (csRegister >= ARM64_REG_P0 && csRegister <= ARM64_REG_P15)
+            return EPAX_P_REG(csRegister - ARM64_REG_P0);
+        if (csRegister >= ARM64_REG_Z0 && csRegister <= ARM64_REG_Z31)
+            return EPAX_Z_REG(csRegister - ARM64_REG_Z0);
+        EPAXAssert(csRegister != ARM64_REG_WSP, "Trying to convert Capstone "
+          "WSP reg to EPAX; EPAX doesn't have that register yet.");
+        return EPAXRegister_INVALID;
     }
 
     void CapstoneInstructionV8::setUseDefRegs() {
@@ -706,9 +734,11 @@ namespace EPAX {
         liveOutRegs.insert(regs.begin(), regs.end());
     }
 
-    // TODO: Maybe move this to classification
-    uint8_t CapstoneInstructionV8::getWriteSize() {
-        uint8_t amount = 0;
+    // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
+    uint8_t CapstoneInstructionV7::getWriteSize() {
+        uint8_t amount = (uint8_t) -1;
         cs_arm64_op* op0 = getOperandV8(info, 0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
@@ -785,14 +815,32 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ) {
                     amount = 8;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ) { 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ) { 
                     amount = 4;
-                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
-                  ARM64_REG_D28) {
+                } else if (op0->reg >= ARM64_REG_Q0 && op0->reg <= 
+                  ARM64_REG_Q31) {
                     amount = 16;
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
+                  ARM64_REG_D31) {
+                    amount = 8;
+                } else if (op0->reg >= ARM64_REG_S0 && op0->reg <= 
+                  ARM64_REG_S31) {
+                    amount = 4;
+                } else if (op0->reg >= ARM64_REG_H0 && op0->reg <= 
+                  ARM64_REG_H31) {
+                    amount = 2;
+                } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
+                  ARM64_REG_B31) {
+                    amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <=
+                  ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
+                    // TODO test this with this case being false, v7 shouldn't
+                    // have sve registers?
+                    amount = 0;
                 } else {
-                    EPAXWarn("2: Uknown register: " << op0->reg);
-                    exit(1);
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxr: " << DEC(op0->reg));
                 }
                 break;
 
@@ -810,131 +858,182 @@ namespace EPAX {
                   || (op0->reg == ARM64_REG_XZR) ){
                     amount = 16;
                 } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
-                  ARM64_REG_W28) || (op0->reg == ARM64_REG_WZR) ){ 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
                     amount = 8;
+                } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
+                    amount = 16; // add in case for z, v, s, h, and b floating point regs?
+                } else if(op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D31){
+                    amount = 8;
+                } else if(op0->reg >= ARM64_REG_S0 && op0->reg <= ARM64_REG_S31){
+                    amount = 4; 
+                } else if(op0->reg >= ARM64_REG_H0 && op0->reg <= ARM64_REG_H31){
+                    amount = 2;
+                } else if(op0->reg >= ARM64_REG_B0 && op0->reg <= ARM64_REG_B31){
+                    amount = 1;
                 } else {
-                    EPAXWarn("1: Uknown register: " << op0->reg);
-                    exit(1);
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxp: " << DEC(op0->reg));
                 }
                 break;
         };
+        if (amount == ((uint8_t) -1)) {
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
+        }
         return amount;
     }
 
-    
-
-    void CapstoneInstructionV8::instrumentMemOp(InstrumentationVariable*
-      fileDescVar) {
-        //basic checks
-        EPAXAssert(IS_VALID_PTR(this), "Can't instrument a NULL instruction.");
-
-        Function* func = getFunction();
-        BaseBinary* baseBinary = func->getBinary();
-
-        //create instPt
-        InstrumentationPoint* instPt = new InstrumentationPoint(
-          baseBinary, this, InsnPosition_after);
-
-        // set bounce back point
-        std::vector<Instruction*> nextIns = func->getNextInstructions(this);
-        Instruction* nextInsn;
-        if (nextIns.size() == 0) {
-            EPAXWarn("Instrumented last instruction of a function that "
-              << "doesn't have a ret, insn in question: " 
+    // TODO: Maybe move this to Instruction?
+    // A return of 0 means this is sve dependant and the calling function needs
+    // to take a return of 0 into account and handle it appropriately.
+    uint8_t CapstoneInstructionV8::getWriteSize() {
+        uint8_t amount = (uint8_t) -1;
+        cs_arm64_op* op0 = getOperandV8(info, 0);
+        if (op0->type != ARM64_OP_REG) {
+            EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
               << HEX(getMemoryAddress()));
             EPAXWarn("EXITING");
             exit(1);
-        } else {
-            nextInsn = nextIns.at(0);
         }
-        instPt->setTrampolineBackInsn(nextInsn);
+        switch (info->id) {
+            // 8
+            case ARM64_INS_LD1:
+            case ARM64_INS_LD1RD:
+            case ARM64_INS_LDPSW:
+                amount = 8;
+                break;
 
-        //add to binary
-        baseBinary->addInstrumentationPoint(instPt);
+            // 4
+            case ARM64_INS_LDRSW:
+            case ARM64_INS_LDTRSW:
+            case ARM64_INS_LDURSW:
+                amount = 4;
+                break;
 
-        //figure out where we are grabbing the address from
-        uint64_t op = 0;
-        uint8_t amount = 0; 
-        cs_arm64_op rightReg;
-        bool rightRegW = false;
-        std::string mnemonic(info->mnemonic);
-        std::string op_str(info->op_str);
+            // 2
+            case ARM64_INS_LDARH:
+            case ARM64_INS_LDAXRH:
+            case ARM64_INS_LDRH:
+            case ARM64_INS_LDRSH:
+            case ARM64_INS_LDTRH:
+            case ARM64_INS_LDTRSH:
+            case ARM64_INS_LDURH:
+            case ARM64_INS_LDURSH:
+            case ARM64_INS_LDXRH:
+            case ARM64_INS_STLRH:
+            case ARM64_INS_STLXRH:
+            case ARM64_INS_STRH:
+            case ARM64_INS_STTRH:
+            case ARM64_INS_STURH:
+            case ARM64_INS_STXRH:
+                amount = 2;
+                break;
 
-        op = this->getOperand(info->id);
-        amount = getWriteSize();
-        bool isLoad = this->isLoad();
-        bool isStore = this->isStore();
-        if ( !(isLoad || isStore) ) {
-            EPAXWarn("Insn was not a load or store at address: "
-              << HEX(this->getMemoryAddress()));
-            exit(1);
+            // 1
+            case ARM64_INS_LDARB:
+            case ARM64_INS_LDAXRB:
+            case ARM64_INS_LDRB:
+            case ARM64_INS_LDRSB:
+            case ARM64_INS_LDTRB:
+            case ARM64_INS_LDTRSB:
+            case ARM64_INS_LDURB:
+            case ARM64_INS_LDURSB:
+            case ARM64_INS_LDXRB:
+            case ARM64_INS_STLRB:
+            case ARM64_INS_STLXRB:
+            case ARM64_INS_STRB:
+            case ARM64_INS_STTRB:
+            case ARM64_INS_STURB:
+            case ARM64_INS_STXRB:
+                amount = 1;
+                break;
+
+            //case depends on destination register x is 8, w is 4
+            case ARM64_INS_LD1D:
+            case ARM64_INS_LDAR:
+            case ARM64_INS_LDAXR:
+            case ARM64_INS_LDR:
+            case ARM64_INS_LDTR:
+            case ARM64_INS_LDUR:
+            case ARM64_INS_LDXR:
+            case ARM64_INS_ST1D:
+            case ARM64_INS_STLR:
+            case ARM64_INS_STLXR:
+            case ARM64_INS_STR:
+            case ARM64_INS_STTR:
+            case ARM64_INS_STUR:
+            case ARM64_INS_STXR:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ) {
+                    amount = 8;
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ) { 
+                    amount = 4;
+                } else if (op0->reg >= ARM64_REG_Q0 && op0->reg <= 
+                  ARM64_REG_Q31) {
+                    amount = 16;
+                } else if (op0->reg >= ARM64_REG_D0 && op0->reg <= 
+                  ARM64_REG_D31) {
+                    amount = 8;
+                } else if (op0->reg >= ARM64_REG_S0 && op0->reg <= 
+                  ARM64_REG_S31) {
+                    amount = 4;
+                } else if (op0->reg >= ARM64_REG_H0 && op0->reg <= 
+                  ARM64_REG_H31) {
+                    amount = 2;
+                } else if (op0->reg >= ARM64_REG_B0 && op0->reg <= 
+                  ARM64_REG_B31) {
+                    amount = 1;
+                } else if (op0->reg >= ARM64_REG_Z0 && op0->reg <= 
+                  ARM64_REG_Z31) {
+                    // a return of 0 must be handled by the calling function.
+                    amount = 0;
+                } else {
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxr: " << DEC(op0->reg));
+                }
+                break;
+
+            //case depends on destination register x is 16, w is 8
+            case ARM64_INS_LDAXP:
+            case ARM64_INS_LDNP:
+            case ARM64_INS_LDP:
+            case ARM64_INS_LDXP:
+            case ARM64_INS_STLXP:
+            case ARM64_INS_STNP:
+            case ARM64_INS_STP:
+            case ARM64_INS_STXP:
+                if ( (op0->reg >= ARM64_REG_X0 && op0->reg <= ARM64_REG_X28)
+                  || (op0->reg == ARM64_REG_FP || op0->reg == ARM64_REG_LR) 
+                  || (op0->reg == ARM64_REG_XZR) ){
+                    amount = 16;
+                } else if ((op0->reg >= ARM64_REG_W0 && op0->reg <= 
+                  ARM64_REG_W30) || (op0->reg == ARM64_REG_WZR) ){ 
+                    amount = 8;
+                } else if(op0->reg >= ARM64_REG_Q0 && op0->reg <= ARM64_REG_Q31){
+                    // add in case for z, v, s, h, and b floating point regs?
+                    amount = 16; 
+                } else if(op0->reg >= ARM64_REG_D0 && op0->reg <= ARM64_REG_D31){
+                    amount = 8;
+                } else if(op0->reg >= ARM64_REG_S0 && op0->reg <= ARM64_REG_S31){
+                    amount = 4; 
+                } else if(op0->reg >= ARM64_REG_H0 && op0->reg <= ARM64_REG_H31){
+                    amount = 2;
+                } else if(op0->reg >= ARM64_REG_B0 && op0->reg <= ARM64_REG_B31){
+                    amount = 1;
+                } else {
+                    EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+                      "] Unknown register in stxp: " << DEC(op0->reg));
+                }
+                break;
+        };
+        if (amount == ((uint8_t) -1)) {
+            fprintf(stderr, "ARM64_INS_LD1: %d\n", ARM64_INS_LD1);
+            EPAXAssert(false, "[" << HEX(getMemoryAddress()) << 
+              "] Unknown mneumonic in getWriteSize: " << DEC(info->id));
         }
-        uint8_t loadFlag = 0;
-        if (isLoad) {
-            loadFlag = 0xff;
-        }
-        
-        if (op == 1) {
-            //ops are reg and memory address for ldr and str
-            rightReg = info->detail->arm64.operands[1];
-        } else if (op == 2) {
-            //ops are reg1, reg2, and mem address for ldp and stp
-            // probably not a reg but sp and offset
-            rightReg = info->detail->arm64.operands[2];
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(info->address) 
-              << std::endl;
-            EPAXErr << "Insn: " << mnemonic << " " << op_str 
-              << std::endl;
-            EPAXDie("Insn was not a single or double memory access operation");
-        }
-
-        if (rightReg.type == ARM64_OP_MEM) {
-            instPt->instrumentMemOpMem(rightReg.mem.base, rightReg.mem.disp);
-        } else if (rightReg.type == ARM64_OP_IMM) {
-            instPt->instrumentMemOpImm(rightReg.imm);
-        } else {
-            EPAXErr << "InsnAddr: " << HEX(info->address) 
-              << std::endl;
-            EPAXDie("Undefined operand type at above address");
-        }
-        
-        //we should now have our memory address in x4
-        //store x4 on the stack so we can take address of it
-        instPt->addSimpleCommand("str x4, [sp, #-16]");
-        instPt->addSimpleCommand("sub sp, sp, 16");
-
-        instPt->writeSPToFile(8, fileDescVar);
-        //restore sp
-        instPt->addSimpleCommand("add sp, sp, 16");
-
-
-        // Do the same for the address we are coming from
-        uint64_t address = info->address;
-        //store address into x4
-        instPt->instrumentMemOpImm(address);
-        //store x4 into sp
-        instPt->addSimpleCommand("str x4, [sp, #-16]");
-        instPt->addSimpleCommand("sub sp, sp, 16");
-
-        instPt->writeSPToFile(8, fileDescVar);
-        //restore sp
-        instPt->addSimpleCommand("add sp, sp, 16");
-
-        // move amount accessed into a byte at sp
-        std::string movOp = "mov w4, #" + std::to_string(amount);
-        instPt->addSimpleCommand(movOp);
-        //store 1 byte at sp
-        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
-        //instPt->addSimpleCommand("sub, sp, sp, 16");
-        instPt->writeSPToFile(1, fileDescVar);
-        instPt->addSimpleCommand("add sp, sp, 16");
-
-        movOp = "mov w4, #" + std::to_string(loadFlag);
-        instPt->addSimpleCommand(movOp);
-        instPt->addSimpleCommand("strb w4, [sp, #-16]!");
-        instPt->writeSPToFile(1, fileDescVar);
-        instPt->addSimpleCommand("add sp, sp, 16");
+        return amount;
     }
 
     void CapstoneInstructionV7::print(std::ostream& stream){
@@ -1380,6 +1479,7 @@ namespace EPAX {
     // Workaround for insns that are not in the assembler yet
     bool CapstoneInstructionV8::isAssemblable() {
         if (isSveOp())
+            // EEO TODO good deubgging spot sve ops with no predicate reg
             return false;
 
         if (info->id == ARM64_INS_LDADDAL || info->id == ARM64_INS_CASAL)
@@ -1651,6 +1751,324 @@ namespace EPAX {
         return isMultipleMemopHelper();
     }
 
+    // FIXME Not all instructions that have a predicate register, are predicated
+    // They do work on predicate registers but are unpredictated.
+    bool CapstoneInstructionV8::isPredicated() {
+        if (!isSveOp())
+            return false;
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            // If this operand is a register and the register is a P reg
+            if (currOp->type == ARM64_OP_REG && (
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15))
+                return true;
+        }
+        return false;
+    }
+
+    // Get the operand that would represent the memory operand
+    // This is not necessarily ARM64_OP_MEM -- can be of type IMM
+    cs_arm64_op CapstoneInstructionV8::getMemoryOperand() {
+        cs_arm64_op immOp;
+        bool foundImmOperand = false;
+        uint32_t opCnt = info->detail->arm64.op_count;
+        // Go through and search for a memory operand. Save immediate operand
+        // in case we don't find a memory operand
+        for (uint32_t opNum = 0; opNum < opCnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            // If this operand is of type mem then return it
+            if (currOp->type == ARM64_OP_MEM)
+                return *currOp;
+
+            // If this operand is of type imm, save it in case we need it
+            if (currOp->type == ARM64_OP_IMM) {
+                foundImmOperand = true;
+                immOp = *currOp;
+            }
+        }
+
+        // If we didn't return a memory operand, check to see if we have an
+        // immediate operand
+        if (foundImmOperand)
+            return immOp;
+        // If we didn't find a memory operand or an immediate, then something
+        // went wrong
+        EPAXAssert(false, "Could not find a memory operand for instruction "
+          "at 0x" << std::hex << getMemoryAddress());
+        return immOp; // Should not arrive; placed for compiler
+    }
+
+    bool CapstoneInstructionV8::hasMemBaseRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) {
+            return false;
+        }
+        return memOp.mem.base != ARM64_REG_INVALID;
+    }
+
+    bool CapstoneInstructionV8::hasMemIndexRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) {
+            return false;
+        }
+        return memOp.mem.index != ARM64_REG_INVALID;
+    }
+
+    bool CapstoneInstructionV8::hasMemImmediate() {
+        cs_arm64_op memOp = getMemoryOperand();
+        return memOp.type == ARM64_OP_IMM;
+    }
+
+    // Return the base register from the memory operand for a given memory 
+    // instruction -- This MUST be an instruction with a base register.
+    EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get base register"
+          " from operand that is not of type ARM64_OP_MEM");
+        EPAXRegister convert = getEPAXRegister(memOp.mem.base);
+        // The base should be an X register, SP, or a Z register
+        // TODO: For SVE scatter/gather vector + immediate instructions, we
+        // believe that the z register should be stored as a base. But, we have
+        // not encountered this insn type yet, so we have not verified it.
+        EPAXAssert(IS_X_OR_SP_REG(convert) || IS_Z_REG(convert), "Base reg "
+          "should be an X, SP, or Z register");
+        return convert;
+    }
+
+    // Returns the displacement, which can be 0
+    int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "getMemOperandDisplacement "
+          "should only be used on memory operands. Perhaps you want "
+          "getMemOperandImmediate?");
+        if (memOp.type == ARM64_OP_MEM) {
+            return memOp.mem.disp;
+        } else {
+            return 0;
+        }
+    }
+    // Returns the immediate, which can be 0
+    // This should only be used to get immediates (like a label). If you
+    // need an offset from a base e.g. ldr x0, [x1, #80] then you want
+    // getMemOperandDisplacment
+    int64_t CapstoneInstructionV8::getMemOperandImmediate() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert(memOp.type == ARM64_OP_IMM, "getMemOperandImmediate "
+          "should only be used on immediate operands. Perhaps you want "
+          "getMemOperandDisplacement?");
+        if (memOp.type == ARM64_OP_IMM) {
+            return memOp.imm;
+        } else {
+            return 0;
+        }
+    }
+
+    // get the index register from the memory operand of an instruction
+    EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Attempting to get index "
+          "from an operand that is not of type ARM64_OP_MEM");
+        EPAXRegister convert = getEPAXRegister(memOp.mem.index);
+        EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
+          "and grabbing index register\n");
+        return convert;
+    }
+
+    // Check if the memory operand for the current instruction does an extension
+    bool CapstoneInstructionV8::doesMemOperandExtend() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type ARM64_OP_MEM");
+        if (memOp.ext != ARM64_EXT_INVALID) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    // two types of extensions, signed and unsigned.
+    // unsigned means bring a smaller bit sized element to a bigger one,
+    // making the higher order bits all 0's
+    // signed means we need to check the current most significant bit
+    // and make all the higher order bits the same as that. While there is 
+    // an extension from 64 bits, since we are only extending to 64 bits, those
+    // extensions don't really do anything
+    std::string CapstoneInstructionV8::getMemOperandExtendString() {
+        cs_arm64_op memOp = getMemoryOperand();
+        EPAXAssert (memOp.type == ARM64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type ARM64_OP_MEM");
+        switch (memOp.ext) {
+            // unsigned extend 8 bits to 64 bits
+            case ARM64_EXT_UXTB:
+                return "uxtb";
+                break;
+            // unsigned extend 16 bits to 64 bits
+            case ARM64_EXT_UXTH:
+                return "uxth";
+                break;
+            // unsigned extend 32 bits to 64 bits
+            case ARM64_EXT_UXTW:
+                return "uxtw";
+                break;
+            // unsigned extend 64 bits to 64 bits, doesn't do anything 
+            case ARM64_EXT_UXTX:
+                return "uxtx";
+                break;
+            // signed extend 8 bits to 64 bits
+            case ARM64_EXT_SXTB:
+                return "sxtb";
+                break;
+            // signed extend 16 bits to 64 bits
+            case ARM64_EXT_SXTH:
+                return "sxth";
+                break;
+            // signed extend 32 bits to 64 bits
+            case ARM64_EXT_SXTW:
+                return "sxtw";
+                break;
+            // signed extend 64 bits to 64 bits, doesn't do anything
+            case ARM64_EXT_SXTX:
+                return "sxtx";
+                break;
+            default:
+              EPAXAssert(false, "Unimplemented extension type");
+        }
+        return "";
+    }
+
+    // true means signed false means unsigned
+    // default to false if unextended
+    bool CapstoneInstructionV8::isMemOperandSignedExtend() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.type != ARM64_OP_MEM) { 
+            return false;
+        }
+        if (memOp.ext >= ARM64_EXT_SXTB) {
+            return true;
+        }
+        // invalid should default to false in this code path
+        return false;
+    }
+
+    // Note: this covers all types of shifts, not just the more common LSL
+    bool CapstoneInstructionV8::doesMemOperandShift() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.shift.type == ARM64_SFT_INVALID) { 
+            return false;
+        } else {
+            return true;
+        }
+    }
+
+    // return 0 if no shift amount
+    uint64_t CapstoneInstructionV8::getMemOperandShiftAmnt() {
+        cs_arm64_op memOp = getMemoryOperand();
+        if (memOp.shift.type == ARM64_SFT_INVALID) { 
+            return 0;
+        }
+        // value is of type unsigned int
+        return (uint64_t) memOp.shift.value;
+    }
+
+    // Get esize -- final size of the element being loaded/stored
+    // TODO this will need to get changed with static analysis revamp
+    // DOES NOT work for ldr and str on storing z reg since it will return
+    // the sve length (instead of 8). This also will not work for the p
+    // registers since it will return 0.
+    uint64_t CapstoneInstructionV8::getElementSize() {
+        // This grabs element size for the 0th operand
+        return getDestinationDatatypeSizeInBits();
+        // use VAS Specifier
+    }
+
+    // Get msize -- original size of the element being loaded/stored
+    uint64_t CapstoneInstructionV8::getMemoryElementSize() {
+        EPAXAssert(isSveOp(), "getMemoryElementSize is supposed to return "
+          "the size of the element being loaded/stored. We have only "
+          "implemented this for SVE instructions. This will need to be "
+          "rewritten for SIMD instructions (like ldr d1, [MEM]) or other "
+          "non-sve instructions (like ldp), if this is desired.");
+        // 06/15/2023:
+        // HACK until static analysis is updated to get us this information
+        // look at mnemonic, if ends in b,h,w,d, return 8,16,32,64
+        int length = 0;
+        for (int index=0;index<32;index++) {
+            if (info->mnemonic[index] != '\0') {
+                length++;
+            } else {
+                break;
+            }
+        }
+        char lastChar = info->mnemonic[length-1];
+        uint32_t bitCount;
+        switch(lastChar) {
+        case 'b':
+            bitCount = 8;
+            return 8;
+            break;
+        case 'h':
+            bitCount = 16;
+            return 16;
+            break;
+        case 'w':
+            bitCount = 32;
+            return 32;
+            break;
+        case 'd':
+            bitCount = 64;
+            return 64;
+            break;
+        default:
+            if (!strcmp(info->mnemonic, "ldr") ||
+              !strcmp(info->mnemonic, "str")) {
+                return 8;
+            }
+            if (!strcmp(info->mnemonic, "ldp") ||
+              !strcmp(info->mnemonic, "stp")) {
+                return 16;
+            }
+            EPAXAssert(false, "Bad mnemonic ending: " << info->mnemonic 
+              << std::endl);
+            return 0;
+        }
+        
+    }
+
+    bool CapstoneInstructionV8::isMemOperandScalarImm() {
+        return (getAddressingMode() == EPAXAddressingMode_Imm);
+    }
+
+    bool CapstoneInstructionV8::isMemOperandScalarScalar() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
+    }
+
+    bool CapstoneInstructionV8::isMemOperandScalarVector() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Vector);
+    }
+
+    bool CapstoneInstructionV8::isMemOperandVectorImm() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
+    }
+
+    // grabs the appropriate capstone operand and converts it to an 
+    // EPAXRegister
+    EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
+        if (!isPredicated()) {
+            return EPAXRegister_INVALID;
+        }
+        // FIXME make more robust -- see isPredicated
+        uint32_t opCnt = info->detail->arm64.op_count;
+        for (int opNum = 0 ; opNum < opCnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            EPAXRegister currReg = getEPAXRegister(currOp->reg);
+            if (currOp->type == ARM64_OP_REG && IS_P_REG(currReg)) {
+                return currReg;
+            }
+        }
+        return EPAXRegister_INVALID;
+    }
+
     bool CapstoneInstructionV7::isNop() {
         ShouldNotArrive;
     }
@@ -1707,6 +2125,68 @@ namespace EPAX {
         return rgbits;
     }
 
+    // There are a few different ways to combine registers to get different
+    // number of addresses and this function returns an enum telling you
+    // what registers to use and how to use them. Please refer to 
+    // EPAXCOmmonInternal.hpp for examples of each mode
+    EPAXAddressingMode CapstoneInstructionV8::getAddressingMode() {
+        // This returns the capstone operand that has the info we need to look
+        // into
+        cs_arm64_op memOp = getMemoryOperand();
+        // first case is very straight forward, if the type is immediate than
+        // we are loading an immediate
+        if (memOp.type == ARM64_OP_IMM) {
+            return EPAXAddressingMode_Imm;
+        }
+        // If it is not an immediate the type must be then a memory operand
+        EPAXAssert(memOp.type == ARM64_OP_MEM, "Attempting to get addressing "
+          "Mode from an operand that is not of type ARM64_OP_MEM");
+        // All memory operands have a base register and we can narrow it down
+        // a little bit from here
+        EPAXRegister baseReg = getEPAXRegister(memOp.mem.base);
+
+        // If not an SVE op, then there are three addressing modes: Immediate
+        // (already checked for), base, and base + index.
+        if (!isSveOp()) {
+            // Check that the base is register is an X or SP reg
+            EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found a non-sve operation, "
+              "but the base register is not an X or SP reg");
+            // No index register means just base
+            if (memOp.mem.index == ARM64_REG_INVALID)
+                return EPAXAddressingMode_Base;
+            // Otherwise, it must be base + index
+            return EPAXAddressingMode_Base_Plus_Index;
+        }
+
+        // Last are the sve addressing modes
+        // if the base register is a z register then it has to be vector plus 
+        // immediate
+        if (IS_Z_REG(baseReg))
+            return EPAXAddressingMode_SVE_Vector_Plus_Imm;
+
+        // Check that the base is register is an X or SP reg
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found an sve operation that was "
+          "not vector + imm, but the base register is not an X or SP reg");
+
+        // If there is no index, then it must be Scalar + immediate
+        if (memOp.mem.index == ARM64_REG_INVALID)
+            return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
+
+        // If the index is a Z register, it must be scalar + vector
+        EPAXRegister indexReg = getEPAXRegister(memOp.mem.index);
+        if (IS_Z_REG(indexReg))
+            return EPAXAddressingMode_SVE_Scalar_Plus_Vector;
+
+        // If the index is an X register, it must be Scalar + Scalar
+        if (IS_X_REG(indexReg))
+            return EPAXAddressingMode_SVE_Scalar_Plus_Scalar;
+
+        // Did not recognize the addressing mode so return INVALID
+        return EPAXAddressingMode_INVALID;
+    }
+
+    // TODO clean up and comment this function.
+    // TODO verify use case for this function, if there is one.
     uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){
         if (getOpCount() > 0){
             cs_detail* detail = info->detail;
@@ -1716,10 +2196,12 @@ namespace EPAX {
                     return 0;
                 }
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    // SVELength will not be set by this time
                     uint32_t sveLength = this->getFunction()->getBinary()->
                       getSVELength();
                     return sveLength; 
-                }
+                    //return getDatatypeBitsV8(op);
+                } 
                 return getRegisterBitsV8(op);
             }
         }
@@ -1831,6 +2313,42 @@ namespace EPAX {
         return 0;
     }
 
+    uint32_t CapstoneInstructionV8::getDestinationDatatypeSizeInBits(){
+        if (getOpCount() > 1){
+            cs_detail* detail = info->detail;
+            cs_arm64_op* op = getOperandV8(info, 0);
+            if (op->type == ARM64_OP_REG){
+                if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+                    // This seems like it should be updated to be more robust.
+                    // If we are looking at a P reg we should be trying to find
+                    // out if there is a different register that we are actually
+                    // looking at to get the size of the destination datatype
+                    // If just P regs in instruction, there is no explicit data
+                    // type that can be found from the instruction so return 0
+                    // indicating there is no element size
+                    // TODO harden this section of code
+                    // EEO TODO good debugging spot for sve op with no
+                    // predicate register
+                    return 0;
+                } 
+                if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+                    // TODO harden this section of code
+                    // if this returns 256, we are signifying that we want to 
+                    // return the sve register length, anything else is assumed
+                    // to be the value we actually want to return
+                    uint32_t datatypeBits = getDatatypeBitsV8(op);
+                    if (datatypeBits == 256) {
+                        return this->getFunction()->getBinary()->getSVELength();
+                    } else {
+                        return datatypeBits;
+                    }
+                }
+                return getDatatypeBitsV8(op);
+            }
+        }
+        return 0;
+    }
+
     uint32_t CapstoneInstructionV8::getSourceNumberOfElements(){
         uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
         // if we have only one operand we return 0 as an error out value
@@ -1926,33 +2444,6 @@ namespace EPAX {
         return 0;
     }
 
-    // Returns 0 
-    int32_t CapstoneInstructionV8::getLdStImmediate() {
-        if (!(isLoad() || isStore())) {
-            return 0;
-        }
-        // Immediate is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_IMM){
-            return op->imm;
-        }
-        return 0;
-    }
-
-    // Returns 0 
-    int32_t CapstoneInstructionV8::getLdStMemOffset() {
-        if (!(isLoad() || isStore())) {
-            return 0;
-        }
-        // Memory Operand is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_MEM){
-            return op->mem.disp;
-        }
-        // If register, the offset would be 0...
-        return 0;
-    }
-
     bool CapstoneInstructionV7::isADRPInsn() {
         ShouldNotArrive;
     }
@@ -1964,18 +2455,6 @@ namespace EPAX {
         }
         return false;
         
-    }
-
-    bool CapstoneInstructionV8::isLdStImmediate() {
-        if (!(isLoad() || isStore())) {
-            return false;
-        }
-        // Immediate is in operand 1
-        cs_arm64_op *op = getOperandV8(info, 1);
-        if (op->type == ARM64_OP_IMM) {
-            return true;
-        }
-        return false;
     }
 
     bool CapstoneInstructionV8::isSVELoopInsn() {

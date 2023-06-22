@@ -54,16 +54,15 @@ namespace EPAX {
 
         virtual PredCondition getCondition() = 0;
 
-        virtual void instrumentMemOp(InstrumentationVariable* fileDescVar) = 0;
-
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
         uint32_t getId();
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         std::string getDeadGPR(bool in) = 0;
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
+        virtual uint8_t getWriteSize() = 0;
         void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
 
@@ -119,15 +118,37 @@ namespace EPAX {
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
 
+        virtual bool isPredicated() = 0;
+
+        virtual bool hasMemBaseRegister() = 0;
+        virtual bool hasMemIndexRegister() = 0;
+        virtual bool hasMemImmediate() = 0;
+        virtual EPAXRegister getMemBaseRegister() = 0;
+        virtual int64_t getMemOperandDisplacement() = 0;
+        virtual int64_t getMemOperandImmediate() = 0;
+        virtual EPAXRegister getMemIndexRegister() = 0;
+        virtual bool doesMemOperandExtend() = 0;
+        virtual bool isMemOperandSignedExtend() = 0;
+        virtual std::string getMemOperandExtendString() = 0;
+        virtual bool doesMemOperandShift() = 0;
+        virtual uint64_t getMemOperandShiftAmnt() = 0;
+        virtual uint64_t getElementSize() = 0;
+        virtual uint64_t getMemoryElementSize() = 0;
+
+        virtual bool isMemOperandScalarImm() = 0;
+        virtual bool isMemOperandScalarScalar() = 0;
+        virtual bool isMemOperandScalarVector() = 0;
+        virtual bool isMemOperandVectorImm() = 0;
+        virtual EPAXRegister getPredicateRegister() = 0;
+
         virtual bool isNop() = 0;
 
+        virtual EPAXAddressingMode getAddressingMode() = 0;
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
-
-        virtual int32_t getLdStImmediate() = 0;
-        virtual bool isLdStImmediate() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
@@ -160,17 +181,15 @@ namespace EPAX {
 
         bool isArmV8() { return false; };
 
-        void instrumentMemOp(InstrumentationVariable* fileDescVar) {
-          ShouldNotArrive; };
-
         PredCondition getCondition();
 
         uint32_t getOpCount();
         void printOperandTypes() { ShouldNotArrive; };
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) { ShouldNotArrive; }
         void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
@@ -223,21 +242,42 @@ namespace EPAX {
         bool isPairMemop() { ShouldNotArrive; }
         bool isMultipleMemop() { ShouldNotArrive; }
 
+        bool isPredicated() { ShouldNotArrive; }
+
+        bool hasMemBaseRegister() { ShouldNotArrive; }
+        bool hasMemIndexRegister() { ShouldNotArrive; }
+        bool hasMemImmediate() { ShouldNotArrive; }
+        EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
+        int64_t getMemOperandDisplacement() { ShouldNotArrive; }
+        int64_t getMemOperandImmediate() { ShouldNotArrive; }
+        EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
+        bool doesMemOperandExtend() { ShouldNotArrive; }
+        std::string getMemOperandExtendString() { ShouldNotArrive; }
+        bool isMemOperandSignedExtend() { ShouldNotArrive; }
+        bool doesMemOperandShift() { ShouldNotArrive; }
+        uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
+        uint64_t getElementSize() { ShouldNotArrive; }
+        uint64_t getMemoryElementSize() { ShouldNotArrive; }
+
+        bool isMemOperandScalarImm() { ShouldNotArrive; }
+        bool isMemOperandScalarScalar() { ShouldNotArrive; }
+        bool isMemOperandScalarVector() { ShouldNotArrive; }
+        bool isMemOperandVectorImm() { ShouldNotArrive; }
+        EPAXRegister getPredicateRegister() { ShouldNotArrive; }
+
         bool isNop();
 
+        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
         uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
+        uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate() { ShouldNotArrive; }
-        int32_t getLdStImmediate() { ShouldNotArrive; }
-        int32_t getLdStMemOffset() { ShouldNotArrive; }
-
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate() { ShouldNotArrive; }
         bool isSVELoopInsn() { ShouldNotArrive; }
         bool isSveOp() { ShouldNotArrive; }
 
@@ -257,27 +297,29 @@ namespace EPAX {
     }; // class CapstoneInstructionV7
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
+    protected:
+        cs_arm64_op getMemoryOperand();
+
     public:
         CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
         bool isArmV8() { return true; };
 
-        void instrumentMemOp(InstrumentationVariable* fileDescVar);
-
         PredCondition getCondition();
 
         uint32_t getOpCount();
         void printOperandTypes();
+        // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
-        uint64_t getOperand(int id);
 
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
         std::string getDeadGPR(bool in);
-        void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
+        EPAXRegister getEPAXRegister(arm64_reg csRegister);
         void setUseDefRegs();
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);
@@ -330,20 +372,42 @@ namespace EPAX {
         bool isPairMemop();
         bool isMultipleMemop();
 
+        bool isPredicated();
+
+        bool hasMemBaseRegister();
+        bool hasMemIndexRegister();
+        bool hasMemImmediate();
+        EPAXRegister getMemBaseRegister();
+        int64_t getMemOperandDisplacement();
+        int64_t getMemOperandImmediate();
+        EPAXRegister getMemIndexRegister();
+        bool doesMemOperandExtend();
+        std::string getMemOperandExtendString();
+        bool isMemOperandSignedExtend();
+        bool doesMemOperandShift();
+        uint64_t getMemOperandShiftAmnt();
+        uint64_t getElementSize();
+        uint64_t getMemoryElementSize();
+
+        bool isMemOperandScalarImm();
+        bool isMemOperandScalarScalar();
+        bool isMemOperandScalarVector();
+        bool isMemOperandVectorImm();
+        EPAXRegister getPredicateRegister();
+
         bool isNop();
 
+        EPAXAddressingMode getAddressingMode();
         uint32_t getDestinationRegisterSizeInBits();
+        uint32_t getDestinationDatatypeSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
-        int32_t getLdStImmediate();
-        int32_t getLdStMemOffset();
 
         // More specific insns
         bool isADRPInsn();
-        bool isLdStImmediate();
         bool isSVELoopInsn();
         bool isSveOp();
 

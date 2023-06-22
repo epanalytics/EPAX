@@ -66,12 +66,28 @@ namespace EPAX {
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
+        void addBranchCommand(PredCondition compType, int32_t insnsToJump);
         void addInstrumentationInsn(Instruction* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
-        void addLoadAddrCommand(std::string reg, InstrumentationVariable* var,
-          int64_t offset = 0);
+        void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val);
+        void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val,
+          uint64_t valueSize);
+        void addPtrueCommand(uint64_t elemSize, uint64_t predRegNum);
+        void addRestorePredicateFromStackCommand(uint64_t predRegNum,
+          EPAXRegister tempReg);
+        void addRestoreZRegFromStackCommand(uint64_t zRegNum, EPAXRegister
+          tempReg);
         void addSimpleCommand(std::string simpleAssembly);
+        void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
+        void addStoreRegAtRegCommand(EPAXRegister srcReg, EPAXRegister destReg,
+          uint64_t storeSize);
+        void addStorePredicateRegAtRegCommand(EPAXRegister srcReg, EPAXRegister
+          destReg);
+        void addStoreZRegAtRegCommand(EPAXRegister srcReg, EPAXRegister
+          destReg);
+        void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
+        void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
         void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
@@ -81,7 +97,7 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
-        void getDeadGPRs(std::queue<std::string>& regNames, uint32_t numRegs);
+        void getDeadGPRs(std::queue<EPAXRegister>& regNames, uint32_t numRegs);
         int getInlineLength() { return inlineLength; }
         Instruction* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(Instruction* insn);
@@ -100,8 +116,6 @@ namespace EPAX {
         virtual void setDynamicVirtualAddress(uint64_t addr) {ShouldNotArrive;}
         void writeSPToFile(uint32_t numBytesToWrite, 
           InstrumentationVariable* fileDescVar);
-        void instrumentMemOpMem(arm64_reg base, int32_t disp);
-        void instrumentMemOpImm(int64_t dispSigned);
 
     }; // class InstrumentationPoint
 
@@ -133,7 +147,7 @@ namespace EPAX {
       public NameBase, public EPAXExport {
     protected:
         // Variable name a part of NameBase
-        uint64_t elementSize;
+        uint64_t elementSize; //in BYTES
         uint64_t numElements;
         uint64_t startAddr; //Address where the variable begins
         rawbyte_t* value;   // Can be initialized -- Starts as INVALID_PTR!

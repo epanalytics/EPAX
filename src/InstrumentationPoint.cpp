@@ -114,6 +114,12 @@ namespace EPAX {
         }
     }
 
+    void InstrumentationPoint::addBranchCommand(PredCondition compType, 
+      int32_t insnsToJump) {
+        BranchCommand* c = new BranchCommand(this, compType, insnsToJump);
+        instCommands->push_back(c);
+    }
+
     void InstrumentationPoint::addInstrumentationInsn(Instruction* insn) {
         instrumentationInsns->push_back(insn);
     }
@@ -126,10 +132,48 @@ namespace EPAX {
           reg, var, offset);
         instCommands->push_back(c);
     }
-    void InstrumentationPoint::addLoadAddrCommand(std::string reg,
-      InstrumentationVariable* var, int64_t offset) {
-        LoadAddressIntoRegCommand* c = new LoadAddressIntoRegCommand(this,
-          reg, var, offset);
+
+    // This function creates a MoveValueIntoRegCommand and then adds it to 
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addMoveValueIntoRegCommand(EPAXRegister reg, 
+      uint64_t val) {
+        MoveValueIntoRegCommand* c = new MoveValueIntoRegCommand(this, 
+          reg, val);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a MoveValueIntoRegCommand with a specified 
+    // value size and then adds it to the InstrumentationPoint's commands
+    void InstrumentationPoint::addMoveValueIntoRegCommand(EPAXRegister reg, 
+      uint64_t val, uint64_t valueSize) {
+        MoveValueIntoRegCommand* c = new MoveValueIntoRegCommand(this, 
+          reg, val, valueSize);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a PtrueCommand with the specified element size
+    // (in bytes) and number of elements to set to true
+    void InstrumentationPoint::addPtrueCommand(uint64_t elemSize, uint64_t
+      predRegNum) {
+        PtrueCommand* c = new PtrueCommand(this, elemSize, predRegNum);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a RestorePredicateFromStackCommand and adds it to
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addRestorePredicateFromStackCommand(
+      uint64_t predRegNum, EPAXRegister tempReg) {
+        RestorePredicateFromStackCommand* c = new
+          RestorePredicateFromStackCommand(this, predRegNum, tempReg);
+        instCommands->push_back(c);
+    }
+
+    // This function creates a RestoreZRegFromStackCommand and adds it to
+    // the InstrumentationPoint's commands
+    void InstrumentationPoint::addRestoreZRegFromStackCommand(uint64_t zRegNum,
+      EPAXRegister tempReg) {
+        RestoreZRegFromStackCommand* c = new RestoreZRegFromStackCommand(this,
+          zRegNum, tempReg);
         instCommands->push_back(c);
     }
 
@@ -138,6 +182,61 @@ namespace EPAX {
     void InstrumentationPoint::addSimpleCommand(std::string simpleAssembly) {
         SimpleInstrumentationCommand* c = new SimpleInstrumentationCommand(this,
           simpleAssembly);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StoreRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Stores x or x registers
+    void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StoreRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Can store 8-bit, 16-bit,
+    // 32-bit, and 64-bit register values
+    void InstrumentationPoint::addStoreRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg, uint64_t storeSize) {
+        StoreRegAtRegCommand* c = new StoreRegAtRegCommand(this,
+          srcReg, destReg, storeSize);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StorePredicateRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Stores p registers to [xN]
+    void InstrumentationPoint::addStorePredicateRegAtRegCommand(EPAXRegister
+      srcReg, EPAXRegister destReg) {
+        StorePredicateRegAtRegCommand* c = new StorePredicateRegAtRegCommand(
+          this, srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a StoreZRegAtRegCommand and then adds it
+    // to the instrumentationPoint's commands. Stores z registers to [xN]
+    void InstrumentationPoint::addStoreZRegAtRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        StoreZRegAtRegCommand* c = new StoreZRegAtRegCommand(this, srcReg,
+          destReg);
+        instCommands->push_back(c);
+    }
+
+    // This Function creates a LoadRegFromRegCommand and then adds it
+    // to the instrumentationPoint's commands.
+    void InstrumentationPoint::addLoadRegFromRegCommand(EPAXRegister srcReg,
+      EPAXRegister destReg) {
+        LoadRegFromRegCommand* c = new LoadRegFromRegCommand(this,
+          srcReg, destReg);
+        instCommands->push_back(c);
+    }
+
+    // This loads a saved x register from the stack into the specified register
+    void InstrumentationPoint::restoreFromStack(EPAXRegister dest, 
+      EPAXRegister origReg) {
+
+        RestoreFromStackCommand* c = new RestoreFromStackCommand(this, 
+          dest, origReg);
         instCommands->push_back(c);
     }
 
@@ -178,7 +277,7 @@ namespace EPAX {
         }
     }
 
-    void InstrumentationPoint::getDeadGPRs(std::queue<std::string>& regNames,
+    void InstrumentationPoint::getDeadGPRs(std::queue<EPAXRegister>& regNames,
       uint32_t numRegs) {
         getInstrumentedInsn()->getDeadGPRs(regNames, !executeInsnBefore(),
           numRegs);
@@ -260,8 +359,8 @@ namespace EPAX {
         Instruction* toCheck = this->getInstrumentedInsn();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
             if ( toCheck->isLoad() || toCheck->isStore() ) {
-                if ( toCheck->isLdStImmediate()) {
-                    int32_t opImm = toCheck->getLdStImmediate();
+                if ( toCheck->hasMemImmediate()) {
+                    int32_t opImm = toCheck->getMemOperandImmediate();
                     if (currAddr - opImm >= 0x100000) {
                         return true;
                     }
@@ -299,101 +398,6 @@ namespace EPAX {
         this->addSimpleCommand(movOp);
         this->addSimpleCommand("mov x8, #64");
         this->addSimpleCommand("svc #0");
-    }
-
-    void InstrumentationPoint::instrumentMemOpMem(arm64_reg base, int32_t disp){
-        uint32_t baseInt = (int)base;
-        std::string addOp = "";
-        // incase we are using x0 lets restore x0 from the stack without
-        // modifying the stack 320 
-        // TODO need to double check so im not modifying sp
-        addOp = "ldr x0, [sp, #304]";
-        this->addSimpleCommand(addOp);
-        // Stack has changed. Get original stack value
-        if (baseInt == ARM64_REG_SP) {
-            addOp = "mov x4, sp";
-            this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #" + std::to_string(disp);
-            this->addSimpleCommand(addOp);
-            addOp = "add x4, x4, #448";
-            this->addSimpleCommand(addOp);
-            return;
-        }
-        uint32_t scaledDown = baseInt;
-        if (baseInt >= ARM64_REG_X0 && baseInt <= ARM64_REG_X28) { 
-            scaledDown = baseInt - ARM64_REG_X0;
-        }
-        if (baseInt == ARM64_REG_FP) {
-            scaledDown = 29;
-        }
-        if (baseInt == ARM64_REG_LR) {
-            scaledDown = 30;
-        }
-        addOp = "add x4, x" + std::to_string(scaledDown) 
-          + ", #" + std::to_string(disp);
-        this->addSimpleCommand(addOp);
-    }
-
-    void InstrumentationPoint::instrumentMemOpImm(int64_t dispSigned) {
-        uint64_t disp = static_cast<uint64_t>(dispSigned);
-        // zero x4
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-        // lsl x4 16
-        // disp into x5
-        // and x5 x5 0xffff
-        // orr x4 x4 x5
-
-        // zero x4
-        std::string op = "mov x4, xzr";
-        this->addSimpleCommand(op);
-        // disp >> 48 into x5
-        // and x5 x5 0xffff
-        uint64_t top16 = disp >> 48;
-        top16 = top16 & 0xffff;
-        op = "movz x5, #" + std::to_string(top16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 32 into x5
-        // and x5 x5 0xffff
-        uint64_t second16 = disp >> 32;
-        second16 = second16 & 0xffff;
-        op = "movz x5, #" + std::to_string(second16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp >> 16 into x5
-        // and x5 x5 0xffff
-        uint64_t third16 = disp >> 16;
-        third16 = third16 & 0xffff;
-        op = "movz x5, #" + std::to_string(third16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        // lsl x4 16
-        op = "orr x4, x4, x5, lsl #16";
-        this->addSimpleCommand(op);
-        // disp into x5
-        // and x5 x5 0xffff
-        uint64_t bottom16 = disp & 0xffff;
-        op = "movz x5, #" + std::to_string(bottom16);
-        this->addSimpleCommand(op);
-        // orr x4 x4 x5
-        op = "orr x4, x4, x5";
-        this->addSimpleCommand(op);
     }
 
     DynamicInstrumentationPoint::DynamicInstrumentationPoint(BaseBinary* b,

@@ -34,6 +34,7 @@
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
+#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -45,6 +46,10 @@
 
 #include <iostream>
 #include <fstream>
+
+extern "C" {
+#include "capstone.h"
+};
 
 namespace EPAX {
 
@@ -847,10 +852,10 @@ namespace EPAX {
     void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
       VAR ptr, int64_t offset) {
         EPAXVerifyType(FUNC, func);
-        EPAXVerifyType(VAR, var);
-        EPAXVerifyType(VAR, ptr);
-        InitializeVariableWithPtrSnippet snippet =
-          InitializeVariableWithPtrSnippet(var, offset, ptr);
+        EPAXVerifyType(VAR, var); // dest
+        EPAXVerifyType(VAR, ptr); // src
+        InitializeFieldWithVariablePtrSnippet snippet =
+          InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -858,8 +863,8 @@ namespace EPAX {
       int64_t initValue, int64_t offset, int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, offset, initValue, intSize);
+        InitializeFieldWithIntSnippet snippet =
+          InitializeFieldWithIntSnippet(var, offset, initValue, intSize);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -867,8 +872,29 @@ namespace EPAX {
       int64_t intSize) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, var);
-        InitializeVariableWithIntSnippet snippet =
-          InitializeVariableWithIntSnippet(var, 0, initValue, intSize);
+        InitializeFieldWithIntSnippet snippet =
+          InitializeFieldWithIntSnippet(var, 0, initValue, intSize);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+        
+    }
+
+    void FUNC_initializeFieldWithField(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeFieldWithFieldSnippet snippet =
+          InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
+        ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
+    }
+
+    void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset) {
+        EPAXVerifyType(FUNC, func);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeVariableWithFieldPtrSnippet snippet =
+          InitializeVariableWithFieldPtrSnippet(dest, src, srcOffset);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -876,7 +902,7 @@ namespace EPAX {
       offset) {
         EPAXVerifyType(FUNC, func);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset, true, true);
         ((InstrumentedFunction*)func)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -1249,7 +1275,7 @@ namespace EPAX {
       int64_t offset) {
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset, true, true);
         ((InstrumentedBasicBlock*)bbl)->instrumentEntryWithSnippet(&snippet);
     }
 
@@ -1283,7 +1309,7 @@ namespace EPAX {
     void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar, int64_t offset){
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(VAR, counterVar);
-        CounterSnippet snippet = CounterSnippet(counterVar, offset);
+        CounterSnippet snippet = CounterSnippet(counterVar, offset, true, true);
         ((InstrumentedBasicBlock*)bbl)->instrumentExitWithSnippet(&snippet);
     }
 
@@ -1403,6 +1429,11 @@ namespace EPAX {
     uint32_t BBL_countTargets(BBL bbl){
         EPAXVerifyType(BBL, bbl);
         return bbl->countTargets();
+    }
+
+    uint32_t BBL_countMemops(BBL bbl){
+        EPAXVerifyType(BBL, bbl);
+        return bbl->countMemops();
     }
 
     uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
@@ -1574,6 +1605,11 @@ namespace EPAX {
     bool INSN_isAlias(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isAlias();
+    }
+
+    bool INSN_isPredicated(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isPredicated();
     }
 
     // ALU ops
@@ -1776,6 +1812,11 @@ namespace EPAX {
         return insn->getDestinationRegisterSizeInBits();
     }
 
+    uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->getDestinationDatatypeSizeInBits();
+    }
+
     uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getSourceRegisterSizeInBits();
@@ -1803,10 +1844,111 @@ namespace EPAX {
         return count;
     }
 
-    void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(VAR, fd);
-        insn->instrumentMemOp(fd);
+    uint32_t INSN_getWriteSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        // TODO verify insn is a memop?
+        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        return count;
+    }
+
+    void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR threadDataVar,
+      uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t bbID,
+      uint64_t dynamicKey) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, threadDataVar);
+        EPAXVerifyType(INSTFUNC, flush);
+        EPAXVerifyType(VAR, imageID);
+        CheckBufferForFlushSnippet checkSnippet = CheckBufferForFlushSnippet(
+          threadDataVar, numMemops, flush, imageID, bbID);
+        insn->instrumentWithSnippet(&checkSnippet, true, dynamicKey);
+    }
+
+    void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
+      int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
+      uint64_t vectorLength, uint64_t dynamicKey) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, threadDataVar);
+        FillBufferEntrySnippet fillSnippet = FillBufferEntrySnippet(
+          threadDataVar, memopIndex);
+        fillSnippet.setPrefetch(0);    // Does not handle SWPrefetch atm
+        fillSnippet.setIsLoad((uint8_t)isLoad);
+        fillSnippet.setImageID(imageID);
+        fillSnippet.setMemseq(memseq);
+        fillSnippet.setVectorLength(vectorLength);
+        insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
+    }
+
+    void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
+      VAR v) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, v);
+        AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(
+          v, arg, false);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_callLibraryFunction(INSN insn, IFUNC ifunc) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(INSTFUNC, ifunc);
+        CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var, 
+      VAR ptr, int64_t offset = 0) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        EPAXVerifyType(VAR, ptr);
+        InitializeFieldWithVariablePtrSnippet snippet =
+          InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeFieldWithField(INSN insn, VAR dest,
+      int64_t destOffset, VAR src, int64_t srcOffset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, src);
+        InitializeFieldWithFieldSnippet snippet =
+          InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
+      int64_t offset = 0) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        InitializeFieldWithIntSnippet snippet =
+          InitializeFieldWithIntSnippet(var, offset, val, 0);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeVariableWithVariableOffsetPtr(INSN insn, VAR dest, VAR
+      src, VAR srcOffset, uint64_t elemSize) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, dest);
+        EPAXVerifyType(VAR, srcOffset);
+        InitializeVariableWithVariableOffsetPtrSnippet snippet = 
+          InitializeVariableWithVariableOffsetPtrSnippet(dest, src, 
+          srcOffset, elemSize);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_addIntToVar(INSN insn, VAR var, int64_t offset, uint32_t val) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        AddIntToVarSnippet avtiSnippet = AddIntToVarSnippet(var, offset, 
+          val, true, false);
+        insn->instrumentWithSnippet(&avtiSnippet);
+    } 
+
+    void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 
+      int64_t destOffset, int64_t srcVal, int64_t intSize) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, destPtr);
+        StoreValAtPtrFieldSnippet svapfSnippet = StoreValAtPtrFieldSnippet(
+          destPtr, destOffset, srcVal, intSize);
+        insn->instrumentWithSnippet(&svapfSnippet);
     }
 
     void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t offset) {

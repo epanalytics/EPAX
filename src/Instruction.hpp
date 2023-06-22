@@ -33,11 +33,30 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class Function;
+    class InstrumentationSnippet;
     class IndexBase;
     class Link;
     class MemoryBase;
 
+
     typedef enum {
+      EPAXAddressingMode_Imm = 0,         // just immediate
+      // ldr x0, [x1, #16]
+      EPAXAddressingMode_Base,            // has base but no index
+      // ldr x0, [x1, x2]
+      EPAXAddressingMode_Base_Plus_Index, // has base and an index
+      // ld1d z0.d, p0/z, [x0, #1, MUL VL]
+      EPAXAddressingMode_SVE_Scalar_Plus_Imm,
+      // ld1d z1.d, p0/z, [x0, x1, LSL #3]
+      EPAXAddressingMode_SVE_Scalar_Plus_Scalar,
+      // ld1d z0.d. p0/z, [x0 z1.d, sxtw #3]
+      EPAXAddressingMode_SVE_Scalar_Plus_Vector,
+      // ld1d z0.d, p0/z, [z1.d, #8]
+      EPAXAddressingMode_SVE_Vector_Plus_Imm,
+      EPAXAddressingMode_INVALID
+    } EPAXAddressingMode;
+
+    typedef enum PredCondition_e : int {
         PredCondition_EQ = 0,
         PredCondition_NE,
         PredCondition_HS,
@@ -88,10 +107,12 @@ namespace EPAX {
         
         // NOTE: Unconditional jumps need to be an offset, not an address in 
         //       the instruction string
-        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
-        //static uint32_t assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr);
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, 
+          std::string insnString, uint64_t startAddr);
 
-        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
+        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, 
+          std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, 
+          DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
         static void freedisasm(std::vector<void*> handlers);
 
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
@@ -101,8 +122,6 @@ namespace EPAX {
 
         void setFunction(Function* f) { function = f; }
 
-        virtual void instrumentMemOp(InstrumentationVariable* fileDescVar) = 0;
-
         virtual const char* const getConditionName();
         virtual PredCondition getCondition() = 0;
 
@@ -111,7 +130,7 @@ namespace EPAX {
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         // Get dead GPR for insn (for in, in = true, for out, in = false)
         virtual std::string getDeadGPR(bool in) = 0;
-        virtual void getDeadGPRs(std::queue<std::string>& regNames, bool in,
+        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
         virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
         virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
@@ -172,20 +191,42 @@ namespace EPAX {
         virtual bool isPairMemop() = 0;
         virtual bool isMultipleMemop() = 0;
 
+        virtual bool isPredicated() = 0;
+
+        virtual bool hasMemBaseRegister() = 0;
+        virtual bool hasMemIndexRegister() = 0;
+        virtual bool hasMemImmediate() = 0;
+        virtual EPAXRegister getMemBaseRegister() = 0;
+        virtual int64_t getMemOperandDisplacement() = 0;
+        virtual int64_t getMemOperandImmediate() = 0;
+        virtual EPAXRegister getMemIndexRegister() = 0;
+        virtual bool doesMemOperandExtend() = 0;
+        virtual std::string getMemOperandExtendString() = 0;
+        virtual bool isMemOperandSignedExtend() = 0;
+        virtual bool doesMemOperandShift() = 0;
+        virtual uint64_t getMemOperandShiftAmnt() = 0;
+        virtual uint64_t getElementSize() = 0;
+        virtual uint64_t getMemoryElementSize() = 0;
+
+        virtual bool isMemOperandScalarImm() = 0;
+        virtual bool isMemOperandScalarScalar() = 0;
+        virtual bool isMemOperandScalarVector() = 0;
+        virtual bool isMemOperandVectorImm() = 0;
+        virtual EPAXRegister getPredicateRegister() = 0;
+
         virtual bool isNop() = 0;
 
+        virtual EPAXAddressingMode getAddressingMode() = 0;
         virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceNumberOfElements() = 0;
 
         virtual int32_t getADRPImmediate() = 0;
-        virtual int32_t getLdStImmediate() = 0;
-        virtual int32_t getLdStMemOffset() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
-        virtual bool isLdStImmediate() = 0;
         virtual bool isSveOp() = 0;
 
         // Workaround for insns that are not in the assembler yet
@@ -217,6 +258,8 @@ namespace EPAX {
         static Instruction* createInstrumentationInstruction(Instruction* insn,
           std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
+        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
+          bool makeDynamic = false, uint64_t dynamicKey = 0);
         //void createInstrumentationInstructions(Function* func);
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
