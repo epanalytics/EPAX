@@ -162,7 +162,7 @@ if test "x$pebil_libs_ok" != "xno"; then
     EPAX_PEBIL_AVAILABLE="yes"
     EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
     EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
-    EPA_INST_LIBS_INCLUDE="-I\${INST_LIBS_ROOT}"
+    EPA_INST_LIBS_INCLUDE="-DHAVE_EPA_INST_LIBS -I\${INST_LIBS_ROOT}"
 fi
 
 if test "x$epax_tools" != "xno"; then

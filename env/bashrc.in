@@ -28,4 +28,5 @@ instLibsPath="@EPA_INST_LIBS_PATH@"
 if [ "${usePebilLibs}" == "yes" ] && [ ! -z "${instLibsPath}" ]
 then
     export INST_LIBS_ROOT="${instLibsPath}"
+    export LD_LIBRARY_PATH="${instLibsPath}/ReuseDistance:${LD_LIBRARY_PATH}"
 fi

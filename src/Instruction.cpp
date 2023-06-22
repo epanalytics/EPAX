@@ -88,7 +88,8 @@ namespace EPAX {
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
         bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
           &size, &count)); 
-        EPAXAssert(passed, "Failed to assemble " << insnString);
+        EPAXAssert(passed, "Failed to assemble " << insnString << " at "
+          << std::hex << startAddr);
         for (uint32_t i = 0; i < size; i++) {
             bytes.push_back(encoding[i]);
         }

@@ -61,6 +61,24 @@ namespace EPAX {
         targets.push_back(bb);
     }
 
+    /* This function counts only the loads and stores. It does not include
+     * software prefetches. This does not call the internal function is memop,
+     * it only calls isLoad and isStore.
+     */
+    uint32_t BasicBlock::countMemops(){
+        uint32_t insnCount = this->countInstructions();
+        uint32_t memOpCount = 0;
+        for (uint32_t i=0;i<insnCount;i++) {
+            Instruction* curInsn = getInstruction(i);
+            // curInsn->isMemop() includes prefetches which we want to ignore
+            // for now.
+            if (curInsn->isLoad() || curInsn->isStore()) {
+                memOpCount++;
+            }
+        }
+        return memOpCount;
+    }
+
     BasicBlock* BasicBlock::getSource(uint32_t idx){
         if (idx < sources.size()){
             return sources[idx];
@@ -241,6 +259,14 @@ namespace EPAX {
         return insnIsInstrumentable(entryInsn, pos);
     }
 
+    bool InstrumentedBasicBlock::exitIsInstrumentable(InsnPosition pos) {
+        if (countInstructions() <= 0)
+            return false;
+
+        Instruction* exitInsn = tail();
+        return insnIsInstrumentable(exitInsn, pos);
+    }
+
     bool InstrumentedBasicBlock::insnIsInstrumentable(Instruction* insn,
       InsnPosition pos) {
         return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
@@ -255,6 +281,25 @@ namespace EPAX {
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
+          dynamicKey);
+
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut("Didn't find inst point for block " << HEX(
+              getMemoryAddress()) << ". Returning.");
+            return;
+        }
+        snippet->insertInstructions(instPt);
+    }
+
+    void InstrumentedBasicBlock::instrumentExitWithSnippet(
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
+        if (countInstructions() <= 0)
+            return;
+
+        Instruction* exitInsn = tail();
+
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(exitInsn, InsnPosition_before, makeDynamic,
           dynamicKey);
 
         if (!IS_VALID_PTR(instPt)) {

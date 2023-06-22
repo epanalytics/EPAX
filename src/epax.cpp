@@ -47,7 +47,8 @@ int main(int argc, char** argv){
     // create a BIN
     EPAX::BIN mybin = EPAX::BIN_create(fname);
 
-    // READ SVE env var
+    // TODO remove this code? this seems to be for static analysis
+    // it also doesn't seem to be called while running addressStream
     const char* env = std::getenv("SVELENGTH");
     std::string envStr;
     if (env == nullptr) {

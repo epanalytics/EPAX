@@ -39,6 +39,7 @@ namespace EPAX {
     class Loop;
     class BasicBlock;
     class Instruction;
+    class CapstoneInstruction;
     class Symbol;
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
@@ -61,43 +62,71 @@ namespace EPAX {
     /**
      * Creates a BIN object
      * 
-     * @param fileName The name of a binary file. Allowed formats are: ELF, MachO
+     * @param fileName The name of a binary file. Allowed formats are: ELF,
+     *   MachO
      * @return a BIN object created using the input parameter
      */
     extern BIN BIN_create(std::string fileName);
 
-	/**
-	 * Sets up the BIN object to use dynamic instrumentation
-	 * Will set up call to tool_dynamic_init, so it needs the function for where
-	 * that will go
-	 * @param bin the BIN that we will instrument
-	 * @param initFunction the FUNC we will instrument to call tool_dynamic_init
-	 * @param threaded whether or not this is a threaded binary
-	 */
+	  /**
+	   * Sets up the BIN object to use dynamic instrumentation
+	   * Will set up call to tool_dynamic_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_dynamic_init
+	   * @param threaded whether or not this is a threaded binary
+	   */
     extern void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction,
       bool threaded);
 
-	/**
-	 * Sets the length of the SVE Register
-	 * @param the bin that we are setting the sveLength register on
-	 * @param the length to use. 128 < length < 2048 and length % 128 = 0
-	 */
+	  /**
+	   * Sets up the BIN object to call tool_image_fini
+	   * Will set up call to tool_image_fini, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param finiFunction the FUNC we will instrument to call tool_image_fini
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   */
+    extern void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC
+      finiFunction, VAR imageID);
+
+	  /**
+	   * Sets up the BIN object to call tool_image_init
+	   * Will set up call to tool_image_init, so it needs the function for where
+	   * that will go
+	   * @param bin the BIN that we will instrument
+	   * @param initFunction the FUNC we will instrument to call tool_image_init
+	   * @param args a pointer to a data structure that the runtime tool will
+	   *    use
+	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
+	   * @param threadData a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+	   */
+    extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
+      initFunction, VAR args, VAR imageID, VAR threadData);
+
+	  /**
+	   * Sets the length of the SVE Register
+	   * @param the bin that we are setting the sveLength register on
+	   * @param the length to use in bits.
+	   *        128 < length < 2048 and length % 128 = 0
+	   */
     extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
 
-	/**
-	 * Returns the unique ID for the binary
-	 *
-	 * @param bin the BIN object
-	 * @return the unique ID (also known as image ID) for bin
-	 */
+	  /**
+	   * Returns the unique ID for the binary
+	   *
+	   * @param bin the BIN object
+	   * @return the unique ID (also known as image ID) for bin
+	   */
     extern uint64_t BIN_getImageID(BIN bin);
 
-	/**
-	 * Returns the length of the SVE Register
-	 *
-	 * @param the bin that we are retrieving the sve length for
-	 * @return the sve length that was set or the default of 512
-	 */
+	  /**
+	   * Returns the length of the SVE Register
+	   *
+	   * @param the bin that we are retrieving the sve length for
+	   * @return the sve length that was set or the default of 512
+	   */
     extern uint32_t BIN_getSVELength(BIN bin);
     
     /**
@@ -158,6 +187,22 @@ namespace EPAX {
      */
     extern VAR BIN_declareVariableWithInt(BIN bin, std::string varName,
       uint64_t eSize, int64_t initialValue);
+
+    /**
+     * Declares a global variable with the image ID that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareImageIDVariable(BIN bin);
+
+    /**
+     * Declares a global variable with a thread data table that can be passed to
+     *   runtime functions
+     *
+     * @param bin a BIN object
+     */
+    extern VAR BIN_declareThreadDataTableVariable(BIN bin);
 
     /**
      * Creates an instrumented binary from the given BIN and sets the name to 
@@ -684,9 +729,28 @@ namespace EPAX {
     extern void FUNC_getRankNumber(FUNC func, FUNC commRank, 
       VAR worldVar, VAR var, VAR errVar);
 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param ptr a VAR who's address we want to save
+     * @param offset the offset of the field into var
+     */
     extern void FUNC_initializeVariableAtOffsetWithAddress(FUNC func, VAR var, 
       VAR ptr, int64_t offset = 0);
 
+    /**
+     * Initializes an instrumentation variable's field by instrumenting a
+     * function (FUNC) entry
+     *
+     * @param func a FUNC object
+     * @param var a VAR object to initialize
+     * @param initValue decimal value to initialize variable to
+     * @param offset the offset of the field into var
+     * @param instSize the size of the integer being written
+     */
     extern void FUNC_initializeVariableAtOffsetWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t offset, int64_t intSize = 0);
 
@@ -702,6 +766,38 @@ namespace EPAX {
      */
     extern void FUNC_initializeVariableWithInt(FUNC func, VAR var, 
       int64_t initValue, int64_t intSize = 0);
+
+
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalent to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void FUNC_initializeFieldWithField(FUNC func,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+    /**
+     * Initializes an instrumentation variable by instrumenting a
+     * function (FUNC) entry, functionally equivalent to
+     * dest = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void FUNC_initializeVariableWithFieldPtr(FUNC func, VAR dest,
+      VAR src, int64_t srcOffset);
 
     /**
      * Instruments a function (FUNC) entry with a counter
@@ -1126,10 +1222,10 @@ namespace EPAX {
     extern uint32_t LOOP_depth(LOOP loop);
 
     extern void BBL_assignArgumentWithVariableAddress(BBL bbl, uint64_t arg,
-      VAR v, int64_t offet = 0);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     extern void BBL_assignArgumentWithVariableValue(BBL bbl, uint64_t arg,
-      VAR v);
+      VAR v, bool dynamic = false, uint64_t dynamicKey = 0);
 
     /**
      * Instruments a basic block's (BBL) entry with a call to a given
@@ -1137,8 +1233,11 @@ namespace EPAX {
      *
      * @param bbl a BBL object to instrument
      * @param ifunc the IFUNC to call
+     * @param dynamic make the instrumentation dynamic (default is false)
+     * @param dynamicKey the key to give the instrumentation if dynamic
      */
-    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc);
+    extern void BBL_callLibraryFunction(BBL bbl, IFUNC ifunc, bool dynamic =
+      false, uint64_t dynamicKey = 0);
 
     /**
      * Checks to see if a basic block's entry instruction would
@@ -1150,6 +1249,17 @@ namespace EPAX {
      * @return true iff the entry instruction is instrumentable
      */
     extern bool BBL_entryIsInstrumentable(BBL bbl, bool after);
+
+    /**
+     * Checks to see if a basic block's exit instruction would
+     * be instrumentable
+     *
+     * @param bbl a BBL object to instrument
+     * @param after true if the instruction should be executed
+     * after the instrumentation
+     * @return true iff the exit instruction is instrumentable
+     */
+    extern bool BBL_exitIsInstrumentable(BBL bbl, bool after);
 
     /**
      * Instruments a Basic Block (BBL) entry with a counter
@@ -1170,6 +1280,49 @@ namespace EPAX {
      * @param offset offset into counterVar (integer)
      */
     extern void BBL_instrumentEntryWithThreadSafeCounter(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a counter decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentEntryWithCounterDecrement(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) entry with a thread-safe counter
+     * decrement (by 1)
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentEntryWithThreadSafeCounterDecrement(BBL bbl,
+      VAR threadDataVar, int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a counter
+     *
+     * @param bbl a BBL object
+     * @param counterVar VAR object that will store count
+     * @param offset an offset from counterVar that will store the count
+     */
+    extern void BBL_instrumentExitWithCounter(BBL bbl, VAR counterVar,
+      int64_t offset = 0);
+
+    /**
+     * Instruments a Basic Block (BBL) exit with a thread-safe counter
+     *
+     * @param bbl a BBL object
+     * @param threadDataVar VAR object that represents the ThreadData table
+     *   which stores thread data
+     * @param offset offset into counterVar (integer)
+     */
+    extern void BBL_instrumentExitWithThreadSafeCounter(BBL bbl,
       VAR threadDataVar, int64_t offset = 0);
 
     /**
@@ -1304,6 +1457,14 @@ namespace EPAX {
      * @return the number of BBLs that are control flow targets for bbl
      */
     extern uint32_t BBL_countTargets(BBL bbl);
+
+    /**
+     * Gets the number of loads and stores in a BBL.
+     * Note: does not include software prefetches.
+     *
+     * @param bbl the BBL object to count the loads and stores in
+     */
+    extern uint32_t BBL_countMemops(BBL bbl);
 
     /**
      * Gets the control flow targets for a BBL
@@ -1445,6 +1606,14 @@ namespace EPAX {
      * @return true iff insn is an alias for another instruction
      */
     extern bool INSN_isAlias(INSN insn);
+
+    /**
+     * Is an INSN predicated (or masked)
+     *
+     * @param insn an INSN object
+     * @return true iff insn is predicated
+     */
+    extern bool INSN_isPredicated(INSN insn);
 
     /**** ALU OPS ****/
 
@@ -1601,6 +1770,14 @@ namespace EPAX {
      */
     extern bool INSN_isFunctionCall(INSN insn);
 
+    /**
+     * Is an INSN a return
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a return instruction of any kind
+     */
+    extern bool INSN_isReturn(INSN insn);
+
     /**** HELPER OPS ****/
 
     /**
@@ -1752,6 +1929,14 @@ namespace EPAX {
     extern uint32_t INSN_destinationRegisterSizeInBits(INSN insn);
 
     /**
+     * Size of a destination data type in bits
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the destination data type
+     */
+    extern uint32_t INSN_destinationDatatypeSizeInBits(INSN insn);
+
+    /**
      * Size of a source register in bits
      *
      * @param insn an INSN object
@@ -1793,18 +1978,162 @@ namespace EPAX {
     extern uint32_t INSN_groupCount(INSN insn);
 
     /**
-     * Instruments a memory op instruction (INSN) to write the memory address
-     * accessed to a file. NOTE: This uses the underlying "write"
-     * system call. This means that a file descriptor with the 
-     * value of 1 can be used to write to stdout. It also means that
-     * any non-char variable will be written as a string (so ASCII).
-     * To convert back, go char by char in reverse, converting the
-     * ASCII value back to the int. 
+     * The number of bytes that are accessed from this insn
      *
-     * @param insn a memory op instruction to trace
-     * @param fd a VAR object with the file descriptor
+     * @param insn an INSN object, this should only be called on memops
+     * @return the number of bytes accessed by this insn
      */
-    extern void INSN_instrumentMemOp(INSN insn, BIN bin, VAR fd);
+    extern uint32_t INSN_getWriteSize(INSN insn);
+
+    /**
+     * Instrument an instruction with assembly to check if an epa-inst-libs
+     * Buffer is full and flushes with given function if it is.
+     * This instrumentation is very specific and should probably only be used
+     * with AddressStreamTool. Can be used not with that tool but its 
+     * implementation is very specific
+     *
+     * @param insn an INSN object, this should only be called on memops and
+     *    should only be called once per block
+	   * @param threadDataVAR a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+     * @param numMemops  the number of memops in the BBL
+     * @param flush  the function to flush with
+     * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * @param bbID the unique BB ID (index into Counters)
+     * @param dynamicKey the key to give the instrumentation
+     */
+    extern void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR
+      threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t
+      bbID, uint64_t dynamicKey);
+
+    /**
+     * Instrument an instruction with assembly to fill an epa-inst-libs
+     * BufferEntry object
+     * This instrumentation is very specific and should probably only be used
+     * with AddressStreamTool. Can be used not with that tool but its 
+     * implementation is very specific
+     *
+     * @param insn an INSN object, this should only be called on memops
+	   * @param threadDataVAR a pointer to a threadData table
+	   *    (see BIN_declareThreadDataTableVariable)
+     * @param memopIndex  the index of this memory operation within the BBL
+     * @param isLoad  whether instrumenting a load or store
+     * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * @param memseq  a unique ID for this memory operation (within the app)
+     * @param vectorLength  the SVE vector register length (only used by
+     *     SVE memory operations)
+     * @param dynamicKey the key to give the instrumentation
+     */
+    extern void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
+      int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
+      uint64_t vectorLength, uint64_t dynamicKey);
+
+    /**
+     * Set the Var to be passed as the Nth (arg) parameter in preperation for
+     * a function call at the specified insn
+     *
+     * @param insn the INSN object where we will be doing the work
+     * @param arg the argument number we are setting (1 indexed)
+     * @param VAR the variable we want to pass to the IFUNC that will be called 
+     *   soon
+     */
+    extern void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg,
+      VAR v);
+
+    /**
+     * Instruments an instruction with a call to a given 
+     * instrumentation library function
+     *
+     * @param insn a INSN object to instrument
+     * @param ifunc the IFUNC to call
+     */
+    extern void INSN_callLibraryFunction(INSN insn, IFUNC ifunc);
+
+    /**
+     * Initialize a variable at an offset with an int at the indicated
+     * Instruction (INSN) functionally equivalent to
+     * myVar[diffOffset] = myVal
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR that will hold the value
+     * @param val the integer value that we are saving
+     * @param diffOffset the offset into  var to save the value
+     */
+    extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
+      int64_t val, int64_t diffOffset);
+
+    /**
+     * Initializes an instrumentation variable by instrumenting an
+     * instruction (INSN) functionally equivalent to
+     * dest[destOffset] = src[srcOffset]
+     *
+     * @param func the FUNC object who's entry we will be instrumenting
+     * @param dest a VAR object to initialize
+     * @param destOffset a signed int for the offset into dest to store the 
+     *   value
+     * @param src a VAR object that holds the value we will be using for
+     *   initialization. 
+     * @param srcOffset a signed int for the offset into source from which to
+     *   grab the value
+     */
+    extern void INSN_initializeFieldWithField(INSN insn,
+      VAR dest, int64_t destOffset, VAR src, int64_t srcOffset);
+
+    /**
+     * Initializes a variable at an offset with the address value of a ptr at 
+     * the indicated Instruction (INSN) functionally equivalent to
+     * myVar[diffOffset] = myPtr (myPtr is a pointer)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR object we will be storing the pointer at
+     * @param ptr the pointer (of type VAR) we will be storing
+     * @param diffOffset, the offset into var we will be storing the pointer 
+     */
+    extern void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var,
+      VAR ptr, int64_t diffOffset);
+
+    /**
+     * Initialize a variable with the address of an element in an array. Does
+     * this by taking the address of the array, the size of the element, and
+     * the index into the array.
+     * 
+     * @param insn the INSN object where this initialization will occur at
+     * @param dest the VAR object where we will be storing the final address
+     * @param src the VAR ojbect that holds the address of the array/the start
+     *        of the array
+     * @param srcOffset the VAR object that holds where in the array we would
+     *        like to access
+     * @param elemSize the uint64_t that helps us caculate our final address.
+     */
+    extern void INSN_initializeVariableWithVariableOffsetPtr(INSN insn, VAR dest, VAR
+      src, VAR srcOffset, uint64_t elemSize);
+
+    /**
+     * Adds an int to a var and stores it at the var
+     *
+     * @param insn the INSN object where this addition will occur at
+     * @param var the VAR object we will reading and writing from
+     * @param offset the offset into var where we will be storing the value
+     * @param val the uint32_t we will be adding to our variable
+     */
+    extern void INSN_addIntToVar(INSN insn, VAR var, int64_t offset, 
+      uint32_t val);
+
+    /**
+     * Loads the ptr stored at an instrumentationVariable into a reg
+     * then loads from that reg into another reg. Then store the indicated int
+     * at the indicated offset
+     *
+     * @param insn the INSN object where this work will take place
+     * @param destPtr the VAR object that holds a pointer to an underlying 
+     *        variable
+     * @param destOffset the offset into the underlying var to store the int
+     * @param srcVal the int64_t to store
+     * @param intSize size of the integer to initialize (default value <= 0
+     *        will default to var element size)
+     */
+    extern void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 
+      int64_t destOffset, int64_t srcVal, int64_t intSize = 0);
 
     /**
      * Initializes a part of an instrumentation variable directly in the binary
