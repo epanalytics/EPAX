@@ -2059,10 +2059,11 @@ namespace EPAX {
         }
         // FIXME make more robust -- see isPredicated
         uint32_t opCnt = info->detail->arm64.op_count;
-        for (int opNum=0;opNum<opCnt;opNum++) {
+        for (int opNum = 0 ; opNum < opCnt; opNum++) {
             cs_arm64_op* currOp = getOperandV8(info, opNum);
-            if (currOp->type == ARM64_OP_REG && IS_P_REG(currOp->reg) ) {
-                return getEPAXRegister(currOp->reg);
+            EPAXRegister currReg = getEPAXRegister(currOp->reg);
+            if (currOp->type == ARM64_OP_REG && IS_P_REG(currReg)) {
+                return currReg;
             }
         }
         return EPAXRegister_INVALID;

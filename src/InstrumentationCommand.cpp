@@ -539,7 +539,7 @@ namespace EPAX {
         EPAXAssert(elemSize > 0, "ptrue requires an element size "
           "that is at least 8 bits/1 bytes but found " << std::dec << elemSize);
 
-        uint64_t ptrueBits = 0x2519e3e0 | (elemSize << 22) | predRegNum;
+        uint64_t ptrueBits = 0x2519e3e0 | ((elemSize-1) << 22) | predRegNum;
         std::stringstream ptrueStream;
         ptrueStream << "0x" << std::hex << ptrueBits;
         std::string ptrueString = ptrueStream.str();
@@ -2207,7 +2207,7 @@ lowMemAddr  NZCV    sp
         EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        EPAXRegister indexReg = memInsn->getMemIndexRegister();
+        EPAXRegister ZRegToPass = EPAXRegister_INVALID;
         uint64_t elementSize = memInsn->getElementSize();
         uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
@@ -2257,10 +2257,15 @@ lowMemAddr  NZCV    sp
             }
             shiftAmount = memInsn->getMemOperandShiftAmnt();
 
+            EPAXRegister indexReg = memInsn->getMemIndexRegister();
             // Double-check that the index register is a Z register
             EPAXAssert(IS_Z_REG(indexReg), "Found an instruction with the SVE "
               "Scalar plus Vector addressing mode, but did not find a Z "
               "register for the index.");
+
+            // The Z register that we will pass in the buffer entry is the
+            // index register
+            ZRegToPass = indexReg;
 
             // Set the baseAddress to the value in the base register
             //    Store baseReg at R3
@@ -2276,6 +2281,15 @@ lowMemAddr  NZCV    sp
             EPAXWarn("Memory Instruction at 0x" << std::hex << memInsn->
               getMemoryAddress() << " uses the untested SVE addressing mode "
               "vector plus immediate. Instrumentation could be incorrect.");
+
+            // Double-check that the base register is a Z register
+            EPAXAssert(IS_Z_REG(baseReg), "Found an instruction with the SVE "
+              "Vector plus Immediate addressing mode, but did not find a Z "
+              "register for the base.");
+            // The Z register that we will pass in the buffer entry is the
+            // base register
+            ZRegToPass = baseReg;
+
             // Set the base address to 0!
             // R1 <-- 0 (no base address)
             pt->addMoveValueIntoRegCommand(reg1, 0);
@@ -2399,22 +2413,25 @@ lowMemAddr  NZCV    sp
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
 
-        // indexVector
+        // baseVector
         //    R3 already at BufferEntry.epaxIndirectAddress.predReg
         //    We can save an instruction by adding the difference between the
-        //    offsets of indexVector and predReg
-        //    R3 <-- BufferEntry.epaxIndirectAddress.indexVector
+        //    offsets of baseVector and predReg
+        //    R3 <-- BufferEntry.epaxIndirectAddress.baseVector
         //          (R3 + diffOffset)
         //    ZN <-- restore zN from stack with R1 as temp reg
         //    Store ZN at R3
+        EPAXAssert(IS_VALID_REG(ZRegToPass), "We should have a valid Z "
+          "register (either the index or the base) by the time we are trying "
+          "to write it.");
         diffOffset = offsetof(BufferEntry, epaxIndirectAddress.baseVector) -
           offsetof(BufferEntry, epaxIndirectAddress.predReg);
-        // R3 <-- BufferEntry.epaxIndirectAddress.indexVector (R3 + diffOffset)
+        // R3 <-- BufferEntry.epaxIndirectAddress.baseVector (R3 + diffOffset)
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         // ZN <-- restore zN from stack with R1 as temp reg
-        pt->addRestoreZRegFromStackCommand(GET_Z_REG_NUM(indexReg), reg1);
+        pt->addRestoreZRegFromStackCommand(GET_Z_REG_NUM(ZRegToPass), reg1);
         // Store ZN at R3
-        pt->addStoreZRegAtRegCommand(indexReg, reg3);
+        pt->addStoreZRegAtRegCommand(ZRegToPass, reg3);
     }
 
     // Fill the memAddress for scalar + immediate memory accesses, or memory
