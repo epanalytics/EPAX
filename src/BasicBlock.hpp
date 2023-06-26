@@ -67,6 +67,7 @@ namespace EPAX {
         uint32_t countSources() { return sources.size(); }
         uint32_t countTargets() { return targets.size(); }
         uint32_t countMemops();
+        uint32_t countPredicates();
         BasicBlock* getSource(uint32_t idx);
         BasicBlock* getTarget(uint32_t idx);
 

@@ -79,6 +79,18 @@ namespace EPAX {
         return memOpCount;
     }
 
+    uint32_t BasicBlock::countPredicates(){
+        uint32_t insnCount = this->countInstructions();
+        uint32_t predCount = 0;
+        for (uint32_t i=0;i<insnCount;i++) {
+            Instruction* curInsn = getInstruction(i);
+            if (curInsn->isPredicated()) {
+                predCount++;
+            }
+        }
+        return predCount;
+    }
+
     BasicBlock* BasicBlock::getSource(uint32_t idx){
         if (idx < sources.size()){
             return sources[idx];

@@ -1436,6 +1436,11 @@ namespace EPAX {
         return bbl->countMemops();
     }
 
+    uint32_t BBL_countPredicates(BBL bbl){
+        EPAXVerifyType(BBL, bbl);
+        return bbl->countPredicates();
+    }
+
     uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();

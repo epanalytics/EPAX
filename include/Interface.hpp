@@ -1467,6 +1467,13 @@ namespace EPAX {
     extern uint32_t BBL_countMemops(BBL bbl);
 
     /**
+     * Gets the number of predicated instructions in a BBL.
+     *
+     * @param bbl the BBL object to count the predicated insns in
+     */
+    extern uint32_t BBL_countPredicates(BBL bbl);
+
+    /**
      * Gets the control flow targets for a BBL
      *
      * @param bbl a BBL object
