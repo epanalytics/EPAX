@@ -1754,17 +1754,45 @@ namespace EPAX {
     // FIXME Not all instructions that have a predicate register, are predicated
     // They do work on predicate registers but are unpredictated.
     bool CapstoneInstructionV8::isPredicated() {
-        if (!isSveOp())
+        if (!isSveOp()) {
             return false;
+        }
+
+        std::string mnemonic = this->info->mnemonic;
+        if (mnemonic == "ptrue") {
+            return false;
+        }
+        if (mnemonic == "whilele") {
+            return false;
+        }
+        if (mnemonic == "whilelo") {
+            return false;
+        }
+        if (mnemonic == "whilels") {
+            return false;
+        }
+        if (mnemonic == "whilelt") {
+            return false;
+        }
+
+        bool has1pred = false;
         uint32_t op_cnt = info->detail->arm64.op_count;
         for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
             cs_arm64_op* currOp = getOperandV8(info, opNum);
             // If this operand is a register and the register is a P reg
             if (currOp->type == ARM64_OP_REG && (
-              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15))
-                return true;
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15)) {
+                if (opNum == 0 && (isLoad() || isStore())) {
+                    return false;
+                }
+                if (has1pred) {
+                    return false;
+                } else {
+                    has1pred = true;
+                }
+            }
         }
-        return false;
+        return has1pred;
     }
 
     // Get the operand that would represent the memory operand
