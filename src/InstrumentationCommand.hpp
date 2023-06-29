@@ -464,7 +464,7 @@ namespace EPAX {
         void setMemseq(uint64_t s) { memseq = s; }
         void setVectorLength(uint64_t l) { vectorLength = l; }
 
-        void insertInstructions(InstrumentationPoint* pt);
+        virtual void insertInstructions(InstrumentationPoint* pt);
         bool isScratchReg(EPAXRegister reg);
 
         void putStartOfBufferEntryInReg2(InstrumentationPoint* pt);
@@ -480,6 +480,20 @@ namespace EPAX {
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
     };
+
+    class FillPredicateBufferEntrySnippet : public FillBufferEntrySnippet {
+    public:
+        FillPredicateBufferEntrySnippet(InstrumentationVariable* threadVar, 
+          int64_t predInsnInBlock) : FillBufferEntrySnippet(threadVar,
+          predInsnInBlock) {}
+        virtual ~FillPredicateBufferEntrySnippet() {}
+
+        virtual void insertInstructions(InstrumentationPoint* pt) override;
+
+        void setPredicateInfo(InstrumentationPoint* pt);
+
+    };
+
 #endif // HAVE_EPA_INST_LIBS
 
 

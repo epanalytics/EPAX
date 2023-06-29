@@ -2036,6 +2036,28 @@ namespace EPAX {
       uint64_t vectorLength, uint64_t dynamicKey);
 
     /**
+     * Instrument a predicated instruction with assembly to fill an epa-inst-libs
+     * BufferEntry object with only the things needed for mask analysis
+     * This instrumentation is very specific and should probably ony be used with
+     * VecMeterTool. Can be use with other tools but its implementation is very 
+     * specific
+     *
+     * @param insn an INSN ojbect, this should only be called on predicated
+     * instructions
+     * @param threadDataVAR a pointer to a threadData table (see
+     *   BIN_declareThreadDataTableVariable)
+     * @param predInsnIndex the index of this memory operation within the BBL
+     * @param imageID an epa-inst-libs image ID (see the repo for more info)
+     * //@param predInsnIDInBits a unique ID for this predicated instruction
+     * @param vectorLength the SVE vector register length
+     * @param dynamicKey the key to give the instrumentation a way to toggle 
+     *   this insn during sampling
+     */
+    extern void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
+      int64_t predInsnIndex, uint64_t imageID, uint64_t vectorLength, uint64_t
+      dynamicKey);
+
+    /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for
      * a function call at the specified insn
      *

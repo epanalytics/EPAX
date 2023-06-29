@@ -1594,7 +1594,7 @@ lowMemAddr  NZCV    sp
     FillBufferEntrySnippet::FillBufferEntrySnippet(InstrumentationVariable*
       threadVar, int64_t memopInBlock) : threadDataVariable(threadVar),
       memopNumberInBlock(memopInBlock) {
-        // FIXME hard-code registers and register strings
+        // TODO hard-code registers and register strings
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
@@ -2533,7 +2533,7 @@ lowMemAddr  NZCV    sp
         //    R1 <-- indexReg * mBytes
         //    R1 <-- baseReg + R1
         //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.memAddress)
-        //    R3 <-- BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
+        //    R3 <-- buffer.BufferEntry.epaxVectorAddress.memAddress (R3 + R2)
         //    Store R1 at R3
         //
         //  If index register is one of our temporary regs, then the register
@@ -2576,6 +2576,92 @@ lowMemAddr  NZCV    sp
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3);
     }
+
+    void FillPredicateBufferEntrySnippet::insertInstructions(InstrumentationPoint* pt) {
+        /* Fill a buffer entry
+         *    1. Get the Thread Data (an AddressStreamStats)
+         *    2. Get the start of the buffer
+         *    3. Get the start of the BufferEntry we need to modify. This is
+         *       (__buf_oldPosition + memopNumberInBlock + 1) *
+         *       sizeof(BufferEntry)
+         *    6. Set predicate register used (into loadstoreflag)
+         *    7. Set imageid
+         *    8. Set vaddr (into memSeq) // need to map vaddr to blkid
+         *    9. Set address based on memory operand type
+         */
+        std::stringstream command;
+        
+        // 2. Get the start of the buffer and put it in R2
+        putStartOfBufferInReg2(pt);
+        // 3. Get the start of the BufferEntry we need to modify. This is
+        //    (__buf_oldPosition + memopNumberInBlock + 1) *
+        //    sizeof(BufferEntry)
+        putStartOfBufferEntryInReg2(pt);
+        // 4. Set entry type -- we are using EPAX_VECTOR_ENTRY since it stores
+        //    the predicate as well as a few field we can comendere
+        setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
+          sizeof(EntryType));
+        // 6. Set (predicate reg numm) isLoad
+        setBufferEntryValue(pt, isLoad, offsetof(BufferEntry,
+          loadstoreflag), sizeof(uint8_t));
+        // 7. Set imageID
+        setBufferEntryValue(pt, imageID, offsetof(BufferEntry, imageid),
+          sizeof(uint64_t));
+        // 8. Set memseq
+        setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
+          sizeof(uint64_t));
+        // FIXME how to grab and pass predicate bytes
+        // an EPAXVectorAddress has 2 uint64_ts, a uint16_t, and a uint8_t for 
+        // the predicates that we can fill in
+        setPredicateInfo(pt);
+    }
+
+    void FillPredicateBufferEntrySnippet::setPredicateInfo(
+      InstrumentationPoint* pt) {
+
+        Instruction* predInsn = pt->getInstrumentedInsn();
+        uint64_t elementSize = predInsn->getElementSize();
+        if (elementSize == 0) {
+            fprintf(stderr, "Insn 0x%lx has elementSize of 0\n", 
+              predInsn->getAddr());
+        }
+        uint64_t numElements = vectorLength / elementSize;
+
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+
+        // Set the (virtual) address 
+        setBufferEntryValue(pt, predInsn->getAddr(), offsetof(BufferEntry, 
+          epaxVectorAddress.memAddress), sizeof(uint64_t));
+        // Set sizeOfAccess
+        setBufferEntryValue(pt, elementSize, offsetof(BufferEntry,
+          epaxVectorAddress.sizeOfAccess), sizeof(uint64_t));
+        // Set numElements
+        setBufferEntryValue(pt, numElements, offsetof(BufferEntry,
+          epaxVectorAddress.numElements), sizeof(uint16_t));
+        //predicate register
+        //   R3 already at BufferEntry.epaxVectorAddress.numElements
+        //   We can save an instruction by adding the difference between the
+        //   offsets of predReg and numElements
+        //   R3 <-- (buffer[BufferEntry]).epaxVectorAddress.predReg
+        //          equivalent to add R3, R3, diffOffset
+        //   PN <-- restore pN from stack with R1 as temp reg
+        //   Store PN at R3
+        int64_t diffOffset = offsetof(BufferEntry, epaxVectorAddress.predReg) -
+          offsetof(BufferEntry, epaxVectorAddress.numElements);
+        // R3 <-- (buffer[BufferEntry]).epaxVectorAddress.predReg
+        //        equivalent to add R3, R3, diffOffset
+        pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
+        EPAXRegister predReg = predInsn->getPredicateRegister();
+        EPAXAssert(IS_VALID_REG(predReg), "Insn " << std::hex << predInsn->getAddr()
+          << "was unable to find a predicate Register\n");
+        EPAXAssert(IS_Z_REG(predReg), "Insn " << std::hex << predInsn->getAddr() 
+          << "is attempting to get a non p register for the pred reg\n");
+        pt->addRestorePredicateFromStackCommand(GET_P_REG_NUM(predReg), reg1);
+        pt->addStorePredicateRegAtRegCommand(predReg, reg3);
+    }
+
 #endif // HAVE_EPA_INST_LIBS
 
     InitializeFieldWithIntSnippet::InitializeFieldWithIntSnippet(

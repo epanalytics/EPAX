@@ -2357,6 +2357,9 @@ namespace EPAX {
                     // TODO harden this section of code
                     // EEO TODO good debugging spot for sve op with no
                     // predicate register
+                    fprintf(stderr, "Insn 0x%lx is looking for destinationData"
+                      "typeSizeinBits in a predicate register and is returning 0\n",
+                      this->getAddr());
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
@@ -2366,6 +2369,11 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
+                        fprintf(stderr, "Insn 0x%lx is looking for destinationData"
+                          "typeSizeinBits in a Z register and is returning "
+                          "an sve lenth of %u\n",
+                          this->getAddr(), 
+                          this->getFunction()->getBinary()->getSVELength());
                         return this->getFunction()->getBinary()->getSVELength();
                     } else {
                         return datatypeBits;
@@ -2374,6 +2382,8 @@ namespace EPAX {
                 return getDatatypeBitsV8(op);
             }
         }
+        fprintf(stderr, "Insn 0x%lx is looking for destinationData"
+          "typeSizeinBits and defaulting to returning 0\n", this->getAddr());
         return 0;
     }
 
