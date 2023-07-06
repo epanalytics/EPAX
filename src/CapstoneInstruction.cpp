@@ -1795,6 +1795,24 @@ namespace EPAX {
         return has1pred;
     }
 
+    uint16_t CapstoneInstructionV8::getControlPredicate() {
+        EPAXAssert(this->isPredicated(), "Attempting to get control "
+          << "predicate register from an unpredicated instruction");
+
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
+            cs_arm64_op* currOp = getOperandV8(info, opNum);
+            if (currOp->type == ARM64_OP_REG && (
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15)) {
+                EPAXRegister pReg = getEPAXRegister(currOp->reg);
+                uint16_t pRegNum = GET_P_REG_NUM(pReg);
+                return pRegNum;
+            } // if the operand we are looking for
+        } // for operand in operands
+        // We should have found it by now, if not fail an assert
+        EPAXAssert(false, "failed to find control predicate register\n");
+    }
+
     // Get the operand that would represent the memory operand
     // This is not necessarily ARM64_OP_MEM -- can be of type IMM
     cs_arm64_op CapstoneInstructionV8::getMemoryOperand() {

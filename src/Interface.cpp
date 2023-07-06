@@ -1617,6 +1617,21 @@ namespace EPAX {
         return insn->isPredicated();
     }
 
+    uint16_t INSN_getControlPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getControlPredicate();
+    }
+
+    void INSN_getPredicateBytes(INSN insn, VAR var, uint64_t offset) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        EPAXAssert(insn->isPredicated(), "Trying to grab predicate bytes from "
+          << "an unpredicated instruction\n");
+        GetPredicateBytesSnippet snippet = GetPredicateBytesSnippet(insn, var, 
+          offset);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
     // ALU ops
     bool INSN_isSveOp(INSN insn){
         EPAXVerifyType(INSN, insn);
@@ -1883,7 +1898,8 @@ namespace EPAX {
         insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
     }
 
-    void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
+    // EEO FIXME delete
+    /*void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
       int64_t predInsnIndex, uint64_t imageID, uint64_t vectorLength,
       uint64_t dynamicKey) {
 
@@ -1892,9 +1908,17 @@ namespace EPAX {
         FillPredicateBufferEntrySnippet fillSnippet = 
           FillPredicateBufferEntrySnippet(threadDataVar, predInsnIndex);
         fillSnippet.setImageID(imageID);
+        fillSnippet.setImageID(imageID);
         fillSnippet.setVectorLength(vectorLength);
         insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
-    }
+    }*/
+    /*void INSN_instrumentPredicateInstruction(INSN insn, IFUNC func) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(INSTFUNC, func);
+        InstrumentPredicateSnippet predSnip = 
+          InstrumentPredicateSnippet(insn, func);
+        insn->instrumentWithSnippet(predSnip);
+    }*/
 
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
       VAR v) {

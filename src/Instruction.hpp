@@ -192,6 +192,7 @@ namespace EPAX {
         virtual bool isMultipleMemop() = 0;
 
         virtual bool isPredicated() = 0;
+        virtual uint16_t getControlPredicate() = 0;
 
         virtual bool hasMemBaseRegister() = 0;
         virtual bool hasMemIndexRegister() = 0;

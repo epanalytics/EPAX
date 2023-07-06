@@ -364,6 +364,22 @@ namespace EPAX {
         void putStartOfAddressStreamStatsInReg1(InstrumentationPoint* pt);
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
     }; // class CheckBufferForFlushSnippet
+
+    // EEO FIXME add comments
+    class GetPredicateBytesSnippet : public InstrumentationSnippet {
+    protected:
+        Instruction* insn; // Do we need this?
+        InstrumentationVariable* var;
+        uint64_t offset;
+    public:
+        GetPredicateBytesSnippet(Instruction* origInsn, 
+          InstrumentationVariable* destVar, uint64_t destOffset) 
+          : insn(origInsn), var(destVar), offset(destOffset) {}
+        virtual ~GetPredicateBytesSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class GetPredicateBytesSnippet
+
 #endif // HAVE_EPA_INST_LIBS
 
     // Close a file
@@ -481,7 +497,8 @@ namespace EPAX {
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
     };
 
-    class FillPredicateBufferEntrySnippet : public FillBufferEntrySnippet {
+    // EEO FIXME delete this
+    /*class FillPredicateBufferEntrySnippet : public FillBufferEntrySnippet {
     public:
         FillPredicateBufferEntrySnippet(InstrumentationVariable* threadVar, 
           int64_t predInsnInBlock) : FillBufferEntrySnippet(threadVar,
@@ -492,7 +509,14 @@ namespace EPAX {
 
         void setPredicateInfo(InstrumentationPoint* pt);
 
-    };
+    };*/
+
+    // FIXME current implementation doesn't need epa-inst-libs 
+    /*class InstrumentPredicateInstruction : public InstrumentationSnippet {
+    public:
+        InstrumentPredicateInstruction(Instruction* insn, 
+          InstrumentationFunction func) 
+    };*/
 
 #endif // HAVE_EPA_INST_LIBS
 

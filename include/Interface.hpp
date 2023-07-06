@@ -1622,6 +1622,27 @@ namespace EPAX {
      */
     extern bool INSN_isPredicated(INSN insn);
 
+    /**
+     * Grab the controlling predicate register number
+     * only call on instructions that would return true if INSN_isPredicated was
+     * called on it
+     *
+     * @param insn a preidcated INSN to grab the controlling predicate register
+     * from
+     * @return the controlling predicate register number
+     */
+    extern uint16_t INSN_getControlPredicate(INSN insn);
+
+    /**
+     * Store the predicate bytes into the variable passed at the passed offset
+     *
+     * @param insn a predicated INSN to grab the controlling predicate bytes
+     * from
+     * @param var a VAR that we will be storing the bytes to
+     * @param offset the offset into var to store the bytes at
+     */
+    extern void INSN_getPredicateBytes(INSN insn, VAR var, uint64_t offset);
+
     /**** ALU OPS ****/
 
     /**
@@ -2035,7 +2056,7 @@ namespace EPAX {
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
       uint64_t vectorLength, uint64_t dynamicKey);
 
-    /**
+    /** EEO FIXME delete
      * Instrument a predicated instruction with assembly to fill an epa-inst-libs
      * BufferEntry object with only the things needed for mask analysis
      * This instrumentation is very specific and should probably ony be used with
@@ -2053,9 +2074,17 @@ namespace EPAX {
      * @param dynamicKey the key to give the instrumentation a way to toggle 
      *   this insn during sampling
      */
-    extern void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
+    /*extern void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
       int64_t predInsnIndex, uint64_t imageID, uint64_t vectorLength, uint64_t
-      dynamicKey);
+      dynamicKey);*/
+
+    /*
+     * @param insn an INSN object, this should only be called on predicated
+     * instructions
+     * @param func and IFUNC object that is a function call inside our library
+     * code to do the heavy lifting
+     */
+    //extern void INSN_instrumentPredicateInstruction(INSN insn, IFUNC func);
 
     /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for

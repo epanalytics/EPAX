@@ -1431,6 +1431,21 @@ lowMemAddr  NZCV    sp
         command << "ldr " << reg2Str << ", [" << reg1Str << "]";
         pt->addSimpleCommand(command.str());
     }
+
+
+    void GetPredicateBytesSnippet::insertInstructions(InstrumentationPoint* pt) {
+        /*
+         * get control pred reg number
+         * restore that pred back into itself
+         * load var + offset into x0
+         * store predicate at reg x0
+         */
+        uint16_t predRegNum = insn->getControlPredicate();
+        EPAXRegister eReg = EPAX_P_REG(predRegNum);
+        pt->addRestorePredicateFromStackCommand(predRegNum, eReg);
+        pt->addLoadAddrCommand(EPAXRegister_x0, var, offset);
+        pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x0);
+    }
 #endif // HAVE_EPA_INST_LIBS
 
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
@@ -2577,7 +2592,8 @@ lowMemAddr  NZCV    sp
         pt->addStoreRegAtRegCommand(reg1, reg3);
     }
 
-    void FillPredicateBufferEntrySnippet::insertInstructions(InstrumentationPoint* pt) {
+    // EEO FIXME DELETE ME
+    //void FillPredicateBufferEntrySnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Fill a buffer entry
          *    1. Get the Thread Data (an AddressStreamStats)
          *    2. Get the start of the buffer
@@ -2589,7 +2605,7 @@ lowMemAddr  NZCV    sp
          *    8. Set vaddr (into memSeq) // need to map vaddr to blkid
          *    9. Set address based on memory operand type
          */
-        std::stringstream command;
+        /*std::stringstream command;
         
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
@@ -2614,9 +2630,10 @@ lowMemAddr  NZCV    sp
         // an EPAXVectorAddress has 2 uint64_ts, a uint16_t, and a uint8_t for 
         // the predicates that we can fill in
         setPredicateInfo(pt);
-    }
+    }*/
 
-    void FillPredicateBufferEntrySnippet::setPredicateInfo(
+    // EEO FIXME DELETE ME
+    /*void FillPredicateBufferEntrySnippet::setPredicateInfo(
       InstrumentationPoint* pt) {
 
         Instruction* predInsn = pt->getInstrumentedInsn();
@@ -2654,13 +2671,16 @@ lowMemAddr  NZCV    sp
         //        equivalent to add R3, R3, diffOffset
         pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
         EPAXRegister predReg = predInsn->getPredicateRegister();
-        EPAXAssert(IS_VALID_REG(predReg), "Insn " << std::hex << predInsn->getAddr()
-          << "was unable to find a predicate Register\n");
-        EPAXAssert(IS_Z_REG(predReg), "Insn " << std::hex << predInsn->getAddr() 
-          << "is attempting to get a non p register for the pred reg\n");
+        fprintf(stderr, "\tEPAXRegsiter_p0: %u, EPAXRegister_z0\n", 
+          EPAXRegister_p0, EPAXRegister_z0);
+        fprintf(stderr, "\predReg: %u\n", predReg);
+        EPAXAssert(IS_VALID_REG(predReg), "Insn 0x" << std::hex << predInsn->getAddr()
+          << " was unable to find a predicate Register\n");
+        EPAXAssert(IS_P_REG(predReg), "Insn 0x" << std::hex << predInsn->getAddr() 
+          << " is attempting to get a non p register for the pred reg\n");
         pt->addRestorePredicateFromStackCommand(GET_P_REG_NUM(predReg), reg1);
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
-    }
+    }*/
 
 #endif // HAVE_EPA_INST_LIBS
 
