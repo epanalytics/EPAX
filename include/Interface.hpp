@@ -2118,7 +2118,7 @@ namespace EPAX {
      * @param diffOffset the offset into  var to save the value
      */
     extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
-      int64_t val, int64_t diffOffset);
+      int64_t val, int64_t diffOffset, int64_t size);
 
     /**
      * Initializes an instrumentation variable by instrumenting an

@@ -1957,11 +1957,11 @@ namespace EPAX {
     }
 
     void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
-      int64_t offset = 0) {
+      int64_t offset = 0, int64_t size = 0) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
         InitializeFieldWithIntSnippet snippet =
-          InitializeFieldWithIntSnippet(var, offset, val, 0);
+          InitializeFieldWithIntSnippet(var, offset, val, size);
         insn->instrumentWithSnippet(&snippet);
     }
 

@@ -1442,7 +1442,7 @@ lowMemAddr  NZCV    sp
          */
         uint16_t predRegNum = insn->getControlPredicate();
         EPAXRegister eReg = EPAX_P_REG(predRegNum);
-        pt->addRestorePredicateFromStackCommand(predRegNum, eReg);
+        pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x1);
         pt->addLoadAddrCommand(EPAXRegister_x0, var, offset);
         pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x0);
     }
@@ -2689,8 +2689,9 @@ lowMemAddr  NZCV    sp
       int64_t size) : InitializeFieldSnippet(destVar, destOffset),
       srcVal(val) {
         // For size <= 0, use var's element size
-        if (size <= 0)
+        if (size <= 0) {
             intSize = destVar->getElementSize();
+        }
         else
             intSize = size;
     }

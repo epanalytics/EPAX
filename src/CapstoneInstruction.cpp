@@ -2400,8 +2400,6 @@ namespace EPAX {
                 return getDatatypeBitsV8(op);
             }
         }
-        fprintf(stderr, "Insn 0x%lx is looking for destinationData"
-          "typeSizeinBits and defaulting to returning 0\n", this->getAddr());
         return 0;
     }
 
