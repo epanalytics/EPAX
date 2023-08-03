@@ -345,6 +345,8 @@ namespace EPAX {
      */
     extern void BIN_printStaticFile(BIN bin, std::string fname);
 
+    extern void BIN_loadFunctions(BIN bin);
+
     /**
      * Find the function at a given virtual address
      *

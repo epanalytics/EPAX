@@ -34,9 +34,58 @@ namespace EPAX {
 
     class Instruction;
 
+    typedef struct diet_cs_arm {
+        bool usermode;
+        int vector_size;
+        arm_vectordata_type vector_data;
+        arm_cpsmode_type cps_mode;
+        arm_cpsflag_type cps_flag;
+        arm_cc cc;
+        bool update_flags;
+        bool writeback;
+        arm_mem_barrier mem_barrier;
+        uint8_t op_count;
+        cs_arm_op* operands;
+    } diet_cs_arm;
+
+    typedef struct diet_cs_arm64 {
+        arm64_cc cc;
+        bool update_flags;
+        bool writeback;
+        arm64_insn_group group;
+        uint8_t op_count;
+        cs_arm64_op* operands;
+    } diet_cs_arm64;
+
+    typedef struct diet_cs_detail {
+        uint16_t* regs_read;
+        uint8_t regs_read_count;
+        uint16_t* regs_write;
+        uint16_t regs_write_count;
+        uint8_t* groups;
+        uint8_t groups_count;
+
+        union {
+            diet_cs_arm64 arm64;
+            diet_cs_arm arm;
+        };
+        bool is64;
+    } diet_cs_detail;
+
+    typedef struct diet_cs_insn {
+        unsigned int id;
+        uint64_t address;
+        uint16_t size;
+        uint8_t bytes[24];
+        char mnemonic[CS_MNEMONIC_SIZE];
+        char op_str[160];
+        diet_cs_detail* detail;
+    } diet_cs_insn;
+
     class CapstoneInstruction : public Instruction {
     protected:
-        epax_cs_insn* info;
+        //epax_cs_insn* info;
+        diet_cs_insn* info;
         size_t handle;
 
         bool useDefRegsSet;
@@ -46,9 +95,11 @@ namespace EPAX {
         std::set<arm64_reg> liveOutRegs;
 
     public:
-        CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstruction();
 
+        static void createDietInsn(epax_cs_insn* insn, diet_cs_insn* diet);
+        static diet_cs_detail* createDietDetail(cs_detail* detail);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
         virtual bool isArmV8() = 0;
 
@@ -176,9 +227,10 @@ namespace EPAX {
 
     class CapstoneInstructionV7 : public CapstoneInstruction {
     public:
-        CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
+        static void createDietArm(cs_arm* arm, diet_cs_arm* dest);
         bool isArmV8() { return false; };
 
         PredCondition getCondition();
@@ -301,9 +353,10 @@ namespace EPAX {
         cs_arm64_op getMemoryOperand();
 
     public:
-        CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
+        static void createDietArm(cs_arm64* arm, diet_cs_arm64* dest);
         bool isArmV8() { return true; };
 
         PredCondition getCondition();
@@ -475,7 +528,7 @@ namespace EPAX {
         CapstoneInstructionV8* original;
 
     public:
-        InstrumentedCapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a,
+        InstrumentedCapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, Function* func, size_t h,
           CapstoneInstructionV8* orig);
         // We assume that original pointers will be deleted when the original
@@ -491,7 +544,7 @@ namespace EPAX {
         InstrumentationPoint* instrumentationPoint;
 
     public:
-        InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
+        InstrumentationCapstoneInsnV8(diet_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
         virtual InstrumentationPoint* getInstrumentationPoint() {

@@ -66,7 +66,8 @@ namespace EPAX {
         bool relocatable;
 
     public:
-        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8);
+        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, 
+          Symbol* y, bool isv8);
         virtual ~Function();
 
         bool checkARMv8() { return isARMv8; } 
