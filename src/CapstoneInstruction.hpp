@@ -84,7 +84,6 @@ namespace EPAX {
 
     class CapstoneInstruction : public Instruction {
     protected:
-        //epax_cs_insn* info;
         diet_cs_insn* info;
         size_t handle;
 

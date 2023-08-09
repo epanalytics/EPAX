@@ -58,75 +58,14 @@ namespace EPAX {
         diet->groups = new uint8_t[diet->groups_count];
         memcpy(diet->groups, detail->groups, sizeof(uint8_t)*diet->groups_count);
 
-        /*bool doAssert = true;
-        if (doAssert) {
-            EPAXAssert(diet->regs_read_count == detail->regs_read_count, 
-              "regs_read_count don't match, diet: " << std::dec << diet->regs_read_count
-              << ", detail: " << detail->regs_read_count << std::endl);
-            EPAXAssert(diet->regs_write_count == detail->regs_write_count,
-              "regs_write_count don't match, diet: " << std::dec 
-              << diet->regs_write_count << ", detail: " << detail->regs_write_count 
-              << std::endl);
-            EPAXAssert(diet->groups_count == detail->groups_count, 
-              "groups_count don't match, diet: " << std::dec << diet->groups_count
-              << ", detail: " << detail->groups_count << std::endl);
-
-            int i;
-            for (i=0;i<diet->regs_read_count;i++) {
-                EPAXAssert(diet->regs_read[i] == detail->regs_read[i],
-                  "Mismatch in values at index " << std::dec << i 
-                  << " in regs_read\n");
-            }
-            for(i=0;i<diet->regs_write_count;i++) {
-                EPAXAssert(diet->regs_write[i] == detail->regs_write[i],
-                  "Mismatch in values at index " << std::dec << i 
-                  << " in regs_write\n");
-            }
-            for(i=0;i<diet->groups_count;i++) {
-                EPAXAssert(diet->groups[i] == detail->groups[i],
-                  "Mismatch in values at index " << std::dec << i
-                  << " in groups\n");
-            }
-        }*/
         return diet;
     };
 
     void CapstoneInstruction::createDietInsn(epax_cs_insn* insn, 
       diet_cs_insn* diet) {
+
         memcpy(diet, insn, sizeof(diet_cs_insn));
         diet->detail = createDietDetail(insn->detail);
-
-        /*bool doAssert = true;
-        if (doAssert) {
-            EPAXAssert(diet->id == insn->id, 
-              "cs_insn mismatch for field id, diet: " << std::dec << diet->id
-              << ", insn: " << insn->id << std::endl);
-            EPAXAssert(diet->address == insn->address, 
-              "cs_insn mismatch for field address, diet: " << std::dec 
-              << diet->address << ", insn: " << insn->address << std::endl);
-            EPAXAssert(diet->size == insn->size, 
-              "cs_insn mismatch for field size, diet: " << std::dec 
-              << diet->size << ", insn: " << insn->size << std::endl);
-            int i;
-            for(i=0;i<24;i++) {
-                EPAXAssert(diet->bytes[i] == insn->bytes[i],
-                  "cs_insn mismatch for field bytes at index " << std::dec << i
-                  << ", diet: " << std::hex << diet->bytes[i] << ", insn: "
-                  << insn->bytes[i] << std::endl);
-            }
-            for(i=0;i<CS_MNEMONIC_SIZE;i++) {
-                EPAXAssert(diet->mnemonic[i] == insn->mnemonic[i],
-                  "cs_insn mismatch for field mnemonic at index " << std::dec << i
-                  << ", diet: " << std::hex << diet->mnemonic[i] << ", insn: "
-                  << insn->mnemonic[i] << std::endl);
-            }
-            for(i=0;i<160;i++) {
-                EPAXAssert(diet->op_str[i] == insn->op_str[i],
-                  "cs_insn mismatch for field op_str at index " << std::dec << i
-                  << ", diet: " << std::hex << diet->op_str[i] << ", insn: "
-                  << insn->op_str[i] << std::endl);
-            }
-        }*/
     }
 
     void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t 
@@ -164,20 +103,11 @@ namespace EPAX {
             insn_map[insn[i].address] = insns.size()-1;
         }
 
-        /*fprintf(stderr, "EEO\tsizeof(epax_cs_insn): %u\n", sizeof(epax_cs_insn));
-        fprintf(stderr, "\t\tsizeof(cs_detail): %u\n", sizeof(cs_detail));
-        fprintf(stderr, "\t\tsizeof(cs_arm64): %u\n", sizeof(cs_arm64));
-        fprintf(stderr, "\t\tsizeof(cs_arm): %u\n", sizeof(cs_arm));
-        fprintf(stderr, "EEO\tsizeof(diet_cs_insn): %u\n", sizeof(diet_cs_insn));
-        fprintf(stderr, "\t\tsizeof(diet_cs_detail): %u\n", sizeof(diet_cs_detail));
-        fprintf(stderr, "\t\tsizeof(diet_cs_arm64): %u\n", sizeof(diet_cs_arm64));
-        fprintf(stderr, "\t\tsizeof(diet_cs_arm): %u\n", sizeof(diet_cs_arm));*/
         cs_free(insn, count);
         handlers.push_back((void*)diet_insns);
         handlers.push_back((void*)count);
     }
 
-    // EEO FIXME
     void Instruction::freedisasm(std::vector<void*> handlers){
         EPAXAssert(handlers.size() % 2 == 0, "Incorrect number of handlers for "
           "this disassembler");
@@ -198,7 +128,6 @@ namespace EPAX {
                 delete detail;
             }
             delete[] insn;
-            //cs_free(insn, count);
         }
     }
     
@@ -355,7 +284,6 @@ namespace EPAX {
             ShouldNotArrive;
         }
 
-        //cs_free(csInsn, csCount);
         return INVALID_PTR;
     }
 
@@ -507,32 +435,6 @@ namespace EPAX {
         dest->operands = new cs_arm64_op[dest->op_count];
         memcpy(dest->operands, arm->operands, 
           sizeof(struct cs_arm64_op)*dest->op_count);
-
-        /*bool doAssert = true;
-        if (doAssert) {
-            EPAXAssert(dest->cc == arm->cc, "cs_arm64 mismatch at field cc, dest: "
-              << std::dec << dest->cc << ", arm: " << arm->cc << std::endl);
-            EPAXAssert(dest->update_flags == arm->update_flags, 
-              "cs_arm64 mismatch at field update_flags, dest: "
-              << std::dec << dest->update_flags << ", arm: " << arm->update_flags 
-              << std::endl);
-            EPAXAssert(dest->writeback == arm->writeback, 
-              "cs_arm64 mismatch at field writeback, dest: "
-              << std::dec << dest->writeback << ", arm: " << arm->writeback 
-              << std::endl);
-            EPAXAssert(dest->group == arm->group, 
-              "cs_arm64 mismatch at field group, dest: "
-              << std::dec << dest->group << ", arm: " << arm->group << std::endl);
-            EPAXAssert(dest->op_count == arm->op_count, 
-              "cs_arm64 mismatch at field op_count, dest: "
-              << std::dec << dest->op_count << ", arm: " << arm->op_count 
-              << std::endl);
-            //for(int i=0;i<dest->op_count;i++) {
-            //    EPAXAssert(dest->operands[i] == arm->operands[i], 
-            //      "cs_arm64 mismatch at field operands at index " << std::dec << i
-            //      << std::endl);
-            //}
-        }*/
     }
 
     CapstoneInstructionV7::CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h)

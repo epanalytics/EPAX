@@ -482,15 +482,6 @@ namespace EPAX {
         bin->printStaticFile(fname);
     }
 
-    void BIN_loadFunctions(BIN bin) {
-        EPAXVerifyType(BIN, bin);
-        //FUNC f = BIN_firstFunc(bin);
-        for (FUNC f = BIN_firstFunc(bin); IS_VALID_PTR(f); 
-          f = BIN_nextFunc(bin, f)){
-            f->print();
-        }
-    }
-
     FUNC BIN_findFuncAt(BIN bin, uint64_t addr){
         EPAXVerifyType(BIN, bin);
         return bin->findFunctionAt(addr);
