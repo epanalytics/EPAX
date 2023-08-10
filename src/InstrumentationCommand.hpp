@@ -365,7 +365,10 @@ namespace EPAX {
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
     }; // class CheckBufferForFlushSnippet
 
-    // EEO FIXME add comments
+    // A command to store the predicate bytes of the indidicated predicate
+    // register at the indicated address. The amount of space allocated is for
+    // the maximum number of predicate bytes possible so it works with sve 
+    // registers of all size
     class GetPredicateBytesSnippet : public InstrumentationSnippet {
     protected:
         Instruction* insn; // Do we need this?
@@ -496,27 +499,6 @@ namespace EPAX {
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
     };
-
-    // EEO FIXME delete this
-    /*class FillPredicateBufferEntrySnippet : public FillBufferEntrySnippet {
-    public:
-        FillPredicateBufferEntrySnippet(InstrumentationVariable* threadVar, 
-          int64_t predInsnInBlock) : FillBufferEntrySnippet(threadVar,
-          predInsnInBlock) {}
-        virtual ~FillPredicateBufferEntrySnippet() {}
-
-        virtual void insertInstructions(InstrumentationPoint* pt) override;
-
-        void setPredicateInfo(InstrumentationPoint* pt);
-
-    };*/
-
-    // FIXME current implementation doesn't need epa-inst-libs 
-    /*class InstrumentPredicateInstruction : public InstrumentationSnippet {
-    public:
-        InstrumentPredicateInstruction(Instruction* insn, 
-          InstrumentationFunction func) 
-    };*/
 
 #endif // HAVE_EPA_INST_LIBS
 

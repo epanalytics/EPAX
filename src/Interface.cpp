@@ -1898,28 +1898,6 @@ namespace EPAX {
         insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
     }
 
-    // EEO FIXME delete
-    /*void INSN_instrumentPredicateBufferEntry(INSN insn, VAR threadDataVar,
-      int64_t predInsnIndex, uint64_t imageID, uint64_t vectorLength,
-      uint64_t dynamicKey) {
-
-        EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(VAR, threadDataVar);
-        FillPredicateBufferEntrySnippet fillSnippet = 
-          FillPredicateBufferEntrySnippet(threadDataVar, predInsnIndex);
-        fillSnippet.setImageID(imageID);
-        fillSnippet.setImageID(imageID);
-        fillSnippet.setVectorLength(vectorLength);
-        insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
-    }*/
-    /*void INSN_instrumentPredicateInstruction(INSN insn, IFUNC func) {
-        EPAXVerifyType(INSN, insn);
-        EPAXVerifyType(INSTFUNC, func);
-        InstrumentPredicateSnippet predSnip = 
-          InstrumentPredicateSnippet(insn, func);
-        insn->instrumentWithSnippet(predSnip);
-    }*/
-
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
       VAR v) {
         EPAXVerifyType(INSN, insn);

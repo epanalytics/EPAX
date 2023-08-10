@@ -2373,11 +2373,6 @@ namespace EPAX {
                     // type that can be found from the instruction so return 0
                     // indicating there is no element size
                     // TODO harden this section of code
-                    // EEO TODO good debugging spot for sve op with no
-                    // predicate register
-                    fprintf(stderr, "Insn 0x%lx is looking for destinationData"
-                      "typeSizeinBits in a predicate register and is returning 0\n",
-                      this->getAddr());
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
@@ -2387,11 +2382,6 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
-                        fprintf(stderr, "Insn 0x%lx is looking for destinationData"
-                          "typeSizeinBits in a Z register and is returning "
-                          "an sve lenth of %u\n",
-                          this->getAddr(), 
-                          this->getFunction()->getBinary()->getSVELength());
                         return this->getFunction()->getBinary()->getSVELength();
                     } else {
                         return datatypeBits;
@@ -2446,8 +2436,6 @@ namespace EPAX {
             //return 0;
         }
         if (op->vas == ARM64_VAS_INVALID) {
-            //EPAXWarn << "Found instruction with unknown element size at "
-              //<< "address: " << HEX(this->getAddr()) << std::endl;
             return 0;
         }
         // get element bits number and divide by assumed sve register length to 
@@ -2479,13 +2467,11 @@ namespace EPAX {
                 return 1;
             // at this point if vas isn't set correctly, return 0 as an error
             default:
-                //EPAXWarn << "Found instruction with unknown element size at "
-                  //<< "address: " << HEX(this->getAddr()) << std::endl;
                 return 0;
         }
     }
 
-    // Returns 0 
+    // Returns 0 if there is no immediate
     int32_t CapstoneInstructionV8::getADRPImmediate() {
         if (!(isADRPInsn())) {
             return 0;
