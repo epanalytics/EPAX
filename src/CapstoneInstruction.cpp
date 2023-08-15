@@ -2571,52 +2571,56 @@ namespace EPAX {
 
     Instruction* CapstoneInstructionV8::createInstrumentedInstruction(
       Function* newFunction){
+
         // This is the original instruction. Create a pointer to an
         // instrumentedInstruction and return it
-        // There are a lot of details in the cs_arm64 struct (in particular
-        // the cs_arm64_op struct). It is probably just easier to disassemble
-        // the instruction again (not seeing an easy copy function in 
-        // capstone)
-        // To do this, we'll disassemble the function right here
+        // There are a lot of details in the cs_arm64 struct (now diet_cs_arm64)
+        // (and in particular the cs_arm64_op struct), so we will just have our
+        // new InstrumentedInstruction point to the original diet_cs_arm64 since
+        // we don't modify it and only use it for reference and gathering 
+        // important information.
+        //
+        // To do this, we'll grab the original function, verify we are grabbing
+        // the correct handler, and iteratively search via original address
         EPAXAssert(isArmV8(), "Trying to create InstrumentedCapstone"
           "InstructionV8, but the original instruction is not ARMv8");
 
         csh csHandle = getFunction()->getCapstoneHandle();
-        size_t csCount;
-        cs_insn* csInsn;
-        diet_cs_insn* diet = new diet_cs_insn;
 
-        csCount = cs_disasm(csHandle, (uint8_t*)info->bytes, info->size, getMemoryAddress(), 0, &csInsn);
-        EPAXAssert(csCount == 1, "When creating an instrumented isntruction "
-          "from another instruction, there must be exactly one instruction");
-        EPAXAssert(csInsn[0].address == getMemoryAddress(), "Our instrumented "
-          "instruction should be at the same location as the original");
+        uint64_t origInsnAddr = getAddr();
+        if (origInsnAddr == 0x0) {
+            EPAXWarn("Trying to find an instruction with an original address "
+              << "of 0x0, might want to look into this" << ENDL);
+        }
+        Function* original = ((InstrumentedFunction*)newFunction)->getOriginal();
+        std::vector<void*> handlers = original->getHandlers();
+        EPAXAssert(handlers.size() == 2, "Found more than 1 set of capstone "
+          << "Instructions while instrumenting insn 0x" << std::hex 
+          << origInsnAddr << std::endl);
+        
+        diet_cs_insn* oldDiet = (diet_cs_insn*)handlers[0];
+        size_t oldCsCount = (size_t)handlers[1];
+        for (int i = 0;i<oldCsCount;i++) {
+            if (oldDiet[i].address == origInsnAddr) {
 
-        CapstoneInstruction::createDietInsn(csInsn, diet);
-        CapstoneInstructionV8::createDietArm(&(csInsn->detail->arm64), 
-          &(diet->detail->arm64));
-        diet->detail->is64 = true;
-        InstrumentedCapstoneInstructionV8* newInsn = 
-          new InstrumentedCapstoneInstructionV8(diet, 
-          csInsn[0].address, INVALID_PTR, newFunction, csHandle, this);
-        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-          "here");
+                InstrumentedCapstoneInstructionV8* newInsn = 
+                  new InstrumentedCapstoneInstructionV8(&(oldDiet[i]), 
+                  oldDiet[i].address, INVALID_PTR, newFunction, csHandle, this);
+                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+                  "here");
 
-        // Copy over liveness analysis
-        newInsn->setLiveInRegs(liveInRegs);
-        newInsn->setLiveOutRegs(liveOutRegs);
+                // Copy over liveness analysis
+                newInsn->setLiveInRegs(liveInRegs);
+                newInsn->setLiveOutRegs(liveOutRegs);
 
-        //InstrumentedCapstoneInstructionV8* newInsn = 
-        //  new InstrumentedCapstoneInstructionV8(info, 
-        //  getMemoryAddress(), INVALID_PTR, newFunction, handle, this);
-        //EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-        //  "here");
-
-        cs_free(csInsn, csCount);
-        newFunction->addToHandlers((void*)diet);
-        newFunction->addToHandlers((void*)csCount);
-
-        return newInsn;
+                return newInsn;
+            }
+        }
+        EPAXAssert(false, "Failed to find a capstone instruction who's address "
+          << "Matched the instruction's address that we are trying to create "
+          << "an instrumented instruction for at 0x" 
+          << std::hex << origInsnAddr << ENDL);
+        return INVALID_PTR;
     }
 
     // Check if this instruction can be relocated

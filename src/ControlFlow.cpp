@@ -544,7 +544,9 @@ namespace EPAX {
 
     Instruction* ControlFlow::findInstruction(uint64_t addr){
         // TODO: should binary search
-        for (std::vector<Instruction*>::const_iterator it = instructions.begin(); it != instructions.end(); it++){
+        for (std::vector<Instruction*>::const_iterator it = instructions.begin(); 
+          it != instructions.end(); it++){
+
             Instruction* insn = (*it);
             if (insn->inRange(addr)){
                 return insn;
