@@ -628,6 +628,12 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
+    void CapstoneInstructionV8::cleanLiveness() {
+        useDefRegsSet = false;
+        usedRegs.clear();
+        defdRegs.clear();
+    }
+
     void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
         if (!useDefRegsSet)
             setUseDefRegs();
@@ -678,29 +684,13 @@ namespace EPAX {
     }
 
     void CapstoneInstructionV8::getDeadGPRs(std::set<arm64_reg>& regs, bool in){
-        std::set<arm64_reg> liveRegs;
+        std::set<arm64_reg> deadRegs;
         if (in)
-            liveRegs = liveInRegs;
+            deadRegs = deadInRegs;
         else
-            liveRegs = liveOutRegs;
+            deadRegs = deadOutRegs;
 
-        // Start with 1 since the zero reg can't be written
-        for (auto i = 1; i <= 30; i++) {
-            // If Wi is live, then it's not dead. Continue
-            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
-            if (liveRegs.find(wReg) != liveRegs.end())
-                continue;
-            // If Xi is live, then not dead. Add it.
-            arm64_reg xReg;
-            if (i == 29)
-                xReg = ARM64_REG_FP;
-            else if (i == 30)
-                xReg = ARM64_REG_LR;
-            else
-                xReg = (arm64_reg)(ARM64_REG_X0 + i);
-            if (liveRegs.find(xReg) == liveRegs.end())
-                regs.insert(xReg);
-        }
+        regs.insert(deadRegs.begin(), deadRegs.end());
     }
 
     // Turn a Capstone Register into an EPAX Register
@@ -819,12 +809,52 @@ namespace EPAX {
 
     }
 
-    void CapstoneInstructionV8::setLiveInRegs(std::set<arm64_reg>& regs) {
-        liveInRegs.insert(regs.begin(), regs.end());
+    void CapstoneInstructionV8::copyDeadInRegs(std::set<arm64_reg>& deadRegs) {
+        deadInRegs.insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void CapstoneInstructionV8::setLiveOutRegs(std::set<arm64_reg>& regs) {
-        liveOutRegs.insert(regs.begin(), regs.end());
+    void CapstoneInstructionV8::copyDeadOutRegs(std::set<arm64_reg>& deadRegs) {
+        deadOutRegs.insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void CapstoneInstructionV8::setDeadInRegs(std::set<arm64_reg>& liveRegs) {
+        // Start with 1 since the zero reg can't be written
+        for (auto i = 1; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            arm64_reg xReg;
+            if (i == 29)
+                xReg = ARM64_REG_FP;
+            else if (i == 30)
+                xReg = ARM64_REG_LR;
+            else
+                xReg = (arm64_reg)(ARM64_REG_X0 + i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                deadInRegs.insert(xReg);
+        }
+    }
+
+    void CapstoneInstructionV8::setDeadOutRegs(std::set<arm64_reg>& liveRegs) {
+        // Start with 1 since the zero reg can't be written
+        for (auto i = 1; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            arm64_reg xReg;
+            if (i == 29)
+                xReg = ARM64_REG_FP;
+            else if (i == 30)
+                xReg = ARM64_REG_LR;
+            else
+                xReg = (arm64_reg)(ARM64_REG_X0 + i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                deadOutRegs.insert(xReg);
+        }
     }
 
     // TODO: Maybe move this to Instruction?
@@ -2610,8 +2640,8 @@ namespace EPAX {
                   "here");
 
                 // Copy over liveness analysis
-                newInsn->setLiveInRegs(liveInRegs);
-                newInsn->setLiveOutRegs(liveOutRegs);
+                newInsn->copyDeadInRegs(deadInRegs);
+                newInsn->copyDeadOutRegs(deadOutRegs);
 
                 return newInsn;
             }

@@ -126,14 +126,15 @@ namespace EPAX {
         virtual PredCondition getCondition() = 0;
 
         virtual void printOperandTypes() = 0;
+        virtual void cleanLiveness() = 0;
         virtual void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
         // Get dead GPR for insn (for in, in = true, for out, in = false)
         virtual std::string getDeadGPR(bool in) = 0;
         virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
-        virtual void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
-        virtual void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
+        virtual void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
+        virtual void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
