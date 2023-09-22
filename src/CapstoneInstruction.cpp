@@ -1392,53 +1392,43 @@ namespace EPAX {
         return false;
     }
 
-    bool CapstoneInstructionV7::touchesPC(){
-        unsigned int id = info->id;
-        switch (id){
-        case ARM_INS_B:
-        case ARM_INS_BL:
-        case ARM_INS_BX:
-        case ARM_INS_BLX:
-        case ARM_INS_BXJ:
-        case ARM_INS_CBZ:
-        case ARM_INS_CBNZ:
-            return true;
-        }
-        // TODO? check for PC in write list?
-        return false;
-    }
+//    bool CapstoneInstructionV7::touchesPC(){
+//        unsigned int id = info->id;
+//        switch (id){
+//        case ARM_INS_B:
+//        case ARM_INS_BL:
+//        case ARM_INS_BX:
+//        case ARM_INS_BLX:
+//        case ARM_INS_BXJ:
+//        case ARM_INS_CBZ:
+//        case ARM_INS_CBNZ:
+//            return true;
+//        }
+//        // TODO? check for PC in write list?
+//        return false;
+//    }
 
-    bool CapstoneInstructionV7::isReturn(){
-        // TODO: SRS is a sort of return
-        unsigned int id = info->id;
-        switch (id){
-        case ARM_INS_RFEDA:
-        case ARM_INS_RFEDB:
-        case ARM_INS_RFEIA:
-        case ARM_INS_RFEIB:
-            return true;
-        // pop {*, pc} is how return is done in ARMv7, so we scan the register write list to see if PC is written
-        case ARM_INS_POP:
-            diet_cs_detail* detail = info->detail;
-            for (uint32_t i = 0; i < detail->regs_write_count; i++){
-                if (detail->regs_write[i] == ARM_REG_PC){
-                    return true;
-                }
-            }
-            break;
-        };
-        return false;
-    }
-
-    bool CapstoneInstructionV8::isReturn(){
-        unsigned int id = info->id;
-        switch (id){
-        case ARM64_INS_ERET:
-        case ARM64_INS_RET:
-            return true;
-        };
-        return false;
-    }
+//    bool CapstoneInstructionV7::isReturn(){
+//        // TODO: SRS is a sort of return
+//        unsigned int id = info->id;
+//        switch (id){
+//        case ARM_INS_RFEDA:
+//        case ARM_INS_RFEDB:
+//        case ARM_INS_RFEIA:
+//        case ARM_INS_RFEIB:
+//            return true;
+//        // pop {*, pc} is how return is done in ARMv7, so we scan the register write list to see if PC is written
+//        case ARM_INS_POP:
+//            diet_cs_detail* detail = info->detail;
+//            for (uint32_t i = 0; i < detail->regs_write_count; i++){
+//                if (detail->regs_write[i] == ARM_REG_PC){
+//                    return true;
+//                }
+//            }
+//            break;
+//        };
+//        return false;
+//    }
 
     bool CapstoneInstructionV8::touchesPC(){
         unsigned int id = info->id;
@@ -1456,38 +1446,27 @@ namespace EPAX {
         }
         return false;
     }
-    
-    bool CapstoneInstructionV8::isOffsetFromPage() { 
-        if (info->id == ARM64_INS_ADRP) {
-            return true;
-        }
-        return false;
-    }
 
-    bool CapstoneInstructionV7::isCall(){
-        return (info->id == ARM_INS_BL || info->id == ARM_INS_BLX);
-    }
+//    bool CapstoneInstructionV7::isCall(){
+//        return (info->id == ARM_INS_BL || info->id == ARM_INS_BLX);
+//    }
 
-    bool CapstoneInstructionV8::isCall(){
-        return isFunctionCall();
-    }
-
-    uint64_t CapstoneInstructionV7::getBranchTarget(){
-        EPAXAssert(isBranch(), "Cannot call this on a non-branch");
-
-        uint32_t op_cnt = getOpCount();
-        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to "
-          "branch instruction");
-
-        cs_arm_op* op = getOperandV7(info, op_cnt - 1);
-        switch (op->type){
-        case ARM_OP_IMM:
-            return op->imm;
-        default:
-            return INVALID_ADDRESS;
-        }
-        return INVALID_ADDRESS;
-    }
+//    uint64_t CapstoneInstructionV7::getBranchTarget(){
+//        EPAXAssert(isBranch(), "Cannot call this on a non-branch");
+//
+//        uint32_t op_cnt = getOpCount();
+//        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to "
+//          "branch instruction");
+//
+//        cs_arm_op* op = getOperandV7(info, op_cnt - 1);
+//        switch (op->type){
+//        case ARM_OP_IMM:
+//            return op->imm;
+//        default:
+//            return INVALID_ADDRESS;
+//        }
+//        return INVALID_ADDRESS;
+//    }
 
     uint64_t CapstoneInstructionV8::getBranchTarget(){
         // TODO: Handle addresses from registers
@@ -1542,53 +1521,6 @@ namespace EPAX {
         }
     }
 
-    bool CapstoneInstruction::hasFallthrough(){
-        if (isReturn()){
-            return false;
-        }
-        if (!isBranch()){
-            return true;
-        }
-        if (isConditionalBranch()){
-            return true;
-        }
-        // Function calls are special cases. For the purposes of a control
-        // flow graph, a function call would produce a basic block between
-        // this insn and the fallthrough insn. On the other hand, CFGs are
-        // by function anyway, so maybe we don't care so much for CFGs.
-        // For the purposes of instrumentation, we need to know that the 
-        // fallthrough insn is the next one to be executed TODO
-        if (isCall()){
-            return true;
-        }
-
-        return false;
-    }
-
-    uint64_t CapstoneInstruction::fallthroughTarget(){
-        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
-          "fallthrough");
-        return getMemoryAddress() + getMemorySize();
-    }
-
-    uint32_t CapstoneInstruction::getControlTargets(std::vector<uint64_t>& tgts){
-        if (hasFallthrough()){
-//            EPAXOut << "  " << HEX(getMemoryAddress()) << " has Fallthrough "
-//              "with addr " << fallthroughTarget() << ENDL;
-            tgts.push_back(fallthroughTarget());
-        }
-        if (isBranch()){
-//            EPAXOut << "  " << HEX(getMemoryAddress()) << " has branch with "
-//              "addr " << getBranchTarget() << ENDL;
-            tgts.push_back(getBranchTarget());
-        }
-        if (!isReturn()){
-            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
-              "control targets");
-        }
-        return tgts.size();
-    }
-
     bool CapstoneInstructionV8::isAlias(){
         return isAliasHelper();
     }
@@ -1612,23 +1544,23 @@ namespace EPAX {
         return true;
     }
 
-    bool CapstoneInstructionV7::isFpOp(){
-        // is it better just to check all the operand types for FP regs? 
-        // or do both?
-        for (int i = 0; i < info->detail->groups_count; i++){
-            uint8_t grp = info->detail->groups[i];
-            switch (grp){
-            case ARM_GRP_FPARMV8:
-            case ARM_GRP_VFP2:
-            case ARM_GRP_VFP3:
-            case ARM_GRP_VFP4:
-            case ARM_GRP_FPVMLX:
-            case ARM_GRP_DPVFP:
-                return true;
-            }
-        }
-        return false;
-    }
+//    bool CapstoneInstructionV7::isFpOp(){
+//        // is it better just to check all the operand types for FP regs? 
+//        // or do both?
+//        for (int i = 0; i < info->detail->groups_count; i++){
+//            uint8_t grp = info->detail->groups[i];
+//            switch (grp){
+//            case ARM_GRP_FPARMV8:
+//            case ARM_GRP_VFP2:
+//            case ARM_GRP_VFP3:
+//            case ARM_GRP_VFP4:
+//            case ARM_GRP_FPVMLX:
+//            case ARM_GRP_DPVFP:
+//                return true;
+//            }
+//        }
+//        return false;
+//    }
 
     bool CapstoneInstructionV8::isFpOp(){
         // is it better just to check all the operand types for FP regs? 
@@ -1688,9 +1620,9 @@ namespace EPAX {
         return isSqrtHelper();
     }
 
-    bool CapstoneInstructionV7::isConditionalBranch(){
-        return touchesPC() && getCondition() != PredCondition_AL;
-    }
+ //   bool CapstoneInstructionV7::isConditionalBranch(){
+ //       return touchesPC() && getCondition() != PredCondition_AL;
+ //   }
 
     bool CapstoneInstructionV8::isConditionalBranch(){
         if (isConditionalBranchHelper()) {
@@ -1712,9 +1644,23 @@ namespace EPAX {
         return false;
     }
 
-    bool CapstoneInstructionV7::isUnconditionalBranch(){
-        return touchesPC() && (CapstoneToPredConditionV7(info->detail->arm.cc) == PredCondition_AL);
+    bool CapstoneInstructionV8::isFunctionCall(){
+        return isFunctionCallHelper();
     }
+
+    bool CapstoneInstructionV8::isReturn(){
+        unsigned int id = info->id;
+        switch (id){
+        case ARM64_INS_ERET:
+        case ARM64_INS_RET:
+            return true;
+        };
+        return false;
+    }
+
+//    bool CapstoneInstructionV7::isUnconditionalBranch(){
+//        return touchesPC() && (CapstoneToPredConditionV7(info->detail->arm.cc) == PredCondition_AL);
+//    }
 
     bool CapstoneInstructionV8::isUnconditionalBranch(){
         // Capstone's detail->arm64.cc condition detail is only collected for
@@ -1738,10 +1684,6 @@ namespace EPAX {
             return true;
         }
         return false;
-    }
-
-    bool CapstoneInstructionV8::isFunctionCall(){
-        return isFunctionCallHelper();
     }
 
     bool CapstoneInstructionV8::isAddrGenHelperOp(){
@@ -1772,87 +1714,8 @@ namespace EPAX {
         return isHintMemopHelper();
     }
 
-    bool CapstoneInstructionV7::isLoad(){
-
-        uint32_t id = getId();
-        switch(id){
-        case ARM_INS_POP:
-        case ARM_INS_VPOP:
-        case ARM_INS_LDA:
-        case ARM_INS_LDAB:
-        case ARM_INS_LDAEX:
-        case ARM_INS_LDAEXB:
-        case ARM_INS_LDAEXD:
-        case ARM_INS_LDAEXH:
-        case ARM_INS_LDAH:
-        case ARM_INS_LDC2L:
-        case ARM_INS_LDC2:
-        case ARM_INS_LDCL:
-        case ARM_INS_LDC:
-        case ARM_INS_LDMDA:
-        case ARM_INS_LDMDB:
-        case ARM_INS_LDM:
-        case ARM_INS_LDMIB:
-        case ARM_INS_LDRBT:
-        case ARM_INS_LDRB:
-        case ARM_INS_LDRD:
-        case ARM_INS_LDREX:
-        case ARM_INS_LDREXB:
-        case ARM_INS_LDREXD:
-        case ARM_INS_LDREXH:
-        case ARM_INS_LDRH:
-        case ARM_INS_LDRHT:
-        case ARM_INS_LDRSB:
-        case ARM_INS_LDRSBT:
-        case ARM_INS_LDRSH:
-        case ARM_INS_LDRSHT:
-        case ARM_INS_LDRT:
-        case ARM_INS_LDR:
-            return true;
-        }
-
-        return false;
-    }
-
     bool CapstoneInstructionV8::isLoad(){
         return isLoadHelper();
-    }
-
-    bool CapstoneInstructionV7::isStore(){
-        uint32_t id = getId();
-
-        switch(id){
-        case ARM_INS_PUSH:
-        case ARM_INS_VPUSH:
-        case ARM_INS_STC2L:
-        case ARM_INS_STC2:
-        case ARM_INS_STCL:
-        case ARM_INS_STC:
-        case ARM_INS_STL:
-        case ARM_INS_STLB:
-        case ARM_INS_STLEX:
-        case ARM_INS_STLEXB:
-        case ARM_INS_STLEXD:
-        case ARM_INS_STLEXH:
-        case ARM_INS_STLH:
-        case ARM_INS_STMDA:
-        case ARM_INS_STMDB:
-        case ARM_INS_STM:
-        case ARM_INS_STMIB:
-        case ARM_INS_STRBT:
-        case ARM_INS_STRB:
-        case ARM_INS_STRD:
-        case ARM_INS_STREX:
-        case ARM_INS_STREXB:
-        case ARM_INS_STREXD:
-        case ARM_INS_STREXH:
-        case ARM_INS_STRH:
-        case ARM_INS_STRHT:
-        case ARM_INS_STRT:
-        case ARM_INS_STR:
-            return true;
-        }
-        return false;
     }
 
     bool CapstoneInstructionV8::isStore(){
@@ -2193,22 +2056,12 @@ namespace EPAX {
         return EPAXRegister_INVALID;
     }
 
-    bool CapstoneInstructionV7::isNop() {
-        ShouldNotArrive;
-    }
-
     bool CapstoneInstructionV8::isNop() {
         uint32_t id = getId();
         if (id == ARM64_INS_NOP) {
             return true;
         }
         return false;
-    }
-
-    
-
-    uint32_t CapstoneInstructionV7::getSourceRegisterSizeInBits(){
-        return 0;
     }
 
 
@@ -2360,15 +2213,6 @@ namespace EPAX {
         }
         return 0;
     }
-
-    uint32_t CapstoneInstructionV7::getSourceDatatypeSizeInBits(){
-        return 0;
-    }
-
-    uint32_t CapstoneInstructionV7::getSourceNumberOfElements(){
-        return 0;//EMMET not sure if we should implement this
-    }
-
 
     uint32_t getDatatypeBitsV8(cs_arm64_op* op){
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
@@ -2566,10 +2410,6 @@ namespace EPAX {
             return op->imm;
         }
         return 0;
-    }
-
-    bool CapstoneInstructionV7::isADRPInsn() {
-        ShouldNotArrive;
     }
 
     bool CapstoneInstructionV8::isADRPInsn() {

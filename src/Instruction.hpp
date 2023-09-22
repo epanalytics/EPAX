@@ -136,15 +136,27 @@ namespace EPAX {
         void setFunction(Function* f) { function = f; }
 
         // Common Functions
+        //
+        // Control-Related
+        virtual uint64_t fallthroughTarget();
         virtual const char* const getConditionName();
+        virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts);
         virtual bool hasFallthrough();
+        virtual bool isOffsetFromPage();
+
+        // Instruction Classification
+        virtual bool isALUOp();
+        virtual bool isBranch();
+        virtual bool isCall();
+        virtual bool isHelperOp();
+        virtual bool isMemop();
 
         // The rest of these functions must be overwritten by a class that extends
         // this one. That class will disassemble the instruction, (presumably)
         // populate an object with the details, and implement the methods to get
         // those details.
 
-        // Dissasembly
+        // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
           size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map&
           insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers,
@@ -172,57 +184,49 @@ namespace EPAX {
         virtual PredCondition getCondition() { ShouldNotArrive; }
         virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
         virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
-        virtual bool isOffsetFromPage() { ShouldNotArrive; }
-        virtual bool touchesPC() = 0;
-        virtual bool isReturn() = 0;
-        virtual bool isCall() = 0;
-        virtual uint64_t fallthroughTarget() = 0;
-        virtual uint64_t getBranchTarget() = 0;
-        virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts) = 0;
-        virtual void setBranchTarget(uint64_t t) = 0;
+        virtual uint64_t getBranchTarget() { ShouldNotArrive; }
+        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
+        virtual bool touchesPC() { ShouldNotArrive; }
 
-        // Instruction Operations
-        virtual bool isAlias() = 0;
+        // Instruction Classification
+        virtual bool isAlias() { ShouldNotArrive; }
 
         // ALU bools
-        virtual bool isALUOp();
-        virtual bool isFpOp() = 0;
-        virtual bool isPolyOp() = 0;
-        virtual bool isAddSubOp() = 0;
-        virtual bool isComparisonOp() = 0;
-        virtual bool isDivideOp() = 0;
-        virtual bool isLogicOp() = 0;
-        virtual bool isMinMaxOp() = 0;
-        virtual bool isMultiplyOp() = 0;
-        virtual bool isOtherALUOp() = 0;
-        virtual bool isPermutationOp() = 0;
-        virtual bool isReductionOp() = 0;
-        virtual bool isSqrtOp() = 0;
+        virtual bool isFpOp() { ShouldNotArrive; }
+        virtual bool isPolyOp() { ShouldNotArrive; }
+        virtual bool isAddSubOp() { ShouldNotArrive; }
+        virtual bool isComparisonOp() { ShouldNotArrive; }
+        virtual bool isDivideOp() { ShouldNotArrive; }
+        virtual bool isLogicOp() { ShouldNotArrive; }
+        virtual bool isMinMaxOp() { ShouldNotArrive; }
+        virtual bool isMultiplyOp() { ShouldNotArrive; }
+        virtual bool isOtherALUOp() { ShouldNotArrive; }
+        virtual bool isPermutationOp() { ShouldNotArrive; }
+        virtual bool isReductionOp() { ShouldNotArrive; }
+        virtual bool isSqrtOp() { ShouldNotArrive; }
 
         // Branch bools
-        virtual bool isBranch();
-        virtual bool isConditionalBranch() = 0;
-        virtual bool isUnconditionalBranch() = 0;
-        virtual bool isFunctionCall() = 0;
+        virtual bool isConditionalBranch() { ShouldNotArrive; }
+        virtual bool isFunctionCall() { ShouldNotArrive; }
+        virtual bool isReturn() { ShouldNotArrive; }
+        virtual bool isUnconditionalBranch() { ShouldNotArrive; }
 
         // Helper bools
-        virtual bool isHelperOp();
-        virtual bool isAddrGenHelperOp() = 0;
-        virtual bool isBitLogicHelperOp() = 0;
-        virtual bool isConversionHelperOp() = 0;
-        virtual bool isMoveHelperOp() = 0;
-        virtual bool isOtherHelperOp() = 0;
+        virtual bool isAddrGenHelperOp() { ShouldNotArrive; }
+        virtual bool isBitLogicHelperOp() { ShouldNotArrive; };
+        virtual bool isConversionHelperOp() { ShouldNotArrive; };
+        virtual bool isMoveHelperOp() { ShouldNotArrive; }
+        virtual bool isOtherHelperOp() { ShouldNotArrive; }
 
         // Memop bools
-        virtual bool isMemop();
-        virtual bool isAtomicMemop() = 0;
-        virtual bool isHintingMemop() = 0;
-        virtual bool isLoad() = 0;
-        virtual bool isStore() = 0;
-        virtual bool isPrefetch() = 0;
-        virtual bool isSingleMemop() = 0;
-        virtual bool isPairMemop() = 0;
-        virtual bool isMultipleMemop() = 0;
+        virtual bool isAtomicMemop() { ShouldNotArrive; }
+        virtual bool isHintingMemop() { ShouldNotArrive; }
+        virtual bool isLoad() { ShouldNotArrive; }
+        virtual bool isStore() { ShouldNotArrive; }
+        virtual bool isPrefetch() { ShouldNotArrive; }
+        virtual bool isSingleMemop() { ShouldNotArrive; }
+        virtual bool isPairMemop() { ShouldNotArrive; }
+        virtual bool isMultipleMemop() { ShouldNotArrive; }
 
         virtual bool isPredicated() = 0;
 

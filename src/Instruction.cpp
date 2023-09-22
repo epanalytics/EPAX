@@ -136,8 +136,29 @@ namespace EPAX {
            function(func)
     {}
 
+    uint64_t DetailedInstruction::fallthroughTarget(){
+        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
+          "fallthrough");
+        return getMemoryAddress() + getMemorySize();
+    }
+
     const char* const DetailedInstruction::getConditionName() {
         return PredConditionNames[getCondition()];
+    }
+
+    uint32_t DetailedInstruction::getControlTargets(std::vector<uint64_t>&
+      tgts) {
+        if (hasFallthrough()) {
+            tgts.push_back(fallthroughTarget());
+        }
+        if (isBranch()) {
+            tgts.push_back(getBranchTarget());
+        }
+        if (!isReturn()) {
+            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
+              "control targets");
+        }
+        return tgts.size();
     }
 
     bool DetailedInstruction::hasFallthrough() {
@@ -163,8 +184,16 @@ namespace EPAX {
         return false;
     }
 
+    bool DetailedInstruction::isCall(){
+        return isFunctionCall();
+    }
+    
+    bool DetailedInstruction::isOffsetFromPage() { 
+        return isADRPInsn();
+    }
 
-    bool Instruction::isALUOp(){
+
+    bool DetailedInstruction::isALUOp(){
         return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
           || isMinMaxOp() || isMultiplyOp() || isOtherALUOp() || 
           isPermutationOp() || isReductionOp() || isSqrtOp()); 
@@ -183,7 +212,7 @@ namespace EPAX {
         return (isLoad() || isStore() || isPrefetch());
     }
 
-    Link* Instruction::generateLinkTo() {
+    Link* InstructionBase::generateLinkTo() {
         EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
           "instruction");
         if (isBranch()) {
