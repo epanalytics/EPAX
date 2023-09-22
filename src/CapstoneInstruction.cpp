@@ -629,70 +629,11 @@ namespace EPAX {
         return CapstoneToPredConditionV8(info->detail->arm64.cc);;
     }
 
-    void CapstoneInstructionV8::cleanLiveness() {
-        useDefRegsSet = false;
-        usedRegs.clear();
-        defdRegs.clear();
-    }
 
-    void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
-        regs.insert(defdRegs.begin(), defdRegs.end());
-    }
 
-    void CapstoneInstructionV8::getUsedRegs(std::set<arm64_reg>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
-        regs.insert(usedRegs.begin(), usedRegs.end());
-    }
 
-    std::string CapstoneInstructionV8::getDeadGPR(bool in) {
-        std::set<arm64_reg> deadRegs;
-        getDeadGPRs(deadRegs, in);
-        // If there are no dead registers, return ""
-        if (deadRegs.empty())
-            return "";
 
-        csh csHandle = getFunction()->getCapstoneHandle();
-        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));
-        return regName;
-    }
 
-    void CapstoneInstructionV8::getDeadGPRs(std::queue<EPAXRegister>& regs,
-      bool in, uint32_t numRegs) {
-        std::set<arm64_reg> deadRegs;
-        getDeadGPRs(deadRegs, in);
-
-        // If there are no dead registers, return
-        // Otherwise, use the highest dead registers (trying to
-        // avoid x29 and x30 (fp and lr) since they are more likely
-        // to cause huge problems if there was an error in analysis
-        // (x29 and x30 are currently labeled lower)
-        if (deadRegs.empty())
-            return;
-
-        auto it = deadRegs.end();
-        uint32_t numDeadRegs = deadRegs.size();
-        csh csHandle = getFunction()->getCapstoneHandle();
-        for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
-            it--;
-            arm64_reg reg = *(it);
-            // Get string for the register
-            EPAXRegister epaxReg = getEPAXRegister(reg);
-            regs.push(epaxReg);
-        }
-    }
-
-    void CapstoneInstructionV8::getDeadGPRs(std::set<arm64_reg>& regs, bool in){
-        std::set<arm64_reg> deadRegs;
-        if (in)
-            deadRegs = deadInRegs;
-        else
-            deadRegs = deadOutRegs;
-
-        regs.insert(deadRegs.begin(), deadRegs.end());
-    }
 
     // Turn a Capstone Register into an EPAX Register
     EPAXRegister CapstoneInstructionV8::getEPAXRegister(arm64_reg csRegister) {

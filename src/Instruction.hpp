@@ -114,6 +114,16 @@ namespace EPAX {
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
+
+        // TODO Does this need to be virtual?
+        virtual void cleanLiveness();
+        // Will require turning the sets to EPAXRegisters
+        virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
+        virtual void getUsedRegs(std::set<EPAXRegister>& regs);
+        // Get dead GPR for insn (for in, in = true, for out, in = false)
+        virtual std::string getDeadGPR(bool in);
+        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
+          uint32_t numRegs);
     };
 
     // Detailed Instruction
@@ -169,14 +179,6 @@ namespace EPAX {
         // ACC: Debug function. Tempted to remove and have just a "print insn details" of something virtual void printOperandTypes() = 0;
         //
         // TODO for refactor -- Let's bring register liveness to this class
-        // Will require turning the sets to EPAXRegisters
-        virtual void cleanLiveness() = 0;
-        virtual void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
-        virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
-        // Get dead GPR for insn (for in, in = true, for out, in = false)
-        virtual std::string getDeadGPR(bool in) = 0;
-        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs) = 0;
         virtual void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
         virtual void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
 
@@ -263,6 +265,7 @@ namespace EPAX {
         virtual int32_t getADRPImmediate() = 0;
 
         // More specific insns
+        // should be shouldnotarrive, check isSveOp too
         virtual bool isADRPInsn() = 0;
         virtual bool isSveOp() = 0;
 
