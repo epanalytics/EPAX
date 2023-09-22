@@ -50,18 +50,22 @@ namespace EPAX {
         "INVALID"
     };
 
-    Instruction::Instruction(const uint64_t a, const rawbyte_t* r, Function*
-      func)
+    InstructionBase::InstructionBase(const uint64_t a, const rawbyte_t* r)
          : MemoryBase(a, 0),
            IndexBase(0),
            EPAXExport(EPAXExportClass_INSN),
-           function(func),
-           basicblock(INVALID_PTR),
            linkTo(INVALID_PTR)
-     {}
+    {
+        // TODO: Eventually go through and make sure that r is set everywhere
+        if (IS_VALID_PTR(r))
+            memcpy(instructionBytes, r, 4);
+        else
+            memset(instructionBytes, 0, 4);
 
+        linkedBy.reserve(0);
+    }
 
-    Instruction::~Instruction() {
+    InstructionBase::~InstructionBase() {
         if (IS_VALID_PTR(linkTo))
             delete linkTo;
     }
@@ -72,8 +76,8 @@ namespace EPAX {
     //       assembly strings
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
-    uint32_t Instruction::assembleFromString(std::vector<uint8_t>& bytes, 
-      std::string insnString, uint64_t startAddr){
+    uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
+      std::string insnString, uint64_t startAddr) {
 
         // Using keystone
         ks_engine *ks;
@@ -99,15 +103,66 @@ namespace EPAX {
         return bytes.size();
     }
 
-    // Some instructions must be created with an offset instead of the end 
-    // address. Will implement this when we need it
-    //uint32_t Instruction::assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr){
-    //    ShouldNotArrive;
-    //}
 
-    const char* const Instruction::getConditionName(){
+    uint32_t InstructionBase::getBytes(std::vector<uint8_t>& bytes) {
+        for (uint32_t i = 0; i < 4; i++) {
+            bytes.push_back(instructionBytes[i]);
+        }
+        return bytes.size();
+    }
+
+    void InstructionBase::replaceInstruction(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        replaceInstruction(buf, 4);
+    }
+
+    void InstructionBase::replaceInstruction(rawbyte_t* insnBuf, const uint32_t
+      size) {
+        EPAXAssert(size == 4, "Basic instructions should only be made up of "
+          "4 bytes.");
+        memcpy(instructionByes, insnBuf, size);
+    }
+
+
+    DetailedInstruction::DetailedInstruction(const uint64_t a, const rawbyte_t*
+      r, Function* func)
+         : InstructionBase(a, r),
+           basicblock(INVALID_PTR),
+           function(func)
+    {}
+
+    const char* const DetailedInstruction::getConditionName() {
         return PredConditionNames[getCondition()];
     }
+
+    bool DetailedInstruction::hasFallthrough() {
+        if (isReturn()) {
+            return false;
+        }
+        if (!isBranch()) {
+            return true;
+        }
+        if (isConditionalBranch()) {
+            return true;
+        }
+        // Function calls are special cases. For the purposes of a control
+        // flow graph, a function call would produce a basic block between
+        // this insn and the fallthrough insn. On the other hand, CFGs are
+        // by function anyway, so maybe we don't care so much for CFGs.
+        // For the purposes of instrumentation, we need to know that the 
+        // fallthrough insn is the next one to be executed TODO
+        if (isCall()) {
+            return true;
+        }
+
+        return false;
+    }
+
 
     bool Instruction::isALUOp(){
         return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
@@ -146,15 +201,5 @@ namespace EPAX {
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){
         return 0;
     }
-
-    void Instruction::replaceInstruction(std::vector<uint8_t>& bytes) {
-        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
-          "that is not made up of 4 bytes.");
-        rawbyte_t buf[4];
-        for (uint32_t idx = 0; idx < 4; idx++)
-            buf[idx] = bytes[idx];
-
-        replaceInstruction(buf, 4);
-    } 
 
 }; // namespace EPAX

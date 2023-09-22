@@ -201,7 +201,7 @@ namespace EPAX {
     }
 
     // create an instrumentation insn from assembly
-    Instruction* Instruction::createInstrumentationInstruction(Instruction* 
+    InstructionBase* Instruction::createInstrumentationInstruction(Instruction* 
       insn, std::string insnString, uint64_t insnAddr, InstrumentationPoint* 
       instPt, BaseBinary* binary) {
 
@@ -270,8 +270,9 @@ namespace EPAX {
             instPt->addToHandlers((void*)diet);
             instPt->addToHandlers((void*)csCount);
             InstrumentationCapstoneInsnV8* newInsn = 
-              new InstrumentationCapstoneInsnV8(diet, 
-              csInsn[0].address, INVALID_PTR, csHandle, instPt);
+              new InstrumentationCapstoneInsnV8(csInsn[0].address, buf, instPt);
+              //new InstrumentationCapstoneInsnV8(diet, 
+              //csInsn[0].address, INVALID_PTR, csHandle, instPt);
 
             cs_free(csInsn, csCount);
             EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
@@ -2716,12 +2717,23 @@ namespace EPAX {
     }
 
     InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
-      diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, size_t h, 
-      InstrumentationPoint* instPt)
-        : CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
+      const uint64_t a, const rawbyte_t* r, InstrumentationPoint* instPt)
+        : InstructionBase(a, r),
           instrumentationPoint(instPt)
+        //: CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
     {
+        for (uint32_t i = 0; i < 4; i++)
+            insnBytes[i] = r[i];
     }
+
+//    uint32_t InstrumentationCapstoneInsnV8::getBytes(std::vector<uint8_t>& bytes){
+//        //if (info->size > 0) {
+//            for (uint32_t i = 0; i < 4; i++) {
+//                bytes.push_back(insnBytes[i]);
+//            }
+//        //}
+//        return bytes.size();
+//    }
 
 } // namespace EPAX
 

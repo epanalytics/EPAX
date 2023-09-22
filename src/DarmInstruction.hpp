@@ -37,6 +37,7 @@ namespace EPAX {
     class DarmInstruction : public Instruction {
     private:
         epax_darm_t* info;
+        bool disasm_res;
 
     public:
         DarmInstruction(const uint64_t a, const rawbyte_t* r, Function* func, const DisasmMode mode);

@@ -89,43 +89,75 @@ namespace EPAX {
         DisasmMode_INVLD = -1,
     } DisasmMode;
 
-    class Instruction : public MemoryBase, public IndexBase, public EPAXExport {
-    protected:
-        bool disasm_res;
 
-        Function* function;
-        BasicBlock* basicblock;
+    // Basic Instruction
+    // Has a location, the bytes required to emit it, and any links (to/from)
+    // The links are not required. This should be used for instructions added 
+    // by tools (e.g., "add x1, x1, x1") or instructions where the details from 
+    // static analysis are not necessary (e.g., instructions from a function 
+    // that will not be instrumented and relocated)
+    class InstructionBase : public MemoryBase, public IndexBase, public EPAXExport{
+    protected:
+        rawbyte_t instructionBytes[4];
         Link* linkTo;                 // Link where this is a parent insn
         std::vector<Link*> linkedBy;  // Links where this is a child insn
-
     public:
-        Instruction(const uint64_t a, const rawbyte_t* r, Function* func);
-        virtual ~Instruction();
+        InstructionBase(const uint64_t a, const rawbyte_t* r);
+        virtual ~InstructionBase();
 
-        void replaceInstruction(std::vector<uint8_t>& bytes);
-        virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size) = 0;
-        
         // NOTE: Unconditional jumps need to be an offset, not an address in 
         //       the instruction string
-        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, 
-          std::string insnString, uint64_t startAddr);
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string
+          insnString, uint64_t startAddr);
 
-        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, 
-          std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, 
-          DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
-        static void freedisasm(std::vector<void*> handlers);
+        virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
 
-        void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
+        void replaceInstruction(std::vector<uint8_t>& bytes);
+        virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
+    };
+
+    // Detailed Instruction
+    // For instructions where the user needs to know any sort of information
+    // about it (e.g., is this a load/store). Should mostly be used for 
+    // instructions that will eventually be relocated
+    class DetailedInstruction : public InstructionBase {
+    protected:
+        BasicBlock* basicblock;
+        Function* function;
+    public:
+        DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
+        virtual ~DetailedInstruction() {}
+
+        // Getters and Setters for Class Members
+        // ACC um why is this here? uint64_t getAddr() { return addr; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
-        uint64_t getAddr() { return addr; }
-
+        void setBasicBlock(BasicBlock* bb) { basicblock = bb; }
         void setFunction(Function* f) { function = f; }
 
+        // Common Functions
         virtual const char* const getConditionName();
-        virtual PredCondition getCondition() = 0;
+        virtual bool hasFallthrough();
 
-        virtual void printOperandTypes() = 0;
+        // The rest of these functions must be overwritten by a class that extends
+        // this one. That class will disassemble the instruction, (presumably)
+        // populate an object with the details, and implement the methods to get
+        // those details.
+
+        // Dissasembly
+        static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
+          size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map&
+          insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers,
+          bool isARMv8);
+        static void freedisasm(std::vector<void*> handlers);
+
+        
+
+
+        // ACC: Debug function. Tempted to remove and have just a "print insn details" of something virtual void printOperandTypes() = 0;
+        //
+        // TODO for refactor -- Let's bring register liveness to this class
+        // Will require turning the sets to EPAXRegisters
         virtual void cleanLiveness() = 0;
         virtual void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         virtual void getUsedRegs(std::set<arm64_reg>& regs) = 0;
@@ -136,11 +168,11 @@ namespace EPAX {
         virtual void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
         virtual void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
 
-        // control-related
-        virtual bool generatesPCRelativeOffset() = 0;
-        virtual bool generatesPCRelativeOffsetEscape() = 0;
-        virtual bool isOffsetFromPage() = 0;
-        virtual bool hasFallthrough() = 0;
+        // Control-related
+        virtual PredCondition getCondition() { ShouldNotArrive; }
+        virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
+        virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
+        virtual bool isOffsetFromPage() { ShouldNotArrive; }
         virtual bool touchesPC() = 0;
         virtual bool isReturn() = 0;
         virtual bool isCall() = 0;
@@ -247,16 +279,16 @@ namespace EPAX {
         virtual std::string stringRep() = 0;
         virtual void print(std::ostream& stream = std::cout) = 0;
 
+        virtual uint32_t getBytes(std::vector<uint8_t>& bytes) { ShouldNotArrive; }
         // Returns # of bytes
-        virtual uint32_t getBytes(std::vector<uint8_t>& bytes) = 0;
         virtual uint64_t getNumBytes() = 0;
         virtual uint32_t getGroupNames(std::vector<std::string>& cls);
 
         // Instrumentation functions
         virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
-        static Instruction* createInstrumentationInstruction(Instruction* insn,
+        static InstructionBase* createInstrumentationInstruction(Instruction* insn,
           uint64_t insnAddr, InstrumentationPoint* instPt);
-        static Instruction* createInstrumentationInstruction(Instruction* insn,
+        static InstructionBase* createInstrumentationInstruction(Instruction* insn,
           std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
