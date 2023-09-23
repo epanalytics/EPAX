@@ -115,15 +115,6 @@ namespace EPAX {
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
 
-        // TODO Does this need to be virtual?
-        virtual void cleanLiveness();
-        // Will require turning the sets to EPAXRegisters
-        virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
-        virtual void getUsedRegs(std::set<EPAXRegister>& regs);
-        // Get dead GPR for insn (for in, in = true, for out, in = false)
-        virtual std::string getDeadGPR(bool in);
-        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs);
     };
 
     // Detailed Instruction
@@ -173,14 +164,43 @@ namespace EPAX {
           bool isARMv8);
         static void freedisasm(std::vector<void*> handlers);
 
-        
-
-
-        // ACC: Debug function. Tempted to remove and have just a "print insn details" of something virtual void printOperandTypes() = 0;
+        // ACC: Debug function. Tempted to remove and have just a "print insn 
+        // details" of something virtual void printOperandTypes() = 0;
         //
         // TODO for refactor -- Let's bring register liveness to this class
-        virtual void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
-        virtual void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
+        // TODO Does this need to be virtual?
+        virtual void cleanLiveness();
+        // Will require turning the sets to EPAXRegisters
+        // getDefinedRegs and getUsedRegs both require a call to setUseDefRegs
+        // at least once before either could be used (1 call is good for both)
+        // All of the below were really eay to to turn to EPAXRegisters since
+        // we stick with just w and x regs, however, setUseDefRegs is very 
+        // capstone dependant, so not sure how we want to handle that.
+        virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
+        virtual void getUsedRegs(std::set<EPAXRegister>& regs);
+        // Get dead GPR for insn (for in, in = true, for out, in = false)
+        virtual std::string getDeadGPR(bool in);
+        virtual void getDeadGPRs(std::set<EPAXRegister>& regs, bool in);
+        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
+          uint32_t numRegs);
+        virtual void copyDeadInRegs(std::set<EPAXRegister>& deadRegs);
+        virtual void copyDeadOutRegs(std::set<EPAXRegister>& deadRegs);
+        virtual void setDeadInRegs(std::set<EPAXRegister>& liveRegs);
+        virtual void setDeadOutRegs(std::set<EPAXRegister>& liveRegs);
+        
+        virtual bool isMemOperandScalarImm();
+        virtual bool isMemOperandScalarScalar();
+        virtual bool isMemOperandScalarVector();
+        virtual bool isMemOperandVectorImm();
+
+        // Links
+        virtual Link* generateLinkTo();
+        virtual Link* getLinkTo() { return linkTo; }
+        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
+        virtual void setLinkTo(Link* l) { linkTo = l; }
+
+        // Returns # of bytes
+        virtual uint64_t getNumBytes(); // EEO END
 
         // Control-related
         virtual PredCondition getCondition() { ShouldNotArrive; }
@@ -230,69 +250,62 @@ namespace EPAX {
         virtual bool isPairMemop() { ShouldNotArrive; }
         virtual bool isMultipleMemop() { ShouldNotArrive; }
 
-        virtual bool isPredicated() = 0;
+        virtual bool isPredicated() { ShouldNotArrive; }
 
-        virtual bool hasMemBaseRegister() = 0;
-        virtual bool hasMemIndexRegister() = 0;
-        virtual bool hasMemImmediate() = 0;
-        virtual EPAXRegister getMemBaseRegister() = 0;
-        virtual int64_t getMemOperandDisplacement() = 0;
-        virtual int64_t getMemOperandImmediate() = 0;
-        virtual EPAXRegister getMemIndexRegister() = 0;
-        virtual bool doesMemOperandExtend() = 0;
-        virtual std::string getMemOperandExtendString() = 0;
-        virtual bool isMemOperandSignedExtend() = 0;
-        virtual bool doesMemOperandShift() = 0;
-        virtual uint64_t getMemOperandShiftAmnt() = 0;
-        virtual uint64_t getElementSize() = 0;
-        virtual uint64_t getMemoryElementSize() = 0;
+        virtual bool hasMemBaseRegister() { ShouldNotArrive; }
+        virtual bool hasMemIndexRegister() { ShouldNotArrive; }
+        virtual bool hasMemImmediate() { ShouldNotArrive; }
+        virtual EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
+        virtual int64_t getMemOperandDisplacement() { ShouldNotArrive; }
+        virtual int64_t getMemOperandImmediate() { ShouldNotArrive; }
+        virtual EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
+        virtual bool doesMemOperandExtend() { ShouldNotArrive; }
+        virtual std::string getMemOperandExtendString() { ShouldNotArrive; }
+        virtual bool isMemOperandSignedExtend() { ShouldNotArrive; }
+        virtual bool doesMemOperandShift() { ShouldNotArrive; }
+        virtual uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
+        virtual uint64_t getElementSize() { ShouldNotArrive; }
+        virtual uint64_t getMemoryElementSize() { ShouldNotArrive; }
 
-        virtual bool isMemOperandScalarImm() = 0;
-        virtual bool isMemOperandScalarScalar() = 0;
-        virtual bool isMemOperandScalarVector() = 0;
-        virtual bool isMemOperandVectorImm() = 0;
-        virtual EPAXRegister getPredicateRegister() = 0;
+        virtual bool isNop() { ShouldNotArrive; }
 
-        virtual bool isNop() = 0;
+        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
+        virtual uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
+        virtual uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
+        virtual uint32_t getSourceRegisterSizeInBits() { ShouldNotArrive; }
+        virtual uint32_t getSourceDatatypeSizeInBits() { ShouldNotArrive; }
+        virtual uint32_t getSourceNumberOfElements() { ShouldNotArrive; }
+        virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
 
-        virtual EPAXAddressingMode getAddressingMode() = 0;
-        virtual uint32_t getDestinationRegisterSizeInBits() = 0;
-        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
-        virtual uint32_t getSourceRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
-        virtual uint32_t getSourceNumberOfElements() = 0;
-
-        virtual int32_t getADRPImmediate() = 0;
+        virtual int32_t getADRPImmediate() { ShouldNotArrive; }
 
         // More specific insns
         // should be shouldnotarrive, check isSveOp too
-        virtual bool isADRPInsn() = 0;
-        virtual bool isSveOp() = 0;
+        virtual bool isADRPInsn() { ShouldNotArrive; }
+        virtual bool isSveOp() { ShouldNotArrive; }
 
         // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() = 0;
-
-        // Links
-        virtual Link* generateLinkTo();
-        virtual Link* getLinkTo() { return linkTo; }
-        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
-        virtual void setLinkTo(Link* l) { linkTo = l; }
+        virtual bool isAssemblable() { ShouldNotArrive; }
 
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
         // The passed address is the one you want to offset from
-        virtual std::string stringForAssembly(uint64_t addr) = 0;
-        virtual std::string stringRep() = 0;
-        virtual void print(std::ostream& stream = std::cout) = 0;
+        virtual std::string stringForAssembly(uint64_t addr) { ShouldNotArrive; }
+        virtual std::string stringRep() { ShouldNotArrive; }
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
 
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes) { ShouldNotArrive; }
-        // Returns # of bytes
-        virtual uint64_t getNumBytes() = 0;
+        // has an old Instruction implementation that just returned 0, and
+        // CapstoneInstruction has an actual implementation, I think it should 
+        // be ShouldNotArrive
         virtual uint32_t getGroupNames(std::vector<std::string>& cls);
 
         // Instrumentation functions
-        virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
+        virtual InstructionBase* createInstrumentedInstruction(Function* newFunction)
+          { ShouldNotArrive; }
+        // both createInstrumentationInstruction s are defined in 
+        // CapstoneInstruction.cpp
         static InstructionBase* createInstrumentationInstruction(Instruction* insn,
           uint64_t insnAddr, InstrumentationPoint* instPt);
         static InstructionBase* createInstrumentationInstruction(Instruction* insn,

@@ -94,7 +94,8 @@ namespace EPAX {
         std::set<arm64_reg> deadOutRegs;
 
     public:
-        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstruction();
 
         static void createDietInsn(epax_cs_insn* insn, diet_cs_insn* diet);
@@ -106,18 +107,8 @@ namespace EPAX {
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
-        void cleanLiveness() = 0;
         uint32_t getId();
-        void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
-        void getUsedRegs(std::set<arm64_reg>& regs) = 0;
-        std::string getDeadGPR(bool in) = 0;
-        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs) = 0;
         virtual uint8_t getWriteSize() = 0;
-        virtual void copyDeadInRegs(std::set<arm64_reg>& deadRegs) = 0;
-        virtual void copyDeadOutRegs(std::set<arm64_reg>& deadRegs) = 0;
-        void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
-        void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
@@ -224,12 +215,14 @@ namespace EPAX {
         uint32_t getGroupNames(std::vector<std::string>& cls);
 
         // Instrumentation
-        virtual Instruction* createInstrumentedInstruction(Function* newFunction) = 0;
+        virtual Instruction* createInstrumentedInstruction(
+          Function* newFunction) = 0;
     }; // class CapstoneInstruction
 
-    class CapstoneInstructionV7 : public CapstoneInstruction {
+    /*class CapstoneInstructionV7 : public CapstoneInstruction {
     public:
-        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
         static void createDietArm(cs_arm* arm, diet_cs_arm* dest);
@@ -351,14 +344,15 @@ namespace EPAX {
         // Instrumentation
         Instruction* createInstrumentedInstruction(Function* newFunction);
 
-    }; // class CapstoneInstructionV7
+    }; // class CapstoneInstructionV7 */
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
     protected:
         cs_arm64_op getMemoryOperand();
 
     public:
-        CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
         static void createDietArm(cs_arm64* arm, diet_cs_arm64* dest);
@@ -371,19 +365,11 @@ namespace EPAX {
         // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
 
-        void cleanLiveness();
-        void getDefinedRegs(std::set<arm64_reg>& regs);
-        void getUsedRegs(std::set<arm64_reg>& regs);
-        std::string getDeadGPR(bool in);
-        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs);
-        void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         EPAXRegister getEPAXRegister(arm64_reg csRegister);
+        // setUseDefRegs is very heavyily dependant on capstone, however it only
+        // needs to be called once and then the rest of the dead reg stuff is 
+        // good to go.
         void setUseDefRegs();
-        void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
-        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs);
-        void setDeadInRegs(std::set<arm64_reg>& liveRegs);
-        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);
 
 
         bool generatesPCRelativeOffset();

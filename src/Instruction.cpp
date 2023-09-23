@@ -128,71 +128,6 @@ namespace EPAX {
         memcpy(instructionByes, insnBuf, size);
     }
 
-    void InstructionBase::cleanLiveness() {
-        useDefRegsSet = false;
-        usedRegs.clear();
-        defdRegs.clear();
-    }
-
-    void InstructionBase::getDefinedRegs(std::set<EPAXRegister>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
-        regs.insert(defdRegs.begin(), defdRegs.end());
-    }
-
-    void InstructionBase::getUsedRegs(std::set<EPAXRegister>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
-        regs.insert(usedRegs.begin(), usedRegs.end());
-    }
-
-    std::string InstructionBase::getDeadGPR(bool in) {
-        std::set<EPAXRegister> deadRegs;
-        getDeadGPRs(deadRegs, in);
-        // If there are no dead registers, return ""
-        if (deadRegs.empty())
-            return "";
-
-        /*csh csHandle = getFunction()->getCapstoneHandle();
-        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));*/
-        std::string regName(EPAXRegisterString[*(deaadRegs.begin())]);
-        return regName;
-    }
-
-    void InstructionBase::getDeadGPRs(std::queue<EPAXRegister>& regs,
-      bool in, uint32_t numRegs) {
-        std::set<arm64_reg> deadRegs;
-        getDeadGPRs(deadRegs, in);
-
-        // If there are no dead registers, return
-        // Otherwise, use the highest dead registers (trying to
-        // avoid x29 and x30 (fp and lr) since they are more likely
-        // to cause huge problems if there was an error in analysis
-        // (x29 and x30 are currently labeled lower)
-        if (deadRegs.empty())
-            return;
-
-        auto it = deadRegs.end();
-        uint32_t numDeadRegs = deadRegs.size();
-        csh csHandle = getFunction()->getCapstoneHandle();
-        for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
-            it--;
-            arm64_reg reg = *(it);
-            // Get string for the register
-            EPAXRegister epaxReg = getEPAXRegister(reg);
-            regs.push(epaxReg);
-        }
-    }
-
-    void InstructionBase::getDeadGPRs(std::set<EPAXRegister>& regs, bool in){
-        std::set<EPAXRegister> deadRegs;
-        if (in)
-            deadRegs = deadInRegs;
-        else
-            deadRegs = deadOutRegs;
-
-        regs.insert(deadRegs.begin(), deadRegs.end());
-    }
 
 
 
@@ -268,18 +203,144 @@ namespace EPAX {
           isPermutationOp() || isReductionOp() || isSqrtOp()); 
     }
 
-    bool Instruction::isBranch(){
+    bool DetailedInstruction::isBranch(){
         return (isConditionalBranch() || isUnconditionalBranch()); 
     }
 
-    bool Instruction::isHelperOp(){
+    bool DetailedInstruction::isHelperOp(){
         return (isAddrGenHelperOp() || isBitLogicHelperOp() ||
           isConversionHelperOp() || isMoveHelperOp() || isOtherHelperOp()); 
     }
 
-    bool Instruction::isMemop(){
+    bool DetailedInstruction::isMemop(){
         return (isLoad() || isStore() || isPrefetch());
     }
+
+    void DetailedInstruction::cleanLiveness() {
+        useDefRegsSet = false;
+        usedRegs.clear();
+        defdRegs.clear();
+    }
+
+    void DetailedInstruction::getDefinedRegs(std::set<EPAXRegister>& regs) {
+        if (!useDefRegsSet)
+            setUseDefRegs();
+        regs.insert(defdRegs.begin(), defdRegs.end());
+    }
+
+    void DetailedInstruction::getUsedRegs(std::set<EPAXRegister>& regs) {
+        if (!useDefRegsSet)
+            setUseDefRegs();
+        regs.insert(usedRegs.begin(), usedRegs.end());
+    }
+
+    std::string DetailedInstruction::getDeadGPR(bool in) {
+        std::set<EPAXRegister> deadRegs;
+        getDeadGPRs(deadRegs, in);
+        // If there are no dead registers, return ""
+        if (deadRegs.empty())
+            return "";
+
+        /*csh csHandle = getFunction()->getCapstoneHandle();
+        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));*/
+        std::string regName(EPAXRegisterString[*(deaadRegs.begin())]);
+        return regName;
+    }
+
+    void DetailedInstruction::getDeadGPRs(std::queue<EPAXRegister>& regs,
+      bool in, uint32_t numRegs) {
+        std::set<EPAXRegister> deadRegs;
+        getDeadGPRs(deadRegs, in);
+
+        // If there are no dead registers, return
+        // Otherwise, use the highest dead registers (trying to
+        // avoid x29 and x30 (fp and lr) since they are more likely
+        // to cause huge problems if there was an error in analysis
+        // (x29 and x30 are currently labeled lower)
+        if (deadRegs.empty())
+            return;
+
+        auto it = deadRegs.end();
+        uint32_t numDeadRegs = deadRegs.size();
+        // Why were we grabbing cs_handle right here???
+        //csh csHandle = getFunction()->getCapstoneHandle();
+        for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
+            it--;
+            regs.push(*it);
+
+            /* // old implementation below
+            arm64_reg reg = *(it);
+            // Get string for the register
+            EPAXRegister epaxReg = getEPAXRegister(reg);
+            regs.push(epaxReg);*/
+        }
+    }
+
+    void DetailedInstruction::getDeadGPRs(std::set<EPAXRegister>& regs, bool in){
+        std::set<EPAXRegister> deadRegs;
+        if (in)
+            deadRegs = deadInRegs;
+        else
+            deadRegs = deadOutRegs;
+
+        regs.insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void DetailedInstruction::copyDeadInRegs(std::set<EPAXRegister>& deadRegs){
+        deadInRegs.insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void DetailedInstruction::copyDeadOutRegs(std::set<EPAXRegister>& deadRegs){
+        deadOutRegs.insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void DetailedInstruction::setDeadInRegs(std::set<EPAXRegister>& liveRegs){
+        // Start with 1 since the zero reg can't be written
+        for (auto i = 1; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            EPAXRegister wReg = (EPAXRegister)(EPAXRegister_w0 + i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            EPAXRegister xReg;
+            xReg = (EPAXRegister)(EPAXRegister_x0 + i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                deadInRegs.insert(xReg);
+        }
+    }
+
+    void DetailedInstruction::setDeadOutRegs(std::set<EPAXRegister>& liveRegs) {
+        // Start with 1 since the zero reg can't be written
+        for (auto i = 1; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            EPAXRegister wReg = (EPAXRegister)(EPAXRegister_w0 + i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            EPAXRegister xReg;
+            xReg = (EPAXRegister)(EPAXRegister_x0 + i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                deadOutRegs.insert(xReg);
+        }
+    }
+
+    bool DetailedInstruction::isMemOperandScalarImm() {
+        return (getAddressingMode() == EPAXAddressingMode_Imm);
+    }
+
+    bool DetailedInstruction::isMemOperandScalarScalar() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
+    }
+
+    bool DetailedInstruction::isMemOperandScalarVector() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Vector);
+    }
+
+    bool DetailedInstruction::isMemOperandVectorImm() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
+    }
+
+
 
     Link* InstructionBase::generateLinkTo() {
         EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
@@ -294,6 +355,11 @@ namespace EPAX {
         }
 
         return linkTo;
+    }
+
+    uint64_t DetailedInstruction::getNumBytes(){
+        getMemorySize();
+        //return info->size;
     }
 
     uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){
