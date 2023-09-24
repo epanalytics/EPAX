@@ -2416,9 +2416,8 @@ namespace EPAX {
     // NOTE: BB needs to be set outside this function!
     InstrumentedCapstoneInstructionV8::InstrumentedCapstoneInstructionV8(
       diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func,
-      size_t h, CapstoneInstructionV8* orig)
-        : CapstoneInstructionV8(insn, a, r, func, h),
-          original(orig)
+      size_t h, CapstoneInstructionV8* orig) : InstructionBase(a, r),
+      original(orig)
     {
         // Copy over necessary information from original instruction. 
         // Set memory base (address set during construction)

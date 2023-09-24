@@ -1180,7 +1180,7 @@ namespace EPAX {
             // First, analyze the original binary
             original->findFunctions();
 
-            // Open and capstone handle for this binary
+            // Open a capstone handle for this binary
             this->openCapstoneHandle();
 
             // From the original binary, create the 
@@ -1201,6 +1201,7 @@ namespace EPAX {
             // information
             for (Function* f = original->getFirstFunction(); IS_VALID_PTR(f);
               f = original->getNextFunction(f)) {
+
                 // Get original symbol and symbol table
                 ElfSymbol* originalSymbol = (ElfSymbol*)f->getSymbol();
                 uint32_t origSymTabIndex = 
@@ -1222,6 +1223,8 @@ namespace EPAX {
                 newFunction->setIndex(f->getIndex());
                 newFunction->setMemorySize(f->getMemorySize());
                 functions->push_back(newFunction);
+                delete f;
+                f = nullptr;
             }
 
             Function* origPltFunction = original->getPLTStubFunction();
@@ -1238,7 +1241,9 @@ namespace EPAX {
             // copies of the internal data structures
             // Check to make sure functions are sorted
             Function* prev = INVALID_PTR;
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin(); 
+              it != functions->end(); it++){
+
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
                     EPAXAssert(prev->getMemoryAddress() < f->getMemoryAddress(),

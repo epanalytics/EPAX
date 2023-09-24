@@ -42,7 +42,7 @@ namespace EPAX {
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
     protected:
-        std::vector<void*> handlers;
+        std::vector<void*>* handlers;
 
     public:
         DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i);
@@ -69,6 +69,8 @@ namespace EPAX {
         Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, 
           Symbol* y, bool isv8);
         virtual ~Function();
+
+        void freedisasm();
 
         bool checkARMv8() { return isARMv8; } 
         bool checkIfRelocatable();
@@ -110,8 +112,6 @@ namespace EPAX {
     }; // class Function
 
     class InstrumentedFunction : public Function {
-    protected:
-        Function* original;
     public:
         InstrumentedFunction(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a,
           uint32_t i, Symbol* y, bool isv8, Function* orig);

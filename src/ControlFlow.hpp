@@ -76,8 +76,7 @@ namespace EPAX {
 
     class InstrumentedControlFlow : public ControlFlow {
     protected:
-        ControlFlow* original;
-        void initialize();
+        void initialize(ControlFlow* orig);
     public:
         InstrumentedControlFlow(Function* f, std::vector<BasicBlock*> bbs,
           ControlFlow* orig);

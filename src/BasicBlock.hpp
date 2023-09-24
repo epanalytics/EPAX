@@ -30,13 +30,14 @@ namespace EPAX {
 
     class ControlFlow;
     class Function;
-    class Instruction;
+    class InstructionBase;
+    class DetailedInstruction;
     class InstrumentationSnippet;
     class Loop;
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
     private:
-        std::vector<Instruction*> instructions;
+        std::vector<InstructionBase*> instructions;
 
         std::vector<BasicBlock*> sources;
         std::vector<BasicBlock*> targets;
@@ -53,14 +54,14 @@ namespace EPAX {
         uint32_t countInstructions();
         // If you don't need to increase the block size, set the incMem bool
         // to false
-        void addInstruction(Instruction* insn, bool incMem = true);
-        Instruction* getInstruction(uint32_t idx);
+        void addInstruction(InstructionBase* insn, bool incMem = true);
+        InstructionBase* getInstruction(uint32_t idx);
         // TODO make signed and return -1 on not included?
-        uint32_t getInstructionIndex(Instruction* insn);
+        uint32_t getInstructionIndex(InstructionBase* insn);
 
-        Instruction* head();
-        Instruction* tail();
-        Instruction* findInstruction(uint64_t addr);
+        InstructionBase* head();
+        InstructionBase* tail();
+        InstructionBase* findInstruction(uint64_t addr);
 
         void addSource(BasicBlock* bb);
         void addTarget(BasicBlock* bb);
@@ -96,7 +97,7 @@ namespace EPAX {
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool exitIsInstrumentable(InsnPosition pos);
-        bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
+        bool insnIsInstrumentable(InstructionBase* insn, InsnPosition pos);
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
           makeDynamic = false, uint64_t dynamicKey = 0);
         void instrumentExitWithSnippet(InstrumentationSnippet* snippet, bool

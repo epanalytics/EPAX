@@ -43,6 +43,7 @@ namespace EPAX {
           MemoryBase(a, s),
           IndexBase(i)
     {
+        handlers = new std::vector<void*>();
     }
 
     DisasmMode Function::disassembleMode(){
@@ -68,11 +69,13 @@ namespace EPAX {
         DisasmMode mode = disassembleMode();
 
         // TODO: seems like this should be a member of Function instead
-        if (isARMv8){
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
-        }  else {
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
-        }
+        //if (isARMv8){
+        Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map,
+          mode, this, handlers, isARMv8);
+        //}  else {
+        //    Instruction::disassemble(buf, getMemoryAddress(), limit, insns, 
+        //      insn_map, mode, this, handlers, isARMv8);
+        //}
 
         delete[] buf;
 
@@ -88,8 +91,10 @@ namespace EPAX {
         for (uint32_t i = 1; i < insns.size(); i++){
             leaders.push_back(false);
         }
-        for (std::vector<Instruction*>::const_iterator it = insns.begin(); it != insns.end(); it++){
-            Instruction* insn = (*it);
+        for (std::vector<DetailedInstruction*>::const_iterator it = insns.begin(); 
+          it != insns.end(); it++){
+
+            DetailedInstruction* insn = (*it);
 
             Link* insnLink = insn->generateLinkTo();
             if (IS_VALID_PTR(insnLink))
@@ -97,16 +102,22 @@ namespace EPAX {
 
             if (insn->isBranch()){
 
+                // TODO FIXME what is a leader???
                 // the instruction after a branch is a leader
+                // TODO FIXME this needs a new name
                 uint64_t ft = insn->getMemoryAddress() + insn->getMemorySize();
 
                 if (inRange(ft)){
+                    // TODO FIXME this is a garbled mess of a line of code,
+                    // un scramble it
                     leaders[insn_map[ft]] = true;
                 } 
 
                 // branch target is a leader
                 uint64_t tgt = insn->getBranchTarget();
                 if (inRange(tgt)){
+                    // TODO FIXME this is a garbled mess of a line of code,
+                    // un scramble it
                     leaders[insn_map[tgt]] = true;
                 } 
             }
@@ -133,14 +144,14 @@ namespace EPAX {
         }
     }
 
-    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8)
-        : DetachedText(b, o, s, a, i),
-          SymbolBase(y),
-          EPAXExport(EPAXExportClass_FUNC),
-          controlflow(INVALID_PTR),
-          isARMv8(isv8),
-          relocatable(true)  // Set to true until proven otherwise
-          
+    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, 
+      uint32_t i, Symbol* y, bool isv8) 
+      : DetachedText(b, o, s, a, i),
+        SymbolBase(y),
+        EPAXExport(EPAXExportClass_FUNC),
+        controlflow(INVALID_PTR),
+        isARMv8(isv8),
+        relocatable(true)  // Set to true until proven otherwise
     {
         if (IS_VALID_PTR(getSymbol())){
             EPAXAssert(getSymbol()->isFunction(), "Functions have to be tied to"
@@ -149,10 +160,14 @@ namespace EPAX {
     }
 
     Function::~Function(){
-        Instruction::freedisasm(handlers);
+        // Instruction::freedisasm(handlers);
         if (IS_VALID_PTR(controlflow)){
             delete controlflow;
         }
+    }
+
+    void Function::freedisasm() {
+        Instruction::freedisasm(handlers);
     }
 
     void Function::computeLiveness() {
@@ -326,20 +341,22 @@ namespace EPAX {
 
     InstrumentedFunction::InstrumentedFunction(BaseBinary* b, uint64_t o, 
       uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8, Function* orig)
-        : Function(b, o, s, a, i, y, isv8),
-          original(orig)
+        : Function(b, o, s, a, i, y, isv8)
     {
         // Once we've set up the new InstrumentedFunction, 
         // we need to make a copy of the ControlFlow
         // object and so on. 
         // Pass an empty vector of bbs
         std::vector<BasicBlock*> bbs;
-        EPAXAssert(IS_VALID_PTR(original), "Control Flow was not set. Can't "
+        // TODO FIXME why does this have Control flow
+        EPAXAssert(IS_VALID_PTR(orig), "Control Flow was not set. Can't "
           "create an instrumented version of it.");
         InstrumentedControlFlow* newFlow = new InstrumentedControlFlow(this,
-          bbs, original->getControlFlow());
+          bbs, orig->getControlFlow());
         setControlFlow(newFlow);
         relocatable = orig->isRelocatable();
+        handlers = orig->handlers;
+        delete orig->getControlFlow();
     }
 
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {

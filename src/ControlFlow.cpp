@@ -657,8 +657,7 @@ namespace EPAX {
 
     InstrumentedControlFlow::InstrumentedControlFlow(Function* f, 
       std::vector<BasicBlock*> bbs, ControlFlow* orig)
-        : ControlFlow(f, bbs),
-          original(orig)
+        : ControlFlow(f, bbs)
     {
         // ControlFlow::initialize() will be called, but will return
         // immediately assuming InstrumentedControlFlow is constructed with
@@ -668,7 +667,7 @@ namespace EPAX {
 
         // Call the InstrumentedControlFlow init function to copy over
         // data structures.
-        initialize();
+        initialize(orig);
     }
 
     InstrumentedControlFlow::~InstrumentedControlFlow(){ 
@@ -679,11 +678,12 @@ namespace EPAX {
         //}
     }
 
-    void InstrumentedControlFlow::initialize(){
+    void InstrumentedControlFlow::initialize(ControlFlow* orig){
         // First create new BasicBlocks
         for (uint32_t origBlockIndex = 0; origBlockIndex < 
-          original->countBasicBlocks(); origBlockIndex++) {
-            BasicBlock* origBlock = original->getBasicBlock(origBlockIndex);
+          orig->countBasicBlocks(); origBlockIndex++) {
+
+            BasicBlock* origBlock = orig->getBasicBlock(origBlockIndex);
             EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
               "at index " << origBlockIndex);
 
@@ -693,18 +693,23 @@ namespace EPAX {
             addBasicBlock(newBlock);
         }
 
+        // There seems to be a lot, and I mean a lot of error checking here,
+        // do we still want that? Not sure how much this is effecting runtime
         // Presumably, indices are set. Maybe double-check this while 
         // adding insns to the ControlFlow instructions vector
-        EPAXAssert(countBasicBlocks() == original->countBasicBlocks(),
+        EPAXAssert(countBasicBlocks() == orig->countBasicBlocks(),
           "Instrumented Control Flow doesn't have same number of Basic Blocks "
           "as original control Flow");
+
+
         for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
           blockIndex++) {
+
             InstrumentedBasicBlock* currBlock = 
               (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
               "BasicBlock at index " << blockIndex);
-            BasicBlock* origBlock = original->getBasicBlock(blockIndex);
+            BasicBlock* origBlock = orig->getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
               "at index " << blockIndex);
 
@@ -714,8 +719,10 @@ namespace EPAX {
               origBlock->countInstructions(), "InstrumentedControlFlow block "
               << blockIndex << " does not have same number of instructions as "
               "the original.");
+            
             for (uint32_t insnIndex = 0; 
               insnIndex < currBlock->countInstructions(); insnIndex++) {
+
                 Instruction* currInsn = currBlock->getInstruction(insnIndex);
                 EPAXAssert(IS_VALID_PTR(currInsn), "Could not find instruction "
                   << insnIndex << " in InstrumentedBasicBlock " << blockIndex);
@@ -732,6 +739,7 @@ namespace EPAX {
         // Next, set sources and targets for each BB
         for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
           blockIndex++) {
+
             InstrumentedBasicBlock* currBlock = 
               (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
@@ -743,6 +751,7 @@ namespace EPAX {
             // get each source for the orig block and corresponding block
             for (uint32_t srcIndex = 0; srcIndex < origBlock->countSources(); 
               srcIndex++){
+
                 BasicBlock* origSrc = origBlock->getSource(srcIndex);
                 EPAXAssert(IS_VALID_PTR(origSrc), "Could not find source "
                   "at index " << srcIndex);
@@ -756,6 +765,7 @@ namespace EPAX {
             // get each target for the orig block and corresponding block
             for (uint32_t tgtIndex = 0; tgtIndex < origBlock->countTargets(); 
               tgtIndex++){
+
                 BasicBlock* origTgt = origBlock->getTarget(tgtIndex);
                 EPAXAssert(IS_VALID_PTR(origTgt), "Could not find target "
                   "at index " << tgtIndex);
@@ -772,6 +782,7 @@ namespace EPAX {
         // So....we need to create the loops for this CFG
         for (uint32_t origLoopIndex = 0; origLoopIndex < 
           original->countLoops(); origLoopIndex++) {
+
             Loop* origLoop = original->getLoop(origLoopIndex);
             EPAXAssert(IS_VALID_PTR(origLoop), "Could not find Loop "
               "at index " << origLoopIndex);
@@ -804,6 +815,8 @@ namespace EPAX {
                 origLoop->getDepth(), newMembers, origLoop->getIndex(),
                 origLoop);
             addLoop(newLoop);
+            delete origLoop;
+            // TODO FIXME Still need to delete orig basic blocks
         }
     
         // Lastly, loops for BBs are set during Loop creation. We don't need

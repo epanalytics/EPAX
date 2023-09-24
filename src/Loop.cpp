@@ -228,8 +228,7 @@ namespace EPAX {
 
     InstrumentedLoop::InstrumentedLoop(ControlFlow* c, uint32_t h, uint32_t t, 
       uint32_t d, dyn_bitset* m, uint32_t i, Loop* orig)
-        : Loop(c, h, t, d, m, i),
-          original(orig)
+        : Loop(c, h, t, d, m, i)
     {
     }
 

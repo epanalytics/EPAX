@@ -115,6 +115,8 @@ namespace EPAX {
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
 
+        // I don't like this, just doing for now
+        virtual bool isDetailed() { return false; }
     };
 
     // Detailed Instruction
@@ -128,6 +130,9 @@ namespace EPAX {
     public:
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~DetailedInstruction() {}
+
+        // I don't like this, just doing for now
+        virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
         // ACC um why is this here? uint64_t getAddr() { return addr; }
@@ -159,7 +164,7 @@ namespace EPAX {
 
         // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
-          size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map&
+          size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t, uint32_t>::map&
           insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers,
           bool isARMv8);
         static void freedisasm(std::vector<void*> handlers);
@@ -200,7 +205,11 @@ namespace EPAX {
         virtual void setLinkTo(Link* l) { linkTo = l; }
 
         // Returns # of bytes
-        virtual uint64_t getNumBytes(); // EEO END
+        virtual uint64_t getNumBytes();
+                                        
+        // Instrumentation functions
+        virtual InstructionBase* createInstrumentedInstruction(Function* 
+          newFunction); // EEO END
 
         // Control-related
         virtual PredCondition getCondition() { ShouldNotArrive; }
@@ -301,15 +310,13 @@ namespace EPAX {
         // be ShouldNotArrive
         virtual uint32_t getGroupNames(std::vector<std::string>& cls);
 
-        // Instrumentation functions
-        virtual InstructionBase* createInstrumentedInstruction(Function* newFunction)
-          { ShouldNotArrive; }
         // both createInstrumentationInstruction s are defined in 
         // CapstoneInstruction.cpp
-        static InstructionBase* createInstrumentationInstruction(Instruction* insn,
-          uint64_t insnAddr, InstrumentationPoint* instPt);
-        static InstructionBase* createInstrumentationInstruction(Instruction* insn,
-          std::string insnString, uint64_t insnAddr, 
+        static InstructionBase* createInstrumentationInstruction(
+          DetailedInstruction* insn, uint64_t insnAddr, 
+          InstrumentationPoint* instPt);
+        static InstructionBase* createInstrumentationInstruction(
+          DetailedInstruction* insn, std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);

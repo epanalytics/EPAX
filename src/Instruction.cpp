@@ -342,7 +342,7 @@ namespace EPAX {
 
 
 
-    Link* InstructionBase::generateLinkTo() {
+    Link* DetailedInstruction::generateLinkTo() {
         EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
           "instruction");
         if (isBranch()) {
@@ -357,12 +357,12 @@ namespace EPAX {
         return linkTo;
     }
 
-    uint64_t DetailedInstruction::getNumBytes(){
+    uint64_t InstructionBase::getNumBytes(){
         getMemorySize();
         //return info->size;
     }
 
-    uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){
+    uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){
         return 0;
     }
 

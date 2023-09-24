@@ -518,7 +518,7 @@ namespace EPAX {
     // Instrumented Instructions are instructions that can be instrumented.
     // Thus, there should be an original instruction (one from the original
     // inputted binary)
-    class InstrumentedCapstoneInstructionV8 : public CapstoneInstructionV8 {
+    class InstrumentedCapstoneInstructionV8 : public InstructionBase {
     protected:
         CapstoneInstructionV8* original;
 
