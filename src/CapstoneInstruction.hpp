@@ -93,6 +93,9 @@ namespace EPAX {
         std::set<arm64_reg> liveInRegs;
         std::set<arm64_reg> liveOutRegs;
 
+        cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num);
+        cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
+
     public:
         CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstruction();
@@ -372,7 +375,7 @@ namespace EPAX {
           uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         EPAXRegister getEPAXRegister(arm64_reg csRegister);
-        void setUseDefRegs();
+        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);
 
