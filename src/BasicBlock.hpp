@@ -30,14 +30,18 @@ namespace EPAX {
 
     class ControlFlow;
     class Function;
-    class InstructionBase;
+//    class InstructionBase;
     class DetailedInstruction;
     class InstrumentationSnippet;
     class Loop;
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
     private:
-        std::vector<InstructionBase*> instructions;
+        // INSN-TODO: This will contain the original instructions so these 
+        // should be detailed. For relocation purposes, we will probably always
+        // always need these instructions to be detailed, but we may be able
+        // to get away with just the branch first and last being detailed?
+        std::vector<DetailedInstruction*> instructions;
 
         std::vector<BasicBlock*> sources;
         std::vector<BasicBlock*> targets;
@@ -54,14 +58,14 @@ namespace EPAX {
         uint32_t countInstructions();
         // If you don't need to increase the block size, set the incMem bool
         // to false
-        void addInstruction(InstructionBase* insn, bool incMem = true);
-        InstructionBase* getInstruction(uint32_t idx);
+        void addInstruction(DetailedInstruction* insn, bool incMem = true);
+        DetailedInstruction* getInstruction(uint32_t idx);
         // TODO make signed and return -1 on not included?
-        uint32_t getInstructionIndex(InstructionBase* insn);
+        uint32_t getInstructionIndex(DetailedInstruction* insn);
 
-        InstructionBase* head();
-        InstructionBase* tail();
-        InstructionBase* findInstruction(uint64_t addr);
+        DetailedInstruction* head();
+        DetailedInstruction* tail();
+        DetailedInstruction* findInstruction(uint64_t addr);
 
         void addSource(BasicBlock* bb);
         void addTarget(BasicBlock* bb);

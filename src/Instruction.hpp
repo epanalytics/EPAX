@@ -114,9 +114,8 @@ namespace EPAX {
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
-
-        // I don't like this, just doing for now
-        virtual bool isDetailed() { return false; }
+        // INSN-TODO: Do we need this anymore?
+        //virtual bool isDetailed() { return false; }
     };
 
     // Detailed Instruction
@@ -131,8 +130,8 @@ namespace EPAX {
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~DetailedInstruction() {}
 
-        // I don't like this, just doing for now
-        virtual bool isDetailed() { return true; }
+        // INSN-TODO: Do we need this anymore?
+        //virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
         // ACC um why is this here? uint64_t getAddr() { return addr; }
@@ -164,23 +163,15 @@ namespace EPAX {
 
         // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
-          size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t, uint32_t>::map&
-          insn_map, DisasmMode mode, Function* func, std::vector<void*>* handlers,
-          bool isARMv8);
+          size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t,
+          uint32_t>::map& insn_map, DisasmMode mode, Function* func, 
+          std::vector<void*>* handlers, bool isARMv8);
         static void freedisasm(std::vector<void*>* handlers);
 
         // ACC: Debug function. Tempted to remove and have just a "print insn 
         // details" of something virtual void printOperandTypes() = 0;
         //
-        // TODO for refactor -- Let's bring register liveness to this class
-        // TODO Does this need to be virtual?
         virtual void cleanLiveness();
-        // Will require turning the sets to EPAXRegisters
-        // getDefinedRegs and getUsedRegs both require a call to setUseDefRegs
-        // at least once before either could be used (1 call is good for both)
-        // All of the below were really eay to to turn to EPAXRegisters since
-        // we stick with just w and x regs, however, setUseDefRegs is very 
-        // capstone dependant, so not sure how we want to handle that.
         virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
         virtual void getUsedRegs(std::set<EPAXRegister>& regs);
         // Get dead GPR for insn (for in, in = true, for out, in = false)

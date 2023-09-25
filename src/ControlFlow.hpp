@@ -29,7 +29,7 @@ namespace EPAX {
 
     class BasicBlock;
     class Function;
-    class Instruction;
+    class DetailedInstruction;
     class Loop;
 
     class ControlFlow : public EPAXExport {
@@ -39,7 +39,7 @@ namespace EPAX {
         std::vector<Loop*> loops;
 
         // all instructions in the cfg. their IndexBase index is kept per-block
-        std::vector<InstructionBase*> instructions;
+        std::vector<DetailedInstruction*> instructions;
 
         void initialize(std::vector<BasicBlock*> bbs);
 
@@ -59,10 +59,11 @@ namespace EPAX {
         std::vector<BasicBlock*> getExitBlocks();
 
         uint32_t countInstructions();
-        void addInstruction(InstructionBase* newInsn);
-        InstructionBase* findInstruction(uint64_t addr);
-        InstructionBase* getInstruction(uint32_t idx);
-        std::vector<InstructionBase*> getNextInstructions(DetailedInstruction* insn);
+        void addInstruction(DetailedInstruction* newInsn);
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getInstruction(uint32_t idx);
+        std::vector<DetailedInstruction*> getNextInstructions(
+          DetailedInstruction* insn);
 
         uint32_t countLoops();
         void addLoop(Loop* newLoop);
@@ -76,6 +77,8 @@ namespace EPAX {
 
     class InstrumentedControlFlow : public ControlFlow {
     protected:
+        // INSN-TODO: Potential for weirdness since original was removed. 
+        // Consider putting back in for a debug build.
         void initialize(ControlFlow* orig);
     public:
         InstrumentedControlFlow(Function* f, std::vector<BasicBlock*> bbs,

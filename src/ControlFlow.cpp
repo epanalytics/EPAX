@@ -160,7 +160,7 @@ namespace EPAX {
             basicblocks.push_back(bb);
 
             for (uint32_t j = 0; j < bb->countInstructions(); j++){
-                InstructionBase* insn = bb->getInstruction(j);
+                DetailedInstruction* insn = bb->getInstruction(j);
                 insn->setIndex(j);
                 instructions.push_back(insn);
             }
@@ -322,7 +322,10 @@ namespace EPAX {
 
         EPAXAssert(icount > 0, "Can't compute liveness for function " << 
           function->getName());
-        typedef std::bitset<ARM64_REG_ENDING> RegisterSet;
+        // INSN-TODO: Update enums to EPAXRegister and verify that this is still
+        // done correctly (Capstone enums are different than EPAX ones and this
+        // was originally done with Capstone)
+        typedef std::bitset<EPAXRegister_total> RegisterSet;
 
         // For Debugging -- set this variable to true
         bool doprint = false;
@@ -457,7 +460,7 @@ namespace EPAX {
             std::set<EPAXRegister> liveIns;
             std::set<EPAXRegister> liveOuts;
 
-            // Convert back to arm64_reg
+            // Convert back to EPAXRegister
             if (ins[i].any()) {
                 for (auto b = 0; b < ins[i].size(); b++) {
                     if (ins[i].test(b))
@@ -548,13 +551,13 @@ namespace EPAX {
         return instructions.size();
     }
 
-    void ControlFlow::addInstruction(InstructionBase* newInsn) {
+    void ControlFlow::addInstruction(DetailedInstruction* newInsn) {
         instructions.push_back(newInsn);
     }
 
-    InstructionBase* ControlFlow::findInstruction(uint64_t addr){
+    DetailedInstruction* ControlFlow::findInstruction(uint64_t addr){
         // TODO: should binary search
-        for (std::vector<InstructionBase*>::const_iterator it = 
+        for (std::vector<DetailedInstruction*>::const_iterator it = 
           instructions.begin(); 
           it != instructions.end(); it++){
 
@@ -566,7 +569,7 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    InstructionBase* ControlFlow::getInstruction(uint32_t idx){
+    DetailedInstruction* ControlFlow::getInstruction(uint32_t idx){
         if (idx < instructions.size()){
             return instructions[idx];
         }
@@ -574,12 +577,12 @@ namespace EPAX {
     }
 
     // Find the next insn(s)
-    std::vector<InstructionBase*> ControlFlow::getNextInstructions(
+    std::vector<DetailedInstruction*> ControlFlow::getNextInstructions(
       DetailedInstruction* insn) {
 
         EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
           "Instruction");
-        std::vector<InstructionBase*> nextInsns;
+        std::vector<DetailedInstruction*> nextInsns;
         // If the insn is not the last in a bb, then the next insn is
         // is just the one after it in the bb
         BasicBlock* insnsBlock = insn->getBasicBlock();
@@ -793,9 +796,9 @@ namespace EPAX {
         // BasicBlocks should only be missing loops at this point
         // So....we need to create the loops for this CFG
         for (uint32_t origLoopIndex = 0; origLoopIndex < 
-          original->countLoops(); origLoopIndex++) {
+          orig->countLoops(); origLoopIndex++) {
 
-            Loop* origLoop = original->getLoop(origLoopIndex);
+            Loop* origLoop = orig->getLoop(origLoopIndex);
             EPAXAssert(IS_VALID_PTR(origLoop), "Could not find Loop "
               "at index " << origLoopIndex);
 
@@ -828,7 +831,7 @@ namespace EPAX {
                 origLoop);
             addLoop(newLoop);
             delete origLoop;
-            // TODO FIXME Still need to delete orig basic blocks
+            // INSN-TODO FIXME Still need to delete orig basic blocks
         }
     
         // Lastly, loops for BBs are set during Loop creation. We don't need

@@ -32,7 +32,7 @@ typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
 
-    class Instruction;
+    class DetailedInstruction;
 
     typedef struct diet_cs_arm {
         bool usermode;
@@ -82,7 +82,7 @@ namespace EPAX {
         diet_cs_detail* detail;
     } diet_cs_insn;
 
-    class CapstoneInstruction : public Instruction {
+    class CapstoneInstruction : public DetailedInstruction {
     protected:
         diet_cs_insn* info;
         size_t handle;
@@ -221,133 +221,6 @@ namespace EPAX {
         virtual Instruction* createInstrumentedInstruction(
           Function* newFunction) = 0;
     }; // class CapstoneInstruction
-
-    /*class CapstoneInstructionV7 : public CapstoneInstruction {
-    public:
-        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, 
-          const rawbyte_t* r, Function* func, size_t h);
-        virtual ~CapstoneInstructionV7();
-
-        static void createDietArm(cs_arm* arm, diet_cs_arm* dest);
-        bool isArmV8() { return false; };
-
-        PredCondition getCondition();
-
-        uint32_t getOpCount();
-        void printOperandTypes() { ShouldNotArrive; };
-        void cleanLiveness() { ShouldNotArrive; }
-        void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
-        void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
-        uint8_t getWriteSize();
-        std::string getDeadGPR(bool in) { ShouldNotArrive; }
-        void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs) { ShouldNotArrive; }
-        void copyDeadInRegs(std::set<arm64_reg>& deadRegs) { ShouldNotArrive; }
-        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs) { ShouldNotArrive; }
-        void setDeadInRegs(std::set<arm64_reg>& liveRegs) { ShouldNotArrive; }
-        void setDeadOutRegs(std::set<arm64_reg>& liveRegs) { ShouldNotArrive; }
-
-        bool generatesPCRelativeOffset();
-        bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
-        bool isOffsetFromPage() { ShouldNotArrive; };
-        bool touchesPC();
-        bool isCall();
-        bool isReturn();
-        uint64_t getBranchTarget();
-        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
-
-        // ***Instruction Operations
-        bool isAlias() { ShouldNotArrive; }
-
-        //    ALU bools
-        bool isFpOp();
-        bool isPolyOp() { ShouldNotArrive; }
-        bool isAddSubOp() { ShouldNotArrive; }
-        bool isComparisonOp() { ShouldNotArrive; }
-        bool isDivideOp() { ShouldNotArrive; }
-        bool isLogicOp() { ShouldNotArrive; }
-        bool isMinMaxOp() { ShouldNotArrive; }
-        bool isMultiplyOp() { ShouldNotArrive; }
-        bool isOtherALUOp() { ShouldNotArrive; }
-        bool isPermutationOp() { ShouldNotArrive; }
-        bool isReductionOp() { ShouldNotArrive; }
-        bool isSqrtOp() { ShouldNotArrive; }
-
-        //    Branch bools
-        bool isConditionalBranch();
-        bool isUnconditionalBranch();   
-        bool isFunctionCall() { ShouldNotArrive; }
-
-        //   Helper bools
-        bool isAddrGenHelperOp() { ShouldNotArrive; }
-        bool isBitLogicHelperOp() { ShouldNotArrive; }
-        bool isConversionHelperOp() { ShouldNotArrive; }
-        bool isMoveHelperOp() { ShouldNotArrive; }
-        bool isOtherHelperOp() { ShouldNotArrive; }
-
-        //   Memop bools
-        bool isAtomicMemop() { ShouldNotArrive; }
-        bool isHintingMemop() { ShouldNotArrive; }
-        bool isLoad();
-        bool isStore();
-        bool isPrefetch() { ShouldNotArrive; }
-        bool isSingleMemop() { ShouldNotArrive; }
-        bool isPairMemop() { ShouldNotArrive; }
-        bool isMultipleMemop() { ShouldNotArrive; }
-
-        bool isPredicated() { ShouldNotArrive; }
-
-        bool hasMemBaseRegister() { ShouldNotArrive; }
-        bool hasMemIndexRegister() { ShouldNotArrive; }
-        bool hasMemImmediate() { ShouldNotArrive; }
-        EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
-        int64_t getMemOperandDisplacement() { ShouldNotArrive; }
-        int64_t getMemOperandImmediate() { ShouldNotArrive; }
-        EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
-        bool doesMemOperandExtend() { ShouldNotArrive; }
-        std::string getMemOperandExtendString() { ShouldNotArrive; }
-        bool isMemOperandSignedExtend() { ShouldNotArrive; }
-        bool doesMemOperandShift() { ShouldNotArrive; }
-        uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
-        uint64_t getElementSize() { ShouldNotArrive; }
-        uint64_t getMemoryElementSize() { ShouldNotArrive; }
-
-        bool isMemOperandScalarImm() { ShouldNotArrive; }
-        bool isMemOperandScalarScalar() { ShouldNotArrive; }
-        bool isMemOperandScalarVector() { ShouldNotArrive; }
-        bool isMemOperandVectorImm() { ShouldNotArrive; }
-        EPAXRegister getPredicateRegister() { ShouldNotArrive; }
-
-        bool isNop();
-
-        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
-        uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
-        uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
-        uint32_t getSourceRegisterSizeInBits();
-        uint32_t getSourceDatatypeSizeInBits();
-        uint32_t getSourceNumberOfElements();
-
-        int32_t getADRPImmediate() { ShouldNotArrive; }
-
-        // More specific insns
-        bool isADRPInsn();
-        bool isSVELoopInsn() { ShouldNotArrive; }
-        bool isSveOp() { ShouldNotArrive; }
-
-        // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() { ShouldNotArrive; }
-
-        // Assembly may require an offset instead of an address
-        // Use stringRep for a disassembled string, and use
-        // stringForAssembly to generate assembly
-        // The passed address is the one you want to offset from
-        std::string stringForAssembly(uint64_t addr) { ShouldNotArrive; };
-        void print(std::ostream& stream = std::cout);
-
-        // Instrumentation
-        Instruction* createInstrumentedInstruction(Function* newFunction);
-
-    }; // class CapstoneInstructionV7 */
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
     protected:
@@ -517,7 +390,8 @@ namespace EPAX {
         void print(std::ostream& stream = std::cout);
 
         // Instrumentation
-        Instruction* createInstrumentedInstruction(Function* newFunction);
+        DetailedInstruction* createInstrumentedInstruction(Function*
+          newFunction);
         virtual bool isRelocatable();
 
     }; // class CapstoneInstructionV8
@@ -525,7 +399,7 @@ namespace EPAX {
     // Instrumented Instructions are instructions that can be instrumented.
     // Thus, there should be an original instruction (one from the original
     // inputted binary)
-    class InstrumentedCapstoneInstructionV8 : public InstructionBase {
+    class InstrumentedCapstoneInstructionV8 : public CapstoneInstructionV8 {
     protected:
         CapstoneInstructionV8* original;
 
@@ -541,7 +415,7 @@ namespace EPAX {
 
     // Instrumentation Instructions are those that are added by 
     // instrumentation. 
-    class InstrumentationCapstoneInsnV8 : public InstructionBase {
+    class InstrumentationCapstoneInsnV8 : public CapstoneInstructionV8 {
     protected:
         InstrumentationPoint* instrumentationPoint;
 

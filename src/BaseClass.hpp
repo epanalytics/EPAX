@@ -44,7 +44,7 @@ namespace EPAX {
     class InstrumentationPoint;
     class InstrumentationVariable;
     class InstrumentationStringVariable;
-    class InstructionBase;
+//    class InstructionBase;
     class DetailedInstruction;
     class OutputFile;
     class RelocationTable;
@@ -226,7 +226,7 @@ namespace EPAX {
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
 
-        virtual InstructionBase* findInstruction(uint64_t addr);
+        virtual DetailedInstruction* findInstruction(uint64_t addr);
 
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;

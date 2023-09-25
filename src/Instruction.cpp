@@ -252,6 +252,8 @@ namespace EPAX {
         std::set<EPAXRegister> deadRegs;
         getDeadGPRs(deadRegs, in);
 
+        // INSN-TODO: x29 and x30 are no longer labeled lower
+        //            Should instead use the lowest dead registers
         // If there are no dead registers, return
         // Otherwise, use the highest dead registers (trying to
         // avoid x29 and x30 (fp and lr) since they are more likely
@@ -276,7 +278,8 @@ namespace EPAX {
         }
     }
 
-    void DetailedInstruction::getDeadGPRs(std::set<EPAXRegister>& regs, bool in){
+    void DetailedInstruction::getDeadGPRs(std::set<EPAXRegister>& regs, bool
+      in) {
         std::set<EPAXRegister> deadRegs;
         if (in)
             deadRegs = deadInRegs;
@@ -294,16 +297,18 @@ namespace EPAX {
         deadOutRegs.insert(deadRegs.begin(), deadRegs.end());
     }
 
+    // INSN-TODO: condense these two functions cuz we are just doing the same
+    // thing twice
     void DetailedInstruction::setDeadInRegs(std::set<EPAXRegister>& liveRegs){
         // Start with 1 since the zero reg can't be written
         for (auto i = 1; i <= 30; i++) {
             // If Wi is live, then it's not dead. Continue
-            EPAXRegister wReg = (EPAXRegister)(EPAXRegister_w0 + i);
+            EPAXRegister wReg = EPAX_W_REG(i);
             if (liveRegs.find(wReg) != liveRegs.end())
                 continue;
             // If Xi is live, then not dead. Add it.
             EPAXRegister xReg;
-            xReg = (EPAXRegister)(EPAXRegister_x0 + i);
+            xReg = EPAX_X_REG(i);
             if (liveRegs.find(xReg) == liveRegs.end())
                 deadInRegs.insert(xReg);
         }
@@ -313,12 +318,12 @@ namespace EPAX {
         // Start with 1 since the zero reg can't be written
         for (auto i = 1; i <= 30; i++) {
             // If Wi is live, then it's not dead. Continue
-            EPAXRegister wReg = (EPAXRegister)(EPAXRegister_w0 + i);
+            EPAXRegister wReg = EPAX_W_REG(i);
             if (liveRegs.find(wReg) != liveRegs.end())
                 continue;
             // If Xi is live, then not dead. Add it.
             EPAXRegister xReg;
-            xReg = (EPAXRegister)(EPAXRegister_x0 + i);
+            xReg = EPAX_X_REG(i);
             if (liveRegs.find(xReg) == liveRegs.end())
                 deadOutRegs.insert(xReg);
         }
@@ -359,7 +364,6 @@ namespace EPAX {
 
     uint64_t InstructionBase::getNumBytes(){
         getMemorySize();
-        //return info->size;
     }
 
     uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){

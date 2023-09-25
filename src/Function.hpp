@@ -34,7 +34,7 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
-    class InstructionBase;
+//    class InstructionBase;
     class DetailedInstruction;
     class InstrumentationSnippet;
     class Link;
@@ -96,12 +96,12 @@ namespace EPAX {
         uint32_t countBranches();
 
         uint32_t countInstructions(); 
-        InstructionBase* findInstruction(uint64_t addr);
-        InstructionBase* getFunctionEntryInsn();
-        std::vector<InstructionBase*> getFunctionExitInsns();
-        InstructionBase* getInstruction(uint32_t idx); // index begins at 0
-        InstructionBase* getLastInstruction();
-        std::vector<InstructionBase*> getNextInstructions(
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getFunctionEntryInsn();
+        std::vector<DetailedInstruction*> getFunctionExitInsns();
+        DetailedInstruction* getInstruction(uint32_t idx); // index begins at 0
+        DetailedInstruction* getLastInstruction();
+        std::vector<DetailedInstruction*> getNextInstructions(
           DetailedInstruction* insn);
 
         void addLink(Link* l) { insnLinks.push_back(l); }

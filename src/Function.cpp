@@ -102,6 +102,7 @@ namespace EPAX {
 
             if (insn->isBranch()){
 
+                // INSN-TODO: Emmet - remove/recomment as you see fit
                 // TODO FIXME what is a leader???
                 // the instruction after a branch is a leader
                 // TODO FIXME this needs a new name
@@ -348,9 +349,10 @@ namespace EPAX {
         // object and so on. 
         // Pass an empty vector of bbs
         std::vector<BasicBlock*> bbs;
-        // TODO FIXME why does this have Control flow
-        EPAXAssert(IS_VALID_PTR(orig), "Control Flow was not set. Can't "
+        EPAXAssert(IS_VALID_PTR(orig), "Funcion was not set. Can't "
           "create an instrumented version of it.");
+        EPAXAssert(IS_VALID_PTR(orig->getControlFlow()), "Control Flow was not "
+          "set. Can't create an instrumented version of it.");
         InstrumentedControlFlow* newFlow = new InstrumentedControlFlow(this,
           bbs, orig->getControlFlow());
         setControlFlow(newFlow);
