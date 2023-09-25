@@ -88,8 +88,11 @@ namespace EPAX {
                 CapstoneInstructionV8::createDietArm(&(insn[i].detail->arm64),
                   &(diet_insns[i].detail->arm64));
                 diet_insns[i].detail->is64 = true;
-                ins = new CapstoneInstructionV8(&(diet_insns[i]), iaddr, 
+                CapstoneInstructionV8* newInsn = new CapstoneInstructionV8(
+                  &(diet_insns[i]), iaddr,
                   &(buf[iaddr - addr]), func, handle);
+                newInsn->setUseDefRegs(handle, (epax_cs_insn*)insn);
+                ins = newInsn;
             } else {
                 CapstoneInstructionV7::createDietArm(&(insn[i].detail->arm),
                   &(diet_insns[i].detail->arm));
@@ -352,7 +355,15 @@ namespace EPAX {
         return &(info->detail->arm.operands[num]);
     }
 
-    cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num){
+    cs_arm64_op* CapstoneInstruction::getOperandV8(diet_cs_insn* info,
+      uint32_t num){
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        EPAXAssert(op_cnt > num, "Invalid operand selected");
+        return &(info->detail->arm64.operands[num]);
+    }
+
+    cs_arm64_op* CapstoneInstruction::getOperandV8(epax_cs_insn* info,
+      uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
@@ -629,14 +640,12 @@ namespace EPAX {
     }
 
     void CapstoneInstructionV8::getDefinedRegs(std::set<arm64_reg>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
+        EPAXAssert(useDefRegsSet, "useDefRegs must be set.");
         regs.insert(defdRegs.begin(), defdRegs.end());
     }
 
     void CapstoneInstructionV8::getUsedRegs(std::set<arm64_reg>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
+        EPAXAssert(useDefRegsSet, "useDefRegs must be set.");
         regs.insert(usedRegs.begin(), usedRegs.end());
     }
 
@@ -724,17 +733,15 @@ namespace EPAX {
         return EPAXRegister_INVALID;
     }
 
-    void CapstoneInstructionV8::setUseDefRegs() {
+    void CapstoneInstructionV8::setUseDefRegs(csh csHandle, epax_cs_insn*
+      info) {
         cs_regs regsRead, regsWrite;
         uint8_t readCount, writeCount;
 
         // Set the bool so that we only set these once per insn
         useDefRegsSet = true;
-        csh csHandle = getFunction()->getCapstoneHandle();
-        /*if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
-          &writeCount) == 0) {*/
-        if (info->detail->regs_read_count > 0 || 
-            info->detail->regs_write_count > 0) {
+        if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
+          &writeCount) == 0) {
             for (auto i = 0; i < readCount; i++)
                 usedRegs.insert((arm64_reg)regsRead[i]);
             for (auto i = 0; i < writeCount; i++)
