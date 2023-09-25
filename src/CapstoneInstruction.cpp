@@ -70,7 +70,7 @@ namespace EPAX {
 
     void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t 
       size, std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& 
-      insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, 
+      insn_map, DisasmMode mode, Function* func, std::vector<void*>* handlers, 
       bool isARMv8){
 
         csh handle = func->getCapstoneHandle();
@@ -106,17 +106,17 @@ namespace EPAX {
         }
 
         cs_free(insn, count);
-        handlers.push_back((void*)diet_insns);
-        handlers.push_back((void*)count);
+        handlers->push_back((void*)diet_insns);
+        handlers->push_back((void*)count);
     }
 
-    void Instruction::freedisasm(std::vector<void*> handlers){
-        EPAXAssert(handlers.size() % 2 == 0, "Incorrect number of handlers for "
+    void Instruction::freedisasm(std::vector<void*>* handlers){
+        EPAXAssert(handlers->size() % 2 == 0, "Incorrect number of handlers for "
           "this disassembler");
-        for (uint32_t handlerNum = 0; handlerNum < handlers.size(); 
+        for (uint32_t handlerNum = 0; handlerNum < handlers->size(); 
           handlerNum = handlerNum + 2) {
-            diet_cs_insn* insn = (diet_cs_insn*)handlers[handlerNum + 0];
-            size_t count = (size_t)handlers[handlerNum + 1];
+            diet_cs_insn* insn = (diet_cs_insn*)(*handlers)[handlerNum + 0];
+            size_t count = (size_t)(*handlers)[handlerNum + 1];
             for (int i=0;i<count;i++) {
                 diet_cs_detail* detail = insn[i].detail;
                 delete[] detail->regs_read;
@@ -2321,7 +2321,7 @@ namespace EPAX {
     //    ShouldNotArrive;
     //}
 
-    Instruction* CapstoneInstructionV8::createInstrumentedInstruction(
+    DetailedInstruction* CapstoneInstructionV8::createInstrumentedInstruction(
       Function* newFunction){
 
         // This is the original instruction. Create a pointer to an
@@ -2344,14 +2344,14 @@ namespace EPAX {
             EPAXWarn("Trying to find an instruction with an original address "
               << "of 0x0, might want to look into this" << ENDL);
         }
-        Function* original = ((InstrumentedFunction*)newFunction)->getOriginal();
-        std::vector<void*> handlers = original->getHandlers();
-        EPAXAssert(handlers.size() == 2, "Found more than 1 set of capstone "
+        //Function* original = ((InstrumentedFunction*)newFunction)->getOriginal();
+        std::vector<void*>* handlers = newFunction->getHandlers();
+        EPAXAssert(handlers->size() == 2, "Found more than 1 set of capstone "
           << "Instructions while instrumenting insn 0x" << std::hex 
           << origInsnAddr << std::endl);
         
-        diet_cs_insn* oldDiet = (diet_cs_insn*)handlers[0];
-        size_t oldCsCount = (size_t)handlers[1];
+        diet_cs_insn* oldDiet = (diet_cs_insn*)(*handlers)[0];
+        size_t oldCsCount = (size_t)(*handlers)[1];
         for (int i = 0;i<oldCsCount;i++) {
             if (oldDiet[i].address == origInsnAddr) {
 

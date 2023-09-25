@@ -395,7 +395,7 @@ namespace EPAX {
         return foundAReturn;
     }
 
-    bool InstrumentedFunction::insnIsInstrumentable(Instruction* insn,
+    bool InstrumentedFunction::insnIsInstrumentable(DetailedInstruction* insn,
       InsnPosition pos) {
         return getBinary()->insnIsInstrumentable(insn, pos);
     }

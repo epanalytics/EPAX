@@ -97,7 +97,7 @@ namespace EPAX {
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool exitIsInstrumentable(InsnPosition pos);
-        bool insnIsInstrumentable(InstructionBase* insn, InsnPosition pos);
+        bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos);
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
           makeDynamic = false, uint64_t dynamicKey = 0);
         void instrumentExitWithSnippet(InstrumentationSnippet* snippet, bool

@@ -235,10 +235,12 @@ namespace EPAX {
         for (uint32_t origInsnIndex = 0; origInsnIndex < 
           original->countInstructions(); origInsnIndex++) {
 
-            InstructionBase* origInsn = original->getInstruction(origInsnIndex);
+            DetailedInstruction* origInsn = 
+              (DetailedInstruction*)original->getInstruction(origInsnIndex);
             EPAXAssert(IS_VALID_PTR(origInsn), "Could not find insn at index "
               << origInsnIndex);
-            InstructionBase* newInsn = origInsn->createInstrumentedInstruction(f);
+            DetailedInstruction* newInsn = 
+              origInsn->createInstrumentedInstruction(f);
             EPAXAssert(IS_VALID_PTR(newInsn), "Creating Instrumented "
               "instruction at index " << origInsnIndex << " failed.");
             // Set the Insn BB:
@@ -270,7 +272,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return false;
 
-        InstructionBase* entryInsn = head();
+        DetailedInstruction* entryInsn = (DetailedInstruction*)head();
         return insnIsInstrumentable(entryInsn, pos);
     }
 
@@ -278,11 +280,11 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return false;
 
-        InstructionBase* exitInsn = tail();
+        DetailedInstruction* exitInsn = (DetailedInstruction*)tail();
         return insnIsInstrumentable(exitInsn, pos);
     }
 
-    bool InstrumentedBasicBlock::insnIsInstrumentable(InstructionBase* insn,
+    bool InstrumentedBasicBlock::insnIsInstrumentable(DetailedInstruction* insn,
       InsnPosition pos) {
         return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
     }
@@ -292,7 +294,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        InstructionBase* entryInsn = head();
+        DetailedInstruction* entryInsn = (DetailedInstruction*)head();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
@@ -311,7 +313,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        InstructionBase* exitInsn = tail();
+        DetailedInstruction* exitInsn = (DetailedInstruction*)tail();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(exitInsn, InsnPosition_before, makeDynamic,

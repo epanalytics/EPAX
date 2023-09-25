@@ -304,10 +304,10 @@ namespace EPAX {
         return 0;
     }
 
-    Instruction* BaseBinary::findInstruction(uint64_t addr) {
+    InstructionBase* BaseBinary::findInstruction(uint64_t addr) {
         Function* f = findFunctionAt(addr);
         if (IS_VALID_PTR(f)) {
-            Instruction* i = f->findInstruction(addr);
+            InstructionBase* i = f->findInstruction(addr);
             if (IS_VALID_PTR(i))
                 return i;
         }

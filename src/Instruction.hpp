@@ -165,9 +165,9 @@ namespace EPAX {
         // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
           size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t, uint32_t>::map&
-          insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers,
+          insn_map, DisasmMode mode, Function* func, std::vector<void*>* handlers,
           bool isARMv8);
-        static void freedisasm(std::vector<void*> handlers);
+        static void freedisasm(std::vector<void*>* handlers);
 
         // ACC: Debug function. Tempted to remove and have just a "print insn 
         // details" of something virtual void printOperandTypes() = 0;
@@ -208,7 +208,7 @@ namespace EPAX {
         virtual uint64_t getNumBytes();
                                         
         // Instrumentation functions
-        virtual InstructionBase* createInstrumentedInstruction(Function* 
+        virtual DetailedInstruction* createInstrumentedInstruction(Function* 
           newFunction); // EEO END
 
         // Control-related

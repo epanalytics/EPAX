@@ -39,7 +39,7 @@ namespace EPAX {
         std::vector<Loop*> loops;
 
         // all instructions in the cfg. their IndexBase index is kept per-block
-        std::vector<Instruction*> instructions;
+        std::vector<InstructionBase*> instructions;
 
         void initialize(std::vector<BasicBlock*> bbs);
 
@@ -59,10 +59,10 @@ namespace EPAX {
         std::vector<BasicBlock*> getExitBlocks();
 
         uint32_t countInstructions();
-        void addInstruction(Instruction* newInsn);
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getInstruction(uint32_t idx);
-        std::vector<Instruction*> getNextInstructions(Instruction* insn);
+        void addInstruction(InstructionBase* newInsn);
+        InstructionBase* findInstruction(uint64_t addr);
+        InstructionBase* getInstruction(uint32_t idx);
+        std::vector<InstructionBase*> getNextInstructions(DetailedInstruction* insn);
 
         uint32_t countLoops();
         void addLoop(Loop* newLoop);

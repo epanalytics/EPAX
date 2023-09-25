@@ -210,12 +210,12 @@ namespace EPAX {
         case BinaryFormat_Elf64:
             binary = new Elf::InstrumentedElfBinary64(n);
             break;
-        case BinaryFormat_MachO32:
+        /*case BinaryFormat_MachO32:
             binary = new MachO::MachOBinary32(n);
             break;
         case BinaryFormat_MachO64:
             binary = new MachO::MachOBinary64(n);
-            break;
+            break;*/
         default:
             EPAXDie("Unimplemented binary format " << getFormatName() 
               << " given.");
@@ -252,7 +252,7 @@ namespace EPAX {
         delete bin;
 
         // check for MachO32
-        bin = new MachO::MachOBinary32(n);
+        /*bin = new MachO::MachOBinary32(n);
         if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO32);
             f = BinaryFormat_MachO32;
@@ -265,7 +265,7 @@ namespace EPAX {
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO64);
             f = BinaryFormat_MachO64;
         }
-        delete bin;
+        delete bin;*/
 
         return f;
     }

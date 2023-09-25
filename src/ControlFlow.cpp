@@ -160,24 +160,30 @@ namespace EPAX {
             basicblocks.push_back(bb);
 
             for (uint32_t j = 0; j < bb->countInstructions(); j++){
-                Instruction* insn = bb->getInstruction(j);
+                InstructionBase* insn = bb->getInstruction(j);
                 insn->setIndex(j);
                 instructions.push_back(insn);
             }
         }
 
-        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin(); it != bbs.end(); it++){
+        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin(); 
+          it != bbs.end(); it++){
+
             BasicBlock* bb = (*it);
-
             std::vector<uint64_t> tgts;
-            bb->tail()->getControlTargets(tgts);
+            DetailedInstruction* bbTail = (DetailedInstruction*)bb->tail();
+            bbTail->getControlTargets(tgts);
 
-            for (std::vector<uint64_t>::const_iterator iit = tgts.begin(); iit != tgts.end(); iit++){
+            for (std::vector<uint64_t>::const_iterator iit = tgts.begin(); 
+              iit != tgts.end(); iit++){
+
                 uint64_t tgt = (*iit);
-
                 if (function->inRange(tgt)){
-                    // could make this assertion if we also knew the tgt was reachable
-                    //EPAXAssert(bb_map.count(tgt) > 0, "Target address " << HEX(tgt) << " from insn at " << HEX(bb->tail()->getMemoryAddress()) << " should be present in map");
+                    // could make this assertion if we also knew the tgt was 
+                    // reachable EPAXAssert(bb_map.count(tgt) > 0, "Target 
+                    // address " << HEX(tgt) << " from insn at " 
+                    // << HEX(bb->tail()->getMemoryAddress()) << " should be 
+                    // present in map");
                     if (bb_map.count(tgt) > 0){
                         BasicBlock* targetBlock = basicblocks[bb_map[tgt]];
 
@@ -332,12 +338,12 @@ namespace EPAX {
         RegisterSet* outs_prime = new RegisterSet[icount];
 
         // Initialize the data structures
-        std::set<arm64_reg> usedRegs;
-        std::set<arm64_reg> defdRegs;
+        std::set<EPAXRegister> usedRegs;
+        std::set<EPAXRegister> defdRegs;
         for (auto i = 0; i < icount; i++) {
             usedRegs.clear();
             defdRegs.clear();
-            Instruction* insn = instructions[i];
+            DetailedInstruction* insn = (DetailedInstruction*)instructions[i];
 
             new(&uses[i]) RegisterSet(0);
             new(&defs[i]) RegisterSet(0);
@@ -448,26 +454,28 @@ namespace EPAX {
 
         // Set live registers for each insn
         for (auto i = 0; i < icount; i++) {
-            std::set<arm64_reg> liveIns;
-            std::set<arm64_reg> liveOuts;
+            std::set<EPAXRegister> liveIns;
+            std::set<EPAXRegister> liveOuts;
 
             // Convert back to arm64_reg
             if (ins[i].any()) {
                 for (auto b = 0; b < ins[i].size(); b++) {
                     if (ins[i].test(b))
-                        liveIns.insert((arm64_reg)b);
+                        liveIns.insert((EPAXRegister)b);
                 }
             }
             if (outs[i].any()) {
                 for (auto b = 0; b < outs[i].size(); b++) {
                     if (outs[i].test(b))
-                        liveOuts.insert((arm64_reg)b);
+                        liveOuts.insert((EPAXRegister)b);
                 }
             }
 
-            instructions[i]->setDeadInRegs(liveIns);
-            instructions[i]->setDeadOutRegs(liveOuts);
-            instructions[i]->cleanLiveness();
+            DetailedInstruction* detInsnAt_i = 
+              (DetailedInstruction*)instructions[i];
+            detInsnAt_i->setDeadInRegs(liveIns);
+            detInsnAt_i->setDeadOutRegs(liveOuts);
+            detInsnAt_i->cleanLiveness();
         }
 
         // Delete metadata
@@ -520,7 +528,8 @@ namespace EPAX {
             BasicBlock* block = (*it);
             bool blockPushed = false;
             std::vector<uint64_t> tailTargets;
-            block->tail()->getControlTargets(tailTargets);
+            DetailedInstruction* bbTail = (DetailedInstruction*)block->tail();
+            bbTail->getControlTargets(tailTargets);
             for (std::vector<uint64_t>::const_iterator iit = 
               tailTargets.begin(); iit != tailTargets.end(); iit++) {
                 uint64_t targetAddr = (*iit);
@@ -539,16 +548,17 @@ namespace EPAX {
         return instructions.size();
     }
 
-    void ControlFlow::addInstruction(Instruction* newInsn) {
+    void ControlFlow::addInstruction(InstructionBase* newInsn) {
         instructions.push_back(newInsn);
     }
 
-    Instruction* ControlFlow::findInstruction(uint64_t addr){
+    InstructionBase* ControlFlow::findInstruction(uint64_t addr){
         // TODO: should binary search
-        for (std::vector<Instruction*>::const_iterator it = instructions.begin(); 
+        for (std::vector<InstructionBase*>::const_iterator it = 
+          instructions.begin(); 
           it != instructions.end(); it++){
 
-            Instruction* insn = (*it);
+            DetailedInstruction* insn = (DetailedInstruction*)(*it);
             if (insn->inRange(addr)){
                 return insn;
             }
@@ -556,7 +566,7 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    Instruction* ControlFlow::getInstruction(uint32_t idx){
+    InstructionBase* ControlFlow::getInstruction(uint32_t idx){
         if (idx < instructions.size()){
             return instructions[idx];
         }
@@ -564,12 +574,12 @@ namespace EPAX {
     }
 
     // Find the next insn(s)
-    std::vector<Instruction*> ControlFlow::getNextInstructions(
-      Instruction* insn) {
+    std::vector<InstructionBase*> ControlFlow::getNextInstructions(
+      DetailedInstruction* insn) {
 
         EPAXAssert(IS_VALID_PTR(insn), "getNextInstruction expects an "
           "Instruction");
-        std::vector<Instruction*> nextInsns;
+        std::vector<InstructionBase*> nextInsns;
         // If the insn is not the last in a bb, then the next insn is
         // is just the one after it in the bb
         BasicBlock* insnsBlock = insn->getBasicBlock();
@@ -723,10 +733,12 @@ namespace EPAX {
             for (uint32_t insnIndex = 0; 
               insnIndex < currBlock->countInstructions(); insnIndex++) {
 
-                Instruction* currInsn = currBlock->getInstruction(insnIndex);
+                DetailedInstruction* currInsn = 
+                  (DetailedInstruction*)currBlock->getInstruction(insnIndex);
                 EPAXAssert(IS_VALID_PTR(currInsn), "Could not find instruction "
                   << insnIndex << " in InstrumentedBasicBlock " << blockIndex);
-                Instruction* origInsn = origBlock->getInstruction(insnIndex);
+                DetailedInstruction* origInsn = 
+                  (DetailedInstruction*)origBlock->getInstruction(insnIndex);
                 EPAXAssert(IS_VALID_PTR(origInsn), "Could not find instruction "
                   << insnIndex << " in BasicBlock " << blockIndex);
 
@@ -744,7 +756,7 @@ namespace EPAX {
               (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
               "BasicBlock at index " << blockIndex);
-            BasicBlock* origBlock = original->getBasicBlock(blockIndex);
+            BasicBlock* origBlock = orig->getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
               "at index " << blockIndex);
             

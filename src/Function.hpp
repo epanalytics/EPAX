@@ -34,7 +34,8 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
-    class Instruction;
+    class InstructionBase;
+    class DetailedInstruction;
     class InstrumentationSnippet;
     class Link;
     class Symbol;
@@ -49,7 +50,7 @@ namespace EPAX {
         virtual ~DetachedText() {}
 
         virtual void print(std::ostream& stream = std::cout) {}
-        void addToHandlers(void* handler) { handlers.push_back(handler); }
+        void addToHandlers(void* handler) { handlers->push_back(handler); }
 
     }; // class DetachedText
 
@@ -86,7 +87,7 @@ namespace EPAX {
 
         // We are returning a non pointer because we only need the values inside
         // and should not be changing those values, just reading them.
-        std::vector<void*> getHandlers() { return handlers; }
+        std::vector<void*>* getHandlers() { return handlers; }
 
         uint32_t countBasicBlocks();
         BasicBlock* findBasicBlock(uint64_t addr);
@@ -95,12 +96,13 @@ namespace EPAX {
         uint32_t countBranches();
 
         uint32_t countInstructions(); 
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getFunctionEntryInsn();
-        std::vector<Instruction*> getFunctionExitInsns();
-        Instruction* getInstruction(uint32_t idx); // index begins at 0
-        Instruction* getLastInstruction();
-        std::vector<Instruction*> getNextInstructions(Instruction* insn);
+        InstructionBase* findInstruction(uint64_t addr);
+        InstructionBase* getFunctionEntryInsn();
+        std::vector<InstructionBase*> getFunctionExitInsns();
+        InstructionBase* getInstruction(uint32_t idx); // index begins at 0
+        InstructionBase* getLastInstruction();
+        std::vector<InstructionBase*> getNextInstructions(
+          DetailedInstruction* insn);
 
         void addLink(Link* l) { insnLinks.push_back(l); }
         void clearLinks() { insnLinks.clear(); }
@@ -122,11 +124,11 @@ namespace EPAX {
         // We need to be able to access the original function inside of
         // CapstoneInstruction.cpp so that we don't have to remake all of the 
         // underlying capstone data
-        Function* getOriginal() { return original; }
+        //Function* getOriginal() { return original; }
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);
-        bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
+        bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos);
 
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
           makeDynamic = false, uint64_t dynamicKey = 0);
@@ -140,7 +142,7 @@ namespace EPAX {
         void instrumentReturnsWithTauPrintExit(Function* exitFunc,
           InstrumentationVariable* funcNameVar);
 
-        InstrumentationPoint* instrumentInstruction(Instruction* insn, 
+        InstrumentationPoint* instrumentInstruction(DetailedInstruction* insn, 
           InsnPosition pos, bool makeDynamic, uint64_t dynamicKey);
     }; // class InstrumentedFunction
 
