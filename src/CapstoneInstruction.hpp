@@ -93,6 +93,9 @@ namespace EPAX {
         std::set<arm64_reg> deadInRegs;
         std::set<arm64_reg> deadOutRegs;
 
+        cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num);
+        cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
+
     public:
         CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 
           const rawbyte_t* r, Function* func, size_t h);
@@ -369,8 +372,12 @@ namespace EPAX {
         // setUseDefRegs is very heavyily dependant on capstone, however it only
         // needs to be called once and then the rest of the dead reg stuff is 
         // good to go.
-        void setUseDefRegs();
 
+        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
+        void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
+        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs);
+        void setDeadInRegs(std::set<arm64_reg>& liveRegs);
+        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
