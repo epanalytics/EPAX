@@ -349,6 +349,7 @@ namespace EPAX {
         // we need to make a copy of the ControlFlow
         // object and so on. 
         // Pass an empty vector of bbs
+        handlers = orig->getHandlers();
         std::vector<BasicBlock*> bbs;
         EPAXAssert(IS_VALID_PTR(orig), "Funcion was not set. Can't "
           "create an instrumented version of it.");
@@ -358,8 +359,7 @@ namespace EPAX {
           bbs, orig->getControlFlow());
         setControlFlow(newFlow);
         relocatable = orig->isRelocatable();
-        handlers = orig->getHandlers();
-        delete orig->getControlFlow();
+        // ORIG-TODO
     }
 
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {

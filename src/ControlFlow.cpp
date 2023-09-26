@@ -45,14 +45,19 @@ namespace EPAX {
     }
 
     ControlFlow::~ControlFlow(){ 
-        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); it != basicblocks.end(); it++){
+        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); 
+          it != basicblocks.end(); it++){
+
             BasicBlock* bb = (*it);
             if (IS_VALID_PTR(bb)){
                 delete bb;
             }
         }
 
-        for (std::vector<Loop*>::const_iterator it = loops.begin(); it != loops.end(); it++){
+        int lidx = 0;
+        for (std::vector<Loop*>::const_iterator it = loops.begin(); 
+          it != loops.end(); it++){
+
             Loop* lp = (*it);
             if (IS_VALID_PTR(lp)){
                 delete lp;
@@ -830,7 +835,7 @@ namespace EPAX {
                 origLoop->getDepth(), newMembers, origLoop->getIndex(),
                 origLoop);
             addLoop(newLoop);
-            delete origLoop;
+            // ORIG-TODO
             // INSN-TODO FIXME Still need to delete orig basic blocks
         }
     

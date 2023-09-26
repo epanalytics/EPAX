@@ -1223,10 +1223,8 @@ namespace EPAX {
                 newFunction->setIndex(f->getIndex());
                 newFunction->setMemorySize(f->getMemorySize());
                 functions->push_back(newFunction);
-                // INSN-TODO: A place to check if things go wonky (deleting
+                // ORIG-TODO: A place to check if things go wonky (deleting
                 // original)
-                delete f;
-                f = nullptr;
             }
 
             Function* origPltFunction = original->getPLTStubFunction();

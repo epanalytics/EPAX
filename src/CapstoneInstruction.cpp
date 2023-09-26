@@ -1943,7 +1943,7 @@ namespace EPAX {
         std::vector<void*>* handlers = newFunction->getHandlers();
         EPAXAssert(handlers->size() == 2, "Found more than 1 set of capstone "
           << "Instructions while instrumenting insn 0x" << std::hex 
-          << origInsnAddr << std::endl);
+          << origInsnAddr << ". num of handlers: " << std::dec << handlers->size());
         
         diet_cs_insn* oldDiet = (diet_cs_insn*)(*handlers)[0];
         size_t oldCsCount = (size_t)(*handlers)[1];
