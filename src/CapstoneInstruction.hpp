@@ -32,7 +32,7 @@ typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
 
-    class InstructionBase;
+    //class InstructionBase;
     class DetailedInstruction;
 
     typedef struct diet_cs_arm {
@@ -112,14 +112,9 @@ namespace EPAX {
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
         virtual bool generatesPCRelativeOffsetEscape() = 0;
-        virtual bool isOffsetFromPage() = 0;
-        bool hasFallthrough();
         virtual bool touchesPC() = 0;
-        virtual bool isCall() = 0;
         virtual bool isReturn() = 0;
-        uint64_t fallthroughTarget();
         virtual uint64_t getBranchTarget() = 0;
-        uint32_t getControlTargets(std::vector<uint64_t>& tgts);
         virtual void setBranchTarget(uint64_t t) = 0;
 
         // ***Instruction Operations
@@ -171,17 +166,8 @@ namespace EPAX {
         virtual int64_t getMemOperandImmediate() = 0;
         virtual EPAXRegister getMemIndexRegister() = 0;
         virtual bool doesMemOperandExtend() = 0;
-        virtual bool isMemOperandSignedExtend() = 0;
-        virtual std::string getMemOperandExtendString() = 0;
-        virtual bool doesMemOperandShift() = 0;
-        virtual uint64_t getMemOperandShiftAmnt() = 0;
         virtual uint64_t getElementSize() = 0;
         virtual uint64_t getMemoryElementSize() = 0;
-
-        virtual bool isMemOperandScalarImm() = 0;
-        virtual bool isMemOperandScalarScalar() = 0;
-        virtual bool isMemOperandScalarVector() = 0;
-        virtual bool isMemOperandVectorImm() = 0;
         virtual EPAXRegister getPredicateRegister() = 0;
 
         virtual bool isNop() = 0;
@@ -210,12 +196,8 @@ namespace EPAX {
         virtual void print(std::ostream& stream = std::cout) = 0;
 
         uint32_t getBytes(std::vector<uint8_t>& bytes);
-        uint64_t getNumBytes();
         uint32_t getGroupNames(std::vector<std::string>& cls);
 
-        // Instrumentation
-        virtual DetailedInstruction* createInstrumentedInstruction(
-          Function* newFunction) = 0;
     }; // class CapstoneInstruction
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
@@ -229,6 +211,8 @@ namespace EPAX {
 
         static void createDietArm(cs_arm64* arm, diet_cs_arm64* dest);
         bool isArmV8() { return true; };
+        DetailedInstruction* createInstrumentedInstruction(
+          Function* newFunction);
 
         PredCondition getCondition();
 
@@ -250,9 +234,7 @@ namespace EPAX {
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
-        bool isOffsetFromPage();
         bool touchesPC();
-        bool isCall();
         bool isReturn();
         uint64_t getBranchTarget();
         virtual void setBranchTarget(uint64_t t);
@@ -313,10 +295,6 @@ namespace EPAX {
         uint64_t getElementSize();
         uint64_t getMemoryElementSize();
 
-        bool isMemOperandScalarImm();
-        bool isMemOperandScalarScalar();
-        bool isMemOperandScalarVector();
-        bool isMemOperandVectorImm();
         EPAXRegister getPredicateRegister();
 
         bool isNop();
@@ -384,10 +362,6 @@ namespace EPAX {
         // The passed address is the one you want to offset from
         std::string stringForAssembly(uint64_t addr);
         void print(std::ostream& stream = std::cout);
-
-        // Instrumentation
-        DetailedInstruction* createInstrumentedInstruction(Function*
-          newFunction);
         virtual bool isRelocatable();
 
     }; // class CapstoneInstructionV8
@@ -417,8 +391,10 @@ namespace EPAX {
 
     public:
         // INSN-TODO why are we not passing the diet cs struct here?
-        InstrumentationCapstoneInsnV8(const uint64_t a,
-          const rawbyte_t* r, InstrumentationPoint* instPt);
+        InstrumentationCapstoneInsnV8(diet_cs_insn* insn, const uint64_t a,
+          const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
+        //InstrumentationCapstoneInsnV8(const uint64_t a,
+        //  const rawbyte_t* r, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
         virtual InstrumentationPoint* getInstrumentationPoint() {
           return instrumentationPoint; }

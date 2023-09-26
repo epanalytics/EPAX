@@ -30,7 +30,7 @@ namespace EPAX {
 
     class BasicBlock;
     class IndexBase;
-    class InstructionBase;
+    //class InstructionBase;
     class DetailedInstruction;
 
     typedef enum {

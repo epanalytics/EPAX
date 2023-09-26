@@ -26,9 +26,6 @@
 #include "BaseClass.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
-// INSN-TODO if this is uncommented i get a weird build error,
-// with it commented out, I can't access EPAXRegisterString
-//#include "InstrumentationCommand.cpp"
 #include "Link.hpp"
 
 #include <keystone/keystone.h>

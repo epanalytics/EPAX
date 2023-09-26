@@ -270,6 +270,7 @@ namespace EPAX {
         EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
           "from one string, there must be exactly one instruction");
         EPAXAssert(csInsn != nullptr, "Bad csInsn");
+        // INSN-TODO: Gonna need to keep buf around for InstructionBase version
         delete[] buf;
 
         // INSN-TODO: Update this to create non-Capstone related insns
@@ -283,11 +284,8 @@ namespace EPAX {
             instPt->addToHandlers((void*)csCount);
             InstrumentationCapstoneInsnV8* newInsn = 
               //new InstrumentationCapstoneInsnV8(csInsn[0].address, buf, instPt);
-              // INSN-TODO why are we not passing the raw bytes through to the
-              // constructor
-              new InstrumentationCapstoneInsnV8(//diet, 
-              //csInsn[0].address, INVALID_PTR, csHandle, instPt);
-              csInsn[0].address, INVALID_PTR, instPt);
+              new InstrumentationCapstoneInsnV8(diet, csInsn[0].address,
+                INVALID_PTR, csHandle, instPt);
 
             cs_free(csInsn, csCount);
             EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
@@ -976,44 +974,6 @@ namespace EPAX {
         return false;
     }
 
-//    bool CapstoneInstructionV7::touchesPC(){
-//        unsigned int id = info->id;
-//        switch (id){
-//        case ARM_INS_B:
-//        case ARM_INS_BL:
-//        case ARM_INS_BX:
-//        case ARM_INS_BLX:
-//        case ARM_INS_BXJ:
-//        case ARM_INS_CBZ:
-//        case ARM_INS_CBNZ:
-//            return true;
-//        }
-//        // TODO? check for PC in write list?
-//        return false;
-//    }
-
-//    bool CapstoneInstructionV7::isReturn(){
-//        // TODO: SRS is a sort of return
-//        unsigned int id = info->id;
-//        switch (id){
-//        case ARM_INS_RFEDA:
-//        case ARM_INS_RFEDB:
-//        case ARM_INS_RFEIA:
-//        case ARM_INS_RFEIB:
-//            return true;
-//        // pop {*, pc} is how return is done in ARMv7, so we scan the register write list to see if PC is written
-//        case ARM_INS_POP:
-//            diet_cs_detail* detail = info->detail;
-//            for (uint32_t i = 0; i < detail->regs_write_count; i++){
-//                if (detail->regs_write[i] == ARM_REG_PC){
-//                    return true;
-//                }
-//            }
-//            break;
-//        };
-//        return false;
-//    }
-
     bool CapstoneInstructionV8::touchesPC(){
         unsigned int id = info->id;
         switch (id){
@@ -1030,27 +990,6 @@ namespace EPAX {
         }
         return false;
     }
-
-//    bool CapstoneInstructionV7::isCall(){
-//        return (info->id == ARM_INS_BL || info->id == ARM_INS_BLX);
-//    }
-
-//    uint64_t CapstoneInstructionV7::getBranchTarget(){
-//        EPAXAssert(isBranch(), "Cannot call this on a non-branch");
-//
-//        uint32_t op_cnt = getOpCount();
-//        EPAXAssert(op_cnt == 1 || op_cnt == 2, "Expected 1 or 2 operands to "
-//          "branch instruction");
-//
-//        cs_arm_op* op = getOperandV7(info, op_cnt - 1);
-//        switch (op->type){
-//        case ARM_OP_IMM:
-//            return op->imm;
-//        default:
-//            return INVALID_ADDRESS;
-//        }
-//        return INVALID_ADDRESS;
-//    }
 
     uint64_t CapstoneInstructionV8::getBranchTarget(){
         // TODO: Handle addresses from registers
@@ -1128,24 +1067,6 @@ namespace EPAX {
         return true;
     }
 
-//    bool CapstoneInstructionV7::isFpOp(){
-//        // is it better just to check all the operand types for FP regs? 
-//        // or do both?
-//        for (int i = 0; i < info->detail->groups_count; i++){
-//            uint8_t grp = info->detail->groups[i];
-//            switch (grp){
-//            case ARM_GRP_FPARMV8:
-//            case ARM_GRP_VFP2:
-//            case ARM_GRP_VFP3:
-//            case ARM_GRP_VFP4:
-//            case ARM_GRP_FPVMLX:
-//            case ARM_GRP_DPVFP:
-//                return true;
-//            }
-//        }
-//        return false;
-//    }
-
     bool CapstoneInstructionV8::isFpOp(){
         // is it better just to check all the operand types for FP regs? 
         // or do both?
@@ -1204,10 +1125,6 @@ namespace EPAX {
         return isSqrtHelper();
     }
 
- //   bool CapstoneInstructionV7::isConditionalBranch(){
- //       return touchesPC() && getCondition() != PredCondition_AL;
- //   }
-
     bool CapstoneInstructionV8::isConditionalBranch(){
         if (isConditionalBranchHelper()) {
             unsigned int id = info->id;
@@ -1241,10 +1158,6 @@ namespace EPAX {
         };
         return false;
     }
-
-//    bool CapstoneInstructionV7::isUnconditionalBranch(){
-//        return touchesPC() && (CapstoneToPredConditionV7(info->detail->arm.cc) == PredCondition_AL);
-//    }
 
     bool CapstoneInstructionV8::isUnconditionalBranch(){
         // Capstone's detail->arm64.cc condition detail is only collected for
@@ -2117,11 +2030,13 @@ namespace EPAX {
 
     // INSN-TODO: This should probably be moved to Instruction and inherit from
     // InstrunctionBase. No need to details. Probably.
-    InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
-      const uint64_t a, const rawbyte_t* r, InstrumentationPoint* instPt)
-        // INSN-TODO I don't know how I feel about passsing a nullptr here when
-        // we could have access to an actual object, same for handle
-        : CapstoneInstructionV8(nullptr, a, r, INVALID_PTR, NULL),
+    //InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
+    //  const uint64_t a, const rawbyte_t* r, InstrumentationPoint* instPt)
+    InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(diet_cs_insn*
+      insn, const uint64_t a, const rawbyte_t* r, size_t h, 
+      InstrumentationPoint* instPt)
+        // INSN-TODO: This will change too
+        : CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
           instrumentationPoint(instPt)
     {
         // INSN-TODO this should be take care of by parent class constructors

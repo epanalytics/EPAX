@@ -34,7 +34,7 @@
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
-#include "CapstoneInstruction.hpp"
+//#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -703,12 +703,12 @@ namespace EPAX {
 
     INSN FUNC_findInsn(FUNC func, uint64_t addr){
         EPAXVerifyType(FUNC, func);
-        return (INSN)func->findInstruction(addr);
+        return func->findInstruction(addr);
     }
 
     INSN FUNC_firstInsn(FUNC func){
         EPAXVerifyType(FUNC, func);
-        return (INSN)func->getInstruction(0);
+        return func->getInstruction(0);
     }
 
     INSN FUNC_nextInsn(FUNC func, INSN insn){
@@ -720,7 +720,7 @@ namespace EPAX {
 
         INSN nexti = BBL_nextInsn(bbl, insn);
         if (IS_VALID_PTR(nexti)){
-            return (INSN)nexti;
+            return nexti;
         }
 
         BBL nextb = FUNC_nextBbl(func, bbl);
@@ -1148,32 +1148,32 @@ namespace EPAX {
 
     INSN LOOP_findInsn(LOOP loop, uint64_t addr){
         EPAXVerifyType(LOOP, loop);
-        return (INSN)loop->findInstruction(addr);
+        return loop->findInstruction(addr);
     }
 
     INSN LOOP_firstInsn(LOOP loop){
         EPAXVerifyType(LOOP, loop);
         BasicBlock* bbl = loop->getBasicBlock(0);
         if (IS_VALID_PTR(bbl)){
-            return (INSN)bbl->getInstruction(0);
+            return bbl->getInstruction(0);
         }
         return INVALID_PTR;
     }
 
     INSN LOOP_nextInsn(LOOP loop, INSN insn){
         EPAXVerifyType(LOOP, loop);
-        BasicBlock* bbl = ((DetailedInstruction*)insn)->getBasicBlock();
+        BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
             DetailedInstruction* tail = bbl->tail();
             if (IS_VALID_PTR(tail) && tail->getIndex() == insn->getIndex()){
                 bbl = loop->getNextBasicBlock(bbl->getIndex());
                 if (IS_VALID_PTR(bbl)){
-                    return (INSN)bbl->head();
+                    return bbl->head();
                 } else {
                     return INVALID_PTR;
                 }
             } else {
-                return (INSN)bbl->getInstruction(insn->getIndex() + 1);
+                return bbl->getInstruction(insn->getIndex() + 1);
             }
         }
         return INVALID_PTR;
@@ -1181,10 +1181,11 @@ namespace EPAX {
 
     bool LOOP_isLastInsn(LOOP loop, INSN insn){
         EPAXVerifyType(LOOP, loop);
-        BasicBlock* bbl = ((DetailedInstruction*)insn)->getBasicBlock();
+        BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
             DetailedInstruction* tail = bbl->tail();
-            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() == insn->getIndex()){
+            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() ==
+              insn->getIndex()){
                 return true;
             }
         }
@@ -1376,12 +1377,12 @@ namespace EPAX {
 
     INSN BBL_head(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        return (INSN)bbl->head();
+        return bbl->head();
     }
 
     INSN BBL_tail(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        return (INSN)bbl->tail();
+        return bbl->tail();
     }
 
     FUNC BBL_func(BBL bbl){
@@ -1411,12 +1412,12 @@ namespace EPAX {
 
     INSN BBL_findInsn(BBL bbl, uint64_t addr){
         EPAXVerifyType(BBL, bbl);
-        return (INSN)bbl->findInstruction(addr);
+        return bbl->findInstruction(addr);
     }
 
     INSN BBL_firstInsn(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        return (INSN)bbl->getInstruction(0);
+        return bbl->getInstruction(0);
     }
 
     uint32_t BBL_index(BBL bbl) {
@@ -1427,7 +1428,7 @@ namespace EPAX {
     INSN BBL_nextInsn(BBL bbl, INSN insn){
         EPAXVerifyType(BBL, bbl);
         EPAXVerifyType(INSN, insn);
-        return (INSN)bbl->getInstruction(insn->getIndex() + 1);
+        return bbl->getInstruction(insn->getIndex() + 1);
     }
 
     bool BBL_isLastInsn(BBL bbl, INSN insn){
@@ -1462,7 +1463,7 @@ namespace EPAX {
 
     BBL BBL_fallthroughTarget(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        DetailedInstruction* tailInsn = (DetailedInstruction*)BBL_tail(bbl);
+        DetailedInstruction* tailInsn = BBL_tail(bbl);
         if (!tailInsn->hasFallthrough())
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
@@ -1528,12 +1529,11 @@ namespace EPAX {
 */
     void INSN_assembleDisassemble(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
         std::string disassembly = INSN_string(insn);
         uint64_t insnAddr = INSN_addr(insn);
         std::vector<uint8_t> insnBytes;
-        if (dInsn->generatesPCRelativeOffset()) {
-            disassembly = dInsn->stringForAssembly(insnAddr);
+        if (insn->generatesPCRelativeOffset()) {
+            disassembly = insn->stringForAssembly(insnAddr);
             //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
             //  << disassembly << ENDL;
         }
@@ -1552,22 +1552,19 @@ namespace EPAX {
 
     uint32_t INSN_targets(INSN insn, std::vector<uint64_t>& tlist){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
         uint32_t s = tlist.size();
-        dInsn->getControlTargets(tlist);
+        insn->getControlTargets(tlist);
         return tlist.size() - s;
     }
 
     BBL INSN_bbl(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getBasicBlock();
+        return insn->getBasicBlock();
     }
 
     FUNC INSN_func(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        BasicBlock* bbl = dInsn->getBasicBlock();
+        BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
             return bbl->getFunction();
         }
@@ -1587,16 +1584,14 @@ namespace EPAX {
 
     std::string INSN_string(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->stringRep();
+        return insn->stringRep();
     }
 
     uint64_t INSN_branchTarget(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
 
-        if (dInsn->isBranch()){
-            uint64_t tgt = dInsn->getBranchTarget();
+        if (insn->isBranch()){
+            uint64_t tgt = insn->getBranchTarget();
             if (INVALID_ADDRESS == tgt){
                 return 0;
             }
@@ -1607,10 +1602,9 @@ namespace EPAX {
 
     uint64_t INSN_callTarget(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
 
-        if (dInsn->isCall()){
-            uint64_t tgt = dInsn->getBranchTarget();
+        if (insn->isCall()){
+            uint64_t tgt = insn->getBranchTarget();
             if (INVALID_ADDRESS == tgt){
                 return 0;
             }
@@ -1621,33 +1615,28 @@ namespace EPAX {
 
     bool INSN_isAlias(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isAlias();
+        return insn->isAlias();
     }
 
     bool INSN_isPredicated(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isPredicated();
+        return insn->isPredicated();
     }
 
     // ALU ops
     bool INSN_isSveOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isSveOp();
+        return insn->isSveOp();
     }
 
     bool INSN_isALUOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isALUOp();
+        return insn->isALUOp();
     }
 
     bool INSN_isFpOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isFpOp();
+        return insn->isFpOp();
     }
 
     bool INSN_isIntOp(INSN insn){
@@ -1657,247 +1646,207 @@ namespace EPAX {
 
     bool INSN_isPolyOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isPolyOp();
+        return insn->isPolyOp();
     }
 
     bool INSN_isAddSubOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isAddSubOp();
+        return insn->isAddSubOp();
     }
 
     bool INSN_isComparisonOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isComparisonOp();
+        return insn->isComparisonOp();
     }
 
     bool INSN_isDivideOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isDivideOp();
+        return insn->isDivideOp();
     }
 
     bool INSN_isLogicOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isLogicOp();
+        return insn->isLogicOp();
     }
 
     bool INSN_isMinMaxOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isMinMaxOp();
+        return insn->isMinMaxOp();
     }
 
     bool INSN_isMultiplyOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isMultiplyOp();
+        return insn->isMultiplyOp();
     }
 
     bool INSN_isOtherALUOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isOtherALUOp();
+        return insn->isOtherALUOp();
     }
 
     bool INSN_isPermutationOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isPermutationOp();
+        return insn->isPermutationOp();
     }
 
     bool INSN_isReductionOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isReductionOp();
+        return insn->isReductionOp();
     }
 
     bool INSN_isSqrtOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isSqrtOp();
+        return insn->isSqrtOp();
     }
 
     // Helper
     bool INSN_isHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isHelperOp();
+        return insn->isHelperOp();
     }
 
     bool INSN_isAddrGenHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isAddrGenHelperOp();
+        return insn->isAddrGenHelperOp();
     }
 
     bool INSN_isBitLogicHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isBitLogicHelperOp();
+        return insn->isBitLogicHelperOp();
     }
 
     bool INSN_isConversionHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isConversionHelperOp();
+        return insn->isConversionHelperOp();
     }
 
     bool INSN_isMoveHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isMoveHelperOp();
+        return insn->isMoveHelperOp();
     }
 
     bool INSN_isOtherHelperOp(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isOtherHelperOp();
+        return insn->isOtherHelperOp();
     }
 
     // Branches
     bool INSN_isBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isBranch();
+        return insn->isBranch();
     }
 
     bool INSN_isConditionalBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isConditionalBranch();
+        return insn->isConditionalBranch();
     }
 
     bool INSN_isUnconditionalBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isUnconditionalBranch();
+        return insn->isUnconditionalBranch();
     }
 
     bool INSN_isFunctionCall(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isFunctionCall();
+        return insn->isFunctionCall();
     }
 
     bool INSN_isReturn(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isReturn();
+        return insn->isReturn();
     }
 
     
     // Memops
     bool INSN_isAtomicMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isReturn();
+        return insn->isReturn();
     }
 
 
     bool INSN_isHintingMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isHintingMemop();
+        return insn->isHintingMemop();
     }
 
     bool INSN_isMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isMemop();
+        return insn->isMemop();
     }
 
     bool INSN_isLoad(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isLoad();
+        return insn->isLoad();
     }
 
     bool INSN_isStore(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isStore();
+        return insn->isStore();
     }
 
     bool INSN_isPrefetch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isPrefetch();
+        return insn->isPrefetch();
     }
 
     bool INSN_isSingleMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isSingleMemop();
+        return insn->isSingleMemop();
     }
 
     bool INSN_isPairMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isPairMemop();
+        return insn->isPairMemop();
     }
 
     bool INSN_isMultipleMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->isMultipleMemop();
+        return insn->isMultipleMemop();
     }
 
     uint32_t INSN_size(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getMemorySize();        
+        return insn->getMemorySize();        
     }
 
     std::string INSN_condName(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return std::string(dInsn->getConditionName());
+        return std::string(insn->getConditionName());
     }
 
     bool INSN_fallsThrough(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->hasFallthrough();
+        return insn->hasFallthrough();
     }
 
     uint32_t INSN_destinationRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getDestinationRegisterSizeInBits();
+        return insn->getDestinationRegisterSizeInBits();
     }
 
     uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getDestinationDatatypeSizeInBits();
+        return insn->getDestinationDatatypeSizeInBits();
     }
 
     uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getSourceRegisterSizeInBits();
+        return insn->getSourceRegisterSizeInBits();
     }
 
     uint32_t INSN_sourceDatatypeSizeInBits(INSN insn){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getSourceDatatypeSizeInBits();
+        return insn->getSourceDatatypeSizeInBits();
     }
 
     uint32_t INSN_sourceNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getSourceNumberOfElements();
+        return insn->getSourceNumberOfElements();
     }
 
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        return dInsn->getGroupNames(groups);
+        return insn->getGroupNames(groups);
     }
 
     uint32_t INSN_groupCount(INSN insn){
@@ -1910,7 +1859,7 @@ namespace EPAX {
     uint32_t INSN_getWriteSize(INSN insn) {
         EPAXVerifyType(INSN, insn);
         // TODO verify insn is a memop?
-        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        uint32_t count = (uint32_t) insn->getWriteSize();
         return count;
     }
 
@@ -1921,10 +1870,9 @@ namespace EPAX {
         EPAXVerifyType(VAR, threadDataVar);
         EPAXVerifyType(INSTFUNC, flush);
         EPAXVerifyType(VAR, imageID);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
         CheckBufferForFlushSnippet checkSnippet = CheckBufferForFlushSnippet(
           threadDataVar, numMemops, flush, imageID, bbID);
-        dInsn->instrumentWithSnippet(&checkSnippet, true, dynamicKey);
+        insn->instrumentWithSnippet(&checkSnippet, true, dynamicKey);
     }
 
     void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
@@ -1939,8 +1887,7 @@ namespace EPAX {
         fillSnippet.setImageID(imageID);
         fillSnippet.setMemseq(memseq);
         fillSnippet.setVectorLength(vectorLength);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
+        insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
     }
 
     void INSN_assignArgumentWithVariableAddress(INSN insn, uint64_t arg, 
@@ -1949,16 +1896,14 @@ namespace EPAX {
         EPAXVerifyType(VAR, v);
         AssignFunctionArgumentSnippet snippet = AssignFunctionArgumentSnippet(
           v, arg, false);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_callLibraryFunction(INSN insn, IFUNC ifunc) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(INSTFUNC, ifunc);
         CallFunctionSnippet snippet = CallFunctionSnippet(ifunc);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_initializeFieldWithVariablePtr(INSN insn, VAR var, 
@@ -1968,8 +1913,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, ptr);
         InitializeFieldWithVariablePtrSnippet snippet =
           InitializeFieldWithVariablePtrSnippet(var, offset, ptr);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_initializeFieldWithField(INSN insn, VAR dest,
@@ -1979,8 +1923,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, src);
         InitializeFieldWithFieldSnippet snippet =
           InitializeFieldWithFieldSnippet(dest, destOffset, src, srcOffset);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
@@ -1989,8 +1932,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, var);
         InitializeFieldWithIntSnippet snippet =
           InitializeFieldWithIntSnippet(var, offset, val, 0);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_initializeVariableWithVariableOffsetPtr(INSN insn, VAR dest, VAR
@@ -2001,8 +1943,7 @@ namespace EPAX {
         InitializeVariableWithVariableOffsetPtrSnippet snippet = 
           InitializeVariableWithVariableOffsetPtrSnippet(dest, src, 
           srcOffset, elemSize);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&snippet);
+        insn->instrumentWithSnippet(&snippet);
     }
 
     void INSN_addIntToVar(INSN insn, VAR var, int64_t offset, uint32_t val) {
@@ -2010,8 +1951,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, var);
         AddIntToVarSnippet avtiSnippet = AddIntToVarSnippet(var, offset, 
           val, true, false);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&avtiSnippet);
+        insn->instrumentWithSnippet(&avtiSnippet);
     } 
 
     void INSN_initializePtrFieldWithInt(INSN insn, VAR destPtr, 
@@ -2020,8 +1960,7 @@ namespace EPAX {
         EPAXVerifyType(VAR, destPtr);
         StoreValAtPtrFieldSnippet svapfSnippet = StoreValAtPtrFieldSnippet(
           destPtr, destOffset, srcVal, intSize);
-        DetailedInstruction* dInsn = (DetailedInstruction*)insn;
-        dInsn->instrumentWithSnippet(&svapfSnippet);
+        insn->instrumentWithSnippet(&svapfSnippet);
     }
 
     void VAR_initializeAtOffsetWithAddress(VAR var, VAR ptr, int64_t offset) {

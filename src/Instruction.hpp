@@ -178,6 +178,8 @@ namespace EPAX {
 
         // ACC: Debug function. Tempted to remove and have just a "print insn 
         // details" of something virtual void printOperandTypes() = 0;
+        // INSN-TODO: Clean up this file
+        uint8_t getWriteSize() { ShouldNotArrive; }
         //
         virtual void cleanLiveness();
         virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info) { ShouldNotArrive; }
@@ -209,7 +211,7 @@ namespace EPAX {
                                         
         // Instrumentation functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
-          newFunction); // EEO END
+          newFunction) { ShouldNotArrive; } // EEO END
 
         // Control-related
         virtual PredCondition getCondition() { ShouldNotArrive; }
