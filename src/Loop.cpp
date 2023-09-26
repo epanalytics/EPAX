@@ -82,7 +82,7 @@ namespace EPAX {
         return cfg->getBasicBlock(tailidx);
     }
 
-    Instruction* Loop::findInstruction(uint64_t addr){
+    DetailedInstruction* Loop::findInstruction(uint64_t addr){
         BasicBlock* bb = findBasicBlock(addr);
         if (IS_VALID_PTR(bb)){
             return bb->findInstruction(addr);

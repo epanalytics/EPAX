@@ -28,6 +28,8 @@
 
 #include <queue>
 
+typedef struct cs_insn epax_cs_insn;
+
 namespace EPAX {
 
     class BaseBinary;
@@ -126,6 +128,12 @@ namespace EPAX {
     protected:
         BasicBlock* basicblock;
         Function* function;
+
+        bool useDefRegsSet;
+        std::set<EPAXRegister> defdRegs;
+        std::set<EPAXRegister> usedRegs;
+        std::set<EPAXRegister> deadInRegs;
+        std::set<EPAXRegister> deadOutRegs;
     public:
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~DetailedInstruction() {}
@@ -172,6 +180,7 @@ namespace EPAX {
         // details" of something virtual void printOperandTypes() = 0;
         //
         virtual void cleanLiveness();
+        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info) { ShouldNotArrive; }
         virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
         virtual void getUsedRegs(std::set<EPAXRegister>& regs);
         // Get dead GPR for insn (for in, in = true, for out, in = false)
@@ -303,12 +312,15 @@ namespace EPAX {
 
         // both createInstrumentationInstruction s are defined in 
         // CapstoneInstruction.cpp
-        static InstructionBase* createInstrumentationInstruction(
-          DetailedInstruction* insn, uint64_t insnAddr, 
+        
+        static DetailedInstruction* createInstrumentationInstruction(
+          InstructionBase* insn, uint64_t insnAddr, 
           InstrumentationPoint* instPt);
-        static InstructionBase* createInstrumentationInstruction(
-          DetailedInstruction* insn, std::string insnString, uint64_t insnAddr, 
+
+        static DetailedInstruction* createInstrumentationInstruction(
+          InstructionBase* insn, std::string insnString, uint64_t insnAddr, 
           InstrumentationPoint* instPt, BaseBinary* binary);
+
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
         //void createInstrumentationInstructions(Function* func);

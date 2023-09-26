@@ -31,7 +31,7 @@
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "LineInformation.hpp"
-#include "MachOBinary.hpp"
+//#include "MachOBinary.hpp"
 #include "ElfBinary.hpp"
 
 namespace EPAX {

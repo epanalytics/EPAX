@@ -3175,7 +3175,7 @@ namespace EPAX {
 
                     // The parent is supposed to be set by this point,
                     // whether the parent insn was relocated or not
-                    DetailInstruction* linkingInsn = l->getParentInstruction();
+                    DetailedInstruction* linkingInsn = l->getParentInstruction();
                     EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
                       "parent insn.");
 
@@ -4679,7 +4679,7 @@ namespace EPAX {
                     for (auto rItr = restoreInsns.begin(); rItr != 
                       restoreInsns.end(); rItr++) {
                         currInsn = 
-                          InstructionBasse::createInstrumentationInstruction(
+                          DetailedInstruction::createInstrumentationInstruction(
                           nullptr, (*rItr), currInstAddr, instPt, this);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();

@@ -72,7 +72,7 @@ namespace EPAX {
     // the original instruction can be deleted without having to delete the 
     // handlers (they are shared between original and instrumented)
     void DetailedInstruction::disassemble(rawbyte_t* buf, uint64_t addr, const 
-      uint32_t size, std::vector<Instruction*>& insns, 
+      uint32_t size, std::vector<DetailedInstruction*>& insns, 
       fastmap<uint64_t, uint32_t>::map& insn_map, DisasmMode mode, Function* 
       func, std::vector<void*>* handlers, bool isARMv8){
 
@@ -94,7 +94,7 @@ namespace EPAX {
             diet_insns[i].detail->is64 = true;
             CapstoneInstructionV8* newInsn = new CapstoneInstructionV8(
               &(diet_insns[i]), iaddr, &(buf[iaddr - addr]), func, handle);
-            newInsn->setUseDefRegs(handle, (epax_cs_insn*)insn);
+            newInsn->setUseDefRegs(handle, (epax_cs_insn*)&(insn[i]));
             ins = newInsn;
 
             EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null "
@@ -110,7 +110,7 @@ namespace EPAX {
 
     // INSN-TODO: ACC: Why did handlers get changed from reference to pointer?
     // See above note
-    void Instruction::freedisasm(std::vector<void*>* handlers){
+    void DetailedInstruction::freedisasm(std::vector<void*>* handlers){
         EPAXAssert(handlers->size() % 2 == 0, "Incorrect number of handlers for"
           " this disassembler");
         for (uint32_t handlerNum = 0; handlerNum < handlers->size(); 
@@ -137,10 +137,11 @@ namespace EPAX {
     // Instruction not based off of Capstone (and instructionBase)?
     // create an instrumentation insn from a single instruction
     DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
-      DetailedInstruction* insn, uint64_t insnAddr, InstrumentationPoint*
+      InstructionBase* insnParam, uint64_t insnAddr, InstrumentationPoint*
       instPt) {
         // if we have an sve op, we need to copy the raw bytes since keystone
         // doesn't play well with SVE
+        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
         if (insn && !insn->isAssemblable()) {
             uint64_t tempAddr = insn->getMemoryAddress();
             //Maybe check for relative loads and stores too?
@@ -162,7 +163,7 @@ namespace EPAX {
                 // Call the createInstrumentationInstruction that will do the
                 // actually copying of bytes
                 DetailedInstruction* newInsn = 
-                  DetailedInstruction::createInstrumentationInstruction(insn,
+                  DetailedInstruction::createInstrumentationInstruction(insnParam,
                     "", insnAddr, instPt, insn->getFunction()->getBinary());
                 EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be "
                   "null here");
@@ -198,7 +199,7 @@ namespace EPAX {
         }
         DetailedInstruction* newInsn = DetailedInstruction::
           createInstrumentationInstruction(
-          insn, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+          insnParam, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
         newInsn->function = insn->getFunction();
@@ -209,13 +210,14 @@ namespace EPAX {
     // INSN-TODO: Move this to Instruction.cpp? Should really return a BaseInstruction I think
     // create an instrumentation insn from assembly
     DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
-      DetailedInstruction* 
-      insn, std::string insnString, uint64_t insnAddr, InstrumentationPoint* 
-      instPt, BaseBinary* binary) {
+      InstructionBase* insnParam, std::string insnString, uint64_t insnAddr, 
+      InstrumentationPoint* instPt, BaseBinary* binary) {
 
         std::vector<uint8_t> insnBytes;
         // TODO: check what kind of assembly to do
         //if sve skip below 
+        // INSN-TODO
+        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
         if (insn && !insn->isAssemblable()) {
             uint64_t tempAddr = insn->getMemoryAddress();
             //do stuff
@@ -281,8 +283,11 @@ namespace EPAX {
             instPt->addToHandlers((void*)csCount);
             InstrumentationCapstoneInsnV8* newInsn = 
               //new InstrumentationCapstoneInsnV8(csInsn[0].address, buf, instPt);
-              new InstrumentationCapstoneInsnV8(diet, 
-              csInsn[0].address, INVALID_PTR, csHandle, instPt);
+              // INSN-TODO why are we not passing the raw bytes through to the
+              // constructor
+              new InstrumentationCapstoneInsnV8(//diet, 
+              //csInsn[0].address, INVALID_PTR, csHandle, instPt);
+              csInsn[0].address, INVALID_PTR, instPt);
 
             cs_free(csInsn, csCount);
             EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
@@ -298,14 +303,14 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    void Instruction::instrumentWithSnippet(InstrumentationSnippet* snippet,
+    void DetailedInstruction::instrumentWithSnippet(InstrumentationSnippet* snippet,
       bool makeDynamic, uint64_t dynamicKey) {
         //sanity check?
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(this, InsnPosition_after, makeDynamic,
           dynamicKey);
         if (!IS_VALID_PTR(instPt)) {
-            EPAXOut("Didn't find inst point for " << getAddr() 
+            EPAXOut("Didn't find inst point for " << getMemoryAddress() 
               << ". Returning.");
             return;
         } 
@@ -417,7 +422,7 @@ namespace EPAX {
 
     CapstoneInstruction::CapstoneInstruction(diet_cs_insn* insn, 
       const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
-      : Instruction(a, r, func), useDefRegsSet(false)
+      : DetailedInstruction(a, r, func)
     {
         EPAXAssert(NULL != insn, "NULL insn passed to CapstoneInstruction ctor");
         info = insn;
@@ -2015,7 +2020,7 @@ namespace EPAX {
 
         csh csHandle = getFunction()->getCapstoneHandle();
 
-        uint64_t origInsnAddr = getAddr();
+        uint64_t origInsnAddr = getMemoryAddress();
         if (origInsnAddr == 0x0) {
             EPAXWarn("Trying to find an instruction with an original address "
               << "of 0x0, might want to look into this" << ENDL);
@@ -2114,11 +2119,14 @@ namespace EPAX {
     // InstrunctionBase. No need to details. Probably.
     InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
       const uint64_t a, const rawbyte_t* r, InstrumentationPoint* instPt)
-        : CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
+        // INSN-TODO I don't know how I feel about passsing a nullptr here when
+        // we could have access to an actual object, same for handle
+        : CapstoneInstructionV8(nullptr, a, r, INVALID_PTR, NULL),
           instrumentationPoint(instPt)
     {
-        for (uint32_t i = 0; i < 4; i++)
-            insnBytes[i] = r[i];
+        // INSN-TODO this should be take care of by parent class constructors
+        //for (uint32_t i = 0; i < 4; i++)
+        //    insnBytes[i] = r[i];
     }
 
 //    uint32_t InstrumentationCapstoneInsnV8::getBytes(std::vector<uint8_t>& bytes){

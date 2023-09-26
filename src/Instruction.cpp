@@ -26,6 +26,9 @@
 #include "BaseClass.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
+// INSN-TODO if this is uncommented i get a weird build error,
+// with it commented out, I can't access EPAXRegisterString
+//#include "InstrumentationCommand.cpp"
 #include "Link.hpp"
 
 #include <keystone/keystone.h>
@@ -125,7 +128,7 @@ namespace EPAX {
       size) {
         EPAXAssert(size == 4, "Basic instructions should only be made up of "
           "4 bytes.");
-        memcpy(instructionByes, insnBuf, size);
+        memcpy(instructionBytes, insnBuf, size);
     }
 
 
@@ -137,7 +140,8 @@ namespace EPAX {
       r, Function* func)
          : InstructionBase(a, r),
            basicblock(INVALID_PTR),
-           function(func)
+           function(func),
+           useDefRegsSet(false)
     {}
 
     uint64_t DetailedInstruction::fallthroughTarget(){
@@ -223,14 +227,14 @@ namespace EPAX {
     }
 
     void DetailedInstruction::getDefinedRegs(std::set<EPAXRegister>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
         regs.insert(defdRegs.begin(), defdRegs.end());
     }
 
     void DetailedInstruction::getUsedRegs(std::set<EPAXRegister>& regs) {
-        if (!useDefRegsSet)
-            setUseDefRegs();
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
         regs.insert(usedRegs.begin(), usedRegs.end());
     }
 
@@ -243,7 +247,7 @@ namespace EPAX {
 
         /*csh csHandle = getFunction()->getCapstoneHandle();
         std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));*/
-        std::string regName(EPAXRegisterString[*(deaadRegs.begin())]);
+        std::string regName(EPAXRegisterString[*(deadRegs.begin())]);
         return regName;
     }
 
@@ -362,8 +366,9 @@ namespace EPAX {
         return linkTo;
     }
 
-    uint64_t InstructionBase::getNumBytes(){
-        getMemorySize();
+    // INSN-TODO do we maybe want to move this to InstructionBase
+    uint64_t DetailedInstruction::getNumBytes(){
+        return getMemorySize();
     }
 
     uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){

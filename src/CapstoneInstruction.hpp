@@ -32,6 +32,7 @@ typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
 
+    class InstructionBase;
     class DetailedInstruction;
 
     typedef struct diet_cs_arm {
@@ -87,11 +88,6 @@ namespace EPAX {
         diet_cs_insn* info;
         size_t handle;
 
-        bool useDefRegsSet;
-        std::set<arm64_reg> defdRegs;
-        std::set<arm64_reg> usedRegs;
-        std::set<arm64_reg> deadInRegs;
-        std::set<arm64_reg> deadOutRegs;
 
         cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num);
         cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
@@ -218,7 +214,7 @@ namespace EPAX {
         uint32_t getGroupNames(std::vector<std::string>& cls);
 
         // Instrumentation
-        virtual Instruction* createInstrumentedInstruction(
+        virtual DetailedInstruction* createInstrumentedInstruction(
           Function* newFunction) = 0;
     }; // class CapstoneInstruction
 
@@ -247,10 +243,10 @@ namespace EPAX {
         // good to go.
 
         void setUseDefRegs(csh csHandle, epax_cs_insn* info);
-        void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
+        /*void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
         void copyDeadOutRegs(std::set<arm64_reg>& deadRegs);
         void setDeadInRegs(std::set<arm64_reg>& liveRegs);
-        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);
+        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);*/
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();
@@ -420,6 +416,7 @@ namespace EPAX {
         InstrumentationPoint* instrumentationPoint;
 
     public:
+        // INSN-TODO why are we not passing the diet cs struct here?
         InstrumentationCapstoneInsnV8(const uint64_t a,
           const rawbyte_t* r, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};

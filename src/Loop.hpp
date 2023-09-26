@@ -29,7 +29,8 @@ namespace EPAX {
 
     class BasicBlock;
     class ControlFlow;
-    class Instruction;
+    class DetailedInstruction;
+    class InstructionBase;
 
     class dyn_bitset;
 
@@ -61,8 +62,8 @@ namespace EPAX {
         BasicBlock* head();
         BasicBlock* tail();
 
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getInstruction(uint32_t idx);
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getInstruction(uint32_t idx);
         bool isLastInstruction(uint32_t idx);
 
         dyn_bitset* createCopyOfMembers();

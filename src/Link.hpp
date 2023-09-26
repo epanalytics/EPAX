@@ -30,7 +30,8 @@ namespace EPAX {
 
     class BasicBlock;
     class IndexBase;
-    class Instruction;
+    class InstructionBase;
+    class DetailedInstruction;
 
     typedef enum {
         LinkType_Branch = 0,
@@ -43,30 +44,32 @@ namespace EPAX {
     class Link : public IndexBase {
     protected:
         uint32_t childAddress;
-        Instruction* childInstruction;
+        DetailedInstruction* childInstruction;
         uint32_t parentAddress;
-        Instruction* parentInstruction;
-        Instruction* relocatedInstruction;
+        DetailedInstruction* parentInstruction;
+        DetailedInstruction* relocatedInstruction;
 
     public:
         Link(uint32_t i);
         virtual ~Link() {}
 
         virtual uint32_t getLinkAddress() { return childAddress; }
-        virtual Instruction* getLinkInstruction() { return childInstruction; }
+        virtual DetailedInstruction* getLinkInstruction() 
+            { return childInstruction; }
         virtual uint32_t getParentAddress() { return parentAddress; }
-        virtual Instruction* getParentInstruction() { return parentInstruction;}
-        virtual Instruction* getRelocatedInstruction() { return 
+        virtual DetailedInstruction* getParentInstruction() 
+            { return parentInstruction;}
+        virtual DetailedInstruction* getRelocatedInstruction() { return 
           relocatedInstruction; }
         virtual LinkType getType() { return LinkType_Invalid; }
         virtual bool hasRelocatedInstruction() { return IS_VALID_PTR(
           relocatedInstruction); }
         virtual void print(std::ostream& stream = std::cout);
-        virtual void setChild(uint32_t cAddr, Instruction* cInsn);
-        virtual void setChildInstruction(Instruction* cInsn);
+        virtual void setChild(uint32_t cAddr, DetailedInstruction* cInsn);
+        virtual void setChildInstruction(DetailedInstruction* cInsn);
         virtual void setLinkAddress(uint32_t cAddr) { childAddress = cAddr; }
-        virtual void setParent(uint32_t pAddr, Instruction* pInsn);
-        virtual void setRelocatedInstruction(Instruction* rInsn) {
+        virtual void setParent(uint32_t pAddr, DetailedInstruction* pInsn);
+        virtual void setRelocatedInstruction(DetailedInstruction* rInsn) {
           relocatedInstruction = rInsn; }
 
     }; // class Link
