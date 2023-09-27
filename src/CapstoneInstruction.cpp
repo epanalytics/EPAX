@@ -91,7 +91,7 @@ namespace EPAX {
                 CapstoneInstructionV8* newInsn = new CapstoneInstructionV8(
                   &(diet_insns[i]), iaddr,
                   &(buf[iaddr - addr]), func, handle);
-                newInsn->setUseDefRegs(handle, (epax_cs_insn*)insn);
+                newInsn->setUseDefRegs(handle, (epax_cs_insn*)&(insn[i]));
                 ins = newInsn;
             } else {
                 CapstoneInstructionV7::createDietArm(&(insn[i].detail->arm),
