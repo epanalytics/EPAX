@@ -304,9 +304,6 @@ namespace EPAX {
         return 0;
     }
 
-
-    // INSN-TODO: ACC: My instinct is that this should be a Detailed Instruction
-    // since a user would probably only ever want a detailed one?
     DetailedInstruction* BaseBinary::findInstruction(uint64_t addr) {
         Function* f = findFunctionAt(addr);
         if (IS_VALID_PTR(f)) {
@@ -314,7 +311,6 @@ namespace EPAX {
             if (IS_VALID_PTR(i))
                 return i;
         }
-
         return INVALID_PTR;
     }
 

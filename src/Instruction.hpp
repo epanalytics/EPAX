@@ -113,6 +113,8 @@ namespace EPAX {
           insnString, uint64_t startAddr);
 
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
+        // Returns # of bytes
+        virtual uint64_t getNumBytes();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
@@ -190,10 +192,8 @@ namespace EPAX {
         virtual void getDeadGPRs(std::set<EPAXRegister>& regs, bool in);
         virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs);
-        virtual void copyDeadInRegs(std::set<EPAXRegister>& deadRegs);
-        virtual void copyDeadOutRegs(std::set<EPAXRegister>& deadRegs);
-        virtual void setDeadInRegs(std::set<EPAXRegister>& liveRegs);
-        virtual void setDeadOutRegs(std::set<EPAXRegister>& liveRegs);
+        virtual void copyDeadRegs(std::set<EPAXRegister>& deadRegs, bool in);
+        virtual void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in);
         
         virtual bool isMemOperandScalarImm();
         virtual bool isMemOperandScalarScalar();
@@ -205,9 +205,6 @@ namespace EPAX {
         virtual Link* getLinkTo() { return linkTo; }
         virtual void resetLinkTo() { linkTo = INVALID_PTR; }
         virtual void setLinkTo(Link* l) { linkTo = l; }
-
-        // Returns # of bytes
-        virtual uint64_t getNumBytes();
                                         
         // Instrumentation functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 

@@ -390,7 +390,6 @@ namespace EPAX {
         InstrumentationPoint* instrumentationPoint;
 
     public:
-        // INSN-TODO why are we not passing the diet cs struct here?
         InstrumentationCapstoneInsnV8(diet_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         //InstrumentationCapstoneInsnV8(const uint64_t a,

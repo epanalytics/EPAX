@@ -84,8 +84,9 @@ namespace EPAX {
             return;
         }
 
-        // find block leaders
+        // find block leaders, the first instruction in a basic block
         // Simultaneously check for and create links
+        // this vector is the length of the number of instructions in the func
         std::vector<bool> leaders;
         leaders.push_back(true);
         for (uint32_t i = 1; i < insns.size(); i++){
@@ -102,23 +103,19 @@ namespace EPAX {
 
             if (insn->isBranch()){
 
-                // INSN-TODO: Emmet - remove/recomment as you see fit
-                // TODO FIXME what is a leader???
                 // the instruction after a branch is a leader
-                // TODO FIXME this needs a new name
+                // ft is fallthrough
                 uint64_t ft = insn->getMemoryAddress() + insn->getMemorySize();
 
                 if (inRange(ft)){
-                    // TODO FIXME this is a garbled mess of a line of code,
-                    // un scramble it
+                    // loop up the index in leaders based on virtual address
                     leaders[insn_map[ft]] = true;
                 } 
 
                 // branch target is a leader
                 uint64_t tgt = insn->getBranchTarget();
                 if (inRange(tgt)){
-                    // TODO FIXME this is a garbled mess of a line of code,
-                    // un scramble it
+                    // loop up the index in leaders based on virtual address
                     leaders[insn_map[tgt]] = true;
                 } 
             }

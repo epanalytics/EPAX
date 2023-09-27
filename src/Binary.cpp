@@ -236,11 +236,10 @@ namespace EPAX {
 #define VERIFY_SINGLE_FORMAT(__fmt__) EPAXAssert(f == BinaryFormat_undefined, "This binary appears to be valid for two formats: " << BaseBinary::getFormatName(__fmt__) << " and " << BaseBinary::getFormatName(f));
 
         // check for Elf32
-        // INSN-TODO: Update this to check for the presence of this binary
-        // type and then warn that this is deprecated
         bin = new Elf::ElfBinary32(n);
         if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_Elf32);
+            EPAXWarn("Deprecated elf format detected\n");
             f = BinaryFormat_Elf32;
         }
         delete bin;
@@ -253,12 +252,11 @@ namespace EPAX {
         }
         delete bin;
 
-        // INSN-TODO: Update this to check for the presence of this binary
-        // type and then warn that this is deprecated
         // check for MachO32
         bin = new MachO::MachOBinary32(n);
         if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO32);
+            EPAXWarn("Deprecated elf format detected\n");
             f = BinaryFormat_MachO32;
         }
         delete bin;

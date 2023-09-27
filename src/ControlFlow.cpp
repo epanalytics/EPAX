@@ -327,9 +327,6 @@ namespace EPAX {
 
         EPAXAssert(icount > 0, "Can't compute liveness for function " << 
           function->getName());
-        // INSN-TODO: Update enums to EPAXRegister and verify that this is still
-        // done correctly (Capstone enums are different than EPAX ones and this
-        // was originally done with Capstone)
         typedef std::bitset<EPAXRegister_total> RegisterSet;
 
         // For Debugging -- set this variable to true
@@ -481,8 +478,9 @@ namespace EPAX {
 
             DetailedInstruction* detInsnAt_i = 
               (DetailedInstruction*)instructions[i];
-            detInsnAt_i->setDeadInRegs(liveIns);
-            detInsnAt_i->setDeadOutRegs(liveOuts);
+            // true means set DeadIn, false means set DeadOut
+            detInsnAt_i->setDeadRegs(liveIns, true);
+            detInsnAt_i->setDeadRegs(liveOuts, false);
             detInsnAt_i->cleanLiveness();
         }
 
@@ -835,8 +833,7 @@ namespace EPAX {
                 origLoop->getDepth(), newMembers, origLoop->getIndex(),
                 origLoop);
             addLoop(newLoop);
-            // ORIG-TODO
-            // INSN-TODO FIXME Still need to delete orig basic blocks
+            // ORIG-TODO FIXME Still need to delete orig basic blocks
         }
     
         // Lastly, loops for BBs are set during Loop creation. We don't need

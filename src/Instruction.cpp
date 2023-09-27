@@ -128,6 +128,10 @@ namespace EPAX {
         memcpy(instructionBytes, insnBuf, size);
     }
 
+    uint64_t InstructionBase::getNumBytes(){
+        return getMemorySize();
+    }
+
 
 
 
@@ -253,29 +257,21 @@ namespace EPAX {
         std::set<EPAXRegister> deadRegs;
         getDeadGPRs(deadRegs, in);
 
-        // INSN-TODO: x29 and x30 are no longer labeled lower
-        //            Should instead use the lowest dead registers
         // If there are no dead registers, return
-        // Otherwise, use the highest dead registers (trying to
+        // Otherwise, use the lowest dead registers (trying to
         // avoid x29 and x30 (fp and lr) since they are more likely
         // to cause huge problems if there was an error in analysis
-        // (x29 and x30 are currently labeled lower)
+        // (x29 and x30 are now labeled higher)
         if (deadRegs.empty())
             return;
 
-        auto it = deadRegs.end();
+        auto it = deadRegs.begin();
         uint32_t numDeadRegs = deadRegs.size();
         // Why were we grabbing cs_handle right here???
         //csh csHandle = getFunction()->getCapstoneHandle();
         for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
-            it--;
             regs.push(*it);
-
-            /* // old implementation below
-            arm64_reg reg = *(it);
-            // Get string for the register
-            EPAXRegister epaxReg = getEPAXRegister(reg);
-            regs.push(epaxReg);*/
+            it++;
         }
     }
 
@@ -290,34 +286,29 @@ namespace EPAX {
         regs.insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void DetailedInstruction::copyDeadInRegs(std::set<EPAXRegister>& deadRegs){
-        deadInRegs.insert(deadRegs.begin(), deadRegs.end());
-    }
+    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs, 
+      bool in) {
 
-    void DetailedInstruction::copyDeadOutRegs(std::set<EPAXRegister>& deadRegs){
-        deadOutRegs.insert(deadRegs.begin(), deadRegs.end());
-    }
-
-    // INSN-TODO: condense these two functions cuz we are just doing the same
-    // thing twice
-    void DetailedInstruction::setDeadInRegs(std::set<EPAXRegister>& liveRegs){
-        // Start with 1 since the zero reg can't be written
-        for (auto i = 1; i <= 30; i++) {
-            // If Wi is live, then it's not dead. Continue
-            EPAXRegister wReg = EPAX_W_REG(i);
-            if (liveRegs.find(wReg) != liveRegs.end())
-                continue;
-            // If Xi is live, then not dead. Add it.
-            EPAXRegister xReg;
-            xReg = EPAX_X_REG(i);
-            if (liveRegs.find(xReg) == liveRegs.end())
-                deadInRegs.insert(xReg);
+        std::set<EPAXRegister>* toFill;
+        if (in) {
+            toFill = &deadInRegs;
+        } else {
+            toFill = &deadOutRegs;
         }
+        toFill->insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void DetailedInstruction::setDeadOutRegs(std::set<EPAXRegister>& liveRegs) {
-        // Start with 1 since the zero reg can't be written
-        for (auto i = 1; i <= 30; i++) {
+    void DetailedInstruction::setDeadRegs(std::set<EPAXRegister>& liveRegs, 
+      bool in) {
+
+        std::set<EPAXRegister>* deadRegs;
+        if (in) {
+            deadRegs = &deadInRegs;
+        } else {
+            deadRegs = &deadOutRegs;
+        }
+
+        for (auto i = 0; i <= 30; i++) {
             // If Wi is live, then it's not dead. Continue
             EPAXRegister wReg = EPAX_W_REG(i);
             if (liveRegs.find(wReg) != liveRegs.end())
@@ -326,7 +317,7 @@ namespace EPAX {
             EPAXRegister xReg;
             xReg = EPAX_X_REG(i);
             if (liveRegs.find(xReg) == liveRegs.end())
-                deadOutRegs.insert(xReg);
+                deadRegs->insert(xReg);
         }
     }
 
@@ -361,11 +352,6 @@ namespace EPAX {
         }
 
         return linkTo;
-    }
-
-    // INSN-TODO do we maybe want to move this to InstructionBase
-    uint64_t DetailedInstruction::getNumBytes(){
-        return getMemorySize();
     }
 
     uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){

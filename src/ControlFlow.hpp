@@ -77,7 +77,7 @@ namespace EPAX {
 
     class InstrumentedControlFlow : public ControlFlow {
     protected:
-        // INSN-TODO: Potential for weirdness since original was removed. 
+        // ORIG-TODO: Potential for weirdness since original was removed. 
         // Consider putting back in for a debug build.
         void initialize(ControlFlow* orig);
     public:

@@ -221,7 +221,7 @@ namespace EPAX {
         setIndex(original->getIndex());
 
         // Create Instructions
-        // INSN-TODO: Currently not a memory bottleneck but could become one
+        // ORIG-TODO: Currently not a memory bottleneck but could become one
         // This is an opportunity to release the original's memory if it is
         // not a debug build
         for (uint32_t origInsnIndex = 0; origInsnIndex < 

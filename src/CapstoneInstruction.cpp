@@ -108,7 +108,6 @@ namespace EPAX {
         handlers->push_back((void*)count);
     }
 
-    // INSN-TODO: ACC: Why did handlers get changed from reference to pointer?
     // See above note
     void DetailedInstruction::freedisasm(std::vector<void*>* handlers){
         EPAXAssert(handlers->size() % 2 == 0, "Incorrect number of handlers for"
@@ -1956,8 +1955,9 @@ namespace EPAX {
                   "null here");
 
                 // Copy over liveness analysis
-                newInsn->copyDeadInRegs(deadInRegs);
-                newInsn->copyDeadOutRegs(deadOutRegs);
+                // true means copyDeadIn false means copyDeadOut
+                newInsn->copyDeadRegs(deadInRegs, true);
+                newInsn->copyDeadRegs(deadOutRegs, false);
 
                 return newInsn;
             }
