@@ -68,7 +68,7 @@ namespace EPAX {
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
-        instrumentationInsns = new std::vector<DetailedInstruction*>();
+        instrumentationInsns = new std::vector<InstructionBase*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
@@ -120,7 +120,7 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    void InstrumentationPoint::addInstrumentationInsn(DetailedInstruction* insn) {
+    void InstrumentationPoint::addInstrumentationInsn(InstructionBase* insn) {
         instrumentationInsns->push_back(insn);
     }
 
@@ -261,7 +261,7 @@ namespace EPAX {
         // similar to function emit
         std::vector<uint8_t> bytesInInstPt;
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
-            DetailedInstruction* insn = instrumentationInsns->at(i);
+            InstructionBase* insn = instrumentationInsns->at(i);
             insn->getBytes(bytesInInstPt);
         }
 
@@ -283,17 +283,18 @@ namespace EPAX {
           numRegs);
     }
 
-    DetailedInstruction* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
+    InstructionBase* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
         if (idx >= instrumentationInsns->size())
             return INVALID_PTR;
         return instrumentationInsns->at(idx);
     }
 
-    uint32_t InstrumentationPoint::getInstructionIndex(DetailedInstruction* insn) {
+    uint32_t InstrumentationPoint::getInstructionIndex(DetailedInstruction*
+      insn) {
         EPAXAssert(IS_VALID_PTR(insn), "Can't get an index for an invalid "
           "instruction.");
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
-            DetailedInstruction* check = instrumentationInsns->at(i);
+            InstructionBase* check = instrumentationInsns->at(i);
             if (check->getMemoryAddress() == insn->getMemoryAddress())
                 return i;
         }

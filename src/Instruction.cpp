@@ -128,7 +128,44 @@ namespace EPAX {
         memcpy(instructionBytes, insnBuf, size);
     }
 
+    // create an instrumentation insn from assembly
+    InstructionBase* InstructionBase::createInstrumentationInstruction(
+      std::string insnString, uint64_t insnAddr, InstrumentationPoint* instPt) {
 
+        std::vector<uint8_t> insnBytes;
+        if (insnString.rfind("0x", 0) == 0) {
+            // parse string which should be in format:
+            // 0xb1b2b3b4 where b1 is the first byte and so on
+            insnBytes.push_back(stoi(insnString.substr(2,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
+        } else {
+            InstructionBase::assembleFromString(insnBytes, insnString,
+              insnAddr);
+        }
+
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t bytesNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+          it != insnBytes.end(); it++) {
+
+            uint8_t byte = (uint8_t)(*it);
+            buf[bytesNum] = byte;
+            bytesNum++;
+        }
+        InstrumentationInstruction* newInsn = new InstrumentationInstruction(
+          insnAddr, buf, instPt);
+
+        delete[] buf;
+        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null"
+          "here");
+        return newInsn;
+    }
+
+    uint64_t InstructionBase::getNumBytes() {
+        return getMemorySize();
+    }
 
 
 
@@ -363,13 +400,188 @@ namespace EPAX {
         return linkTo;
     }
 
-    // INSN-TODO do we maybe want to move this to InstructionBase
-    uint64_t DetailedInstruction::getNumBytes(){
-        return getMemorySize();
-    }
-
     uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){
         return 0;
+    }
+   
+//    // INSN-TODO: Move this to Instruction.hpp? Update it to return an 
+//    // Instruction not based off of Capstone (and instructionBase)?
+//    // create an instrumentation insn from a single instruction
+//    DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
+//      InstructionBase* insnParam, uint64_t insnAddr, InstrumentationPoint*
+//      instPt) {
+//        // if we have an sve op, we need to copy the raw bytes since keystone
+//        // doesn't play well with SVE
+//        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
+//        if (insn && !insn->isAssemblable()) {
+//            uint64_t tempAddr = insn->getMemoryAddress();
+//            //Maybe check for relative loads and stores too?
+//            // if we need to generate PCRelativeOffset, copying the raw bytes
+//            // wont work, generatesPCRelativeOffsetEscape is a work around of a
+//            // non sve instruction that generates PCRO while the SVE instruction
+//            // does not, so if this particular instruction comes up we can short
+//            // cut this check
+//            if ( insn->generatesPCRelativeOffset() 
+//              && !insn->generatesPCRelativeOffsetEscape()) {
+//
+//                EPAXWarn("insn->addr: " << HEX(tempAddr))
+//                EPAXWarn("Have an SVE instruction that needs to be "
+//                  << "recreated with an offset from the PC, Keystone can't "
+//                  << "handle this at the moment, exiting");
+//                EPAXDie("createInstrumentationInstruction, sveop generates"
+//                  " PCRelative offset, dieing");
+//            } else {
+//                // Call the createInstrumentationInstruction that will do the
+//                // actually copying of bytes
+//                DetailedInstruction* newInsn = 
+//                  DetailedInstruction::createInstrumentationInstruction(insnParam,
+//                    "", insnAddr, instPt, insn->getFunction()->getBinary());
+//                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be "
+//                  "null here");
+//                // copy over other information
+//                newInsn->function = insn->getFunction();
+//                newInsn->basicblock = insn->getBasicBlock();
+//                return newInsn;
+//            }
+//        }
+//        std::string insnString;
+//        if (insn->generatesPCRelativeOffset()) {
+//            insnString = insn->stringForAssembly(insnAddr);
+//        } else {
+//            insnString = insn->stringForAssembly(insn->getMemoryAddress());
+//        }
+//        // LDR and STR only allows a label within 0x100000
+//        if (insn->isLoad() || insn->isStore()) {
+//            if (insn->hasMemImmediate()) {
+//                int32_t opImm = insn->getMemOperandImmediate();
+//                if (insnAddr - opImm >= 0x100000) {
+//                    EPAXErr << "Loads and stores that "
+//                      " use a label can only access immediates within 12 bits "
+//                      " (4095). Trying to create an inst insn from a load/store " 
+//                      " immediate but the new location is greater than 12 bits "
+//                      " away. Need to implement a way around this?" << ENDL; 
+//                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+//                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+//                    EPAXErr << "Original instruction:" << ENDL;
+//                    insn->print();
+//                    EPAXDie("Can't create equivalent insn. Aborting.")
+//                }
+//            }
+//        }
+//        DetailedInstruction* newInsn = DetailedInstruction::
+//          createInstrumentationInstruction(
+//          insnParam, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
+//        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+//          "here");
+//        newInsn->function = insn->getFunction();
+//        newInsn->basicblock = insn->getBasicBlock();
+//        return newInsn;
+//    }
+//
+//    // INSN-TODO: Move this to Instruction.cpp? Should really return a BaseInstruction I think
+//    // create an instrumentation insn from assembly
+//    DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
+//      InstructionBase* insnParam, std::string insnString, uint64_t insnAddr, 
+//      InstrumentationPoint* instPt, BaseBinary* binary) {
+//
+//        std::vector<uint8_t> insnBytes;
+//        // TODO: check what kind of assembly to do
+//        //if sve skip below 
+//        // INSN-TODO
+//        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
+//        if (insn && !insn->isAssemblable()) {
+//            uint64_t tempAddr = insn->getMemoryAddress();
+//            //do stuff
+//            //EPAXWarn << "sveOp" << std::endl;
+//            if ( insn->generatesPCRelativeOffset() 
+//              && !insn->generatesPCRelativeOffsetEscape()) {
+//                EPAXWarn("insn->addr: " << HEX(tempAddr));
+//                EPAXWarn("Have an SVE instruction that needs to be "
+//                  << "recreated with an offset from the PC, Keystone can't "
+//                  << "handle this at the moment, exiting");
+//                EPAXDie("createInstrumentationInstruction, sveop generates"
+//                  " PCRelative offset, dieing");
+//            }
+//            insn->getBytes(insnBytes);
+//        // HACK: Check if passing bytes as string
+//        } else if (insnString.rfind("0x", 0) == 0) {
+//            // parse string which should be in format:
+//            // 0xb1b2b3b4 where b1 is the first byte and so on
+//            insnBytes.push_back(stoi(insnString.substr(2,2), nullptr, 16));
+//            insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
+//            insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
+//            insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
+//        } else if (insn && !insn->generatesPCRelativeOffset() &&
+//          !insn->isBranch()) {
+//            insn->getBytes(insnBytes);
+//        } else {
+//            InstructionBase::assembleFromString(insnBytes, insnString,
+//              insnAddr);
+//        }
+//
+//        csh csHandle = binary->getCapstoneHandle();
+//        size_t csCount;
+//        cs_insn* csInsn = nullptr;
+//        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+//        uint32_t bytesNum = 0;
+//        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+//          it != insnBytes.end(); it++) {
+//
+//            uint8_t byte = (uint8_t)(*it);
+//            buf[bytesNum] = byte;
+//            bytesNum++;
+//        }
+//
+//        csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
+//          0, &csInsn);
+//        if (csCount != 1) {
+//            // FIXME delete after debugging
+//            fprintf(stderr, "csCount: %d\n", csCount);
+//        }
+//        EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
+//          "from one string, there must be exactly one instruction");
+//        EPAXAssert(csInsn != nullptr, "Bad csInsn");
+//        // INSN-TODO: Gonna need to keep buf around for InstructionBase version
+//        delete[] buf;
+//
+//        // INSN-TODO: Update this to create non-Capstone related insns
+//        if (binary->is64Bit()) {
+//            diet_cs_insn* diet = new diet_cs_insn;
+//            CapstoneInstruction::createDietInsn(csInsn, diet);
+//            CapstoneInstructionV8::createDietArm(&(csInsn->detail->arm64),
+//              &(diet->detail->arm64));
+//            diet->detail->is64 = true;
+//            instPt->addToHandlers((void*)diet);
+//            instPt->addToHandlers((void*)csCount);
+//            InstrumentationCapstoneInsnV8* newInsn = 
+//              //new InstrumentationCapstoneInsnV8(csInsn[0].address, buf, instPt);
+//              new InstrumentationCapstoneInsnV8(diet, csInsn[0].address,
+//                INVALID_PTR, csHandle, instPt);
+//
+//            cs_free(csInsn, csCount);
+//            EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
+//              "here");
+//            // TODO add capstone info to a handler that we can delete!
+//            return newInsn;
+//        }
+//        else {
+//            cs_free(csInsn, csCount);
+//            ShouldNotArrive;
+//        }
+//
+//        return INVALID_PTR;
+//    }
+
+    // INSN-TODO: This should probably be moved to Instruction and inherit from
+    // InstrunctionBase. No need to details. Probably.
+    InstrumentationInstruction::InstrumentationInstruction(const uint64_t a,
+      const rawbyte_t* r, InstrumentationPoint* instPt)
+        : InstructionBase(a, r),
+          instrumentationPoint(instPt)
+    {
+        // INSN-TODO this should be take care of by parent class constructors
+        //for (uint32_t i = 0; i < 4; i++)
+        //    insnBytes[i] = r[i];
     }
 
 }; // namespace EPAX

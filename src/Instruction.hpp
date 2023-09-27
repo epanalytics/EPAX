@@ -98,7 +98,8 @@ namespace EPAX {
     // by tools (e.g., "add x1, x1, x1") or instructions where the details from 
     // static analysis are not necessary (e.g., instructions from a function 
     // that will not be instrumented and relocated)
-    class InstructionBase : public MemoryBase, public IndexBase, public EPAXExport{
+    class InstructionBase : public MemoryBase, public IndexBase, public 
+      EPAXExport {
     protected:
         rawbyte_t instructionBytes[4];
         Link* linkTo;                 // Link where this is a parent insn
@@ -112,10 +113,16 @@ namespace EPAX {
         static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string
           insnString, uint64_t startAddr);
 
+        static InstructionBase* createInstrumentationInstruction(std::string
+          insnString, uint64_t insnAddr, InstrumentationPoint* instPt);
+
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
+
+        // Returns # of bytes
+        virtual uint64_t getNumBytes();
         // INSN-TODO: Do we need this anymore?
         //virtual bool isDetailed() { return false; }
     };
@@ -205,9 +212,6 @@ namespace EPAX {
         virtual Link* getLinkTo() { return linkTo; }
         virtual void resetLinkTo() { linkTo = INVALID_PTR; }
         virtual void setLinkTo(Link* l) { linkTo = l; }
-
-        // Returns # of bytes
-        virtual uint64_t getNumBytes();
                                         
         // Instrumentation functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
@@ -315,13 +319,9 @@ namespace EPAX {
         // both createInstrumentationInstruction s are defined in 
         // CapstoneInstruction.cpp
         
-        static DetailedInstruction* createInstrumentationInstruction(
-          InstructionBase* insn, uint64_t insnAddr, 
-          InstrumentationPoint* instPt);
-
-        static DetailedInstruction* createInstrumentationInstruction(
-          InstructionBase* insn, std::string insnString, uint64_t insnAddr, 
-          InstrumentationPoint* instPt, BaseBinary* binary);
+        //static DetailedInstruction* createInstrumentationInstruction(
+        //  InstructionBase* insn, uint64_t insnAddr, 
+        //  InstrumentationPoint* instPt);
 
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
@@ -330,6 +330,23 @@ namespace EPAX {
           return INVALID_PTR; }
         virtual bool isRelocatable() { ShouldNotArrive; };
     }; // class Instruction
+
+    // Instrumentation Instructions are those that are added by 
+    // instrumentation. 
+    class InstrumentationInstruction : public InstructionBase {
+    protected:
+        InstrumentationPoint* instrumentationPoint;
+
+    public:
+        // INSN-TODO why are we not passing the diet cs struct here?
+        InstrumentationInstruction(const uint64_t a, const rawbyte_t* r,
+          InstrumentationPoint* instPt);
+        virtual ~InstrumentationInstruction() {};
+        virtual InstrumentationPoint* getInstrumentationPoint() {
+          return instrumentationPoint; }
+
+    }; // class InstrumentationInstruction
+
 
 } // namespace EPAX
 

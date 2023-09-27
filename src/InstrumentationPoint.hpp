@@ -32,7 +32,7 @@ namespace EPAX {
 
     class DynamicInstrumentationData;
     class DetailedInstruction;
-    //class InstructionBase;
+    class InstructionBase;
     class InstrumentationCommand;
 
     // Memory Base is going to be the instrumented insn address
@@ -47,7 +47,7 @@ namespace EPAX {
         // INSN-TODO this will mostlikely be a base
         DetailedInstruction* trampolineBack;      
                                           
-        std::vector<DetailedInstruction*>* instrumentationInsns;
+        std::vector<InstructionBase*>* instrumentationInsns;
                                           // InstrumentationInsns to emit
         std::vector<InstrumentationCommand*>* instCommands;
 
@@ -72,8 +72,7 @@ namespace EPAX {
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
         void addBranchCommand(PredCondition compType, int32_t insnsToJump);
-        // INSN-TODO this will mostlikely be a base
-        void addInstrumentationInsn(DetailedInstruction* insn);
+        void addInstrumentationInsn(InstructionBase* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val);
@@ -105,7 +104,7 @@ namespace EPAX {
           { return instCommands; }
         void getDeadGPRs(std::queue<EPAXRegister>& regNames, uint32_t numRegs);
         int getInlineLength() { return inlineLength; }
-        DetailedInstruction* getInstructionAtIndex(uint32_t idx);
+        InstructionBase* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(DetailedInstruction* insn);
         DetailedInstruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }

@@ -3225,7 +3225,7 @@ namespace EPAX {
                           linkingInsn);
                         for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++)
                         {
-                            DetailedInstruction* currInsn = entryInstPt->
+                            InstructionBase* currInsn = entryInstPt->
                               getInstructionAtIndex(insnIdx + jidx);
                             EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
                               "instruction to create jump"); 
