@@ -47,18 +47,18 @@ namespace EPAX {
             childInstruction->print(stream);
     }
 
-    void Link::setChild(uint32_t cAddr, DetailedInstruction* cInsn) {
+    void Link::setChild(uint32_t cAddr, InstructionBase* cInsn) {
         setLinkAddress(cAddr);
         setChildInstruction(cInsn);
     }
 
-    void Link::setChildInstruction(DetailedInstruction* cInsn) {
+    void Link::setChildInstruction(InstructionBase* cInsn) {
         // Currently no reason to allow null children
         EPAXAssert(IS_VALID_PTR(cInsn), "Can't set a link child insn to null");
         childInstruction = cInsn;
     }
 
-    void Link::setParent(uint32_t pAddr, DetailedInstruction* pInsn) {
+    void Link::setParent(uint32_t pAddr, InstructionBase* pInsn) {
         parentAddress = pAddr;
         EPAXAssert(IS_VALID_PTR(pInsn), "Can't set a link parent insn to null");
         parentInstruction = pInsn;

@@ -106,25 +106,38 @@ namespace EPAX {
         std::vector<Link*> linkedBy;  // Links where this is a child insn
     public:
         InstructionBase(const uint64_t a, const rawbyte_t* r);
+        InstructionBase(const uint64_t a, std::vector<uint8_t>& insnBytes);
         virtual ~InstructionBase();
 
         // NOTE: Unconditional jumps need to be an offset, not an address in 
         //       the instruction string
-        static uint32_t assembleFromString(std::vector<uint8_t>& bytes, std::string
-          insnString, uint64_t startAddr);
-
-        static InstructionBase* createInstrumentationInstruction(std::string
-          insnString, uint64_t insnAddr, InstrumentationPoint* instPt);
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes,
+          std::string insnString, uint64_t startAddr);
 
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
-        virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
+        virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t
+          size);
+
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
 
         // Returns # of bytes
         virtual uint64_t getNumBytes();
+
+        // Links
+        //virtual Link* generateLinkTo();
+        virtual Link* getLinkTo() { return linkTo; }
+        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
+        virtual void setLinkTo(Link* l) { linkTo = l; }
         // INSN-TODO: Do we need this anymore?
-        //virtual bool isDetailed() { return false; }
+        virtual bool isDetailed() { return false; }
+        virtual InstrumentationPoint* getInstrumentationPoint() { 
+          return INVALID_PTR; }
+
+        DetailedInstruction* getDetailedInstruction() { ShouldNotArrive; }
+        virtual uint64_t getBranchTarget() { ShouldNotArrive; }
+        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
     };
 
     // Detailed Instruction
@@ -146,7 +159,7 @@ namespace EPAX {
         virtual ~DetailedInstruction() {}
 
         // INSN-TODO: Do we need this anymore?
-        //virtual bool isDetailed() { return true; }
+        virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
         // ACC um why is this here? uint64_t getAddr() { return addr; }
@@ -154,6 +167,7 @@ namespace EPAX {
         Function* getFunction() { return function; }
         void setBasicBlock(BasicBlock* bb) { basicblock = bb; }
         void setFunction(Function* f) { function = f; }
+        DetailedInstruction* getDetailedInstruction() { return this; }
 
         // Common Functions
         //
@@ -209,10 +223,7 @@ namespace EPAX {
 
         // Links
         virtual Link* generateLinkTo();
-        virtual Link* getLinkTo() { return linkTo; }
-        virtual void resetLinkTo() { linkTo = INVALID_PTR; }
-        virtual void setLinkTo(Link* l) { linkTo = l; }
-                                        
+
         // Instrumentation functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
           newFunction) { ShouldNotArrive; } // EEO END
@@ -326,8 +337,6 @@ namespace EPAX {
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
         //void createInstrumentationInstructions(Function* func);
-        virtual InstrumentationPoint* getInstrumentationPoint() { 
-          return INVALID_PTR; }
         virtual bool isRelocatable() { ShouldNotArrive; };
     }; // class Instruction
 
@@ -336,14 +345,37 @@ namespace EPAX {
     class InstrumentationInstruction : public InstructionBase {
     protected:
         InstrumentationPoint* instrumentationPoint;
+        // If the instrumentation instruction was created from a detailed
+        // instruction, then keep that here so that we can access its details
+        // This was (probably?) a relocated instruction
+        DetailedInstruction* relocatedInstruction;
 
     public:
-        // INSN-TODO why are we not passing the diet cs struct here?
         InstrumentationInstruction(const uint64_t a, const rawbyte_t* r,
           InstrumentationPoint* instPt);
+        InstrumentationInstruction(const uint64_t a, std::vector<uint8_t>&
+          insnBytes, InstrumentationPoint* instPt);
         virtual ~InstrumentationInstruction() {};
         virtual InstrumentationPoint* getInstrumentationPoint() {
           return instrumentationPoint; }
+        
+        static InstrumentationInstruction* createInstrumentationInstruction(
+          std::string insnString, uint64_t insnAddr, InstrumentationPoint*
+          instPt);
+        static InstrumentationInstruction* createInstrumentationInstruction(
+          DetailedInstruction* insn, uint64_t insnAddr, InstrumentationPoint*
+          instPt);
+
+        virtual bool isDetailed() { return isRelocatedInstruction(); }
+        bool isRelocatedInstruction() { return IS_VALID_PTR(
+          relocatedInstruction); }
+        void setRelocatedInstruction(DetailedInstruction* r) {
+          relocatedInstruction = r; }
+
+        virtual uint64_t getBranchTarget() { return relocatedInstruction->
+          getBranchTarget(); }
+        DetailedInstruction* getDetailedInstruction();
+        
 
     }; // class InstrumentationInstruction
 

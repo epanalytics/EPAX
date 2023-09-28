@@ -31,7 +31,7 @@ namespace EPAX {
     class BasicBlock;
     class IndexBase;
     //class InstructionBase;
-    class DetailedInstruction;
+    //class DetailedInstruction;
 
     typedef enum {
         LinkType_Branch = 0,
@@ -44,33 +44,34 @@ namespace EPAX {
     class Link : public IndexBase {
     protected:
         uint32_t childAddress;
-        DetailedInstruction* childInstruction;
+        // INSN-TODO: ACC: Can this be a base? Feels wrong.
+        InstructionBase* childInstruction;
         uint32_t parentAddress;
-        DetailedInstruction* parentInstruction;
-        DetailedInstruction* relocatedInstruction;
-
+        InstructionBase* parentInstruction;
+        // INSN-TODO: ACC: Is this okay?? Should it be a base? Not sure yet
+        InstrumentationInstruction* relocatedInstruction;
     public:
         Link(uint32_t i);
         virtual ~Link() {}
 
         virtual uint32_t getLinkAddress() { return childAddress; }
-        virtual DetailedInstruction* getLinkInstruction() 
-            { return childInstruction; }
+        virtual InstructionBase* getLinkInstruction() 
+          { return childInstruction; }
         virtual uint32_t getParentAddress() { return parentAddress; }
-        virtual DetailedInstruction* getParentInstruction() 
-            { return parentInstruction;}
-        virtual DetailedInstruction* getRelocatedInstruction() { return 
-          relocatedInstruction; }
+        virtual InstructionBase* getParentInstruction() 
+          { return parentInstruction;}
+        virtual InstrumentationInstruction* getRelocatedInstruction()
+          { return relocatedInstruction; }
         virtual LinkType getType() { return LinkType_Invalid; }
         virtual bool hasRelocatedInstruction() { return IS_VALID_PTR(
           relocatedInstruction); }
         virtual void print(std::ostream& stream = std::cout);
-        virtual void setChild(uint32_t cAddr, DetailedInstruction* cInsn);
-        virtual void setChildInstruction(DetailedInstruction* cInsn);
+        virtual void setChild(uint32_t cAddr, InstructionBase* cInsn);
+        virtual void setChildInstruction(InstructionBase* cInsn);
         virtual void setLinkAddress(uint32_t cAddr) { childAddress = cAddr; }
-        virtual void setParent(uint32_t pAddr, DetailedInstruction* pInsn);
-        virtual void setRelocatedInstruction(DetailedInstruction* rInsn) {
-          relocatedInstruction = rInsn; }
+        virtual void setParent(uint32_t pAddr, InstructionBase* pInsn);
+        virtual void setRelocatedInstruction(InstrumentationInstruction* rInsn)
+          { relocatedInstruction = rInsn; }
 
     }; // class Link
 

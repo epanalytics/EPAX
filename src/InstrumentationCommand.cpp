@@ -50,6 +50,29 @@ namespace EPAX {
 
     InstrumentationCommand::~InstrumentationCommand() {
     }
+
+    uint64_t InstrumentationCommand::submitInstructionFromString(
+      std::string insnString, uint64_t startAddr) {
+        InstrumentationInstruction* insn = createInstrumentationInstruction(
+          insnString, startAddr, instPoint);
+        instPoint->addInstrumentationInsn(insn);
+        return (startAddr + insn->getNumBytes());
+    }
+
+    InstrumentationInstruction* InstrumentationCommand::
+      createInstrumentationInstruction(std::string insnString, uint64_t addr,
+      InstrumentationPoint* instPt) {
+        InstrumentationInstruction* insn = InstrumentationInstruction::
+          createInstrumentationInstruction(insnString, addr, instPoint);
+        return insn;
+    }
+
+    uint64_t InstrumentationCommand::generateCommandInstructions(uint64_t addr){
+        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
+          "were already submitted.");
+        instructionsSubmitted = true;
+        return submitInstructions(addr);
+    }
     
 
 
@@ -66,14 +89,7 @@ namespace EPAX {
 
     uint64_t SimpleInstrumentationCommand::submitInstructions(
       uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
-        InstructionBase* insn =
-          InstructionBase::createInstrumentationInstruction(insnString,
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(insn);
-        return (startAddr + insn->getNumBytes());
+        return submitInstructionFromString(insnString, startAddr);
     }
 
     void BranchCommand::print() {
@@ -108,11 +124,7 @@ namespace EPAX {
         int32_t jumpBytes = 4 * insnsToJump;
         std::stringstream branchStr;
         branchStr << "b." << compStr.str() << " 0x" << std::hex << jumpBytes;
-        InstructionBase* branchInsn = 
-          InstructionBase::createInstrumentationInstruction(branchStr.str(),
-           startAddr, instPoint);
-        instPoint->addInstrumentationInsn(branchInsn);
-        return (startAddr + branchInsn->getNumBytes());
+        return submitInstructionFromString(branchStr.str(), startAddr);
     }
 
     CallCommand::CallCommand(InstrumentationPoint* pt, InstrumentationFunction*
@@ -127,10 +139,6 @@ namespace EPAX {
     }
 
     uint64_t CallCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
-
         // To call the function, we need the stub address:
         uint64_t target = function->getStubAddress();
         EPAXAssert(target > 0, "Address not set. Must set address before "
@@ -140,11 +148,7 @@ namespace EPAX {
         // bl addr
         std::stringstream callStringStream;
         callStringStream << "bl " << HEX(target);
-        InstructionBase* callInsn = 
-          InstructionBase::createInstrumentationInstruction(
-          callStringStream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(callInsn);
-        return (startAddr + callInsn->getNumBytes());
+        return submitInstructionFromString(callStringStream.str(), startAddr);
     }
 
     AddRegImmCommand::AddRegImmCommand(InstrumentationPoint* pt, EPAXRegister 
@@ -165,14 +169,9 @@ namespace EPAX {
     }
 
     uint64_t AddRegImmCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
-
         int64_t subImmediate = -1 * immediate;
 
         std::stringstream stream;
-        InstructionBase* addInsn;
         // add only has range 0 - 4095, otherwise we have to use the
         // temporary register
         // add dst, src, #0ximm
@@ -187,11 +186,7 @@ namespace EPAX {
             stream.str("");
             stream << "movz " << EPAXRegisterString[tempReg] << ", #"
               << HEX(immediate);
-            InstructionBase* movInsn =
-              InstructionBase::createInstrumentationInstruction(stream.str(),
-              startAddr, instPoint);
-            instPoint->addInstrumentationInsn(movInsn);
-            startAddr = startAddr + movInsn->getNumBytes();
+            startAddr = submitInstructionFromString(stream.str(), startAddr);
             stream.str("");
             stream << "add " << EPAXRegisterString[destinationReg] << ", "
               << EPAXRegisterString[sourceReg] << ", "
@@ -210,11 +205,7 @@ namespace EPAX {
             stream.str("");
             stream << "movz " << EPAXRegisterString[tempReg] << ", #"
               << HEX(immediate);
-            InstructionBase* movInsn =
-              InstructionBase::createInstrumentationInstruction(stream.str(),
-              startAddr, instPoint);
-            instPoint->addInstrumentationInsn(movInsn);
-            startAddr = startAddr + movInsn->getNumBytes();
+            startAddr = submitInstructionFromString(stream.str(), startAddr);
             stream.str("");
             stream << "sub " << EPAXRegisterString[destinationReg] << ", "
               << EPAXRegisterString[sourceReg] << ", "
@@ -235,30 +226,19 @@ namespace EPAX {
             stream.str("");
             stream << "adrp " << EPAXRegisterString[tempReg] << ", #"
               << HEX(addrOffset);
-            InstructionBase* adrpInsn = 
-              InstructionBase::createInstrumentationInstruction(stream.str(),
-              startAddr, instPoint);
-            instPoint->addInstrumentationInsn(adrpInsn);
-            startAddr = startAddr + adrpInsn->getNumBytes();
+            startAddr = submitInstructionFromString(stream.str(), startAddr);
 
             stream.str("");
             stream << "add " << EPAXRegisterString[tempReg] << ", "
               << EPAXRegisterString[tempReg] << ", #" << HEX(immOffset);
-            InstructionBase* addInsn = 
-              InstructionBase::createInstrumentationInstruction(stream.str(),
-              startAddr, instPoint);
-            instPoint->addInstrumentationInsn(addInsn);
-            startAddr = startAddr + addInsn->getNumBytes();
+            startAddr = submitInstructionFromString(stream.str(), startAddr);
 
             stream.str("");
             stream << "add " << EPAXRegisterString[destinationReg] << ", "
               << EPAXRegisterString[sourceReg] << ", "
               << EPAXRegisterString[tempReg];
         }
-        addInsn = InstructionBase::createInstrumentationInstruction(
-          stream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(addInsn);
-        return (startAddr + addInsn->getNumBytes());
+        return submitInstructionFromString(stream.str(), startAddr);
     }
 
     MoveValueIntoRegCommand::MoveValueIntoRegCommand(InstrumentationPoint* pt,
@@ -307,10 +287,6 @@ namespace EPAX {
     }
 
     uint64_t MoveValueIntoRegCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
-
         // If the value is small enough, we can do a regular move
         if (valueIsSmall())
            return submitInstructionsForSmallValue(startAddr);
@@ -332,22 +308,13 @@ namespace EPAX {
         std::stringstream stream;
         stream.str("");
         stream << "adrp " << loadReg << ", " << HEX(addrOffset);
-        InstructionBase* adrpInsn = 
-          InstructionBase::createInstrumentationInstruction(stream.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(adrpInsn);
-        startAddr = startAddr + adrpInsn->getNumBytes();
+        startAddr = submitInstructionFromString(stream.str(), startAddr);
 
         // add reg, reg, offset (offset is < 4096)
         stream.str("");
         stream << "add " << loadReg << ", " << loadReg << ", "
           << DEC(varOffset);
-        InstructionBase* addInsn = 
-          InstructionBase::createInstrumentationInstruction(stream.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(addInsn);
-
-        return (startAddr + addInsn->getNumBytes());
+        return submitInstructionFromString(stream.str(), startAddr);
     }
 
     // Add instructions for a small value
@@ -361,11 +328,7 @@ namespace EPAX {
         movStream.str("");
         movStream << "mov " << EPAXRegisterString[loadRegister] << ", "
           << HEX(value);
-        InstructionBase* movInsn = 
-          InstructionBase::createInstrumentationInstruction(movStream.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(movInsn);
-        return (startAddr + movInsn->getNumBytes());
+        return submitInstructionFromString(movStream.str(), startAddr);
     }
 
     // 16-bit values can be moved directly and so are special cases
@@ -417,10 +380,6 @@ namespace EPAX {
     }
 
     uint64_t PtrueCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
-
         EPAXAssert(elemSize <= sizeof(int64_t), "ptrue requires an element size"
           " that is at most 64 bits/8 bytes but found " << std::dec <<
            elemSize);
@@ -437,11 +396,7 @@ namespace EPAX {
           << ptrueString.substr(4,2)
           << ptrueString.substr(2,2);
 
-        InstructionBase* ptrueInsn = 
-          InstructionBase::createInstrumentationInstruction(
-          ptrueRevStream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(ptrueInsn);
-        return startAddr + ptrueInsn->getNumBytes();
+        return submitInstructionFromString(ptrueRevStream.str(), startAddr);
     }
 
     RestoreFromStackCommand::RestoreFromStackCommand(InstrumentationPoint* 
@@ -474,44 +429,32 @@ namespace EPAX {
 
     uint64_t RestoreFromStackCommand::loadSPFromOffsetInto(uint64_t startAddr,
       uint64_t offset) {
-        EPAXAssert(offset>=0, "loading from SP here must have a non negative "
+        EPAXAssert(offset >= 0, "loading from SP here must have a non negative "
           "offset.");
-        EPAXAssert(offset<=32760, "loading from SP here must have an offset of "
-          "less than 32760.");
-        EPAXAssert((offset%8)==0, "loading from SP here must have an offset "
-          "evenly divisible by 8.");
+        EPAXAssert(offset <= 32760, "loading from SP here must have an offset "
+          "of less than 32760.");
+        EPAXAssert((offset % 8) == 0, "loading from SP here must have an offset"
+          " evenly divisible by 8.");
 
         std::stringstream ldStrStr;
         ldStrStr << "ldr " << destRegStr << ", [SP, #" 
           << offset << "]";
-        InstructionBase* ldInsn = 
-          InstructionBase::createInstrumentationInstruction(ldStrStr.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(ldInsn);
-        return startAddr + ldInsn->getNumBytes();
+        return submitInstructionFromString(ldStrStr.str(), startAddr);
     }
 
     uint64_t RestoreFromStackCommand::movSPPlusOffsetInto(uint64_t startAddr,
       uint64_t offset) {
-        EPAXAssert(offset>=0, "adding to sp here must have a non negative "
+        EPAXAssert(offset >= 0, "adding to sp here must have a non negative "
           "offset.");
-        EPAXAssert((offset%8)==0, "adding to SP here must have an offset "
+        EPAXAssert((offset % 8) == 0, "adding to SP here must have an offset "
           "evenly divisible by 8.");
         std::stringstream addStrStr;
         addStrStr << "add " << destRegStr << ", SP, #" 
           << offset;
-        InstructionBase* addInsn = 
-          InstructionBase::createInstrumentationInstruction(addStrStr.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(addInsn);
-        return startAddr + addInsn->getNumBytes();
+        return submitInstructionFromString(addStrStr.str(), startAddr);
     }
 
     uint64_t RestoreFromStackCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
-          " already submitted.");
-        instructionsSubmitted = true;
-
         // to restore from the stack we have to figure out how far back it was
         // saved. This changes depending on whether or not we are SVE compatible
         // For reference on how these variables were calculated, refer to
@@ -671,9 +614,6 @@ lowMemAddr  NZCV    sp
 
     uint64_t RestorePredicateFromStackCommand::submitInstructions(uint64_t
       startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command "
-          "were already submitted.");
-        instructionsSubmitted = true;
         uint64_t offset = 0;
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
         switch(predRegNum) {
@@ -711,11 +651,7 @@ lowMemAddr  NZCV    sp
         std::stringstream addOp;
         addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
           std::dec << offset;
-        InstructionBase* addInsn = 
-          InstructionBase::createInstrumentationInstruction(addOp.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(addInsn);
-        startAddr = startAddr + addInsn->getNumBytes();
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr pN, [tempReg]
         tempRegNum = tempRegNum << 5;
@@ -729,11 +665,7 @@ lowMemAddr  NZCV    sp
           << ldrOpString.substr(4,2) 
           << ldrOpString.substr(2,2);
         
-        InstructionBase* ldrRegInsn = 
-          InstructionBase::createInstrumentationInstruction(
-          ldrOpRevStream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(ldrRegInsn);
-        return startAddr + ldrRegInsn->getNumBytes();
+        return submitInstructionFromString(ldrOpRevStream.str(), startAddr);
     }
 
     RestoreZRegFromStackCommand::RestoreZRegFromStackCommand(
@@ -751,23 +683,18 @@ lowMemAddr  NZCV    sp
 
     uint64_t RestoreZRegFromStackCommand::loadSPFromOffsetIntoZReg(
       uint64_t startAddr, uint64_t offset) {
-
-        EPAXAssert(offset>=0, "loading from SP here must have a non negative "
+        EPAXAssert(offset >= 0, "loading from SP here must have a non negative "
           "offset.");
-        EPAXAssert(offset<=32760, "loading from SP here must have an offset of "
-          "less than or equal to 32760.");
-        EPAXAssert((offset%8)==0, "loading from SP here must have an offset "
-          "evenly divisible by 8.");
+        EPAXAssert(offset <= 32760, "loading from SP here must have an offset "
+          "of less than or equal to 32760.");
+        EPAXAssert((offset % 8) == 0, "loading from SP here must have an offset"
+          " evenly divisible by 8.");
 
         // tempReg = stack address that holds the value of the Z register
         std::stringstream addOp;
         addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
           std::dec << offset;
-        InstructionBase* addInsn = 
-          InstructionBase::createInstrumentationInstruction(addOp.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(addInsn);
-        startAddr = startAddr + addInsn->getNumBytes();
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr zN, [tempReg]
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
@@ -782,11 +709,7 @@ lowMemAddr  NZCV    sp
           << ldrOpString.substr(4,2)
           << ldrOpString.substr(2,2);
         
-        InstructionBase* ldrRegInsn = 
-          InstructionBase::createInstrumentationInstruction(
-          ldrOpRevStream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(ldrRegInsn);
-        return startAddr + ldrRegInsn->getNumBytes();
+        return submitInstructionFromString(ldrOpRevStream.str(), startAddr);
     }
 
     uint64_t RestoreZRegFromStackCommand::submitInstructions(
@@ -884,10 +807,6 @@ lowMemAddr  NZCV    sp
     }
 
     uint64_t StoreRegAtRegCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
-          " already submitted.");
-        instructionsSubmitted = true;
-
         EPAXAssert(IS_X_REG(srcReg) || IS_W_REG(srcReg), "Trying to store "
           << "a register that isn't an X or W reg. Try using one of the "
           << "inherited classes");
@@ -895,11 +814,7 @@ lowMemAddr  NZCV    sp
         std::stringstream storeStr;
         storeStr << storeMnemonic << " " << EPAXRegisterString[srcReg] <<
           ", [" << EPAXRegisterString[destReg] << "]";
-        InstructionBase* storeInsn = 
-          InstructionBase::createInstrumentationInstruction(storeStr.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(storeInsn);
-        return startAddr + storeInsn->getNumBytes();
+        return submitInstructionFromString(storeStr.str(), startAddr);
     }
 
     StorePredicateRegAtRegCommand::StorePredicateRegAtRegCommand(
@@ -914,10 +829,6 @@ lowMemAddr  NZCV    sp
 
     uint64_t StorePredicateRegAtRegCommand::submitInstructions(uint64_t
       startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command were"
-          " already submitted.");
-        instructionsSubmitted = true;
-
         // str srcReg, [destReg]
         uint64_t predRegNum = GET_P_REG_NUM(srcReg);
         uint64_t destRegNum = GET_X_REG_NUM(destReg);
@@ -932,11 +843,7 @@ lowMemAddr  NZCV    sp
           << strOpString.substr(4,2) 
           << strOpString.substr(2,2);
         
-        InstructionBase* strRegInsn = 
-          InstructionBase::createInstrumentationInstruction(
-          strOpRevStream.str(), startAddr, instPoint);
-        instPoint->addInstrumentationInsn(strRegInsn);
-        return startAddr + strRegInsn->getNumBytes();
+        return submitInstructionFromString(strOpRevStream.str(), startAddr);
     }
 
     StoreZRegAtRegCommand::StoreZRegAtRegCommand(InstrumentationPoint*
@@ -965,11 +872,7 @@ lowMemAddr  NZCV    sp
           << strZString.substr(6,2)
           << strZString.substr(4,2)
           << strZString.substr(2,2);
-        InstructionBase* strRegInsn = 
-          InstructionBase::createInstrumentationInstruction(strZStream.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(strRegInsn);
-        return startAddr + strRegInsn->getNumBytes();
+        return submitInstructionFromString(strZStream.str(), startAddr);
     }
 
     void LoadRegFromRegCommand::print() {
@@ -978,19 +881,10 @@ lowMemAddr  NZCV    sp
     }
 
     uint64_t LoadRegFromRegCommand::submitInstructions(uint64_t startAddr) {
-        EPAXAssert(!instructionsSubmitted, "Instructions for this command were "
-          " already submitted.");
-        instructionsSubmitted = true;
-
         std::stringstream loadStr;
         loadStr << "ldr " << EPAXRegisterString[destReg] << ", [" <<
           EPAXRegisterString[srcReg] << "]";
-        InstructionBase* loadInsn = 
-          InstructionBase::createInstrumentationInstruction(loadStr.str(),
-          startAddr, instPoint);
-        instPoint->addInstrumentationInsn(loadInsn);
-        startAddr = startAddr + loadInsn->getNumBytes();
-        return startAddr;
+        return submitInstructionFromString(loadStr.str(), startAddr);
     }
 
     void AssignFunctionArgumentSnippet::insertInstructions(

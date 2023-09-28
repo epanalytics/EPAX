@@ -105,7 +105,7 @@ namespace EPAX {
         void getDeadGPRs(std::queue<EPAXRegister>& regNames, uint32_t numRegs);
         int getInlineLength() { return inlineLength; }
         InstructionBase* getInstructionAtIndex(uint32_t idx);
-        uint32_t getInstructionIndex(DetailedInstruction* insn);
+        uint32_t getInstructionIndex(InstructionBase* insn);
         DetailedInstruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
         DetailedInstruction* getTrampolineBackInsn();

@@ -252,7 +252,7 @@ namespace EPAX {
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
           instCommands->begin(); it != instCommands->end(); it++) {
             InstrumentationCommand* c = (*it);
-            startAddr = c->submitInstructions(startAddr);
+            startAddr = c->generateCommandInstructions(startAddr);
         }
         return startAddr;
     }
@@ -289,7 +289,7 @@ namespace EPAX {
         return instrumentationInsns->at(idx);
     }
 
-    uint32_t InstrumentationPoint::getInstructionIndex(DetailedInstruction*
+    uint32_t InstrumentationPoint::getInstructionIndex(InstructionBase*
       insn) {
         EPAXAssert(IS_VALID_PTR(insn), "Can't get an index for an invalid "
           "instruction.");
