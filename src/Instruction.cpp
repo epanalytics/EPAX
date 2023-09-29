@@ -57,10 +57,11 @@ namespace EPAX {
            EPAXExport(EPAXExportClass_INSN),
            linkTo(INVALID_PTR)
     {
-        // TODO: Eventually go through and make sure that r is set everywhere
         if (IS_VALID_PTR(r)) {
             memcpy(instructionBytes, r, 4);
             setMemorySize(4);
+        // If not passed bytes to copy, then set the bytes to 0
+        // Assume a size of 0 until the bytes are set
         } else
             memset(instructionBytes, 0, 4);
 
