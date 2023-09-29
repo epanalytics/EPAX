@@ -68,7 +68,7 @@ namespace EPAX {
         diet->detail = createDietDetail(insn->detail);
     }
 
-    // INSN-TODO: ACC: Handlers got changed from reference to pointer so that
+    // ORIG-TODO: ACC: Handlers got changed from reference to pointer so that
     // the original instruction can be deleted without having to delete the 
     // handlers (they are shared between original and instrumented)
     void DetailedInstruction::disassemble(rawbyte_t* buf, uint64_t addr, const 
@@ -108,7 +108,6 @@ namespace EPAX {
         handlers->push_back((void*)count);
     }
 
-    // INSN-TODO: ACC: Why did handlers get changed from reference to pointer?
     // See above note
     void DetailedInstruction::freedisasm(std::vector<void*>* handlers){
         EPAXAssert(handlers->size() % 2 == 0, "Incorrect number of handlers for"
@@ -132,177 +131,9 @@ namespace EPAX {
             delete[] insn;
         }
     }
-   
-//    // INSN-TODO: Move this to Instruction.hpp? Update it to return an 
-//    // Instruction not based off of Capstone (and instructionBase)?
-//    // create an instrumentation insn from a single instruction
-//    DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
-//      InstructionBase* insnParam, uint64_t insnAddr, InstrumentationPoint*
-//      instPt) {
-//        // if we have an sve op, we need to copy the raw bytes since keystone
-//        // doesn't play well with SVE
-//        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
-//        if (insn && !insn->isAssemblable()) {
-//            uint64_t tempAddr = insn->getMemoryAddress();
-//            //Maybe check for relative loads and stores too?
-//            // if we need to generate PCRelativeOffset, copying the raw bytes
-//            // wont work, generatesPCRelativeOffsetEscape is a work around of a
-//            // non sve instruction that generates PCRO while the SVE instruction
-//            // does not, so if this particular instruction comes up we can short
-//            // cut this check
-//            if ( insn->generatesPCRelativeOffset() 
-//              && !insn->generatesPCRelativeOffsetEscape()) {
-//
-//                EPAXWarn("insn->addr: " << HEX(tempAddr))
-//                EPAXWarn("Have an SVE instruction that needs to be "
-//                  << "recreated with an offset from the PC, Keystone can't "
-//                  << "handle this at the moment, exiting");
-//                EPAXDie("createInstrumentationInstruction, sveop generates"
-//                  " PCRelative offset, dieing");
-//            } else {
-//                // Call the createInstrumentationInstruction that will do the
-//                // actually copying of bytes
-//                DetailedInstruction* newInsn = 
-//                  DetailedInstruction::createInstrumentationInstruction(insnParam,
-//                    "", insnAddr, instPt, insn->getFunction()->getBinary());
-//                EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be "
-//                  "null here");
-//                // copy over other information
-//                newInsn->function = insn->getFunction();
-//                newInsn->basicblock = insn->getBasicBlock();
-//                return newInsn;
-//            }
-//        }
-//        std::string insnString;
-//        if (insn->generatesPCRelativeOffset()) {
-//            insnString = insn->stringForAssembly(insnAddr);
-//        } else {
-//            insnString = insn->stringForAssembly(insn->getMemoryAddress());
-//        }
-//        // LDR and STR only allows a label within 0x100000
-//        if (insn->isLoad() || insn->isStore()) {
-//            if (insn->hasMemImmediate()) {
-//                int32_t opImm = insn->getMemOperandImmediate();
-//                if (insnAddr - opImm >= 0x100000) {
-//                    EPAXErr << "Loads and stores that "
-//                      " use a label can only access immediates within 12 bits "
-//                      " (4095). Trying to create an inst insn from a load/store " 
-//                      " immediate but the new location is greater than 12 bits "
-//                      " away. Need to implement a way around this?" << ENDL; 
-//                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
-//                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
-//                    EPAXErr << "Original instruction:" << ENDL;
-//                    insn->print();
-//                    EPAXDie("Can't create equivalent insn. Aborting.")
-//                }
-//            }
-//        }
-//        DetailedInstruction* newInsn = DetailedInstruction::
-//          createInstrumentationInstruction(
-//          insnParam, insnString, insnAddr, instPt, insn->getFunction()->getBinary());
-//        EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-//          "here");
-//        newInsn->function = insn->getFunction();
-//        newInsn->basicblock = insn->getBasicBlock();
-//        return newInsn;
-//    }
-//
-//    // INSN-TODO: Move this to Instruction.cpp? Should really return a BaseInstruction I think
-//    // create an instrumentation insn from assembly
-//    DetailedInstruction* DetailedInstruction::createInstrumentationInstruction(
-//      InstructionBase* insnParam, std::string insnString, uint64_t insnAddr, 
-//      InstrumentationPoint* instPt, BaseBinary* binary) {
-//
-//        std::vector<uint8_t> insnBytes;
-//        // TODO: check what kind of assembly to do
-//        //if sve skip below 
-//        // INSN-TODO
-//        DetailedInstruction* insn = (DetailedInstruction*)insnParam;
-//        if (insn && !insn->isAssemblable()) {
-//            uint64_t tempAddr = insn->getMemoryAddress();
-//            //do stuff
-//            //EPAXWarn << "sveOp" << std::endl;
-//            if ( insn->generatesPCRelativeOffset() 
-//              && !insn->generatesPCRelativeOffsetEscape()) {
-//                EPAXWarn("insn->addr: " << HEX(tempAddr));
-//                EPAXWarn("Have an SVE instruction that needs to be "
-//                  << "recreated with an offset from the PC, Keystone can't "
-//                  << "handle this at the moment, exiting");
-//                EPAXDie("createInstrumentationInstruction, sveop generates"
-//                  " PCRelative offset, dieing");
-//            }
-//            insn->getBytes(insnBytes);
-//        // HACK: Check if passing bytes as string
-//        } else if (insnString.rfind("0x", 0) == 0) {
-//            // parse string which should be in format:
-//            // 0xb1b2b3b4 where b1 is the first byte and so on
-//            insnBytes.push_back(stoi(insnString.substr(2,2), nullptr, 16));
-//            insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
-//            insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
-//            insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
-//        } else if (insn && !insn->generatesPCRelativeOffset() &&
-//          !insn->isBranch()) {
-//            insn->getBytes(insnBytes);
-//        } else {
-//            InstructionBase::assembleFromString(insnBytes, insnString,
-//              insnAddr);
-//        }
-//
-//        csh csHandle = binary->getCapstoneHandle();
-//        size_t csCount;
-//        cs_insn* csInsn = nullptr;
-//        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-//        uint32_t bytesNum = 0;
-//        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
-//          it != insnBytes.end(); it++) {
-//
-//            uint8_t byte = (uint8_t)(*it);
-//            buf[bytesNum] = byte;
-//            bytesNum++;
-//        }
-//
-//        csCount = cs_disasm(csHandle, (uint8_t*)buf, insnBytes.size(), insnAddr,
-//          0, &csInsn);
-//        if (csCount != 1) {
-//            // FIXME delete after debugging
-//            fprintf(stderr, "csCount: %d\n", csCount);
-//        }
-//        EPAXAssert(csCount == 1, "When creating an instrumentation isntruction "
-//          "from one string, there must be exactly one instruction");
-//        EPAXAssert(csInsn != nullptr, "Bad csInsn");
-//        // INSN-TODO: Gonna need to keep buf around for InstructionBase version
-//        delete[] buf;
-//
-//        // INSN-TODO: Update this to create non-Capstone related insns
-//        if (binary->is64Bit()) {
-//            diet_cs_insn* diet = new diet_cs_insn;
-//            CapstoneInstruction::createDietInsn(csInsn, diet);
-//            CapstoneInstructionV8::createDietArm(&(csInsn->detail->arm64),
-//              &(diet->detail->arm64));
-//            diet->detail->is64 = true;
-//            instPt->addToHandlers((void*)diet);
-//            instPt->addToHandlers((void*)csCount);
-//            InstrumentationCapstoneInsnV8* newInsn = 
-//              //new InstrumentationCapstoneInsnV8(csInsn[0].address, buf, instPt);
-//              new InstrumentationCapstoneInsnV8(diet, csInsn[0].address,
-//                INVALID_PTR, csHandle, instPt);
-//
-//            cs_free(csInsn, csCount);
-//            EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
-//              "here");
-//            // TODO add capstone info to a handler that we can delete!
-//            return newInsn;
-//        }
-//        else {
-//            cs_free(csInsn, csCount);
-//            ShouldNotArrive;
-//        }
-//
-//        return INVALID_PTR;
-//    }
 
-    void DetailedInstruction::instrumentWithSnippet(InstrumentationSnippet* snippet,
-      bool makeDynamic, uint64_t dynamicKey) {
+    void DetailedInstruction::instrumentWithSnippet(InstrumentationSnippet*
+      snippet, bool makeDynamic, uint64_t dynamicKey) {
         //sanity check?
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(this, InsnPosition_after, makeDynamic,
@@ -1938,8 +1769,6 @@ namespace EPAX {
             EPAXWarn("Trying to find an instruction with an original address "
               << "of 0x0, might want to look into this" << ENDL);
         }
-        // INSN-TODO: ACC: Why are we using passed function's handlers?
-        //Function* original = ((InstrumentedFunction*)newFunction)->getOriginal();
         std::vector<void*>* handlers = newFunction->getHandlers();
         EPAXAssert(handlers->size() == 2, "Found more than 1 set of capstone "
           << "Instructions while instrumenting insn 0x" << std::hex 
@@ -1956,8 +1785,10 @@ namespace EPAX {
                   "null here");
 
                 // Copy over liveness analysis
-                newInsn->copyDeadInRegs(deadInRegs);
-                newInsn->copyDeadOutRegs(deadOutRegs);
+                // true means copy dead in registers
+                // false means copy dead out registers
+                newInsn->copyDeadRegs(deadInRegs, true);
+                newInsn->copyDeadRegs(deadOutRegs, false);
 
                 return newInsn;
             }

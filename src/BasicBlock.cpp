@@ -94,30 +94,30 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    DetailedInstruction* BasicBlock::head(){
+    DetailedInstruction* BasicBlock::head() {
         if (instructions.size() == 0){
             return INVALID_PTR;
         }
         return instructions.front();
     }
 
-    DetailedInstruction* BasicBlock::tail(){
+    DetailedInstruction* BasicBlock::tail() {
         if (instructions.size() == 0){
             return INVALID_PTR;
         }
         return instructions.back();
     }
 
-    DetailedInstruction* BasicBlock::findInstruction(uint64_t addr){
-        if (instructions.size() == 0 || !inRange(addr)){
+    DetailedInstruction* BasicBlock::findInstruction(uint64_t addr) {
+        if (instructions.size() == 0 || !inRange(addr)) {
             return INVALID_PTR;
         }
         // TODO: binary search?
-        for (std::vector<DetailedInstruction*>::const_iterator it = instructions.begin();
-          it != instructions.end(); it++){
+        for (std::vector<DetailedInstruction*>::const_iterator it =
+          instructions.begin(); it != instructions.end(); it++) {
 
             DetailedInstruction* insn = (*it);
-            if (insn->inRange(addr)){
+            if (insn->inRange(addr)) {
                 return insn;
             }
         }
@@ -221,7 +221,7 @@ namespace EPAX {
         setIndex(original->getIndex());
 
         // Create Instructions
-        // INSN-TODO: Currently not a memory bottleneck but could become one
+        // ORIG-TODO: Currently not a memory bottleneck but could become one
         // This is an opportunity to release the original's memory if it is
         // not a debug build
         for (uint32_t origInsnIndex = 0; origInsnIndex < 
@@ -259,14 +259,11 @@ namespace EPAX {
         //}
     }
 
-    // INSN-TODO: ACC: These functions indicate that instructions should be
-    // detailed. Again, could maybe get away with just the first and the last
-    // but that will possibly be over complicated
     bool InstrumentedBasicBlock::entryIsInstrumentable(InsnPosition pos) {
         if (countInstructions() <= 0)
             return false;
 
-        DetailedInstruction* entryInsn = (DetailedInstruction*)head();
+        DetailedInstruction* entryInsn = head();
         return insnIsInstrumentable(entryInsn, pos);
     }
 
@@ -274,7 +271,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return false;
 
-        DetailedInstruction* exitInsn = (DetailedInstruction*)tail();
+        DetailedInstruction* exitInsn = tail();
         return insnIsInstrumentable(exitInsn, pos);
     }
 
@@ -288,7 +285,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        DetailedInstruction* entryInsn = (DetailedInstruction*)head();
+        DetailedInstruction* entryInsn = head();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
@@ -307,7 +304,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        DetailedInstruction* exitInsn = (DetailedInstruction*)tail();
+        DetailedInstruction* exitInsn = tail();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(exitInsn, InsnPosition_before, makeDynamic,

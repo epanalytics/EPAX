@@ -42,11 +42,9 @@ namespace EPAX {
       public IndexBase, public EPAXExport {
     protected:
         // The InstrumentedInsn that we will replace with a trampoline
-        DetailedInstruction* instrumentedInsn;    
-        // The InstrumentedInsn that we will be jumping back to                                  
-        // INSN-TODO this will mostlikely be a base
-        DetailedInstruction* trampolineBack;      
-                                          
+        DetailedInstruction* instrumentedInsn;
+        // The InstrumentedInsn that we will be jumping back to
+        DetailedInstruction* trampolineBack;
         std::vector<InstructionBase*>* instrumentationInsns;
                                           // InstrumentationInsns to emit
         std::vector<InstrumentationCommand*>* instCommands;

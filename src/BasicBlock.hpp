@@ -37,10 +37,6 @@ namespace EPAX {
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
     private:
-        // INSN-TODO: This will contain the original instructions so these 
-        // should be detailed. For relocation purposes, we will probably always
-        // always need these instructions to be detailed, but we may be able
-        // to get away with just the branch first and last being detailed?
         std::vector<DetailedInstruction*> instructions;
 
         std::vector<BasicBlock*> sources;

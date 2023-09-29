@@ -383,7 +383,6 @@ namespace EPAX {
 
     }; // class InstrumentedCapstoneInstructionV8
 
-
 } // namespace EPAX
 
 #endif // HAVE_CAPSTONE

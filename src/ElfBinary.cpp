@@ -4623,8 +4623,7 @@ namespace EPAX {
                         insnBytes.clear();
                         (void) InstructionBase::assembleFromString(insnBytes,
                           jumpInsns[jidx], original->getMemoryAddress());
-                        // INSN-TODO: Should replace instruction do a full
-                        // switch?
+                        // Note: Just replaces the bytes
                         original->replaceInstruction(insnBytes);
 
                         // Ugh. Hack for now. If there is only one insn, 
@@ -4632,13 +4631,12 @@ namespace EPAX {
                         // just fine in Function.cpp
                         if (needsTrampolineBack) {
                             instPt->setTrampolineBackInsn(original);
-                            // INSN-TODO: used to be copy. Works if replacement
-                            //   only replaces bytes and doesn't regen details
+                            // Can use original for this check since the
+                            // replacement only replaces bytes and doesn't
+                            // regenerate details
                             if (original->isUnconditionalBranch() && 
                               !original->isCall())
                                 needsTrampolineBack = false;
-                            // INSN-TODO: used to be copy. Works if replacement
-                            //   only replaces bytes and doesn't regen details
                             else if (original->isReturn())
                                 needsTrampolineBack = false;
                         }
@@ -4743,7 +4741,7 @@ namespace EPAX {
                         insnBytes.clear();
                         (void) InstructionBase::assembleFromString(insnBytes,
                           jumpInsns[jidx], original->getMemoryAddress());
-                        // INSN-TODO: Should a full swap happen here?
+                        // Note: just exchanges bytes
                         original->replaceInstruction(insnBytes);
 
                         // Ugh. Hack for now. If there is only one insn, 
@@ -4751,13 +4749,12 @@ namespace EPAX {
                         // just fine in Function.cpp
                         if (needsTrampolineBack) {
                             instPt->setTrampolineBackInsn(original);
-                            // INSN-TODO: used to be copy. Works if replacement
-                            //   only replaces bytes and doesn't regen details
+                            // Can use original for this check since the
+                            // replacement only replaces bytes and doesn't
+                            // regenerate details
                             if (original->isUnconditionalBranch() && 
                               !original->isCall())
                                 needsTrampolineBack = false;
-                            // INSN-TODO: used to be copy. Works if replacement
-                            //   only replaces bytes and doesn't regen details
                             else if (original->isReturn())
                                 needsTrampolineBack = false;
                         }

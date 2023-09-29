@@ -44,11 +44,9 @@ namespace EPAX {
     class Link : public IndexBase {
     protected:
         uint32_t childAddress;
-        // INSN-TODO: ACC: Can this be a base? Feels wrong.
         InstructionBase* childInstruction;
         uint32_t parentAddress;
         InstructionBase* parentInstruction;
-        // INSN-TODO: ACC: Is this okay?? Should it be a base? Not sure yet
         InstrumentationInstruction* relocatedInstruction;
     public:
         Link(uint32_t i);

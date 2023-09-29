@@ -115,6 +115,8 @@ namespace EPAX {
           std::string insnString, uint64_t startAddr);
 
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
+        // Returns # of bytes
+        virtual uint64_t getNumBytes();
 
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t
@@ -122,15 +124,11 @@ namespace EPAX {
 
         virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
 
-        // Returns # of bytes
-        virtual uint64_t getNumBytes();
-
         // Links
-        //virtual Link* generateLinkTo();
         virtual Link* getLinkTo() { return linkTo; }
         virtual void resetLinkTo() { linkTo = INVALID_PTR; }
         virtual void setLinkTo(Link* l) { linkTo = l; }
-        // INSN-TODO: Do we need this anymore?
+
         virtual bool isDetailed() { return false; }
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
@@ -159,7 +157,6 @@ namespace EPAX {
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
         virtual ~DetailedInstruction() {}
 
-        // INSN-TODO: Do we need this anymore?
         virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
@@ -198,11 +195,7 @@ namespace EPAX {
           std::vector<void*>* handlers, bool isARMv8);
         static void freedisasm(std::vector<void*>* handlers);
 
-        // ACC: Debug function. Tempted to remove and have just a "print insn 
-        // details" of something virtual void printOperandTypes() = 0;
-        // INSN-TODO: Clean up this file
         uint8_t getWriteSize() { ShouldNotArrive; }
-        //
         virtual void cleanLiveness();
         virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info) { ShouldNotArrive; }
         virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
@@ -212,10 +205,8 @@ namespace EPAX {
         virtual void getDeadGPRs(std::set<EPAXRegister>& regs, bool in);
         virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs);
-        virtual void copyDeadInRegs(std::set<EPAXRegister>& deadRegs);
-        virtual void copyDeadOutRegs(std::set<EPAXRegister>& deadRegs);
-        virtual void setDeadInRegs(std::set<EPAXRegister>& liveRegs);
-        virtual void setDeadOutRegs(std::set<EPAXRegister>& liveRegs);
+        virtual void copyDeadRegs(std::set<EPAXRegister>& deadRegs, bool in);
+        virtual void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in);
         
         virtual bool isMemOperandScalarImm();
         virtual bool isMemOperandScalarScalar();
@@ -227,7 +218,7 @@ namespace EPAX {
 
         // Instrumentation functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
-          newFunction) { ShouldNotArrive; } // EEO END
+          newFunction) { ShouldNotArrive; }
 
         // Control-related
         virtual PredCondition getCondition() { ShouldNotArrive; }
