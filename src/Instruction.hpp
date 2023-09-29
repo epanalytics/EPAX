@@ -135,7 +135,8 @@ namespace EPAX {
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
 
-        DetailedInstruction* getDetailedInstruction() { ShouldNotArrive; }
+        virtual DetailedInstruction* getDetailedInstruction()
+          { ShouldNotArrive; }
         virtual uint64_t getBranchTarget() { ShouldNotArrive; }
         virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
     };
@@ -167,7 +168,7 @@ namespace EPAX {
         Function* getFunction() { return function; }
         void setBasicBlock(BasicBlock* bb) { basicblock = bb; }
         void setFunction(Function* f) { function = f; }
-        DetailedInstruction* getDetailedInstruction() { return this; }
+        virtual DetailedInstruction* getDetailedInstruction() { return this; }
 
         // Common Functions
         //
@@ -374,7 +375,9 @@ namespace EPAX {
 
         virtual uint64_t getBranchTarget() { return relocatedInstruction->
           getBranchTarget(); }
-        DetailedInstruction* getDetailedInstruction();
+        virtual DetailedInstruction* getDetailedInstruction();
+        virtual void setBranchTarget(uint64_t t) { relocatedInstruction->
+          setBranchTarget(t); }
         
 
     }; // class InstrumentationInstruction

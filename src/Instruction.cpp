@@ -58,9 +58,10 @@ namespace EPAX {
            linkTo(INVALID_PTR)
     {
         // TODO: Eventually go through and make sure that r is set everywhere
-        if (IS_VALID_PTR(r))
+        if (IS_VALID_PTR(r)) {
             memcpy(instructionBytes, r, 4);
-        else
+            setMemorySize(4);
+        } else
             memset(instructionBytes, 0, 4);
 
         linkedBy.reserve(0);
@@ -84,6 +85,7 @@ namespace EPAX {
             bytesNum++;
         }
         memcpy(instructionBytes, buf, bytesNum);
+        setMemorySize(bytesNum);
         delete[] buf;
     }
 
