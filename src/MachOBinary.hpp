@@ -42,6 +42,7 @@ namespace EPAX {
 
             virtual BinaryFormat getFormat() = 0;
             uint64_t getStartAddr();
+            uint64_t getUniqueID() { ShouldNotArrive; }
             void emit();
 
             bool verify();
@@ -77,6 +78,8 @@ namespace EPAX {
             InstrumentationVariable* addInstrumentationVariable(
               std::string varName, uint64_t eSize, uint64_t num) 
               { ShouldNotArrive; }
+            InstrumentationStringVariable* addInstrumentationStringVariable(
+              std::string varName, uint64_t num) { ShouldNotArrive; }
             void extendTextSegment() { ShouldNotArrive; }
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
@@ -84,11 +87,12 @@ namespace EPAX {
             bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
               { ShouldNotArrive; }
             InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool isRelocatedFunction=false)
-              { ShouldNotArrive; }
+              InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
+              isRelocatedFunction = false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }
+            void setUpForDynamicInstrumentation() { ShouldNotArrive; }
             void setUpInstrumentationFunctions() { ShouldNotArrive; }
             void setUpInstrumentationLibraries() { ShouldNotArrive; }
             void setUpInstrumentationPoints() { ShouldNotArrive; }

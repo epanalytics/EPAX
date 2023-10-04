@@ -384,13 +384,13 @@ namespace EPAX {
     }
 
     void InstrumentedFunction::instrumentEntryWithSnippet(
-      InstrumentationSnippet* snippet) {
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
         if (countInstructions() <= 0) {
             return;
         }
         Instruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
+          InsnPosition_after, makeDynamic, dynamicKey);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for " << getName() 
               << ". Returning.");
@@ -401,7 +401,7 @@ namespace EPAX {
     }
 
     void InstrumentedFunction::instrumentExitsWithSnippet(
-      InstrumentationSnippet* snippet) {
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -411,7 +411,7 @@ namespace EPAX {
             
             Instruction* exitInsn = (*it);
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
+              InsnPosition_after, makeDynamic, dynamicKey);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -422,7 +422,7 @@ namespace EPAX {
     }
 
     void InstrumentedFunction::instrumentReturnsWithSnippet(
-      InstrumentationSnippet* snippet) {
+      InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
         if (countInstructions() <= 0) {
             return;
         }
@@ -437,7 +437,7 @@ namespace EPAX {
                 continue;
             }
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
+              InsnPosition_after, makeDynamic, dynamicKey);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -456,7 +456,7 @@ namespace EPAX {
 
         Instruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
-          InsnPosition_after);
+          InsnPosition_after, false, 0);
         if (!IS_VALID_PTR(instPt)) {
             EPAXOut("Didn't find inst point for " << getName() 
               << ". Returning.");
@@ -508,8 +508,8 @@ namespace EPAX {
             if (!(exitInsn->isReturn())) {
                 continue;
             }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after);
+            InstrumentationPoint* instPt = instrumentInstruction(exitInsn,
+              InsnPosition_after, false, 0);
             if (!IS_VALID_PTR(instPt)) {
                 EPAXOut("Didn't find inst point for " << getName() 
                   << ". Returning.");
@@ -530,8 +530,10 @@ namespace EPAX {
     }
 
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
-      Instruction* insn, InsnPosition pos) {
-        return getBinary()->instrumentInstruction(insn, pos);
+      Instruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
+      dynamicKey) {
+        return getBinary()->instrumentInstruction(insn, pos, makeDynamic,
+          dynamicKey);
     }
 
 } // namespace EPAX

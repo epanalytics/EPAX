@@ -17,4 +17,16 @@ if [ "${useEpaxTools}" == "yes" ] && [ ! -z "${epaxToolsPath}" ]
 then
     export PATH="${epaxToolsPath}/bin:${PATH}"
     export LD_LIBRARY_PATH="${epaxToolsPath}/libs:${LD_LIBRARY_PATH}"
+    export EPAX_TOOLS_ROOT="${epaxToolsPath}"
+fi
+
+# Inst libs and pebil-tools
+usePebilLibs="@EPAX_PEBIL_AVAILABLE@"
+instLibsPath="@EPA_INST_LIBS_PATH@"
+#pebilToolsPath="@EPA_PEBIL_TOOLS_PATH@"
+
+if [ "${usePebilLibs}" == "yes" ] && [ ! -z "${instLibsPath}" ]
+then
+    export INST_LIBS_ROOT="${instLibsPath}"
+    export LD_LIBRARY_PATH="${instLibsPath}/ReuseDistance:${LD_LIBRARY_PATH}"
 fi

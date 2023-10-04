@@ -147,6 +147,24 @@ AC_SUBST(BUILD_KEYSTONE)
 AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
   [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
 
+# If user has epax_tools, we will check if they have disabled pebil repos.
+# Epax-tools will be in charge of configuring, building, etc, but it will 
+# be helpful for the environment if epax knows about it
+AC_ARG_ENABLE(pebil_libs, [AC_HELP_STRING([--disable-pebil-libs],
+  [do not use/compile EPA instrumentation libraries or EP Analytics PEBIL tools
+  (if epax-tools enabled) @<:@default=yes@:>@])], [pebil_libs_ok=$enableval], 
+  [pebil_libs_ok=yes])
+EPAX_PEBIL_AVAILABLE="no"
+EPA_PEBIL_TOOLS_PATH=""
+EPA_INST_LIBS_PATH=""
+EPA_INST_LIBS_INCLUDE=""
+if test "x$pebil_libs_ok" != "xno"; then
+    EPAX_PEBIL_AVAILABLE="yes"
+    EPA_PEBIL_TOOLS_PATH="$(pwd)/external/epa-pebil-tools"
+    EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
+    EPA_INST_LIBS_INCLUDE="-DHAVE_EPA_INST_LIBS -I\${INST_LIBS_ROOT}"
+fi
+
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
         BUILD_EPAX_TOOLS="yes"
@@ -162,7 +180,10 @@ else
 fi
 AC_SUBST(BUILD_EPAX_TOOLS)
 AC_SUBST(EPAX_TOOLS_HOME)
-    
+AC_SUBST(EPAX_PEBIL_AVAILABLE)
+AC_SUBST(EPA_PEBIL_TOOLS_PATH)
+AC_SUBST(EPA_INST_LIBS_PATH)
+AC_SUBST(EPA_INST_LIBS_INCLUDE)
 
 # Assume SVE instructions
 AC_ARG_ENABLE(sve-insns, [AS_HELP_STRING([--disable-sve-insns], 

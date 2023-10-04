@@ -66,6 +66,7 @@ namespace EPAX {
         void addTarget(BasicBlock* bb);
         uint32_t countSources() { return sources.size(); }
         uint32_t countTargets() { return targets.size(); }
+        uint32_t countMemops();
         BasicBlock* getSource(uint32_t idx);
         BasicBlock* getTarget(uint32_t idx);
 
@@ -94,8 +95,12 @@ namespace EPAX {
         virtual ~InstrumentedBasicBlock();
 
         bool entryIsInstrumentable(InsnPosition pos);
+        bool exitIsInstrumentable(InsnPosition pos);
         bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
-        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet);
+        void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
+          makeDynamic = false, uint64_t dynamicKey = 0);
+        void instrumentExitWithSnippet(InstrumentationSnippet* snippet, bool
+          makeDynamic = false, uint64_t dynamicKey = 0);
 
     }; // class InstrumentedBasicBlock
 

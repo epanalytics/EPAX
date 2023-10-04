@@ -12,6 +12,7 @@ class MockBaseBinary : public EPAX::BaseBinary {
 
     MOCK_METHOD(EPAX::BinaryFormat, getFormat, (), (override));
     MOCK_METHOD(uint64_t, getStartAddr, (), (override));
+    MOCK_METHOD(uint64_t, getUniqueID, (), (override));
     MOCK_METHOD(void, emit, (), (override));
     MOCK_METHOD(bool, verify, (), (override));
     MOCK_METHOD(bool, verifyFormat, (), (override));
@@ -43,6 +44,8 @@ class MockBaseBinary : public EPAX::BaseBinary {
       (override));
     MOCK_METHOD(EPAX::InstrumentationVariable*, addInstrumentationVariable,
       (std::string, uint64_t, uint64_t), (override));
+    MOCK_METHOD(EPAX::InstrumentationStringVariable*,
+      addInstrumentationStringVariable, (std::string, uint64_t), (override));
     MOCK_METHOD(void, extendTextSegment, (), (override));
     MOCK_METHOD(EPAX::InstrumentationVariable*, getGlobalVariable,
       (std::string), (override));
@@ -50,10 +53,11 @@ class MockBaseBinary : public EPAX::BaseBinary {
     MOCK_METHOD(bool, insnIsInstrumentable, (EPAX::Instruction*, InsnPosition),
       (override));
     MOCK_METHOD(EPAX::InstrumentationPoint*, instrumentInstruction,
-      (EPAX::Instruction*, InsnPosition, bool), (override));
+      (EPAX::Instruction*, InsnPosition, bool, uint64_t, bool), (override));
     MOCK_METHOD(bool, isGlobalVariable, (std::string), (override));
     MOCK_METHOD(void, makeRoomForInstrumentation, (), (override));
     MOCK_METHOD(void, regenerateLinkedInstructions, (), (override));
+    MOCK_METHOD(void, setUpForDynamicInstrumentation, (), (override));
     MOCK_METHOD(void, setUpInstrumentationFunctions, (), (override));
     MOCK_METHOD(void, setUpInstrumentationLibraries, (), (override));
     MOCK_METHOD(void, setUpInstrumentationPoints, (), (override));

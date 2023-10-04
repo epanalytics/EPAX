@@ -26,6 +26,7 @@
 #include "BaseClass.hpp"
 
 #include "Binary.hpp"
+#include "CheckSum.hpp"
 #include "InputFile.hpp"
 #include "OutputFile.hpp"
 #include "Section.hpp"
@@ -46,6 +47,48 @@ namespace EPAX {
         struct timezone* tzp = 0;
         gettimeofday(&timestr, tzp);
         return ((double)timestr.tv_sec + (1.0E-06*(double)timestr.tv_usec));
+    }
+
+    // getHexValue, sha1sum taken from PEBIL:scr/Base.cpp
+    char getHexValue(char c1) {
+        if (c1 >= '0' && c1 <= '9')
+            return c1 - '0';
+        else if (c1 >= 'A' && c1 <= 'F')
+            return c1 - 'A' + 0xa;
+        else if (c1 >= 'a' && c1 <= 'f')
+            return c1 - 'a' + 0xa;
+        ShouldNotArrive;
+    }
+
+    #define SHA1SUM_BYTES 20
+    char* sha1sum(char* buffer, uint32_t size, uint64_t* first64) {
+        unsigned char* allBytes = new unsigned char[size];
+        int end = size;
+        char* hexString = new char[2 * SHA1SUM_BYTES + 1];
+        unsigned char hash[SHA1SUM_BYTES];
+
+        memset(hexString, 0, 2 * SHA1SUM_BYTES + 1);
+        memset(hash, 0, SHA1SUM_BYTES);
+        memcpy(allBytes, buffer, size);
+
+        calc(allBytes, end, hash);
+        toHexString(hash, hexString);
+        delete[] allBytes;
+
+        // Pick out first 64 bits for use as a unique ID
+        if (IS_VALID_PTR(first64)) {
+            uint64_t tmp = 0;
+            uint32_t s = sizeof(uint64_t) * 2;
+            for (uint32_t i = 0; i < s; i += 2) {
+                EPAXAssert(i < SHA1SUM_BYTES, "Problem in sha1sum");
+                char v1 = getHexValue(hexString[i + 1]);
+                char v2 = getHexValue(hexString[i]);
+                char v = v1 | (v2 << 4);
+                memcpy(&((char*)(&tmp))[(s-i-2)/2], &v, 1);
+            }
+            *first64 = tmp;
+        }
+        return hexString;
     }
 
 #if HAVE_CAPSTONE

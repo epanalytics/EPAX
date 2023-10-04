@@ -69,6 +69,7 @@ namespace EPAX {
         BinaryFormat format;
         BaseBinary* binary;
         LineInformation* lineinfo;
+        bool allowDynamic;
 
         void construct(std::string n, BinaryFormat f);
 
@@ -123,6 +124,8 @@ namespace EPAX {
          * @return the sve register length in bits
          */
         uint32_t getSVELength();
+
+        uint64_t getUniqueID();
 
         void runBasic(int argc, char* argv[]);
 
@@ -217,9 +220,16 @@ namespace EPAX {
         InstrumentationFunction* addInstrumentationFunction(std::string 
           funcName);
         void addInstrumentationLibrary(std::string libName);
-  
+
         InstrumentationVariable* createInstrumentationVariable(
           std::string varName, uint64_t eSize, uint64_t numElements);
+        InstrumentationVariable* createInstrumentationVariable(
+          std::string varName, uint64_t eSize, uint64_t numElements,
+          int64_t initialValue);
+        InstrumentationStringVariable* createInstrumentationStringVariable(
+          std::string varName, uint64_t numElements);
+
+        void setUpForDynamicInstrumentation();
 
         /**
          * Once all instrumentation commands have been given,
