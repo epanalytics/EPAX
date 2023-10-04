@@ -195,7 +195,7 @@ namespace EPAX {
         std::string stringRep();
         virtual void print(std::ostream& stream = std::cout) = 0;
 
-        uint32_t getBytes(std::vector<uint8_t>& bytes);
+        //uint32_t getBytes(std::vector<uint8_t>& bytes);
         uint32_t getGroupNames(std::vector<std::string>& cls);
 
     }; // class CapstoneInstruction

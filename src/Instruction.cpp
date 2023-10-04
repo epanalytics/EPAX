@@ -136,6 +136,16 @@ namespace EPAX {
         return bytes.size();
     }
 
+    void InstructionBase::replaceBytes(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        InstructionBase::replaceInstruction(buf, 4);
+    }
+
     void InstructionBase::replaceInstruction(std::vector<uint8_t>& bytes) {
         EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
           "that is not made up of 4 bytes.");

@@ -258,6 +258,9 @@ namespace EPAX {
         handle = h;
 
         setMemorySize(insn->size);
+        EPAXAssert(info->size <= 4, "How is instruction more than 4 bytes");
+        if (info->size > 0)
+            memcpy(instructionBytes, info->bytes, info->size);
     }
 
     CapstoneInstruction::~CapstoneInstruction(){
@@ -330,6 +333,9 @@ namespace EPAX {
 
         info = diet;
         handle = csHandle;
+        EPAXAssert(info->size <= 4, "How is instruction more than 4 bytes");
+        if (info->size > 0)
+            memcpy(instructionBytes, info->bytes, info->size);
 
         cs_free(csInsn, csCount);
         getFunction()->addToHandlers((void*)diet);
@@ -1818,14 +1824,14 @@ namespace EPAX {
         return (info->id == ARM64_INS_ADR && hasImmediate()) ? false : true;
     }
 
-    uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){
-        if (info->size > 0) {
-            for (uint32_t i = 0; i < info->size; i++) {
-                bytes.push_back(info->bytes[i]);
-            }
-        }
-        return bytes.size();
-    }
+//    uint32_t CapstoneInstruction::getBytes(std::vector<uint8_t>& bytes){
+//        if (info->size > 0) {
+//            for (uint32_t i = 0; i < info->size; i++) {
+//                bytes.push_back(info->bytes[i]);
+//            }
+//        }
+//        return bytes.size();
+//    }
 
     uint32_t CapstoneInstruction::getGroupNames(std::vector<std::string>& cls){
         diet_cs_detail* detail = info->detail;

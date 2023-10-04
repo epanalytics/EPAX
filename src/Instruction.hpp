@@ -118,6 +118,7 @@ namespace EPAX {
         // Returns # of bytes
         virtual uint64_t getNumBytes();
 
+        void replaceBytes(std::vector<uint8_t>& bytes);
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t
           size);
@@ -313,7 +314,7 @@ namespace EPAX {
         virtual std::string stringRep() { ShouldNotArrive; }
         virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
 
-        virtual uint32_t getBytes(std::vector<uint8_t>& bytes) { ShouldNotArrive; }
+        //virtual uint32_t getBytes(std::vector<uint8_t>& bytes) { ShouldNotArrive; }
         // has an old Instruction implementation that just returned 0, and
         // CapstoneInstruction has an actual implementation, I think it should 
         // be ShouldNotArrive

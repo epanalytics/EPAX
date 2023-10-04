@@ -3957,10 +3957,11 @@ namespace EPAX {
                         // trampoline instructions, then just continue
                         if (jumpIndex < jumpInsns.size()) {
                             insnBytes.clear();
-                            (void) InstructionBase::assembleFromString(insnBytes,
+                            (void) InstructionBase::assembleFromString(
+                              insnBytes,
                               jumpInsns[jumpIndex], 
                               original->getMemoryAddress());
-                            original->replaceInstruction(insnBytes);
+                            original->replaceBytes(insnBytes);
                             jumpIndex++;
                         } // if still have jump insns
 
