@@ -300,4 +300,8 @@ typedef enum {
 #define GET_P_REG_NUM(__reg) (__reg - EPAXRegister_p0)
 #define GET_Z_REG_NUM(__reg) (__reg - EPAXRegister_z0)
 
+namespace EPAX {
+    extern const char* EPAXRegisterString[EPAXRegister_total];
+};
+
 #endif // __EPAX_EPAXCommonInternal_hpp__
