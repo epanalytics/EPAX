@@ -112,8 +112,7 @@ namespace EPAX {
 
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, 
           std::vector<Instruction*>& insns, fastmap<uint64_t, uint32_t>::map& insn_map, 
-          DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8);
-        static void freedisasm(std::vector<void*> handlers);
+          DisasmMode mode, Function* func, bool isARMv8);
 
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
         BasicBlock* getBasicBlock() { return basicblock; }

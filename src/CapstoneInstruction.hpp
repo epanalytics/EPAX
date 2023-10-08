@@ -97,11 +97,12 @@ namespace EPAX {
         cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
 
     public:
-        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        // EEO TODO add capstone clean up to deconstructor
         virtual ~CapstoneInstruction();
 
-        static void createDietInsn(epax_cs_insn* insn, diet_cs_insn* diet);
-        static diet_cs_detail* createDietDetail(cs_detail* detail);
+        static diet_cs_insn* createInfo(epax_cs_insn* insn);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
         virtual bool isArmV8() = 0;
 
@@ -232,7 +233,6 @@ namespace EPAX {
         CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
-        static void createDietArm(cs_arm* arm, diet_cs_arm* dest);
         bool isArmV8() { return false; };
 
         PredCondition getCondition();
@@ -358,7 +358,6 @@ namespace EPAX {
         CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
-        static void createDietArm(cs_arm64* arm, diet_cs_arm64* dest);
         bool isArmV8() { return true; };
 
         PredCondition getCondition();
