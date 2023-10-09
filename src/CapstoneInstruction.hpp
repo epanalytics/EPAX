@@ -93,8 +93,7 @@ namespace EPAX {
         std::set<arm64_reg> liveInRegs;
         std::set<arm64_reg> liveOutRegs;
 
-        cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num);
-        cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
+        cs_arm64_op* getOperandV8(uint32_t num);
 
     public:
         CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 

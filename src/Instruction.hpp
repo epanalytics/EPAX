@@ -117,7 +117,6 @@ namespace EPAX {
         void setBasicBlock(BasicBlock* bb){ basicblock = bb; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
-        uint64_t getAddr() { return addr; }
 
         void setFunction(Function* f) { function = f; }
 
