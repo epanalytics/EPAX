@@ -56,6 +56,8 @@ namespace EPAX {
             newDetail->regs_read = new uint16_t[newDetail->regs_read_count];
             memcpy(newDetail->regs_read, insn->detail->regs_read,
               sizeof(uint16_t)*newDetail->regs_read_count);
+        } else {
+            newDetail->regs_read = nullptr;
         }
 
         // then regs write
@@ -64,6 +66,8 @@ namespace EPAX {
             newDetail->regs_write = new uint16_t[newDetail->regs_write_count];
             memcpy(newDetail->regs_write, insn->detail->regs_write,
               sizeof(uint16_t)*newDetail->regs_write_count);
+        } else {
+            newDetail->regs_write = nullptr;
         }
 
         // then groups
@@ -72,6 +76,8 @@ namespace EPAX {
             newDetail->groups = new uint8_t[newDetail->groups_count];
             memcpy(newDetail->groups, insn->detail->groups,
               sizeof(uint8_t)*newDetail->groups_count);
+        } else {
+            newDetail->groups = nullptr;
         }
 
         // then set is 64
@@ -84,9 +90,13 @@ namespace EPAX {
         // copy arm64 info
         diet_cs_arm64* destination = &(newDetail->arm64);
         memcpy(destination, &(insn->detail->arm64), sizeof(diet_cs_arm64));
-        destination->operands = new cs_arm64_op[destination->op_count];
-        memcpy(destination->operands, insn->detail->arm64.operands,
-          sizeof(struct cs_arm64_op)*destination->op_count);
+        if (destination->op_count > 0) {
+            destination->operands = new cs_arm64_op[destination->op_count];
+            memcpy(destination->operands, insn->detail->arm64.operands,
+              sizeof(struct cs_arm64_op)*destination->op_count);
+        } else {
+            destination->operands = nullptr;
+        }
 
         return toRet;
     }
@@ -105,7 +115,6 @@ namespace EPAX {
             uint64_t iaddr = insn[i].address;
             CapstoneInstruction* ins = INVALID_PTR;
             if (isARMv8){
-                // EEO TODO
                 diet_insns = CapstoneInstruction::createInfo(&(insn[i]));
                 CapstoneInstructionV8* newInsn = new CapstoneInstructionV8(
                   diet_insns, iaddr,
@@ -129,30 +138,6 @@ namespace EPAX {
         cs_free(insn, count);
     }
 
-    // TODO this needs to be incorporated into the deconstructor
-    /*void Instruction::freedisasm(std::vector<void*> handlers){
-        EPAXAssert(handlers.size() % 2 == 0, "Incorrect number of handlers for "
-          "this disassembler");
-        for (uint32_t handlerNum = 0; handlerNum < handlers.size(); 
-          handlerNum = handlerNum + 2) {
-            diet_cs_insn* insn = (diet_cs_insn*)handlers[handlerNum + 0];
-            size_t count = (size_t)handlers[handlerNum + 1];
-            for (int i=0;i<count;i++) {
-                diet_cs_detail* detail = insn[i].detail;
-                delete[] detail->regs_read;
-                delete[] detail->regs_write;
-                delete[] detail->groups;
-                if (detail->is64) {
-                    delete[] detail->arm64.operands;
-                } else {
-                    delete[] detail->arm.operands;
-                }
-                delete detail;
-            }
-            delete[] insn;
-        }
-    }*/
-    
     // create an instrumentation insn from a single instruction
     Instruction* Instruction::createInstrumentationInstruction(
       Instruction* insn, uint64_t insnAddr, InstrumentationPoint* instPt) {
@@ -298,7 +283,6 @@ namespace EPAX {
             cs_free(csInsn, csCount);
             EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
               "here");
-            // TODO add capstone info to a handler that we can delete!
             return newInsn;
         }
         else {
@@ -497,6 +481,34 @@ namespace EPAX {
         handle = h;
 
         setMemorySize(insn->size);
+    }
+
+    void CapstoneInstruction::deleteInfo() {
+        if (info != nullptr) {
+            diet_cs_detail* detail = info->detail;
+            if (detail != nullptr) {
+                if (detail->regs_read != nullptr) {
+                    delete[] detail->regs_read;
+                    detail->regs_read == nullptr;
+                }
+                if (detail->regs_write != nullptr) {
+                    delete[] detail->regs_write;
+                    detail->regs_write == nullptr;
+                }
+                if (detail->groups != nullptr) {
+                    delete[] detail->groups;
+                    detail->groups == nullptr;
+                }
+                if (detail->arm64.operands != nullptr) {
+                    delete[] detail->arm64.operands;
+                    detail->arm64.operands == nullptr;
+                }
+                delete detail;
+                detail = nullptr;
+            }
+            delete info;
+            info = nullptr;
+        }
     }
 
     CapstoneInstruction::~CapstoneInstruction(){
@@ -2686,6 +2698,10 @@ namespace EPAX {
         // epax_cs_insn must be set before construction
         // handle set during construction
         // Done with copy. I think.
+    }
+
+    InstrumentedCapstoneInstructionV8::~InstrumentedCapstoneInstructionV8() {
+        original->deleteInfo();
     }
 
     InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(

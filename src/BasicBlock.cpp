@@ -47,9 +47,10 @@ namespace EPAX {
     }
 
     BasicBlock::~BasicBlock(){
-        for (std::vector<Instruction*>::const_iterator it = instructions.begin(); it != instructions.end(); it++){
+        for (auto it = instructions.begin(); it != instructions.end(); it++){
             Instruction* insn = (*it);
             delete insn;
+            insn = nullptr;
         }
     }
 
@@ -112,7 +113,7 @@ namespace EPAX {
             return INVALID_PTR;
         }
         // TODO: binary search?
-        for (std::vector<Instruction*>::const_iterator it = instructions.begin(); it != instructions.end(); it++){
+        for (auto it = instructions.begin(); it != instructions.end(); it++){
             Instruction* insn = (*it);
             if (insn->inRange(addr)){
                 return insn;

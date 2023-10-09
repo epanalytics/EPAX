@@ -99,8 +99,8 @@ namespace EPAX {
     public:
         CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 
           const rawbyte_t* r, Function* func, size_t h);
-        // EEO TODO add capstone clean up to deconstructor
         virtual ~CapstoneInstruction();
+        void deleteInfo();
 
         static diet_cs_insn* createInfo(epax_cs_insn* insn);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
@@ -534,7 +534,7 @@ namespace EPAX {
           CapstoneInstructionV8* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
-        virtual ~InstrumentedCapstoneInstructionV8() {};
+        virtual ~InstrumentedCapstoneInstructionV8();
 
     }; // class InstrumentedCapstoneInstructionV8
 
