@@ -112,11 +112,6 @@ namespace EPAX {
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
 
-        // We need to be able to access the original function inside of
-        // CapstoneInstruction.cpp so that we don't have to remake all of the 
-        // underlying capstone data
-        Function* getOriginal() { return original; }
-
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);
         bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);

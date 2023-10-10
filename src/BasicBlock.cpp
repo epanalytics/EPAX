@@ -50,7 +50,6 @@ namespace EPAX {
         for (auto it = instructions.begin(); it != instructions.end(); it++){
             Instruction* insn = (*it);
             delete insn;
-            insn = nullptr;
         }
     }
 

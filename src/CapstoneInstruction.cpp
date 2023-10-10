@@ -478,30 +478,30 @@ namespace EPAX {
     }
 
     void CapstoneInstruction::deleteInfo() {
-        if (info != nullptr) {
+        if (IS_VALID_PTR(info)) {
             diet_cs_detail* detail = info->detail;
-            if (detail != nullptr) {
-                if (detail->regs_read != nullptr) {
+            if (IS_VALID_PTR(detail)) {
+                if (IS_VALID_PTR(detail->regs_read)) {
                     delete[] detail->regs_read;
-                    detail->regs_read == nullptr;
+                    detail->regs_read = INVALID_PTR;
                 }
-                if (detail->regs_write != nullptr) {
+                if (IS_VALID_PTR(detail->regs_write)) {
                     delete[] detail->regs_write;
-                    detail->regs_write == nullptr;
+                    detail->regs_write = INVALID_PTR;
                 }
-                if (detail->groups != nullptr) {
+                if (IS_VALID_PTR(detail->groups)) {
                     delete[] detail->groups;
-                    detail->groups == nullptr;
+                    detail->groups = INVALID_PTR;
                 }
-                if (detail->arm64.operands != nullptr) {
+                if (IS_VALID_PTR(detail->arm64.operands)) {
                     delete[] detail->arm64.operands;
-                    detail->arm64.operands == nullptr;
+                    detail->arm64.operands = INVALID_PTR;
                 }
                 delete detail;
-                detail = nullptr;
+                detail = INVALID_PTR;
             }
             delete info;
-            info = nullptr;
+            info = INVALID_PTR;
         }
     }
 
@@ -2393,7 +2393,6 @@ namespace EPAX {
         if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
             return 256;
         }
-        // EEO
         return getRegisterBitsV8(op);
     }
 
@@ -2430,7 +2429,6 @@ namespace EPAX {
 
     uint32_t CapstoneInstructionV8::getDestinationDatatypeSizeInBits(){
         if (getOpCount() > 1){
-            diet_cs_detail* detail = info->detail;
             cs_arm64_op* op = getOperandV8(0);
             if (op->type == ARM64_OP_REG){
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
@@ -2689,6 +2687,11 @@ namespace EPAX {
     }
 
     InstrumentedCapstoneInstructionV8::~InstrumentedCapstoneInstructionV8() {
+        // We do this here vs in the original because both the instrumented 
+        // and the original share the same capstone. The original instructions
+        // get delete first and don't have any reference to their Instrumented
+        // counterparts so it can't go in the destructor other wise we get
+        // double deletes.
         original->deleteInfo();
     }
 
