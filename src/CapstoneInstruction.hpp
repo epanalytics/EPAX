@@ -96,8 +96,10 @@ namespace EPAX {
         cs_arm64_op* getOperandV8(uint32_t num);
 
     public:
-        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, 
+        CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
           const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
         virtual ~CapstoneInstruction();
         void deleteInfo();
 
@@ -229,7 +231,8 @@ namespace EPAX {
 
     class CapstoneInstructionV7 : public CapstoneInstruction {
     public:
-        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
         bool isArmV8() { return false; };
@@ -354,7 +357,10 @@ namespace EPAX {
         cs_arm64_op getMemoryOperand();
 
     public:
-        CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
         bool isArmV8() { return true; };
@@ -544,7 +550,7 @@ namespace EPAX {
         InstrumentationPoint* instrumentationPoint;
 
     public:
-        InstrumentationCapstoneInsnV8(diet_cs_insn* insn, const uint64_t a,
+        InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
         virtual InstrumentationPoint* getInstrumentationPoint() {

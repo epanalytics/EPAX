@@ -108,17 +108,14 @@ namespace EPAX {
         csh handle = func->getCapstoneHandle();
         size_t count;
         cs_insn* insn;
-        diet_cs_insn* diet_insns;
 
         count = cs_disasm(handle, (uint8_t*)buf, size, addr, 0, &insn);
         for (uint32_t i = 0; i < count; i++){
             uint64_t iaddr = insn[i].address;
             CapstoneInstruction* ins = INVALID_PTR;
             if (isARMv8){
-                diet_insns = CapstoneInstruction::createInfo(&(insn[i]));
                 CapstoneInstructionV8* newInsn = new CapstoneInstructionV8(
-                  diet_insns, iaddr,
-                  &(buf[iaddr - addr]), func, handle);
+                  &(insn[i]), iaddr, &(buf[iaddr - addr]), func, handle);
                 newInsn->setUseDefRegs(handle, (epax_cs_insn*)&(insn[i]));
                 ins = newInsn;
             } else {
@@ -269,15 +266,13 @@ namespace EPAX {
         delete[] buf;
 
         if (binary->is64Bit()) {
-            diet_cs_insn* diet = CapstoneInstruction::createInfo(csInsn);
+            //diet_cs_insn* diet = CapstoneInstruction::createInfo(csInsn);
             /*CapstoneInstruction::createDietInsn(csInsn, diet);
             CapstoneInstructionV8::createDietArm(&(csInsn->detail->arm64),
               &(diet->detail->arm64));
             diet->detail->is64 = true;*/
-            instPt->addToHandlers((void*)diet);
-            instPt->addToHandlers((void*)csCount);
             InstrumentationCapstoneInsnV8* newInsn = 
-              new InstrumentationCapstoneInsnV8(diet, 
+              new InstrumentationCapstoneInsnV8(csInsn, 
               csInsn[0].address, INVALID_PTR, csHandle, instPt);
 
             cs_free(csInsn, csCount);
@@ -427,13 +422,13 @@ namespace EPAX {
         return cond;
     }
 
-    CapstoneInstructionV7::CapstoneInstructionV7(diet_cs_insn* insn, 
+    CapstoneInstructionV7::CapstoneInstructionV7(epax_cs_insn* insn, 
       const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : CapstoneInstruction(insn, a, r, func, h)
     {
     }
 
-    CapstoneInstructionV8::CapstoneInstructionV8(diet_cs_insn* insn, 
+    CapstoneInstructionV8::CapstoneInstructionV8(epax_cs_insn* insn, 
       const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
       : CapstoneInstruction(insn, a, r, func, h)
     {
@@ -463,18 +458,32 @@ namespace EPAX {
         //fprintf(stdout, "Insn %s has id %llu\n", insn->mnemonic, insn->id);
     }
 
-    CapstoneInstruction::CapstoneInstruction(diet_cs_insn* insn, 
+    CapstoneInstructionV8::CapstoneInstructionV8(const uint64_t a, 
+      const rawbyte_t* r, Function* func, size_t h)
+      : CapstoneInstruction(a, r, func, h)
+    {
+    }
+
+    CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, 
       const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
         : Instruction(a, r, func), useDefRegsSet(false)
     {
         EPAXAssert(IS_VALID_PTR(insn), "NULL insn passed to CapstoneInstruction"
           " ctor");
-        info = insn;
+        info = createInfo(insn);
         handle = h;
 
         EPAXAssert(insn->size == 4, "Expecting instruction to be four bytes, "
           << "but it is " << std::hex << insn->size);
         setMemorySize(insn->size);
+    }
+
+    CapstoneInstruction::CapstoneInstruction(const uint64_t a, 
+      const rawbyte_t* r, Function* func, size_t h)
+        : Instruction(a, r, func), useDefRegsSet(false)
+    {
+        info = INVALID_PTR;
+        handle = h;
     }
 
     void CapstoneInstruction::deleteInfo() {
@@ -585,7 +594,7 @@ namespace EPAX {
               &(diet->detail->arm));
             diet->detail->is64 = false;
         }*/
-        info = CapstoneInstruction::createInfo(csInsn);
+        info = createInfo(csInsn);
         handle = csHandle;
 
         cs_free(csInsn, csCount);
@@ -2670,12 +2679,13 @@ namespace EPAX {
     InstrumentedCapstoneInstructionV8::InstrumentedCapstoneInstructionV8(
       diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func,
       size_t h, CapstoneInstructionV8* orig)
-        : CapstoneInstructionV8(insn, a, r, func, h),
+        : CapstoneInstructionV8(a, r, func, h),
           original(orig)
     {
-        // Copy over necessary information from original instruction. 
-        // Set memory base (address set during construction)
-        setMemorySize(original->getMemorySize());
+        EPAXAssert(insn->size == 4, "Expecting instruction to be four bytes, "
+          << "but it is " << std::hex << insn->size);
+        setMemorySize(insn->size);
+
         // Set Index
         setIndex(original->getIndex());
         // disasm_res appears to only be used for Darm insns
@@ -2684,6 +2694,31 @@ namespace EPAX {
         // epax_cs_insn must be set before construction
         // handle set during construction
         // Done with copy. I think.
+        info = insn;
+        
+        // HACK: Set some SVE insns to the SVE group
+        switch(insn->id) {
+            case ARM64_INS_ADDPL:
+            case ARM64_INS_ADDVL:
+            case ARM64_INS_CNTB:
+            case ARM64_INS_CNTD:
+            case ARM64_INS_CNTH:
+            case ARM64_INS_CNTW:
+            case ARM64_INS_DECB:
+            case ARM64_INS_DECD:
+            case ARM64_INS_DECH:
+            case ARM64_INS_DECP:
+            case ARM64_INS_DECW:
+            case ARM64_INS_INCB:
+            case ARM64_INS_INCD:
+            case ARM64_INS_INCH:
+            case ARM64_INS_INCP:
+            case ARM64_INS_INCW:
+            case ARM64_INS_RDVL:
+                insn->detail->arm64.group = ARM64_GRP_SVE;
+                break;
+            // default is empty
+        }
     }
 
     InstrumentedCapstoneInstructionV8::~InstrumentedCapstoneInstructionV8() {
@@ -2696,7 +2731,7 @@ namespace EPAX {
     }
 
     InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
-      diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, size_t h, 
+      epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, size_t h, 
       InstrumentationPoint* instPt)
         : CapstoneInstructionV8(insn, a, r, INVALID_PTR, h),
           instrumentationPoint(instPt)
