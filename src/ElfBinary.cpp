@@ -311,6 +311,14 @@ namespace EPAX {
                 }
             }
 
+            // Reset end address to the size given by the symbol (if it has a
+            // size)
+            if (IS_VALID_PTR(s) && s->getSize() > 0) {
+                if (f->getFileOffset() + s->getSize() < addr) {
+                    addr = f->getFileOffset() + s->getSize();
+                }
+            }
+
             return addr;
         }
 
