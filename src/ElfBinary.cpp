@@ -670,9 +670,11 @@ namespace EPAX {
                 uint64_t end_addr = INVALID_ADDRESS;
                 BaseBinary* b = f->getBinary();
                 if (IS_VALID_PTR(b)){
-                    end_addr = b->functionEndAddress(f, i+1 < functions->size()? (*functions)[i+1]:INVALID_PTR);
+                    end_addr = b->functionEndAddress(f, i+1 < functions->size()
+                      ? (*functions)[i+1]:INVALID_PTR);
                 }
-                //EPAXAssert(end_addr != INVALID_ADDRESS, "No end address for function " << f->getName() << " found");
+                //EPAXAssert(end_addr != INVALID_ADDRESS, "No end address for function " 
+                //  << f->getName() << " found");
                 if (INVALID_ADDRESS != end_addr){
                     f->setMemorySize(end_addr - f->getFileOffset());
                 }
@@ -688,7 +690,9 @@ namespace EPAX {
 
 
             Function* prev = INVALID_PTR;
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin(); 
+              it != functions->end(); it++){
+
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
                     EPAXAssert(prev->getMemoryAddress() <

@@ -41,15 +41,12 @@ namespace EPAX {
     class SymbolBase;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
-    protected:
-        std::vector<void*> handlers;
 
     public:
         DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i);
         virtual ~DetachedText() {}
 
         virtual void print(std::ostream& stream = std::cout) {}
-        void addToHandlers(void* handler) { handlers.push_back(handler); }
 
     }; // class DetachedText
 
@@ -66,7 +63,8 @@ namespace EPAX {
         bool relocatable;
 
     public:
-        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8);
+        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, 
+          Symbol* y, bool isv8);
         virtual ~Function();
 
         bool checkARMv8() { return isARMv8; } 

@@ -34,9 +34,57 @@ namespace EPAX {
 
     class Instruction;
 
+    typedef struct diet_cs_arm {
+        bool usermode;
+        int vector_size;
+        arm_vectordata_type vector_data;
+        arm_cpsmode_type cps_mode;
+        arm_cpsflag_type cps_flag;
+        arm_cc cc;
+        bool update_flags;
+        bool writeback;
+        arm_mem_barrier mem_barrier;
+        uint8_t op_count;
+        cs_arm_op* operands;
+    } diet_cs_arm;
+
+    typedef struct diet_cs_arm64 {
+        arm64_cc cc;
+        bool update_flags;
+        bool writeback;
+        arm64_insn_group group;
+        uint8_t op_count;
+        cs_arm64_op* operands;
+    } diet_cs_arm64;
+
+    typedef struct diet_cs_detail {
+        uint16_t* regs_read;
+        uint8_t regs_read_count;
+        uint16_t* regs_write;
+        uint16_t regs_write_count;
+        uint8_t* groups;
+        uint8_t groups_count;
+
+        union {
+            diet_cs_arm64 arm64;
+            diet_cs_arm arm;
+        };
+        bool is64;
+    } diet_cs_detail;
+
+    typedef struct diet_cs_insn {
+        unsigned int id;
+        uint64_t address;
+        uint16_t size;
+        uint8_t bytes[24];
+        char mnemonic[CS_MNEMONIC_SIZE];
+        char op_str[160];
+        diet_cs_detail* detail;
+    } diet_cs_insn;
+
     class CapstoneInstruction : public Instruction {
     protected:
-        epax_cs_insn* info;
+        diet_cs_insn* info;
         size_t handle;
 
         bool useDefRegsSet;
@@ -45,10 +93,19 @@ namespace EPAX {
         std::set<arm64_reg> liveInRegs;
         std::set<arm64_reg> liveOutRegs;
 
-    public:
-        CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
-        virtual ~CapstoneInstruction();
+        cs_arm64_op* getOperandV8(uint32_t num);
 
+    public:
+        CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
+        virtual ~CapstoneInstruction();
+        void deleteInfo();
+        diet_cs_insn* getInfo() { return info; }
+        void invalidateInfo() { info = INVALID_PTR; }
+
+        diet_cs_insn* createInfo(epax_cs_insn* insn);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
         virtual bool isArmV8() = 0;
 
@@ -176,7 +233,8 @@ namespace EPAX {
 
     class CapstoneInstructionV7 : public CapstoneInstruction {
     public:
-        CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
         bool isArmV8() { return false; };
@@ -301,7 +359,10 @@ namespace EPAX {
         cs_arm64_op getMemoryOperand();
 
     public:
-        CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
         bool isArmV8() { return true; };
@@ -320,7 +381,7 @@ namespace EPAX {
           uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         EPAXRegister getEPAXRegister(arm64_reg csRegister);
-        void setUseDefRegs();
+        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);
 
@@ -475,12 +536,11 @@ namespace EPAX {
         CapstoneInstructionV8* original;
 
     public:
-        InstrumentedCapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a,
-          const rawbyte_t* r, Function* func, size_t h,
-          CapstoneInstructionV8* orig);
+        InstrumentedCapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h, CapstoneInstructionV8* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
-        virtual ~InstrumentedCapstoneInstructionV8() {};
+        virtual ~InstrumentedCapstoneInstructionV8();
 
     }; // class InstrumentedCapstoneInstructionV8
 
