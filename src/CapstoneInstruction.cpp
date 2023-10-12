@@ -266,11 +266,6 @@ namespace EPAX {
         delete[] buf;
 
         if (binary->is64Bit()) {
-            //diet_cs_insn* diet = CapstoneInstruction::createInfo(csInsn);
-            /*CapstoneInstruction::createDietInsn(csInsn, diet);
-            CapstoneInstructionV8::createDietArm(&(csInsn->detail->arm64),
-              &(diet->detail->arm64));
-            diet->detail->is64 = true;*/
             InstrumentationCapstoneInsnV8* newInsn = 
               new InstrumentationCapstoneInsnV8(csInsn, 
               csInsn[0].address, INVALID_PTR, csHandle, instPt);
@@ -2683,9 +2678,6 @@ namespace EPAX {
         : CapstoneInstructionV8(a, r, func, h),
           original(orig)
     {
-        // epax_cs_insn must be set before construction
-        // handle set during construction
-        // Done with copy. I think.
         info = original->getInfo();
         original->invalidateInfo();
 
