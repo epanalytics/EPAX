@@ -38,7 +38,8 @@
 
 namespace EPAX {
 
-    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i)
+    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, 
+      uint64_t a, uint32_t i)
         : FileBase(b, o, s),
           MemoryBase(a, s),
           IndexBase(i)
@@ -69,9 +70,11 @@ namespace EPAX {
 
         // TODO: seems like this should be a member of Function instead
         if (isARMv8){
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
+            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, 
+              insn_map, mode, this, isARMv8);
         }  else {
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
+            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, 
+              insn_map, mode, this, isARMv8);
         }
 
         delete[] buf;
@@ -88,7 +91,7 @@ namespace EPAX {
         for (uint32_t i = 1; i < insns.size(); i++){
             leaders.push_back(false);
         }
-        for (std::vector<Instruction*>::const_iterator it = insns.begin(); it != insns.end(); it++){
+        for (auto it = insns.begin(); it != insns.end(); it++){
             Instruction* insn = (*it);
 
             Link* insnLink = insn->generateLinkTo();
@@ -133,7 +136,8 @@ namespace EPAX {
         }
     }
 
-    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8)
+    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, 
+      uint32_t i, Symbol* y, bool isv8)
         : DetachedText(b, o, s, a, i),
           SymbolBase(y),
           EPAXExport(EPAXExportClass_FUNC),
@@ -149,7 +153,6 @@ namespace EPAX {
     }
 
     Function::~Function(){
-        Instruction::freedisasm(handlers);
         if (IS_VALID_PTR(controlflow)){
             delete controlflow;
         }
@@ -164,7 +167,6 @@ namespace EPAX {
         std::vector<BasicBlock*> bbs;
         disasm(bbs);
         controlflow = new ControlFlow(this, bbs);
-        //print();
     }
 
     // Go through the function and check for conditions that make the 
