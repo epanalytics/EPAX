@@ -102,8 +102,10 @@ namespace EPAX {
           Function* func, size_t h);
         virtual ~CapstoneInstruction();
         void deleteInfo();
+        diet_cs_insn* getInfo() { return info; }
+        void invalidateInfo() { info = INVALID_PTR; }
 
-        static diet_cs_insn* createInfo(epax_cs_insn* insn);
+        diet_cs_insn* createInfo(epax_cs_insn* insn);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
         virtual bool isArmV8() = 0;
 
@@ -534,9 +536,8 @@ namespace EPAX {
         CapstoneInstructionV8* original;
 
     public:
-        InstrumentedCapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a,
-          const rawbyte_t* r, Function* func, size_t h,
-          CapstoneInstructionV8* orig);
+        InstrumentedCapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h, CapstoneInstructionV8* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedCapstoneInstructionV8();

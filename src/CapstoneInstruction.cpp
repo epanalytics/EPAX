@@ -515,6 +515,7 @@ namespace EPAX {
     }
 
     CapstoneInstruction::~CapstoneInstruction(){
+        deleteInfo();
     }
 
     CapstoneInstructionV7::~CapstoneInstructionV7(){
@@ -2621,8 +2622,8 @@ namespace EPAX {
         
         diet_cs_insn* oldDiet = this->info;
         InstrumentedCapstoneInstructionV8* newInsn = 
-          new InstrumentedCapstoneInstructionV8(oldDiet, oldDiet->address,
-          INVALID_PTR, newFunction, csHandle, this);
+          new InstrumentedCapstoneInstructionV8(oldDiet->address, INVALID_PTR, 
+          newFunction, csHandle, this);
         EPAXAssert(IS_VALID_PTR(newInsn), "Instruction should not be null "
           "here");
 
@@ -2677,27 +2678,29 @@ namespace EPAX {
 
     // NOTE: BB needs to be set outside this function!
     InstrumentedCapstoneInstructionV8::InstrumentedCapstoneInstructionV8(
-      diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func,
+      const uint64_t a, const rawbyte_t* r, Function* func,
       size_t h, CapstoneInstructionV8* orig)
         : CapstoneInstructionV8(a, r, func, h),
           original(orig)
     {
-        EPAXAssert(insn->size == 4, "Expecting instruction to be four bytes, "
-          << "but it is " << std::hex << insn->size);
-        setMemorySize(insn->size);
+        // epax_cs_insn must be set before construction
+        // handle set during construction
+        // Done with copy. I think.
+        info = original->getInfo();
+        original->invalidateInfo();
+
+        EPAXAssert(info->size == 4, "Expecting instruction to be four bytes, "
+          << "but it is " << std::hex << info->size);
+        setMemorySize(info->size);
 
         // Set Index
         setIndex(original->getIndex());
         // disasm_res appears to only be used for Darm insns
         // Function set during construction
         // Set BB outside function
-        // epax_cs_insn must be set before construction
-        // handle set during construction
-        // Done with copy. I think.
-        info = insn;
         
         // HACK: Set some SVE insns to the SVE group
-        switch(insn->id) {
+        switch(info->id) {
             case ARM64_INS_ADDPL:
             case ARM64_INS_ADDVL:
             case ARM64_INS_CNTB:
@@ -2715,19 +2718,13 @@ namespace EPAX {
             case ARM64_INS_INCP:
             case ARM64_INS_INCW:
             case ARM64_INS_RDVL:
-                insn->detail->arm64.group = ARM64_GRP_SVE;
+                info->detail->arm64.group = ARM64_GRP_SVE;
                 break;
             // default is empty
         }
     }
 
     InstrumentedCapstoneInstructionV8::~InstrumentedCapstoneInstructionV8() {
-        // We do this here vs in the original because both the instrumented 
-        // and the original share the same capstone. The original instructions
-        // get delete first and don't have any reference to their Instrumented
-        // counterparts so it can't go in the destructor other wise we get
-        // double deletes.
-        original->deleteInfo();
     }
 
     InstrumentationCapstoneInsnV8::InstrumentationCapstoneInsnV8(
