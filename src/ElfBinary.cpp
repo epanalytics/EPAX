@@ -95,6 +95,7 @@ namespace EPAX {
               pltStubFunction(INVALID_PTR)
         {
             char* allBytes = new char[getFileSize()];
+            inputfile->getBytes(0, getFileSize(), allBytes);
             fileSha1sum = sha1sum(allBytes, getFileSize(), &fileID);
             EPAXAssert(strcmp("da39a3ee5e6b4b0d3255bfef95601890afd80709",
               fileSha1sum), "Found an empty file");
