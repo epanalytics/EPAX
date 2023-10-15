@@ -93,15 +93,19 @@ namespace EPAX {
         std::set<arm64_reg> deadInRegs;
         std::set<arm64_reg> deadOutRegs;
 
-        cs_arm64_op* getOperandV8(diet_cs_insn* info, uint32_t num);
-        cs_arm64_op* getOperandV8(epax_cs_insn* info, uint32_t num);
+        cs_arm64_op* getOperandV8(uint32_t num);
 
     public:
-        CapstoneInstruction(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstruction(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
         virtual ~CapstoneInstruction();
+        void deleteInfo();
+        diet_cs_insn* getInfo() { return info; }
+        void invalidateInfo() { info = INVALID_PTR; }
 
-        static void createDietInsn(epax_cs_insn* insn, diet_cs_insn* diet);
-        static diet_cs_detail* createDietDetail(cs_detail* detail);
+        diet_cs_insn* createInfo(epax_cs_insn* insn);
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
         virtual bool isArmV8() = 0;
 
@@ -232,10 +236,10 @@ namespace EPAX {
 
     class CapstoneInstructionV7 : public CapstoneInstruction {
     public:
-        CapstoneInstructionV7(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV7(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
         virtual ~CapstoneInstructionV7();
 
-        static void createDietArm(cs_arm* arm, diet_cs_arm* dest);
         bool isArmV8() { return false; };
 
         PredCondition getCondition();
@@ -361,10 +365,12 @@ namespace EPAX {
         cs_arm64_op getMemoryOperand();
 
     public:
-        CapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a, const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, 
+          const rawbyte_t* r, Function* func, size_t h);
+        CapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h);
         virtual ~CapstoneInstructionV8();
 
-        static void createDietArm(cs_arm64* arm, diet_cs_arm64* dest);
         bool isArmV8() { return true; };
 
         PredCondition getCondition();
@@ -543,12 +549,11 @@ namespace EPAX {
         CapstoneInstructionV8* original;
 
     public:
-        InstrumentedCapstoneInstructionV8(diet_cs_insn* insn, const uint64_t a,
-          const rawbyte_t* r, Function* func, size_t h,
-          CapstoneInstructionV8* orig);
+        InstrumentedCapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
+          Function* func, size_t h, CapstoneInstructionV8* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
-        virtual ~InstrumentedCapstoneInstructionV8() {};
+        virtual ~InstrumentedCapstoneInstructionV8();
 
     }; // class InstrumentedCapstoneInstructionV8
 
@@ -559,7 +564,7 @@ namespace EPAX {
         InstrumentationPoint* instrumentationPoint;
 
     public:
-        InstrumentationCapstoneInsnV8(diet_cs_insn* insn, const uint64_t a,
+        InstrumentationCapstoneInsnV8(epax_cs_insn* insn, const uint64_t a,
           const rawbyte_t* r, size_t h, InstrumentationPoint* instPt);
         virtual ~InstrumentationCapstoneInsnV8() {};
         virtual InstrumentationPoint* getInstrumentationPoint() {

@@ -95,6 +95,7 @@ namespace EPAX {
               pltStubFunction(INVALID_PTR)
         {
             char* allBytes = new char[getFileSize()];
+            inputfile->getBytes(0, getFileSize(), allBytes);
             fileSha1sum = sha1sum(allBytes, getFileSize(), &fileID);
             EPAXAssert(strcmp("da39a3ee5e6b4b0d3255bfef95601890afd80709",
               fileSha1sum), "Found an empty file");
@@ -294,20 +295,27 @@ namespace EPAX {
         uint64_t ElfBinary::functionEndAddress(Function* f, Function* nextf){
             uint64_t addr = INVALID_ADDRESS;
 
-            ElfSymbol* s = (ElfSymbol*)f->getSymbol();
-            if (IS_VALID_PTR(s)){
-                if (s->getSection() < sections->size()){
-                    //SectionHeader* sh = (*sections)[s->getSection()];
-                    SectionHeader* sh = s->inSection();
+            ElfSymbol* sym = (ElfSymbol*)f->getSymbol();
+            if (IS_VALID_PTR(sym)) {
+                if (sym->getSection() < sections->size()) {
+                    SectionHeader* sh = sym->inSection();
                     EPAXAssert(IS_VALID_PTR(sh), "Couldn't find the section?");
                     addr = sh->getFOffset() + sh->getSize();
                 }
             }
             
             
-            if (IS_VALID_PTR(nextf)){
-                if (nextf->getFileOffset() < addr){
+            if (IS_VALID_PTR(nextf)) {
+                if (nextf->getFileOffset() < addr) {
                     addr = nextf->getFileOffset();
+                }
+            }
+
+            // Reset end address to the size given by the symbol (if it has a
+            // size)
+            if (IS_VALID_PTR(sym) && sym->getSize() > 0) {
+                if (f->getFileOffset() + sym->getSize() < addr) {
+                    addr = f->getFileOffset() + sym->getSize();
                 }
             }
 
