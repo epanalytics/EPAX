@@ -294,9 +294,9 @@ namespace EPAX {
         uint64_t ElfBinary::functionEndAddress(Function* f, Function* nextf){
             uint64_t addr = INVALID_ADDRESS;
 
-            ElfSymbol* s = (ElfSymbol*)f->getSymbol();
-            if (IS_VALID_PTR(s)){
-                if (s->getSection() < sections->size()){
+            ElfSymbol* sym = (ElfSymbol*)f->getSymbol();
+            if (IS_VALID_PTR(sym)) {
+                if (sym->getSection() < sections->size()) {
                     //SectionHeader* sh = (*sections)[s->getSection()];
                     SectionHeader* sh = s->inSection();
                     EPAXAssert(IS_VALID_PTR(sh), "Couldn't find the section?");
@@ -305,17 +305,17 @@ namespace EPAX {
             }
             
             
-            if (IS_VALID_PTR(nextf)){
-                if (nextf->getFileOffset() < addr){
+            if (IS_VALID_PTR(nextf)) {
+                if (nextf->getFileOffset() < addr) {
                     addr = nextf->getFileOffset();
                 }
             }
 
             // Reset end address to the size given by the symbol (if it has a
             // size)
-            if (IS_VALID_PTR(s) && s->getSize() > 0) {
-                if (f->getFileOffset() + s->getSize() < addr) {
-                    addr = f->getFileOffset() + s->getSize();
+            if (IS_VALID_PTR(sym) && sym->getSize() > 0) {
+                if (f->getFileOffset() + sym->getSize() < addr) {
+                    addr = f->getFileOffset() + sym->getSize();
                 }
             }
 
