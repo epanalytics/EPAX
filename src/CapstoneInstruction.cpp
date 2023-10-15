@@ -561,6 +561,7 @@ namespace EPAX {
     // instruction
     void CapstoneInstruction::replaceInstruction(rawbyte_t* insnBuf, const 
       uint32_t size) {
+        deleteInfo();
 
         //EPAXOut << "Address: " << getMemoryAddress() << ENDL;
         //EPAXOut << "Size: " << size  << ENDL;
