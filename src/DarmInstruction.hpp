@@ -40,7 +40,8 @@ namespace EPAX {
         bool disasm_res;
 
     public:
-        DarmInstruction(const uint64_t a, const rawbyte_t* r, Function* func, const DisasmMode mode);
+        DarmInstruction(const uint64_t a, const rawbyte_t* r, Function* func, 
+          const DisasmMode mode);
         virtual ~DarmInstruction();
         
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);

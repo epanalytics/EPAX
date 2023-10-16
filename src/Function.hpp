@@ -42,15 +42,11 @@ namespace EPAX {
     class SymbolBase;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
-    protected:
-        std::vector<void*>* handlers;
-
     public:
         DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i);
         virtual ~DetachedText() {}
 
         virtual void print(std::ostream& stream = std::cout) {}
-        void addToHandlers(void* handler) { handlers->push_back(handler); }
 
     }; // class DetachedText
 
@@ -85,10 +81,6 @@ namespace EPAX {
         ControlFlow* getControlFlow() { return controlflow; }
         void setControlFlow(ControlFlow* newCFG) { controlflow = newCFG; }
 
-        // We are returning a non pointer because we only need the values inside
-        // and should not be changing those values, just reading them.
-        std::vector<void*>* getHandlers() { return handlers; }
-
         uint32_t countBasicBlocks();
         BasicBlock* findBasicBlock(uint64_t addr);
         BasicBlock* getBasicBlock(uint32_t idx);
@@ -120,11 +112,6 @@ namespace EPAX {
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
-
-        // We need to be able to access the original function inside of
-        // CapstoneInstruction.cpp so that we don't have to remake all of the 
-        // underlying capstone data
-        //Function* getOriginal() { return original; }
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);

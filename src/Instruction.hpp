@@ -161,7 +161,6 @@ namespace EPAX {
         virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
-        // ACC um why is this here? uint64_t getAddr() { return addr; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
         void setBasicBlock(BasicBlock* bb) { basicblock = bb; }
@@ -192,8 +191,8 @@ namespace EPAX {
         // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
           size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t,
-          uint32_t>::map& insn_map, DisasmMode mode, Function* func, 
-          std::vector<void*>* handlers, bool isARMv8);
+          uint32_t>::map& insn_map, DisasmMode mode, Function* func,
+          bool isARMv8);
         static void freedisasm(std::vector<void*>* handlers);
 
         uint8_t getWriteSize() { ShouldNotArrive; }

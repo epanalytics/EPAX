@@ -38,12 +38,12 @@
 
 namespace EPAX {
 
-    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i)
+    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, 
+      uint64_t a, uint32_t i)
         : FileBase(b, o, s),
           MemoryBase(a, s),
           IndexBase(i)
     {
-        handlers = new std::vector<void*>();
     }
 
     DisasmMode Function::disassembleMode(){
@@ -69,13 +69,8 @@ namespace EPAX {
         DisasmMode mode = disassembleMode();
 
         // TODO: seems like this should be a member of Function instead
-        //if (isARMv8){
-        DetailedInstruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map,
-          mode, this, handlers, isARMv8);
-        //}  else {
-        //    Instruction::disassemble(buf, getMemoryAddress(), limit, insns, 
-        //      insn_map, mode, this, handlers, isARMv8);
-        //}
+        DetailedInstruction::disassemble(buf, getMemoryAddress(), limit, insns,
+          insn_map, mode, this, isARMv8);
 
         delete[] buf;
 
@@ -92,9 +87,7 @@ namespace EPAX {
         for (uint32_t i = 1; i < insns.size(); i++){
             leaders.push_back(false);
         }
-        for (std::vector<DetailedInstruction*>::const_iterator it = insns.begin(); 
-          it != insns.end(); it++){
-
+        for (auto it = insns.begin(); it != insns.end(); it++) {
             DetailedInstruction* insn = (*it);
 
             Link* insnLink = insn->generateLinkTo();
@@ -158,14 +151,9 @@ namespace EPAX {
     }
 
     Function::~Function(){
-        // DetailedInstruction::freedisasm(handlers);
         if (IS_VALID_PTR(controlflow)){
             delete controlflow;
         }
-    }
-
-    void Function::freedisasm() {
-        DetailedInstruction::freedisasm(handlers);
     }
 
     void Function::computeLiveness() {
@@ -177,7 +165,6 @@ namespace EPAX {
         std::vector<BasicBlock*> bbs;
         disasm(bbs);
         controlflow = new ControlFlow(this, bbs);
-        //print();
     }
 
     // Go through the function and check for conditions that make the 
@@ -346,7 +333,6 @@ namespace EPAX {
         // we need to make a copy of the ControlFlow
         // object and so on. 
         // Pass an empty vector of bbs
-        handlers = orig->getHandlers();
         std::vector<BasicBlock*> bbs;
         EPAXAssert(IS_VALID_PTR(orig), "Funcion was not set. Can't "
           "create an instrumented version of it.");

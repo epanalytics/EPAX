@@ -73,7 +73,6 @@ namespace EPAX {
     }
 
     InstrumentationPoint::~InstrumentationPoint() {
-        DetailedInstruction::freedisasm(&handlers);
         if (IS_VALID_PTR(instrumentationInsns)) {
             while (instrumentationInsns->size()) {
                 delete instrumentationInsns->back();

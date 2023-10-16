@@ -51,7 +51,6 @@ namespace EPAX {
 
         InsnPosition insnPosition;
         bool trampolineCreated;
-        std::vector<void*> handlers;
         uint64_t instrumentationAddr;
         bool inlineCommands;
         int inlineLength;
@@ -91,7 +90,6 @@ namespace EPAX {
           destReg);
         void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
-        void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
