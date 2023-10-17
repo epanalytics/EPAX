@@ -298,8 +298,7 @@ namespace EPAX {
             ElfSymbol* sym = (ElfSymbol*)f->getSymbol();
             if (IS_VALID_PTR(sym)) {
                 if (sym->getSection() < sections->size()) {
-                    //SectionHeader* sh = (*sections)[s->getSection()];
-                    SectionHeader* sh = s->inSection();
+                    SectionHeader* sh = sym->inSection();
                     EPAXAssert(IS_VALID_PTR(sh), "Couldn't find the section?");
                     addr = sh->getFOffset() + sh->getSize();
                 }
