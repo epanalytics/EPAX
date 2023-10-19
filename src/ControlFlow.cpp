@@ -29,6 +29,7 @@
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
 #include "DataStruct.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"

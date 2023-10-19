@@ -30,6 +30,7 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
@@ -608,6 +609,11 @@ namespace EPAX {
     uint64_t FUNC_addr(FUNC func){
         EPAXVerifyType(FUNC, func);
         return func->getMemoryAddress();
+    }
+
+    uint64_t FUNC_hash(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return func->getHash();
     }
 
     std::string FUNC_secName(FUNC func){
@@ -1392,6 +1398,11 @@ namespace EPAX {
     uint64_t BBL_addr(BBL bbl){
         EPAXVerifyType(BBL, bbl);
         return bbl->getMemoryAddress();
+    }
+
+    uint64_t BBL_hash(BBL bbl) {
+        EPAXVerifyType(BBL, bbl);
+        return bbl->getHash();
     }
 
     uint32_t BBL_countInsn(BBL bbl){

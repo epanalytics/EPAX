@@ -27,6 +27,7 @@
 
 #include "BasicBlock.hpp"
 #include "ControlFlow.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
@@ -133,15 +134,18 @@ namespace EPAX {
         }
     }
 
-    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8)
+    Function::Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a,
+      uint32_t i, Symbol* y, HashBase& h, bool isv8)
         : DetachedText(b, o, s, a, i),
           SymbolBase(y),
           EPAXExport(EPAXExportClass_FUNC),
           controlflow(INVALID_PTR),
+          hash(INVALID_PTR),
           isARMv8(isv8),
           relocatable(true)  // Set to true until proven otherwise
           
     {
+        hash = new FunctionHash(h, i);
         if (IS_VALID_PTR(getSymbol())){
             EPAXAssert(getSymbol()->isFunction(), "Functions have to be tied to"
               " function symbols");
@@ -150,9 +154,10 @@ namespace EPAX {
 
     Function::~Function(){
         Instruction::freedisasm(handlers);
-        if (IS_VALID_PTR(controlflow)){
+        if (IS_VALID_PTR(hash))
+            delete hash;
+        if (IS_VALID_PTR(controlflow))
             delete controlflow;
-        }
     }
 
     void Function::computeLiveness() {
@@ -308,6 +313,10 @@ namespace EPAX {
         return exitInsns;
     }
 
+    uint64_t Function::getHash() {
+        return hash->getHash();
+    }
+
     Instruction* Function::getInstruction(uint32_t idx) {
         if (IS_VALID_PTR(controlflow)){
             return controlflow->getInstruction(idx);
@@ -324,9 +333,14 @@ namespace EPAX {
         return getControlFlow()->getNextInstructions(insn);
     }
 
+    void Function::updateHash() {
+        hash->update(getIndex());
+    }
+
     InstrumentedFunction::InstrumentedFunction(BaseBinary* b, uint64_t o, 
-      uint64_t s, uint64_t a, uint32_t i, Symbol* y, bool isv8, Function* orig)
-        : Function(b, o, s, a, i, y, isv8),
+      uint64_t s, uint64_t a, uint32_t i, Symbol* y, HashBase& h, bool isv8,
+      Function* orig)
+        : Function(b, o, s, a, i, y, h, isv8),
           original(orig)
     {
         // Once we've set up the new InstrumentedFunction, 
