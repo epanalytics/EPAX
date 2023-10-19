@@ -97,10 +97,14 @@ namespace EPAX {
     }
 
     void OutputFile::putZeros(uint64_t offset, uint64_t size) {
-        rawbyte_t* buffer = (rawbyte_t*)malloc(sizeof(rawbyte_t) * size);
-        memset(buffer, 0, sizeof(rawbyte_t) * size);
-        putBytes(offset, size, buffer);
-        free(buffer);
+        rawbyte_t buffer[64];
+        memset(buffer, 0, sizeof(rawbyte_t) * 64);
+        uint64_t sizeDone = 0;
+        for (sizeDone = 0; sizeDone + 64 < size; sizeDone += 64, offset += 64)
+            putBytes(offset, 64, buffer);
+        uint64_t remainder = size - sizeDone;
+        if (remainder > 0)
+            putBytes(offset, remainder, buffer);
     }
 
     // Set file permissions to executable
