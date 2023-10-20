@@ -327,7 +327,8 @@ namespace EPAX {
         staticfile << "# fpops          = " << "???" << ENDL;
         staticfile << "# insns          = " << DEC(insncount) << ENDL;
         //staticfile << "# sha1sum        = " << sha1str << ENDL;
-        staticfile << "# <sequence> <vaddr> <funcname> <funcid> <bbid> <line>" << ENDL;
+        staticfile << "# <sequence> <vaddr> <funcname> <funcid> <bbid> <line> ";
+        staticfile << "# bbHash" << ENDL;
         staticfile << "# +str <mnemonic> [<and> <ops>]" << ENDL;
         staticfile << "# +isa <groups> <bytes>" << ENDL;
         staticfile << "# +prd <pred_condition>" << ENDL;
@@ -363,6 +364,8 @@ namespace EPAX {
                                << TAB << DEC(funcid)
                                << TAB << DEC(bblid)
                                << TAB << BIN_debugFileName(bin, INSN_addr(insn)) << ":" << BIN_debugLineNumber(bin, INSN_addr(insn))
+                               << TAB << "#"
+                               << TAB << HEX(BBL_hash(bbl))
                                << ENDL;
 
                     staticfile << TAB << "+str"
