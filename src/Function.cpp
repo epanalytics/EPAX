@@ -350,6 +350,8 @@ namespace EPAX {
         return insnIsInstrumentable(entryInsn, pos);
     }
 
+    // See comment at instrumentReturnsWithSnippet: instrument returns as
+    // well as unconditional branches that leave the function
     bool InstrumentedFunction::returnsAreInstrumentable(InsnPosition pos) {
         if (countInstructions() <= 0) {
             return false;
@@ -366,7 +368,9 @@ namespace EPAX {
           it != exitInsns.end(); it++) {
             
             Instruction* exitInsn = (*it);
-            if (!(exitInsn->isReturn())) {
+            if (exitInsn->isCall())
+                continue;
+            if (!(exitInsn->isReturn() || exitInsn->isUnconditionalBranch())) {
                 continue;
             }
             foundAReturn = true;
@@ -421,6 +425,10 @@ namespace EPAX {
         }
     }
 
+    // Issue #59 showed that there are a number of functions without returns.
+    // They call other functions through unconditional branches which execute
+    // the return. Updating this function to look for "permanent exits", i.e.
+    // returns and unconditional branches outside the function
     void InstrumentedFunction::instrumentReturnsWithSnippet(
       InstrumentationSnippet* snippet, bool makeDynamic, uint64_t dynamicKey) {
         if (countInstructions() <= 0) {
@@ -432,8 +440,11 @@ namespace EPAX {
           it != exitInsns.end(); it++) {
             
             Instruction* exitInsn = (*it);
-            // Only instrument returns
-            if (!(exitInsn->isReturn())) {
+            // Only instrument returns and unconditional branches
+            // Filter out function calls
+            if (exitInsn->isCall())
+                continue;
+            if (!(exitInsn->isReturn() || exitInsn->isUnconditionalBranch())) {
                 continue;
             }
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
