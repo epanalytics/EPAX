@@ -29,6 +29,7 @@
 #include "Instruction.hpp"
 
 #include "CapstoneInstruction.hpp"
+#include "Hash.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Section.hpp"

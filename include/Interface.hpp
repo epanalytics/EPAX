@@ -480,6 +480,14 @@ namespace EPAX {
     extern uint64_t FUNC_addr(FUNC func);
 
     /**
+     * Get the hash (unique ID) of a FUNC
+     * 
+     * @param func a FUNC object
+     * @return the hash of func
+     */
+    extern uint64_t FUNC_hash(FUNC func);
+
+    /**
      * Get the name of the section that contains a FUNC
      *
      * @param func a FUNC object
@@ -1398,6 +1406,14 @@ namespace EPAX {
      * @return the virtual address of bbl
      */
     extern uint64_t BBL_addr(BBL bbl);
+
+    /*
+     * Get the hash (unique ID) of a BBL
+     *
+     * @param bbl a BBL object
+     * @return the hash of bbl
+     */
+    extern uint64_t BBL_hash(BBL bbl);
 
     /**
      * Get the number of INSNs in a BBL

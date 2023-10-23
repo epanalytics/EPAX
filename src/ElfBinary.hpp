@@ -665,7 +665,8 @@ namespace EPAX {
 
         }; // class ElfRelocationTable
 
-        class SectionHeader : public FileBase, public NameBase, public IndexBase {
+        class SectionHeader : public FileBase, public NameBase, public
+          IndexBase {
         protected:
             rawbyte_t* entry;
 
