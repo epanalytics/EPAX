@@ -465,8 +465,9 @@ namespace EPAX {
                 }
             }
 
-            instructions[i]->setLiveInRegs(liveIns);
-            instructions[i]->setLiveOutRegs(liveOuts);
+            instructions[i]->setDeadInRegs(liveIns);
+            instructions[i]->setDeadOutRegs(liveOuts);
+            instructions[i]->cleanLiveness();
         }
 
         // Delete metadata

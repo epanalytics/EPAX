@@ -90,8 +90,8 @@ namespace EPAX {
         bool useDefRegsSet;
         std::set<arm64_reg> defdRegs;
         std::set<arm64_reg> usedRegs;
-        std::set<arm64_reg> liveInRegs;
-        std::set<arm64_reg> liveOutRegs;
+        std::set<arm64_reg> deadInRegs;
+        std::set<arm64_reg> deadOutRegs;
 
         cs_arm64_op* getOperandV8(uint32_t num);
 
@@ -113,6 +113,7 @@ namespace EPAX {
 
         virtual uint32_t getOpCount() = 0;
         virtual void printOperandTypes() = 0;
+        void cleanLiveness() = 0;
         uint32_t getId();
         void getDefinedRegs(std::set<arm64_reg>& regs) = 0;
         void getUsedRegs(std::set<arm64_reg>& regs) = 0;
@@ -120,8 +121,10 @@ namespace EPAX {
         void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) = 0;
         virtual uint8_t getWriteSize() = 0;
-        void setLiveInRegs(std::set<arm64_reg>& regs) = 0;
-        void setLiveOutRegs(std::set<arm64_reg>& regs) = 0;
+        virtual void copyDeadInRegs(std::set<arm64_reg>& deadRegs) = 0;
+        virtual void copyDeadOutRegs(std::set<arm64_reg>& deadRegs) = 0;
+        void setDeadInRegs(std::set<arm64_reg>& liveRegs) = 0;
+        void setDeadOutRegs(std::set<arm64_reg>& liveRegs) = 0;
 
         // control-related
         virtual bool generatesPCRelativeOffset() = 0;
@@ -243,14 +246,17 @@ namespace EPAX {
 
         uint32_t getOpCount();
         void printOperandTypes() { ShouldNotArrive; };
+        void cleanLiveness() { ShouldNotArrive; }
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         uint8_t getWriteSize();
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
         void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
           uint32_t numRegs) { ShouldNotArrive; }
-        void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
-        void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void copyDeadInRegs(std::set<arm64_reg>& deadRegs) { ShouldNotArrive; }
+        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs) { ShouldNotArrive; }
+        void setDeadInRegs(std::set<arm64_reg>& liveRegs) { ShouldNotArrive; }
+        void setDeadOutRegs(std::set<arm64_reg>& liveRegs) { ShouldNotArrive; }
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
@@ -374,6 +380,7 @@ namespace EPAX {
         // TODO should this get moved to Instruction?
         uint8_t getWriteSize();
 
+        void cleanLiveness();
         void getDefinedRegs(std::set<arm64_reg>& regs);
         void getUsedRegs(std::set<arm64_reg>& regs);
         std::string getDeadGPR(bool in);
@@ -381,7 +388,13 @@ namespace EPAX {
           uint32_t numRegs);
         void getDeadGPRs(std::set<arm64_reg>& regs, bool in);
         EPAXRegister getEPAXRegister(arm64_reg csRegister);
+        void setUseDefRegs();
+        void setDeadInRegs(std::set<arm64_reg>& liveRegs);
+        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);
+
         void setUseDefRegs(csh csHandle, epax_cs_insn* info);
+        void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
+        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs);
         void setLiveInRegs(std::set<arm64_reg>& regs);
         void setLiveOutRegs(std::set<arm64_reg>& regs);
 
