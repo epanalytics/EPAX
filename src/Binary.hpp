@@ -125,6 +125,19 @@ namespace EPAX {
          */
         uint32_t getSVELength();
 
+        /** 
+         * Sets wether or not a valid SVE Register was passed via environment
+         * variable
+         */
+        void setUsesSVELen(bool nonDefault);
+
+        /**
+         * Gets wether or not the SVE Register has been properly set
+         *
+         * @return wether sve has been set
+         */
+        bool hasSetSVELen();
+
         uint64_t getUniqueID();
 
         void runBasic(int argc, char* argv[]);

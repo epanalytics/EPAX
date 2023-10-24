@@ -126,6 +126,13 @@ namespace EPAX {
         bin->setSVERegisterLength(sveLength);
     }
 
+    // a nonDefault value of true means we are using a custom value passed by
+    // an environment variable that is valid
+    void BIN_setUsesSVELen(BIN bin, bool nonDefault) {
+        EPAXVerifyType(BIN, bin);
+        bin->setUsesSVELen(nonDefault);
+    }
+
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
@@ -418,9 +425,9 @@ namespace EPAX {
                         LOOP parent = LOOP_parent(loop);
                         if (parent){
                             staticfile << TAB << "+lpc"
-                                       << TAB << HEX(INSN_addr(BBL_head(LOOP_head(parent))))
-                                       << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(parent))))
-                                       << ENDL;
+                              << TAB << HEX(INSN_addr(BBL_head(LOOP_head(parent))))
+                              << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(parent))))
+                              << ENDL;
                         }
                     }
 
@@ -431,6 +438,7 @@ namespace EPAX {
                                << TAB << DEC(INSN_isStore(insn))
                                << ENDL;
 
+                    bool hasSVE = bin->hasSetSVELen();
                     uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
                     uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
 
@@ -438,7 +446,8 @@ namespace EPAX {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
-                        staticfile << TAB << elemInReg << "x" << bitsInElem << ":" << isFp << ":" << !isFp;
+                        staticfile << TAB << elemInReg << "x" << bitsInElem 
+                          << ":" << isFp << ":" << !isFp;
                         staticfile << ENDL;
                     }
 
@@ -449,12 +458,24 @@ namespace EPAX {
                     uint32_t numOfElems = INSN_sourceNumberOfElements(insn);
                     
                     if (bitsInReg != 0 && bitsInElem != 0 && numOfElems != 0
-                      && INSN_isALUOp(insn) && INSN_isSveOp(insn)) {
+                      && INSN_isSveOp(insn) 
+                      && (INSN_isPredicated(insn) || INSN_isALUOp(insn))) {
 
                         staticfile << TAB << "+sve";
+                        // FIXME why is belowing returning int ??
                         uint32_t isFp = INSN_isFpOp(insn);
-                        staticfile << TAB << numOfElems << "x" << bitsInElem 
-                          << ":" << isFp << ":" << !isFp;
+                        // isIntOp relies on isFP and others and isn't complete
+                        // in itself.
+                        uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
+                        uint32_t elemsToPut = hasSVE ? numOfElems : 0;
+                        staticfile << TAB << bitsInElem << "x";
+                        if (elemsToPut != 0) {
+                            staticfile << elemsToPut;
+                        } else {
+                            staticfile << "???";
+                        }
+                        staticfile << ":" << isFp << ":" << isInt;
+                        //TODO add is load and is store
                         staticfile << ENDL;
                     }
 

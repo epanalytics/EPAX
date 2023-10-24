@@ -58,18 +58,23 @@ int main(int argc, char** argv){
     }
     int defaultVal = 512;
     int envInt;// = defaultVal;
+    bool nonDefault = false;
     try {
         envInt = std::stoi(envStr);
+        nonDefault = true;
     } catch (...) {
         envInt = defaultVal;
     }
+
     //between 128 and 2048 and divisible by 128
     if (envInt < 128 || envInt > 2048 || !(envInt % 128 == 0)) {
         envInt = defaultVal;
+        nonDefault = false;
     }
 
     //TODO print SVELength
     EPAX::BIN_setSVERegisterLength(mybin, envInt);
+    EPAX::BIN_setUsesSVELen(mybin, nonDefault);
 
     // print out static analysis of the BIN to a file
     std::string sfname(fname);
