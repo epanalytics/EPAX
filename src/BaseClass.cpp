@@ -27,6 +27,7 @@
 
 #include "Binary.hpp"
 #include "CheckSum.hpp"
+#include "Hash.hpp"
 #include "InputFile.hpp"
 #include "OutputFile.hpp"
 #include "Section.hpp"

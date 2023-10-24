@@ -30,6 +30,7 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "ControlFlow.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
@@ -333,7 +334,8 @@ namespace EPAX {
         staticfile << "# fpops          = " << "???" << ENDL;
         staticfile << "# insns          = " << DEC(insncount) << ENDL;
         //staticfile << "# sha1sum        = " << sha1str << ENDL;
-        staticfile << "# <sequence> <vaddr> <funcname> <funcid> <bbid> <line>" << ENDL;
+        staticfile << "# <sequence> <vaddr> <funcname> <funcid> <bbid> <line> ";
+        staticfile << "# bbHash" << ENDL;
         staticfile << "# +str <mnemonic> [<and> <ops>]" << ENDL;
         staticfile << "# +isa <groups> <bytes>" << ENDL;
         staticfile << "# +prd <pred_condition>" << ENDL;
@@ -369,6 +371,8 @@ namespace EPAX {
                                << TAB << DEC(funcid)
                                << TAB << DEC(bblid)
                                << TAB << BIN_debugFileName(bin, INSN_addr(insn)) << ":" << BIN_debugLineNumber(bin, INSN_addr(insn))
+                               << TAB << "#"
+                               << TAB << HEX(BBL_hash(bbl))
                                << ENDL;
 
                     staticfile << TAB << "+str"
@@ -629,6 +633,11 @@ namespace EPAX {
     uint64_t FUNC_addr(FUNC func){
         EPAXVerifyType(FUNC, func);
         return func->getMemoryAddress();
+    }
+
+    uint64_t FUNC_hash(FUNC func){
+        EPAXVerifyType(FUNC, func);
+        return func->getHash();
     }
 
     std::string FUNC_secName(FUNC func){
@@ -1413,6 +1422,11 @@ namespace EPAX {
     uint64_t BBL_addr(BBL bbl){
         EPAXVerifyType(BBL, bbl);
         return bbl->getMemoryAddress();
+    }
+
+    uint64_t BBL_hash(BBL bbl) {
+        EPAXVerifyType(BBL, bbl);
+        return bbl->getHash();
     }
 
     uint32_t BBL_countInsn(BBL bbl){

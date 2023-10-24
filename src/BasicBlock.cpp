@@ -28,6 +28,7 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
@@ -40,10 +41,13 @@ namespace EPAX {
         : MemoryBase(a, 0),
           IndexBase(i),
           EPAXExport(EPAXExportClass_BBL),
+          hash(INVALID_PTR),
           function(f),
           loop(INVALID_PTR),
           reachable(true)
     {
+        EPAXAssert(IS_VALID_PTR(f), "No function for this block");
+        hash = new BlockHash(*(f->getFunctionHash()), i);
     }
 
     BasicBlock::~BasicBlock(){
@@ -51,6 +55,8 @@ namespace EPAX {
             Instruction* insn = (*it);
             delete insn;
         }
+        if (IS_VALID_PTR(hash))
+            delete hash;
     }
 
     void BasicBlock::addSource(BasicBlock* bb){
@@ -89,6 +95,10 @@ namespace EPAX {
             }
         }
         return predCount;
+    }
+
+    uint64_t BasicBlock::getHash() {
+        return hash->getHash();
     }
 
     BasicBlock* BasicBlock::getSource(uint32_t idx){
@@ -133,7 +143,7 @@ namespace EPAX {
         return INVALID_PTR;
     }
     
-    void BasicBlock::print(std::ostream& stream){
+    void BasicBlock::print(std::ostream& stream) {
         uint64_t addr = 0;
         if (instructions.size() > 0){
             addr = instructions.front()->getMemoryAddress();
@@ -167,6 +177,10 @@ namespace EPAX {
             insn->print(stream);
         }
         */
+    }
+
+    void BasicBlock::updateHash() {
+        hash->update(getIndex());
     }
 
     uint32_t BasicBlock::countInstructions(){
