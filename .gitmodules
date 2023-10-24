@@ -21,7 +21,7 @@
 [submodule "external/epa-pebil-tools"]
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
-	branch = development
+	branch = bugfix/Issue10_preprocessPlusRuntimeOpts
 [submodule "external/pyelftools"]
 	path = external/pyelftools
 	url = git@bitbucket.org:epanalyticsrepos/pyelftools.git
