@@ -343,7 +343,8 @@ namespace EPAX {
         staticfile << "# +lpi <loopcnt> <loopid> <ldepth> <loop_head_addr> <loop_tail_addr>" << ENDL;
         staticfile << "# +lpc <parent_loop_head> <parent_loop_tail>" << ENDL;
         staticfile << "# +cnt <branch_op> <fp_op> <load_op> <store_op>" << ENDL;
-        staticfile << "# +srg <bits>x<elements>:<fp>:<int>" << ENDL;
+        staticfile << "# +srg <elements>x<bits>:<fp>:<int>" << ENDL;
+        staticfile << "# +sve <elements>x<bits>:<fp>:<int>:<mem_op>" << ENDL;
         //staticfile << "# +mem <total_mem_op> <total_mem_bytes> <bytes/op>" << ENDL;
         //staticfile << "# +dud <dudist1>:<duint1>:<dufp1> <dudist2>:<ducnt2>:<dufp2>..." << ENDL;
         //staticfile << "# +dxi <count_def_use_cross> <count_call>" << ENDL;
@@ -472,13 +473,15 @@ namespace EPAX {
                         // in itself.
                         uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemsToPut = hasSVE ? numOfElems : 0;
+                        uint32_t isMemOp = INSN_isMemop ? 1 : 0;
                         staticfile << TAB << bitsInElem << "x";
                         if (elemsToPut != 0) {
                             staticfile << elemsToPut;
                         } else {
                             staticfile << "???";
                         }
-                        staticfile << ":" << isFp << ":" << isInt;
+                        staticfile << ":" << isFp << ":" << isInt << ":" 
+                          << isMemOp;
                         //TODO add is load and is store
                         staticfile << ENDL;
                     }
@@ -1471,9 +1474,9 @@ namespace EPAX {
         return bbl->countMemops();
     }
 
-    uint32_t BBL_countPredicates(BBL bbl){
+    uint32_t BBL_countPredicatedInsns(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        return bbl->countPredicates();
+        return bbl->countPredicatedInsns();
     }
 
     uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){

@@ -1786,6 +1786,9 @@ namespace EPAX {
                 if (opNum == 0 && (isLoad() || isStore())) {
                     return false;
                 }
+                // We are assuming any instruction with multiple predicate 
+                // registers are just doing work around setting predicate 
+                // registers and aren't using the predicates to control work.
                 if (has1pred) {
                     return false;
                 } else {
@@ -1797,6 +1800,9 @@ namespace EPAX {
     }
 
     uint16_t CapstoneInstructionV8::getControlPredicate() {
+        // isPredicated will only return true for instructions with one 
+        // predicate register, more than one and everything after the assert 
+        // will not be run.
         EPAXAssert(this->isPredicated(), "Attempting to get control "
           << "predicate register from an unpredicated instruction");
 

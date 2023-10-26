@@ -1493,7 +1493,7 @@ namespace EPAX {
      *
      * @param bbl the BBL object to count the predicated insns in
      */
-    extern uint32_t BBL_countPredicates(BBL bbl);
+    extern uint32_t BBL_countPredicatedInsns(BBL bbl);
 
     /**
      * Gets the control flow targets for a BBL
