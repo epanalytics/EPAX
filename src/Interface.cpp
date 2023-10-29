@@ -343,38 +343,46 @@ namespace EPAX {
         staticfile << "# +lpi <loopcnt> <loopid> <ldepth> <loop_head_addr> <loop_tail_addr>" << ENDL;
         staticfile << "# +lpc <parent_loop_head> <parent_loop_tail>" << ENDL;
         staticfile << "# +cnt <branch_op> <fp_op> <load_op> <store_op>" << ENDL;
-        staticfile << "# +srg <elements>x<bits>:<fp>:<int>" << ENDL;
-        staticfile << "# +sve <elements>x<bits>:<fp>:<int>:<mem_op>" << ENDL;
-        //staticfile << "# +mem <total_mem_op> <total_mem_bytes> <bytes/op>" << ENDL;
-        //staticfile << "# +dud <dudist1>:<duint1>:<dufp1> <dudist2>:<ducnt2>:<dufp2>..." << ENDL;
+        staticfile << "# +srg <elements>x<bits>:<fp>:<int>:<mem" << ENDL;
+        staticfile << "# +sve <elements>x<bits>:<fp>:<int>:<mem>" << ENDL;
+        //staticfile << "# +mem <total_mem_op> <total_mem_bytes> <bytes/op>" 
+        //  << ENDL;
+        //staticfile << "# +dud <dudist1>:<duint1>:<dufp1> 
+        //  <dudist2>:<ducnt2>:<dufp2>..." << ENDL;
         //staticfile << "# +dxi <count_def_use_cross> <count_call>" << ENDL;
-        // staticfile << "# +blk " << ENDL; // TODO: block-specific flags (e.g, reachability)
+
+        // TODO: block-specific flags (e.g, reachability)
+        // staticfile << "# +blk " << ENDL; 
         staticfile << "# +ipa <call_target_addr> <call_target_name>" << ENDL << ENDL;
 
         uint32_t insnid = 0;
         uint32_t bblid = 0;
         uint32_t funcid = 0;
         uint32_t loopid = 0;
-        for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); func = BIN_nextFunc(bin, func)){
+        for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); 
+          func = BIN_nextFunc(bin, func)){
             if (!FUNC_countBbl(func)){
                 continue;
             }
             CFG cfg = FUNC_cfg(func);
 
-            for (BBL bbl = FUNC_firstBbl(func); IS_VALID_PTR(bbl); bbl = FUNC_nextBbl(func, bbl)){
+            for (BBL bbl = FUNC_firstBbl(func); IS_VALID_PTR(bbl); 
+              bbl = FUNC_nextBbl(func, bbl)){
                 if (!BBL_countInsn(bbl)){
                     continue;
                 }
-                for (INSN insn = BBL_firstInsn(bbl); IS_VALID_PTR(insn); insn = BBL_nextInsn(bbl, insn)){
+                for (INSN insn = BBL_firstInsn(bbl); IS_VALID_PTR(insn); 
+                  insn = BBL_nextInsn(bbl, insn)){
                     staticfile << DEC(insnid)
-                               << TAB << HEX(INSN_addr(insn))
-                               << TAB << FUNC_name(func)
-                               << TAB << DEC(funcid)
-                               << TAB << DEC(bblid)
-                               << TAB << BIN_debugFileName(bin, INSN_addr(insn)) << ":" << BIN_debugLineNumber(bin, INSN_addr(insn))
-                               << TAB << "#"
-                               << TAB << HEX(BBL_hash(bbl))
-                               << ENDL;
+                       << TAB << HEX(INSN_addr(insn))
+                       << TAB << FUNC_name(func)
+                       << TAB << DEC(funcid)
+                       << TAB << DEC(bblid)
+                       << TAB << BIN_debugFileName(bin, INSN_addr(insn)) 
+                       << ":" << BIN_debugLineNumber(bin, INSN_addr(insn))
+                       << TAB << "#"
+                       << TAB << HEX(BBL_hash(bbl))
+                       << ENDL;
 
                     staticfile << TAB << "+str"
                                << TAB << INSN_string(insn)
@@ -446,13 +454,14 @@ namespace EPAX {
                     bool hasSVE = bin->hasSetSVELen();
                     uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
                     uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
+                    uint32_t isMemOp = INSN_isMemop(insn) ? 1 : 0;
 
                     if(bitsInReg != 0 && bitsInElem != 0 && !INSN_isSveOp(insn)) {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
                         staticfile << TAB << elemInReg << "x" << bitsInElem 
-                          << ":" << isFp << ":" << !isFp;
+                          << ":" << isFp << ":" << !isFp << ":" << isMemOp;
                         staticfile << ENDL;
                     }
 
@@ -473,7 +482,6 @@ namespace EPAX {
                         // in itself.
                         uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemsToPut = hasSVE ? numOfElems : 0;
-                        uint32_t isMemOp = INSN_isMemop ? 1 : 0;
                         staticfile << TAB << bitsInElem << "x";
                         if (elemsToPut != 0) {
                             staticfile << elemsToPut;

@@ -1433,6 +1433,7 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
     }
 
+#endif // HAVE_EPA_INST_LIBS
 
     void GetPredicateBytesSnippet::insertInstructions(InstrumentationPoint* pt) {
         /*
@@ -1447,7 +1448,6 @@ lowMemAddr  NZCV    sp
         pt->addLoadAddrCommand(EPAXRegister_x0, var, offset);
         pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x0);
     }
-#endif // HAVE_EPA_INST_LIBS
 
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Closing a file with "close()":
