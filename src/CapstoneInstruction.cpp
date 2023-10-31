@@ -1759,21 +1759,15 @@ namespace EPAX {
             return false;
         }
 
-        std::string mnemonic = this->info->mnemonic;
-        if (mnemonic == "ptrue") {
-            return false;
-        }
-        if (mnemonic == "whilele") {
-            return false;
-        }
-        if (mnemonic == "whilelo") {
-            return false;
-        }
-        if (mnemonic == "whilels") {
-            return false;
-        }
-        if (mnemonic == "whilelt") {
-            return false;
+        switch(info->id) {
+            case ARM64_INS_PTRUE:
+            case ARM64_INS_PTRUES:
+            case ARM64_INS_WHILELE:
+            case ARM64_INS_WHILELO:
+            case ARM64_INS_WHILELS:
+            case ARM64_INS_WHILELT:
+                return false;
+            // default just fall through
         }
 
         bool has1pred = false;

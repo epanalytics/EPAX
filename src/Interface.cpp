@@ -122,18 +122,6 @@ namespace EPAX {
           GENERATE_KEY(imageNum, PointType_inits));
     }
 
-    void BIN_setSVERegisterLength(BIN bin, int sveLength){
-        EPAXVerifyType(BIN, bin);
-        bin->setSVERegisterLength(sveLength);
-    }
-
-    // a nonDefault value of true means we are using a custom value passed by
-    // an environment variable that is valid
-    void BIN_setUsesSVELen(BIN bin, bool nonDefault) {
-        EPAXVerifyType(BIN, bin);
-        bin->setUsesSVELen(nonDefault);
-    }
-
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
@@ -340,10 +328,11 @@ namespace EPAX {
         staticfile << "# +isa <groups> <bytes>" << ENDL;
         staticfile << "# +prd <pred_condition>" << ENDL;
         staticfile << "# +flw <list> <of> <known> <control> <targets>" << ENDL;
-        staticfile << "# +lpi <loopcnt> <loopid> <ldepth> <loop_head_addr> <loop_tail_addr>" << ENDL;
+        staticfile << "# +lpi <loopcnt> <loopid> <ldepth> <loop_head_addr> "
+          << "<loop_tail_addr>" << ENDL;
         staticfile << "# +lpc <parent_loop_head> <parent_loop_tail>" << ENDL;
         staticfile << "# +cnt <branch_op> <fp_op> <load_op> <store_op>" << ENDL;
-        staticfile << "# +srg <elements>x<bits>:<fp>:<int>:<mem" << ENDL;
+        staticfile << "# +srg <elements>x<bits>:<fp>:<int>:<mem>" << ENDL;
         staticfile << "# +sve <elements>x<bits>:<fp>:<int>:<mem>" << ENDL;
         //staticfile << "# +mem <total_mem_op> <total_mem_bytes> <bytes/op>" 
         //  << ENDL;
@@ -353,7 +342,8 @@ namespace EPAX {
 
         // TODO: block-specific flags (e.g, reachability)
         // staticfile << "# +blk " << ENDL; 
-        staticfile << "# +ipa <call_target_addr> <call_target_name>" << ENDL << ENDL;
+        staticfile << "# +ipa <call_target_addr> <call_target_name>" 
+          << ENDL << ENDL;
 
         uint32_t insnid = 0;
         uint32_t bblid = 0;
@@ -1981,7 +1971,7 @@ namespace EPAX {
     }
 
     void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
-      int64_t offset = 0, int64_t size = 0) {
+      int64_t offset, int64_t size) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
         InitializeFieldWithIntSnippet snippet =
@@ -2047,10 +2037,6 @@ extern "C" {
     EPAX_bin EPAX_bin_create(const char* fileName){
         std::string s(fileName);
         return (EPAX_bin)EPAX::BIN_create(s);
-    }
-
-    void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
-        EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
     }
 
     uint32_t EPAX_bin_getSVELength(EPAX_bin bin){

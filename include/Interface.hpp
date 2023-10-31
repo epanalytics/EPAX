@@ -105,14 +105,6 @@ namespace EPAX {
     extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
       initFunction, VAR args, VAR imageID, VAR threadData);
 
-	  /**
-	   * Sets the length of the SVE Register
-	   * @param the bin that we are setting the sveLength register on
-	   * @param the length to use in bits.
-	   *        128 < length < 2048 and length % 128 = 0
-	   */
-    extern void BIN_setSVERegisterLength(BIN bin, int sveLength);
-
     /** 
      * Sets wether or not a valid SVE Register was passed via environment
      * variable

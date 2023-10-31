@@ -47,35 +47,6 @@ int main(int argc, char** argv){
     // create a BIN
     EPAX::BIN mybin = EPAX::BIN_create(fname);
 
-    // TODO remove this code? this seems to be for static analysis
-    // it also doesn't seem to be called while running addressStream
-    const char* env = std::getenv("SVELENGTH");
-    std::string envStr;
-    if (env == nullptr) {
-        envStr = "";
-    } else {
-        envStr = std::string(env);
-    }
-    int defaultVal = 512;
-    int envInt;// = defaultVal;
-    bool nonDefault = false;
-    try {
-        envInt = std::stoi(envStr);
-        nonDefault = true;
-    } catch (...) {
-        envInt = defaultVal;
-    }
-
-    //between 128 and 2048 and divisible by 128
-    if (envInt < 128 || envInt > 2048 || !(envInt % 128 == 0)) {
-        envInt = defaultVal;
-        nonDefault = false;
-    }
-
-    //TODO print SVELength
-    EPAX::BIN_setSVERegisterLength(mybin, envInt);
-    EPAX::BIN_setUsesSVELen(mybin, nonDefault);
-
     // print out static analysis of the BIN to a file
     std::string sfname(fname);
     sfname.append(".static");
