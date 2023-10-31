@@ -472,12 +472,13 @@ namespace EPAX {
                         // in itself.
                         uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemsToPut = hasSVE ? numOfElems : 0;
-                        staticfile << TAB << bitsInElem << "x";
+                        staticfile << TAB; 
                         if (elemsToPut != 0) {
                             staticfile << elemsToPut;
                         } else {
                             staticfile << "???";
                         }
+                        staticfile << bitsInElem << "x";
                         staticfile << ":" << isFp << ":" << isInt << ":" 
                           << isMemOp;
                         //TODO add is load and is store
