@@ -132,6 +132,13 @@ namespace EPAX {
         return bin->getSVELength();
     }
 
+    void BIN_setSveLength(BIN bin, int sveLength) {
+        EPAXVerifyType(BIN, bin);
+        bin->setSVERegisterLength(sveLength);
+        // says we are using a non default value
+        bin->setUsesSVELen(true);
+    }
+
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
         EPAXVerifyType(BIN, bin);

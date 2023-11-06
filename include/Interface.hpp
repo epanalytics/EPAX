@@ -105,12 +105,6 @@ namespace EPAX {
     extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
       initFunction, VAR args, VAR imageID, VAR threadData);
 
-    /** 
-     * Sets wether or not a valid SVE Register was passed via environment
-     * variable
-     */
-    extern void BIN_setUsesSVELen(BIN bin, bool nonDefault);
-
 	  /**
 	   * Returns the unique ID for the binary
 	   *
@@ -126,6 +120,12 @@ namespace EPAX {
 	   * @return the sve length that was set or the default of 512
 	   */
     extern uint32_t BIN_getSVELength(BIN bin);
+
+    /** 
+     * Sets wether or not a valid SVE Register was passed via environment
+     * variable
+     */
+    extern void BIN_setSveLength(BIN bin, int sveLength);
     
     /**
      * Declares a global string variable to be used in instrumentation,
