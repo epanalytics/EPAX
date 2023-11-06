@@ -478,7 +478,7 @@ namespace EPAX {
                         } else {
                             staticfile << "???";
                         }
-                        staticfile << bitsInElem << "x";
+                        staticfile << "x" << bitsInElem;
                         staticfile << ":" << isFp << ":" << isInt << ":" 
                           << isMemOp;
                         //TODO add is load and is store
