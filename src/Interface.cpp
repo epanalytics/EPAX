@@ -480,7 +480,7 @@ namespace EPAX {
                         uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemsToPut = hasSVE ? numOfElems : 0;
                         staticfile << TAB; 
-                        if (elemsToPut != 0) {
+                        if (elemsToPut != 0 && !INSN_isPredicated(insn)) {
                             staticfile << elemsToPut;
                         } else {
                             staticfile << "???";
