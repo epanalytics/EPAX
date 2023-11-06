@@ -456,9 +456,10 @@ namespace EPAX {
                     if(bitsInReg != 0 && bitsInElem != 0 && !INSN_isSveOp(insn)) {
                         staticfile << TAB << "+srg";
                         uint32_t isFp = INSN_isFpOp(insn);
+                        uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
                         staticfile << TAB << elemInReg << "x" << bitsInElem 
-                          << ":" << isFp << ":" << !isFp << ":" << isMemOp;
+                          << ":" << isFp << ":" << isInt << ":" << isMemOp;
                         staticfile << ENDL;
                     }
 
