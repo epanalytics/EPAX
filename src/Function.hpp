@@ -95,6 +95,7 @@ namespace EPAX {
         DetailedInstruction* getFunctionEntryInsn();
         std::vector<DetailedInstruction*> getFunctionExitInsns();
         FunctionHash* getFunctionHash() { return hash; }
+        uint64_t getHash(); // hash value
         DetailedInstruction* getInstruction(uint32_t idx); // index begins at 0
         DetailedInstruction* getLastInstruction();
         std::vector<DetailedInstruction*> getNextInstructions(

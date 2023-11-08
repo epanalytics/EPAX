@@ -340,8 +340,7 @@ namespace EPAX {
     InstrumentedFunction::InstrumentedFunction(BaseBinary* b, uint64_t o, 
       uint64_t s, uint64_t a, uint32_t i, Symbol* y, HashBase& h, bool isv8,
       Function* orig)
-        : Function(b, o, s, a, i, y, h, isv8),
-          original(orig)
+        : Function(b, o, s, a, i, y, h, isv8)
     {
         // Once we've set up the new InstrumentedFunction, 
         // we need to make a copy of the ControlFlow
