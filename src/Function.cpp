@@ -158,7 +158,7 @@ namespace EPAX {
     Function::~Function(){
         if (IS_VALID_PTR(hash))
             delete hash;
-        if (IS_VALID_PTR(controlflow)){
+        if (IS_VALID_PTR(controlflow))
             delete controlflow;
     }
 
