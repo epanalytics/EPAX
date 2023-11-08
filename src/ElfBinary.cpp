@@ -24,6 +24,7 @@
 
 #include "EPAXCommonInternal.hpp"
 #include "BaseClass.hpp"
+#include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
 #include "Function.hpp"
@@ -541,6 +542,7 @@ namespace EPAX {
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
+            SectionHash sectionHash;
 
             // The .plt section holds helper functions for libary 
             // routines. A user may want to be able to instrument the helper
@@ -555,10 +557,11 @@ namespace EPAX {
                 ElfSymbolTable* symt = (ElfSymbolTable*)(*it);
                 for (uint32_t i = 0; i < symt->countSymbols(); i++) {
                     ElfSymbol* s = (ElfSymbol*)symt->getSymbol(i);
+                    sectionHash.update(s->getSection());
                     if (s->isFunction()) {
                         functions->push_back(new Function(this, vaddrToFile(
                           s->getFunctionAddress()), s->getSize(), 
-                          s->getFunctionAddress(), cur, s, 
+                          s->getFunctionAddress(), cur, s, sectionHash,
                           fileheader->getBits() == 64));
                         if (s->getFunctionAddress() == 0) {
                             findPLTFuncs = true;
@@ -662,7 +665,7 @@ namespace EPAX {
               it != functions->end(); it++){
                 Function* f = (*it);
                 f->setIndex(cur++);
-                
+                f->updateHash();
             }
 
             for (uint32_t i = 0; i < functions->size(); i++){
@@ -741,10 +744,11 @@ namespace EPAX {
               ".plt section or we shouldn't be in the findPLTFunctions "
               "function.");
 
+            SectionHash pltSectionHash(pltSection->getIndex());
             Function* pltFunction = new Function(this, 
               vaddrToFile(pltSection->getVirtAddr()), 
-              pltSection->getSize(), pltSection->getVirtAddr(), 0, 
-              tempSymbol, fileheader->getBits() == 64);
+              pltSection->getSize(), pltSection->getVirtAddr(), 0, tempSymbol,
+              pltSectionHash, fileheader->getBits() == 64);
 
             pltFunction->disassemble();
           
@@ -791,12 +795,13 @@ namespace EPAX {
                 // currInsn should have the first "real" instruction.
                 // This is where our function begins:
                 funcStartAddr = currInsn->getMemoryAddress();
-                funcEndAddr = bb->tail()->getMemoryAddress(); 
+                funcEndAddr = bb->tail()->getMemoryAddress();
                 if (funcStartAddr == pltSection->getVirtAddr()) {
                     ElfSymbol* pltSymbol = new ElfSymbol64(this, 0, 0);
                     pltStubFunction = new Function(this, 
                       vaddrToFile(funcStartAddr), funcEndAddr - funcStartAddr, 
-                      funcStartAddr, 0, pltSymbol, fileheader->getBits() == 64);
+                      funcStartAddr, 0, pltSymbol, pltSectionHash,
+                      fileheader->getBits() == 64);
 
                     pltStubFunction->disassemble();
                     delete pltSymbol;
@@ -1198,6 +1203,7 @@ namespace EPAX {
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
+            SectionHash sectionHash;
 
             // We can match indices from Symbols and 
             // SymbolTables in the original binary since
@@ -1222,10 +1228,11 @@ namespace EPAX {
                   (ElfSymbol*)instrumentedSymTab->getSymbol(origSymIndex);
         
                 // Add the new function
+                sectionHash.update(instrumentedSymbol->getSection());
                 InstrumentedFunction* newFunction = 
                   new InstrumentedFunction(this, 
                   f->getFileOffset(), f->getFileSize(), f->getMemoryAddress(),
-                  f->getIndex(), instrumentedSymbol, 
+                  f->getIndex(), instrumentedSymbol, sectionHash,
                   fileheader->getBits() == 64, f);
                 newFunction->setIndex(f->getIndex());
                 newFunction->setMemorySize(f->getMemorySize());
@@ -1235,10 +1242,11 @@ namespace EPAX {
             Function* origPltFunction = original->getPLTStubFunction();
             
             ElfSymbol* pltSymbol = new ElfSymbol64(this, 0, 0);
+            sectionHash.update(0);
             pltStubFunction = new InstrumentedFunction(this, origPltFunction->
               getFileOffset(), origPltFunction->getFileSize(), origPltFunction->
               getMemoryAddress(), origPltFunction->getIndex(), pltSymbol,
-              fileheader->getBits() == 64, origPltFunction);
+              sectionHash, fileheader->getBits() == 64, origPltFunction);
             delete pltSymbol;
 
             // Don't need to reset memory size, since we used the original's

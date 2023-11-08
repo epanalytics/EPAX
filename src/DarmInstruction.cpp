@@ -28,6 +28,7 @@
 #include "BaseClass.hpp"
 
 #include "DarmInstruction.hpp"
+#include "Hash.hpp"
 #include "Function.hpp"
 
 extern "C" {

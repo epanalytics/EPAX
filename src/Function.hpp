@@ -34,6 +34,8 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
+    class FunctionHash;
+    class HashBase;
     class Instruction;
     class InstrumentationSnippet;
     class Link;
@@ -43,7 +45,8 @@ namespace EPAX {
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
 
     public:
-        DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i);
+        DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t
+          i);
         virtual ~DetachedText() {}
 
         virtual void print(std::ostream& stream = std::cout) {}
@@ -53,6 +56,7 @@ namespace EPAX {
     class Function : public DetachedText, public SymbolBase, public EPAXExport {
     private:
         ControlFlow* controlflow;
+        FunctionHash* hash;
         std::vector<Link*> insnLinks;  // Links that have a parent in this 
         bool isARMv8;
 
@@ -63,8 +67,8 @@ namespace EPAX {
         bool relocatable;
 
     public:
-        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i, 
-          Symbol* y, bool isv8);
+        Function(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i,
+          Symbol* y, HashBase& h, bool isv8);
         virtual ~Function();
 
         bool checkARMv8() { return isARMv8; } 
@@ -89,6 +93,8 @@ namespace EPAX {
         Instruction* findInstruction(uint64_t addr);
         Instruction* getFunctionEntryInsn();
         std::vector<Instruction*> getFunctionExitInsns();
+        FunctionHash* getFunctionHash() { return hash; }
+        uint64_t getHash(); // hash value
         Instruction* getInstruction(uint32_t idx); // index begins at 0
         Instruction* getLastInstruction();
         std::vector<Instruction*> getNextInstructions(Instruction* insn);
@@ -100,6 +106,8 @@ namespace EPAX {
 
         void computeLiveness();
         void disassemble();
+
+        void updateHash();
     }; // class Function
 
     class InstrumentedFunction : public Function {
@@ -107,7 +115,7 @@ namespace EPAX {
         Function* original;
     public:
         InstrumentedFunction(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a,
-          uint32_t i, Symbol* y, bool isv8, Function* orig);
+          uint32_t i, Symbol* y, HashBase& h, bool isv8, Function* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
