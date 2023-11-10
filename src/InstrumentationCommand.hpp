@@ -372,12 +372,17 @@ namespace EPAX {
     class GetPredicateBytesSnippet : public InstrumentationSnippet {
     protected:
         Instruction* insn; // Do we need this?
-        InstrumentationVariable* var;
-        uint64_t offset;
+        InstrumentationVariable* threadDataVariable;
+        int predID;
+        uint64_t offset1;
+        uint64_t offset2;
+        uint64_t offset3;
     public:
         GetPredicateBytesSnippet(Instruction* origInsn, 
-          InstrumentationVariable* destVar, uint64_t destOffset) 
-          : insn(origInsn), var(destVar), offset(destOffset) {}
+          InstrumentationVariable* tdv, int predIDInBin, uint64_t destOffset1, 
+          uint64_t destOffset2, uint64_t destOffset3) 
+          : insn(origInsn), threadDataVariable(tdv), predID(predIDInBin), 
+          offset1(destOffset1), offset2(destOffset2), offset3(destOffset3) {}
         virtual ~GetPredicateBytesSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);

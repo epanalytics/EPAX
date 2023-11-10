@@ -1647,7 +1647,7 @@ namespace EPAX {
      */
     extern uint16_t INSN_getControlPredicate(INSN insn);
 
-    /**
+    /** FIXME
      * Store the predicate bytes into the variable passed at the passed offset
      *
      * @param insn a predicated INSN to grab the controlling predicate bytes
@@ -1655,7 +1655,9 @@ namespace EPAX {
      * @param var a VAR that we will be storing the bytes to
      * @param offset the offset into var to store the bytes at
      */
-    extern void INSN_getPredicateBytes(INSN insn, VAR var, uint64_t offset);
+    //extern void INSN_getPredicateBytes(INSN insn, VAR var, uint64_t offset);
+    extern void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, 
+      int predIDInBin, uint64_t offset1, uint64_t offset2, uint64_t offset3);
 
     /**** ALU OPS ****/
 
