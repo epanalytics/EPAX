@@ -1531,7 +1531,7 @@ lowMemAddr  NZCV    sp
         uint64_t offsetB = offset1+offset3;
         command.str("");
         command << "add " << reg2Str << ", " << reg1Str << ", #" 
-          << std::dec << offsetA;
+          << std::dec << offsetB;
         pt->addSimpleCommand(command.str());
 
         /* OLD
