@@ -160,7 +160,7 @@ namespace EPAX {
         return;
     }
 
-    cs_arm64_op* CapstoneInstruction::getOperandV8(uint32_t num){
+    cs_arm64_op* CapstoneInstruction::getOperand(uint32_t num){
         uint32_t op_cnt = info->detail->arm64.op_count;
         EPAXAssert(op_cnt > num, "Invalid operand selected");
         return &(info->detail->arm64.operands[num]);
@@ -467,7 +467,7 @@ namespace EPAX {
         // Capstone doesn't set the uses for "while*" instructions
         if (isSVELoopInsn()) {
             for (int i = 0; i < 3; i++) {
-                cs_arm64_op* op = getOperandV8(i);
+                cs_arm64_op* op = getOperand(i);
                 if (op->type == ARM64_OP_REG) {
                     if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15)
                         usedCSRegs.insert(op->reg);
@@ -534,7 +534,7 @@ namespace EPAX {
     // to take a return of 0 into account and handle it appropriately.
     uint8_t CapstoneInstructionV8::getWriteSize() {
         uint8_t amount = (uint8_t) -1;
-        cs_arm64_op* op0 = getOperandV8(0);
+        cs_arm64_op* op0 = getOperand(0);
         if (op0->type != ARM64_OP_REG) {
             EPAXWarn("READ/WRITE FROM NON REG AT ADDR: " 
               << HEX(getMemoryAddress()));
@@ -720,7 +720,7 @@ namespace EPAX {
             printf("\tNumber of operands: %u\n", getOpCount());
 
         for (n = 0; n < getOpCount(); n++) {
-            cs_arm64_op *op = getOperandV8(n);
+            cs_arm64_op *op = getOperand(n);
             switch(op->type) {
             case ARM64_OP_INVALID:
                 EPAXDie("Invalid ARM instruction type");
@@ -856,7 +856,7 @@ namespace EPAX {
             EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1 "
             "2, or 3 operands to branch instruction");
   
-            cs_arm64_op* op = getOperandV8(op_cnt - 1);
+            cs_arm64_op* op = getOperand(op_cnt - 1);
             switch (op->type){
             case ARM64_OP_IMM:
                 return op->imm;
@@ -884,7 +884,7 @@ namespace EPAX {
         EPAXAssert(op_cnt == 1 || op_cnt == 2 || op_cnt == 3, "Expected 1"
           " 2, or 3 operands to branch instruction");
   
-        cs_arm64_op* op = getOperandV8(op_cnt - 1);
+        cs_arm64_op* op = getOperand(op_cnt - 1);
         switch (op->type) {
         case ARM64_OP_IMM:
             // need to replace op_str for branches that don't use relative
@@ -1094,7 +1094,7 @@ namespace EPAX {
             return false;
         uint32_t op_cnt = info->detail->arm64.op_count;
         for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
-            cs_arm64_op* currOp = getOperandV8(opNum);
+            cs_arm64_op* currOp = getOperand(opNum);
             // If this operand is a register and the register is a P reg
             if (currOp->type == ARM64_OP_REG && (
               currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15))
@@ -1112,7 +1112,7 @@ namespace EPAX {
         // Go through and search for a memory operand. Save immediate operand
         // in case we don't find a memory operand
         for (uint32_t opNum = 0; opNum < opCnt; opNum++) {
-            cs_arm64_op* currOp = getOperandV8(opNum);
+            cs_arm64_op* currOp = getOperand(opNum);
             // If this operand is of type mem then return it
             if (currOp->type == ARM64_OP_MEM)
                 return *currOp;
@@ -1380,7 +1380,7 @@ namespace EPAX {
         // FIXME make more robust -- see isPredicated
         uint32_t opCnt = info->detail->arm64.op_count;
         for (int opNum = 0 ; opNum < opCnt; opNum++) {
-            cs_arm64_op* currOp = getOperandV8(opNum);
+            cs_arm64_op* currOp = getOperand(opNum);
             EPAXRegister currReg = getEPAXRegister(currOp->reg);
             if (currOp->type == ARM64_OP_REG && IS_P_REG(currReg)) {
                 return currReg;
@@ -1500,7 +1500,7 @@ namespace EPAX {
     // TODO verify use case for this function, if there is one.
     uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){
         if (getOpCount() > 0){
-            cs_arm64_op* op = getOperandV8(0);
+            cs_arm64_op* op = getOperand(0);
             if (op->type == ARM64_OP_REG){
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
                     return 0;
@@ -1521,12 +1521,12 @@ namespace EPAX {
     uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(){
         uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
         if (getOpCount() > 1){
-            cs_arm64_op* op = getOperandV8(1);
+            cs_arm64_op* op = getOperand(1);
             if (op->type == ARM64_OP_REG){
                 // normally we check the second operand, but in the case that
                 // it is a p register we check the first operand
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-                    op = getOperandV8(0);
+                    op = getOperand(0);
                     if (op->type != ARM64_OP_REG) {
                         return 0;
                     }
@@ -1582,10 +1582,10 @@ namespace EPAX {
 
     uint32_t CapstoneInstructionV8::getSourceDatatypeSizeInBits(){
         if (getOpCount() > 1){
-            cs_arm64_op* op = getOperandV8(1);
+            cs_arm64_op* op = getOperand(1);
             if (op->type == ARM64_OP_REG){
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-                    op = getOperandV8(0);
+                    op = getOperand(0);
                     if (op->type != ARM64_OP_REG) {
                         return 0;
                     }
@@ -1613,7 +1613,7 @@ namespace EPAX {
 
     uint32_t CapstoneInstructionV8::getDestinationDatatypeSizeInBits(){
         if (getOpCount() > 1){
-            cs_arm64_op* op = getOperandV8(0);
+            cs_arm64_op* op = getOperand(0);
             if (op->type == ARM64_OP_REG){
                 if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
                     // This seems like it should be updated to be more robust.
@@ -1652,7 +1652,7 @@ namespace EPAX {
         if (getOpCount() <= 1) {
             return 0;
         }
-        cs_arm64_op* op = getOperandV8(1);
+        cs_arm64_op* op = getOperand(1);
         // if our operand isn't a reg we return 0 as an error out value
         if (op->type != ARM64_OP_REG) {
             return 0;
@@ -1660,7 +1660,7 @@ namespace EPAX {
         // we have the special case were the 2nd operand is a p register we
         // need to check the first operand to figure out the number of elements
         if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-            op = getOperandV8(0);
+            op = getOperand(0);
             // if the first register is not a reg and second register is a p
             // register we return 0 as an error out value
             if (op->type != ARM64_OP_REG) {
@@ -1733,7 +1733,7 @@ namespace EPAX {
             return 0;
         }
         // Immediate is in operand 1
-        cs_arm64_op *op = getOperandV8(1);
+        cs_arm64_op *op = getOperand(1);
         if (op->type == ARM64_OP_IMM){
             return op->imm;
         }

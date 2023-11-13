@@ -87,8 +87,7 @@ namespace EPAX {
         diet_cs_insn* info;
         size_t handle;
 
-
-        cs_arm64_op* getOperandV8(uint32_t num);
+        cs_arm64_op* getOperand(uint32_t num);
 
     public:
         CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
