@@ -123,7 +123,7 @@ namespace EPAX {
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t
           size);
 
-        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
 
         // Links
         virtual Link* getLinkTo() { return linkTo; }
@@ -155,7 +155,8 @@ namespace EPAX {
         std::set<EPAXRegister> deadInRegs;
         std::set<EPAXRegister> deadOutRegs;
     public:
-        DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function* func);
+        DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function*
+          func);
         virtual ~DetailedInstruction() {}
 
         virtual bool isDetailed() { return true; }
@@ -183,10 +184,10 @@ namespace EPAX {
         virtual bool isHelperOp();
         virtual bool isMemop();
 
-        // The rest of these functions must be overwritten by a class that extends
-        // this one. That class will disassemble the instruction, (presumably)
-        // populate an object with the details, and implement the methods to get
-        // those details.
+        // The rest of these functions must be overwritten by a class that
+        // extends this one. That class will disassemble the instruction,
+        // (presumably) populate an object with the details, and implement the
+        // methods to get those details.
 
         // Disassembly
         static void disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t
@@ -197,7 +198,8 @@ namespace EPAX {
 
         uint8_t getWriteSize() { ShouldNotArrive; }
         virtual void cleanLiveness();
-        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info) { ShouldNotArrive; }
+        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info)
+          { ShouldNotArrive; }
         virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
         virtual void getUsedRegs(std::set<EPAXRegister>& regs);
         // Get dead GPR for insn (for in, in = true, for out, in = false)
@@ -298,7 +300,6 @@ namespace EPAX {
         virtual int32_t getADRPImmediate() { ShouldNotArrive; }
 
         // More specific insns
-        // should be shouldnotarrive, check isSveOp too
         virtual bool isADRPInsn() { ShouldNotArrive; }
         virtual bool isSveOp() { ShouldNotArrive; }
 
@@ -309,28 +310,17 @@ namespace EPAX {
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
         // The passed address is the one you want to offset from
-        virtual std::string stringForAssembly(uint64_t addr) { ShouldNotArrive; }
+        virtual std::string stringForAssembly(uint64_t addr) { ShouldNotArrive;}
         virtual std::string stringRep() { ShouldNotArrive; }
-        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive; }
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
 
-        //virtual uint32_t getBytes(std::vector<uint8_t>& bytes) { ShouldNotArrive; }
-        // has an old Instruction implementation that just returned 0, and
-        // CapstoneInstruction has an actual implementation, I think it should 
-        // be ShouldNotArrive
-        virtual uint32_t getGroupNames(std::vector<std::string>& cls);
-
-        // both createInstrumentationInstruction s are defined in 
-        // CapstoneInstruction.cpp
-        
-        //static DetailedInstruction* createInstrumentationInstruction(
-        //  InstructionBase* insn, uint64_t insnAddr, 
-        //  InstrumentationPoint* instPt);
+        virtual uint32_t getGroupNames(std::vector<std::string>& cls)
+          { ShouldNotArrive; }
 
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
-        //void createInstrumentationInstructions(Function* func);
         virtual bool isRelocatable() { ShouldNotArrive; };
-    }; // class Instruction
+    }; // class DetailedInstruction
 
     // Instrumentation Instructions are those that are added by 
     // instrumentation. 
@@ -369,8 +359,6 @@ namespace EPAX {
         virtual DetailedInstruction* getDetailedInstruction();
         virtual void setBranchTarget(uint64_t t) { relocatedInstruction->
           setBranchTarget(t); }
-        
-
     }; // class InstrumentationInstruction
 
 

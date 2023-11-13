@@ -1215,23 +1215,22 @@ namespace EPAX {
             // information
             for (Function* f = original->getFirstFunction(); IS_VALID_PTR(f);
               f = original->getNextFunction(f)) {
-
                 // Get original symbol and symbol table
                 ElfSymbol* originalSymbol = (ElfSymbol*)f->getSymbol();
-                uint32_t origSymTabIndex = 
+                uint32_t origSymTabIndex =
                   original->getSymTabIndexWithSymbol(originalSymbol);
                 uint32_t origSymIndex = originalSymbol->getIndex();
 
                 // Find the equivalent symbol for the instrumented binary
-                ElfSymbolTable* instrumentedSymTab = 
+                ElfSymbolTable* instrumentedSymTab =
                   (ElfSymbolTable*)getSymbolTable(origSymTabIndex);
-                ElfSymbol* instrumentedSymbol = 
+                ElfSymbol* instrumentedSymbol =
                   (ElfSymbol*)instrumentedSymTab->getSymbol(origSymIndex);
         
                 // Add the new function
                 sectionHash.update(instrumentedSymbol->getSection());
-                InstrumentedFunction* newFunction = 
-                  new InstrumentedFunction(this, 
+                InstrumentedFunction* newFunction =
+                  new InstrumentedFunction(this,
                   f->getFileOffset(), f->getFileSize(), f->getMemoryAddress(),
                   f->getIndex(), instrumentedSymbol, sectionHash,
                   fileheader->getBits() == 64, f);
@@ -1257,11 +1256,10 @@ namespace EPAX {
             // copies of the internal data structures
             // Check to make sure functions are sorted
             Function* prev = INVALID_PTR;
-            for (std::vector<Function*>::const_iterator it = functions->begin(); 
-              it != functions->end(); it++){
-
+            for (std::vector<Function*>::const_iterator it =
+              functions->begin(); it != functions->end(); it++) {
                 Function* f = *it;
-                if (IS_VALID_PTR(prev)){
+                if (IS_VALID_PTR(prev)) {
                     EPAXAssert(prev->getMemoryAddress() < f->getMemoryAddress(),
                       "Functions should be sorted");
                 }
@@ -3961,7 +3959,6 @@ namespace EPAX {
                                 currInsn = InstrumentationInstruction::
                                   createInstrumentationInstruction("nop",
                                   currRelocationAddr, entryInstPt);
-                                //currInsn->setFunction(instrumentedFunc);
                                 entryInstPt->addInstrumentationInsn(currInsn);
                                 currRelocationAddr += currInsn->getNumBytes();
                             }

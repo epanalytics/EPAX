@@ -38,7 +38,6 @@ namespace EPAX {
     class ControlFlow;
     class Loop;
     class BasicBlock;
-//    class InstructionBase;
     class DetailedInstruction;
     class Symbol;
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis

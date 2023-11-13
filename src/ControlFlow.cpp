@@ -47,20 +47,17 @@ namespace EPAX {
 
     ControlFlow::~ControlFlow(){ 
         for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); 
-          it != basicblocks.end(); it++){
-
+          it != basicblocks.end(); it++) {
             BasicBlock* bb = (*it);
-            if (IS_VALID_PTR(bb)){
+            if (IS_VALID_PTR(bb)) {
                 delete bb;
             }
         }
 
-        int lidx = 0;
-        for (std::vector<Loop*>::const_iterator it = loops.begin(); 
-          it != loops.end(); it++){
-
+        for (std::vector<Loop*>::const_iterator it = loops.begin();
+          it != loops.end(); it++) {
             Loop* lp = (*it);
-            if (IS_VALID_PTR(lp)){
+            if (IS_VALID_PTR(lp)) {
                 delete lp;
             }
         }
@@ -159,40 +156,36 @@ namespace EPAX {
         uint32_t bcount = bbs.size();
         std::map<uint64_t, uint32_t> bb_map;
         uint32_t i = 0;
-        for (uint32_t i = 0; i < bcount; i++){
+        for (uint32_t i = 0; i < bcount; i++) {
             BasicBlock* bb = bbs[i];
-
             bb_map[bb->head()->getMemoryAddress()] = i;
             basicblocks.push_back(bb);
 
-            for (uint32_t j = 0; j < bb->countInstructions(); j++){
+            for (uint32_t j = 0; j < bb->countInstructions(); j++) {
                 DetailedInstruction* insn = bb->getInstruction(j);
                 insn->setIndex(j);
                 instructions.push_back(insn);
             }
         }
 
-        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin(); 
-          it != bbs.end(); it++){
-
+        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin();
+          it != bbs.end(); it++) {
             BasicBlock* bb = (*it);
             std::vector<uint64_t> tgts;
             DetailedInstruction* bbTail = (DetailedInstruction*)bb->tail();
             bbTail->getControlTargets(tgts);
 
-            for (std::vector<uint64_t>::const_iterator iit = tgts.begin(); 
-              iit != tgts.end(); iit++){
-
+            for (std::vector<uint64_t>::const_iterator iit = tgts.begin();
+              iit != tgts.end(); iit++) {
                 uint64_t tgt = (*iit);
-                if (function->inRange(tgt)){
+                if (function->inRange(tgt)) {
                     // could make this assertion if we also knew the tgt was 
                     // reachable EPAXAssert(bb_map.count(tgt) > 0, "Target 
                     // address " << HEX(tgt) << " from insn at " 
                     // << HEX(bb->tail()->getMemoryAddress()) << " should be 
                     // present in map");
-                    if (bb_map.count(tgt) > 0){
+                    if (bb_map.count(tgt) > 0) {
                         BasicBlock* targetBlock = basicblocks[bb_map[tgt]];
-
                         bb->addTarget(targetBlock);
                         targetBlock->addSource(bb);
                     }
@@ -202,16 +195,17 @@ namespace EPAX {
 
         // dominators[i][j] == true iff BB_i is dominated by BB_j
         std::vector<dyn_bitset*> dominators;
-        for (int32_t i = 0; i < bbs.size(); i++){
+        for (int32_t i = 0; i < bbs.size(); i++) {
             dominators.push_back(new dyn_bitset(bbs.size()));
         }
         
         BasicBlock* start = bbs[0];
         findDominators(dominators, start, bbs);
 
-        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin(); it != bbs.end(); it++){
+        for (std::vector<BasicBlock*>::const_iterator it = bbs.begin(); it !=
+          bbs.end(); it++) {
             BasicBlock* bb = (*it);
-            if (!dominators[bb->getIndex()]->has(start->getIndex())){
+            if (!dominators[bb->getIndex()]->has(start->getIndex())) {
                 bb->setUnreachable();
             }
         }
@@ -220,13 +214,13 @@ namespace EPAX {
         findBackEdges(backedg, bbs[0], bbs);
 
         uint32_t loopidx = 0;
-        while (backedg.size()){
+        while (backedg.size()) {
             BasicBlock* tail = backedg.back(); 
             backedg.pop_back();
             BasicBlock* head = backedg.back(); 
             backedg.pop_back();
 
-            if (dominators[tail->getIndex()]->has(head->getIndex())){
+            if (dominators[tail->getIndex()]->has(head->getIndex())) {
                 dyn_bitset* members = new dyn_bitset(bbs.size());
                 members->clear();
                 members->set(head->getIndex());
@@ -234,19 +228,20 @@ namespace EPAX {
 
                 std::stack<BasicBlock*> check;
 
-                // starting at tail, follow all sources until a member block is reached
+                // starting at tail, follow all sources until a member block
+                // is reached
                 check.push(tail);
-                while (!check.empty()){
+                while (!check.empty()) {
                     BasicBlock* cur = check.top();
                     check.pop();
 
-                    if (cur->getIndex() == head->getIndex()){
+                    if (cur->getIndex() == head->getIndex()) {
                         continue;
                     }
 
-                    for (uint32_t i = 0; i < cur->countSources(); i++){
+                    for (uint32_t i = 0; i < cur->countSources(); i++) {
                         BasicBlock* other = cur->getSource(i);
-                        if (!members->has(other->getIndex())){
+                        if (!members->has(other->getIndex())) {
                             check.push(other);
                             members->set(other->getIndex());
                         }
@@ -255,58 +250,64 @@ namespace EPAX {
 
                 // TODO: get correct depth
                 // TODO: add exit nodes
-                loops.push_back(new Loop(this, head->getIndex(), tail->getIndex(), 0, members, loopidx++));
+                loops.push_back(new Loop(this, head->getIndex(),
+                  tail->getIndex(), 0, members, loopidx++));
             }
         }
 
-        for (uint32_t i = 0; i < loops.size(); i++){
+        for (uint32_t i = 0; i < loops.size(); i++) {
             uint32_t d = 1;
-            for (uint32_t j = 0; j < loops.size(); j++){
+            for (uint32_t j = 0; j < loops.size(); j++) {
                 if (i == j) continue;
-                if (loops[i]->isChildOf(loops[j])){
+                if (loops[i]->isChildOf(loops[j])) {
                     d++;
                 }
             }
             loops[i]->setDepth(d);
         }
 
-        for (std::vector<dyn_bitset*>::const_iterator it = dominators.begin(); it != dominators.end(); it++){
+        for (std::vector<dyn_bitset*>::const_iterator it = dominators.begin();
+          it != dominators.end(); it++) {
             dyn_bitset* d = (*it);
             delete d;
         }
     }
 
-    // TODO: Should probably verify that insns and insns within BBs are
-    // consistent
-
-
-    void ControlFlow::print(std::ostream& stream){
-        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); it != basicblocks.end(); it++){
+    void ControlFlow::print(std::ostream& stream) {
+        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin();
+          it != basicblocks.end(); it++) {
             BasicBlock* bb = (*it);
             bb->print(stream);
         }
     }
 
     // http://graphviz-dev.appspot.com/
-    void ControlFlow::dot_print(std::ostream& stream){
-        stream << "digraph " << (IS_VALID_PTR(function)? function->getName(): NAME_UNKNOWN) << " {" << ENDL;
+    void ControlFlow::dot_print(std::ostream& stream) {
+        stream << "digraph " << (IS_VALID_PTR(function) ? function->getName() :
+          NAME_UNKNOWN) << " {" << ENDL;
         // TODO: add edge labels, block ranges
-        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin(); it != basicblocks.end(); it++){
+        for (std::vector<BasicBlock*>::const_iterator it = basicblocks.begin();
+          it != basicblocks.end(); it++) {
             BasicBlock* bb = (*it);
-            for (uint32_t i = 0; i < bb->countTargets(); i++){
-                stream << TAB << "\"" << DEC(bb->getIndex()) << "@" <<HEX(bb->getMemoryAddress()) << "\" -> \"" << DEC(bb->getTarget(i)->getIndex()) << "@" << HEX(bb->getTarget(i)->getMemoryAddress()) << "\";" << ENDL;
+            for (uint32_t i = 0; i < bb->countTargets(); i++) {
+                stream << TAB << "\"" << DEC(bb->getIndex()) << "@"
+                  << HEX(bb->getMemoryAddress()) << "\" -> \""
+                  << DEC(bb->getTarget(i)->getIndex()) << "@"
+                  << HEX(bb->getTarget(i)->getMemoryAddress()) << "\";" << ENDL;
             }
 
-            if (bb->countSources() == 0 && bb->countTargets() == 0){
-                stream << TAB << "\"" << DEC(bb->getIndex()) << "@" << HEX(bb->getMemoryAddress()) << "\";" << ENDL;                
+            if (bb->countSources() == 0 && bb->countTargets() == 0) {
+                stream << TAB << "\"" << DEC(bb->getIndex()) << "@"
+                  << HEX(bb->getMemoryAddress()) << "\";" << ENDL;
             }
         }
         stream << "}" << ENDL;
     }
 
-    Loop* ControlFlow::getParentOf(Loop* loop){
-        for (uint32_t i = 0; i < loops.size(); i++){
-            if (loop->isChildOf(loops[i]) && loop->getDepth() == loops[i]->getDepth() + 1){
+    Loop* ControlFlow::getParentOf(Loop* loop) {
+        for (uint32_t i = 0; i < loops.size(); i++) {
+            if (loop->isChildOf(loops[i]) && loop->getDepth() ==
+              loops[i]->getDepth() + 1) {
                 return loops[i];
             }
         }
@@ -697,15 +698,14 @@ namespace EPAX {
 
     void InstrumentedControlFlow::initialize(ControlFlow* orig){
         // First create new BasicBlocks
-        for (uint32_t origBlockIndex = 0; origBlockIndex < 
+        for (uint32_t origBlockIndex = 0; origBlockIndex <
           orig->countBasicBlocks(); origBlockIndex++) {
-
             BasicBlock* origBlock = orig->getBasicBlock(origBlockIndex);
             EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
               "at index " << origBlockIndex);
 
-            InstrumentedBasicBlock* newBlock = 
-              new InstrumentedBasicBlock(getFunction(), 
+            InstrumentedBasicBlock* newBlock =
+              new InstrumentedBasicBlock(getFunction(),
               origBlock->getMemoryAddress(), origBlock->getIndex(), origBlock);
             addBasicBlock(newBlock);
         }
@@ -714,41 +714,37 @@ namespace EPAX {
         // do we still want that? Not sure how much this is effecting runtime
         // Presumably, indices are set. Maybe double-check this while 
         // adding insns to the ControlFlow instructions vector
+        // ORIG-TODO: Why don't we move the error checking to the debug build
         EPAXAssert(countBasicBlocks() == orig->countBasicBlocks(),
           "Instrumented Control Flow doesn't have same number of Basic Blocks "
           "as original control Flow");
 
-
-        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
+        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks();
           blockIndex++) {
-
-            InstrumentedBasicBlock* currBlock = 
+            InstrumentedBasicBlock* currBlock =
               (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
               "BasicBlock at index " << blockIndex);
             BasicBlock* origBlock = orig->getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(origBlock), "Could not find BasicBlock "
               "at index " << blockIndex);
-
-            EPAXAssert(currBlock->getIndex() == origBlock->getIndex(), 
+            EPAXAssert(currBlock->getIndex() == origBlock->getIndex(),
               "instrumented and original block indices are inconsistent");
-            EPAXAssert(currBlock->countInstructions() == 
+            EPAXAssert(currBlock->countInstructions() ==
               origBlock->countInstructions(), "InstrumentedControlFlow block "
               << blockIndex << " does not have same number of instructions as "
               "the original.");
             
-            for (uint32_t insnIndex = 0; 
+            for (uint32_t insnIndex = 0;
               insnIndex < currBlock->countInstructions(); insnIndex++) {
-
-                DetailedInstruction* currInsn = 
+                DetailedInstruction* currInsn =
                   (DetailedInstruction*)currBlock->getInstruction(insnIndex);
                 EPAXAssert(IS_VALID_PTR(currInsn), "Could not find instruction "
                   << insnIndex << " in InstrumentedBasicBlock " << blockIndex);
-                DetailedInstruction* origInsn = 
+                DetailedInstruction* origInsn =
                   (DetailedInstruction*)origBlock->getInstruction(insnIndex);
                 EPAXAssert(IS_VALID_PTR(origInsn), "Could not find instruction "
                   << insnIndex << " in BasicBlock " << blockIndex);
-
                 EPAXAssert(currInsn->getIndex() == origInsn->getIndex(),
                   "instrumented and original instructions are inconsistent");
                 addInstruction(currInsn);
@@ -756,10 +752,9 @@ namespace EPAX {
         }
 
         // Next, set sources and targets for each BB
-        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks(); 
+        for (uint32_t blockIndex = 0; blockIndex < countBasicBlocks();
           blockIndex++) {
-
-            InstrumentedBasicBlock* currBlock = 
+            InstrumentedBasicBlock* currBlock =
               (InstrumentedBasicBlock*)getBasicBlock(blockIndex);
             EPAXAssert(IS_VALID_PTR(currBlock), "Could not find Instrumented"
               "BasicBlock at index " << blockIndex);
@@ -768,13 +763,12 @@ namespace EPAX {
               "at index " << blockIndex);
             
             // get each source for the orig block and corresponding block
-            for (uint32_t srcIndex = 0; srcIndex < origBlock->countSources(); 
-              srcIndex++){
-
+            for (uint32_t srcIndex = 0; srcIndex < origBlock->countSources();
+              srcIndex++) {
                 BasicBlock* origSrc = origBlock->getSource(srcIndex);
                 EPAXAssert(IS_VALID_PTR(origSrc), "Could not find source "
                   "at index " << srcIndex);
-                InstrumentedBasicBlock* currSrc = 
+                InstrumentedBasicBlock* currSrc =
                   (InstrumentedBasicBlock*)getBasicBlock(origSrc->getIndex());
                 EPAXAssert(IS_VALID_PTR(currSrc), "Could not find source "
                   "at index " << origSrc->getIndex());
@@ -782,13 +776,12 @@ namespace EPAX {
             }
             
             // get each target for the orig block and corresponding block
-            for (uint32_t tgtIndex = 0; tgtIndex < origBlock->countTargets(); 
-              tgtIndex++){
-
+            for (uint32_t tgtIndex = 0; tgtIndex < origBlock->countTargets();
+              tgtIndex++) {
                 BasicBlock* origTgt = origBlock->getTarget(tgtIndex);
                 EPAXAssert(IS_VALID_PTR(origTgt), "Could not find target "
                   "at index " << tgtIndex);
-                InstrumentedBasicBlock* currTgt = 
+                InstrumentedBasicBlock* currTgt =
                   (InstrumentedBasicBlock*)getBasicBlock(origTgt->getIndex());
                 EPAXAssert(IS_VALID_PTR(currTgt), "Could not find target "
                   "at index " << origTgt->getIndex());
@@ -799,9 +792,8 @@ namespace EPAX {
 
         // BasicBlocks should only be missing loops at this point
         // So....we need to create the loops for this CFG
-        for (uint32_t origLoopIndex = 0; origLoopIndex < 
+        for (uint32_t origLoopIndex = 0; origLoopIndex <
           orig->countLoops(); origLoopIndex++) {
-
             Loop* origLoop = orig->getLoop(origLoopIndex);
             EPAXAssert(IS_VALID_PTR(origLoop), "Could not find Loop "
               "at index " << origLoopIndex);
@@ -828,8 +820,7 @@ namespace EPAX {
             // a dyn_bitset of size "countBasicBlocks()". Must remember to
             // copy bits
             dyn_bitset* newMembers = origLoop->createCopyOfMembers();
-
-            InstrumentedLoop* newLoop = 
+            InstrumentedLoop* newLoop =
               new InstrumentedLoop(this, headIndex, tailIndex,
                 origLoop->getDepth(), newMembers, origLoop->getIndex(),
                 origLoop);
@@ -839,6 +830,5 @@ namespace EPAX {
     
         // Lastly, loops for BBs are set during Loop creation. We don't need
         // to set it here. Also. not all BBs will be a part of a loop.
-        
     }
 } // namespace EPAX

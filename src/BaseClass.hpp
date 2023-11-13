@@ -44,7 +44,6 @@ namespace EPAX {
     class InstrumentationPoint;
     class InstrumentationVariable;
     class InstrumentationStringVariable;
-//    class InstructionBase;
     class DetailedInstruction;
     class OutputFile;
     class RelocationTable;
@@ -247,10 +246,10 @@ namespace EPAX {
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
         virtual uint64_t getInstrumentedDataStartAddress() = 0;
-        virtual bool insnIsInstrumentable(DetailedInstruction* insn, 
+        virtual bool insnIsInstrumentable(DetailedInstruction* insn,
           InsnPosition pos) = 0;
         virtual InstrumentationPoint* instrumentInstruction(
-          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic, 
+          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic,
           uint64_t dynamicKey, bool isRelocatedFunction = false) = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;

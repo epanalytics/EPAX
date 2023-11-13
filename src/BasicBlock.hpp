@@ -31,7 +31,6 @@ namespace EPAX {
     class BlockHash;
     class ControlFlow;
     class Function;
-//    class InstructionBase;
     class DetailedInstruction;
     class InstrumentationSnippet;
     class Loop;

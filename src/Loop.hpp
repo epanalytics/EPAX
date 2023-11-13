@@ -30,7 +30,6 @@ namespace EPAX {
     class BasicBlock;
     class ControlFlow;
     class DetailedInstruction;
-//    class InstructionBase;
 
     class dyn_bitset;
 

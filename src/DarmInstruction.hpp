@@ -56,8 +56,8 @@ namespace EPAX {
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
-        void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in) 
-        { ShouldNotArrive; }
+        void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in)
+          { ShouldNotArrive; }
 
         // control-related
         bool generatesPCRelativeOffset();

@@ -248,8 +248,6 @@ namespace EPAX {
         EPAXAssert(info->size == 4, "Expecting instruction to be four bytes, "
           << "but it is " << std::hex << info->size);
         setMemorySize(info->size);
-//        EPAXAssert(info->size <= 4, "How is instruction more than 4 bytes");
-//        if (info->size > 0)
         memcpy(instructionBytes, info->bytes, info->size);
     }
 
@@ -530,50 +528,6 @@ namespace EPAX {
         for (auto itr = defdCSRegs.begin(); itr != defdCSRegs.end(); itr++)
             defdRegs.insert(getEPAXRegister(*itr));
     }
-
-//
-//    void CapstoneInstructionV8::setDeadInRegs(std::set<arm64_reg>& liveRegs) {
-//        // Start with 1 since the zero reg can't be written
-//        for (auto i = 1; i <= 30; i++) {
-//            // If Wi is live, then it's not dead. Continue
-//            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
-//            if (liveRegs.find(wReg) != liveRegs.end())
-//                continue;
-//            // If Xi is live, then not dead. Add it.
-//            arm64_reg xReg;
-//            if (i == 29)
-//                xReg = ARM64_REG_FP;
-//            else if (i == 30)
-//                xReg = ARM64_REG_LR;
-//            else
-//                xReg = (arm64_reg)(ARM64_REG_X0 + i);
-//            if (liveRegs.find(xReg) == liveRegs.end())
-//                deadInRegs.insert(xReg);
-//        }
-//    }
-//
-//    void CapstoneInstructionV8::setDeadOutRegs(std::set<arm64_reg>& liveRegs) {
-//        // Start with 1 since the zero reg can't be written
-//        for (auto i = 1; i <= 30; i++) {
-//            // If Wi is live, then it's not dead. Continue
-//            arm64_reg wReg = (arm64_reg)(ARM64_REG_W0 + i);
-//            if (liveRegs.find(wReg) != liveRegs.end())
-//                continue;
-//            // If Xi is live, then not dead. Add it.
-//            arm64_reg xReg;
-//            if (i == 29)
-//                xReg = ARM64_REG_FP;
-//            else if (i == 30)
-//                xReg = ARM64_REG_LR;
-//            else
-//                xReg = (arm64_reg)(ARM64_REG_X0 + i);
-//            if (liveRegs.find(xReg) == liveRegs.end())
-//                deadOutRegs.insert(xReg);
-//        }
-//    }
-//
-//>>>>>>> refactor/liveness
-
 
     // TODO: Maybe move this to Instruction?
     // A return of 0 means this is sve dependant and the calling function needs

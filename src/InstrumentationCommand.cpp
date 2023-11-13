@@ -74,8 +74,6 @@ namespace EPAX {
         instructionsSubmitted = true;
         return submitInstructions(addr);
     }
-    
-
 
     SimpleInstrumentationCommand::SimpleInstrumentationCommand(
       InstrumentationPoint* pt, std::string insnAssembly)

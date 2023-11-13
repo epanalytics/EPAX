@@ -128,9 +128,8 @@ namespace EPAX {
         return bytes.size();
     }
 
-
     uint32_t InstructionBase::getBytes(std::vector<uint8_t>& bytes) {
-        for (uint32_t i = 0; i < 4; i++) {
+        for (uint32_t i = 0; i < getNumBytes(); i++) {
             bytes.push_back(instructionBytes[i]);
         }
         return bytes.size();
@@ -163,10 +162,9 @@ namespace EPAX {
         memcpy(instructionBytes, insnBuf, size);
     }
 
-    uint64_t InstructionBase::getNumBytes(){
+    uint64_t InstructionBase::getNumBytes() {
         return getMemorySize();
     }
-
 
     DetailedInstruction::DetailedInstruction(const uint64_t a, const rawbyte_t*
       r, Function* func)
@@ -176,7 +174,7 @@ namespace EPAX {
            useDefRegsSet(false)
     {}
 
-    uint64_t DetailedInstruction::fallthroughTarget(){
+    uint64_t DetailedInstruction::fallthroughTarget() {
         EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
           "fallthrough");
         return getMemoryAddress() + getMemorySize();
@@ -232,7 +230,6 @@ namespace EPAX {
         return isADRPInsn();
     }
 
-
     bool DetailedInstruction::isALUOp(){
         return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
           || isMinMaxOp() || isMultiplyOp() || isOtherALUOp() || 
@@ -277,8 +274,6 @@ namespace EPAX {
         if (deadRegs.empty())
             return "";
 
-        /*csh csHandle = getFunction()->getCapstoneHandle();
-        std::string regName(cs_reg_name(csHandle, *(deadRegs.begin())));*/
         std::string regName(EPAXRegisterString[*(deadRegs.begin())]);
         return regName;
     }
@@ -313,13 +308,11 @@ namespace EPAX {
             deadRegs = deadInRegs;
         else
             deadRegs = deadOutRegs;
-
         regs.insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs, 
+    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs,
       bool in) {
-
         std::set<EPAXRegister>* toFill;
         if (in) {
             toFill = &deadInRegs;
@@ -329,9 +322,8 @@ namespace EPAX {
         toFill->insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void DetailedInstruction::setDeadRegs(std::set<EPAXRegister>& liveRegs, 
+    void DetailedInstruction::setDeadRegs(std::set<EPAXRegister>& liveRegs,
       bool in) {
-
         std::set<EPAXRegister>* deadRegs;
         if (in) {
             deadRegs = &deadInRegs;
@@ -357,18 +349,18 @@ namespace EPAX {
     }
 
     bool DetailedInstruction::isMemOperandScalarScalar() {
-        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
+        return (getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
     }
 
     bool DetailedInstruction::isMemOperandScalarVector() {
-        return (getAddressingMode() == EPAXAddressingMode_SVE_Scalar_Plus_Vector);
+        return (getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Vector);
     }
 
     bool DetailedInstruction::isMemOperandVectorImm() {
         return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
     }
-
-
 
     Link* DetailedInstruction::generateLinkTo() {
         EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
@@ -381,14 +373,8 @@ namespace EPAX {
                 linkTo->setLinkAddress(addr);
             }
         }
-
         return linkTo;
     }
-
-    uint32_t DetailedInstruction::getGroupNames(std::vector<std::string>& cls){
-        return 0;
-    }
-   
 
     // Create Instrumentation Instruction from raw bytes
     InstrumentationInstruction::InstrumentationInstruction(const uint64_t a,
@@ -438,7 +424,7 @@ namespace EPAX {
           "instruction if not given one.");
 
         // First, see if we can just copy the bytes over (or if we *have to* --
-        // we currently cannot assemble Keystone instructions).
+        // we currently cannot assemble SVE instructions).
         std::vector<uint8_t> insnBytes;
 
         // If the instruction cannot be assembled then we have to just copy the

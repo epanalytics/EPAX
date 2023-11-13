@@ -32,7 +32,6 @@ typedef struct cs_insn epax_cs_insn;
 
 namespace EPAX {
 
-    //class InstructionBase;
     class DetailedInstruction;
 
     typedef struct diet_cs_arm {
@@ -198,7 +197,6 @@ namespace EPAX {
         std::string stringRep();
         virtual void print(std::ostream& stream = std::cout) = 0;
 
-        //uint32_t getBytes(std::vector<uint8_t>& bytes);
         uint32_t getGroupNames(std::vector<std::string>& cls);
 
     }; // class CapstoneInstruction
@@ -226,15 +224,10 @@ namespace EPAX {
         uint8_t getWriteSize();
 
         EPAXRegister getEPAXRegister(arm64_reg csRegister);
-        // setUseDefRegs is very heavyily dependant on capstone, however it only
+        // setUseDefRegs is very heavily dependant on capstone, however it only
         // needs to be called once and then the rest of the dead reg stuff is 
         // good to go.
-
         void setUseDefRegs(csh csHandle, epax_cs_insn* info);
-        /*void copyDeadInRegs(std::set<arm64_reg>& deadRegs);
-        void copyDeadOutRegs(std::set<arm64_reg>& deadRegs);
-        void setDeadInRegs(std::set<arm64_reg>& liveRegs);
-        void setDeadOutRegs(std::set<arm64_reg>& liveRegs);*/
 
         bool generatesPCRelativeOffset();
         bool generatesPCRelativeOffsetEscape();

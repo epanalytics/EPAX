@@ -35,7 +35,6 @@
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
-//#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -1776,7 +1775,6 @@ namespace EPAX {
         EPAXVerifyType(INSN, insn);
         return insn->isReturn();
     }
-
 
     bool INSN_isHintingMemop(INSN insn){
         EPAXVerifyType(INSN, insn);

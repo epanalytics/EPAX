@@ -237,11 +237,11 @@ namespace EPAX {
         // not a debug build
         for (uint32_t origInsnIndex = 0; origInsnIndex < 
           original->countInstructions(); origInsnIndex++) {
-            DetailedInstruction* origInsn = 
+            DetailedInstruction* origInsn =
               (DetailedInstruction*)original->getInstruction(origInsnIndex);
             EPAXAssert(IS_VALID_PTR(origInsn), "Could not find insn at index "
               << origInsnIndex);
-            DetailedInstruction* newInsn = 
+            DetailedInstruction* newInsn =
               origInsn->createInstrumentedInstruction(f);
             EPAXAssert(IS_VALID_PTR(newInsn), "Creating Instrumented "
               "instruction at index " << origInsnIndex << " failed.");

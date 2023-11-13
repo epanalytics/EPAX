@@ -256,7 +256,7 @@ namespace EPAX {
         bin = new MachO::MachOBinary32(n);
         if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO32);
-            EPAXWarn("Deprecated elf format detected\n");
+            EPAXWarn("Deprecated machO format detected\n");
             f = BinaryFormat_MachO32;
         }
         delete bin;
@@ -265,6 +265,7 @@ namespace EPAX {
         bin = new MachO::MachOBinary64(n);
         if (bin->verifyFormat()){
             VERIFY_SINGLE_FORMAT(BinaryFormat_MachO64);
+            EPAXWarn("Deprecated machO format detected\n");
             f = BinaryFormat_MachO64;
         }
         delete bin;

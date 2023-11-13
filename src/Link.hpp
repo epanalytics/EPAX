@@ -30,8 +30,6 @@ namespace EPAX {
 
     class BasicBlock;
     class IndexBase;
-    //class InstructionBase;
-    //class DetailedInstruction;
 
     typedef enum {
         LinkType_Branch = 0,
@@ -53,10 +51,10 @@ namespace EPAX {
         virtual ~Link() {}
 
         virtual uint32_t getLinkAddress() { return childAddress; }
-        virtual InstructionBase* getLinkInstruction() 
+        virtual InstructionBase* getLinkInstruction()
           { return childInstruction; }
         virtual uint32_t getParentAddress() { return parentAddress; }
-        virtual InstructionBase* getParentInstruction() 
+        virtual InstructionBase* getParentInstruction()
           { return parentInstruction;}
         virtual InstrumentationInstruction* getRelocatedInstruction()
           { return relocatedInstruction; }

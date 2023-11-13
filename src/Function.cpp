@@ -102,14 +102,14 @@ namespace EPAX {
                 uint64_t ft = insn->getMemoryAddress() + insn->getMemorySize();
 
                 if (inRange(ft)){
-                    // loop up the index in leaders based on virtual address
+                    // look up the index in leaders based on virtual address
                     leaders[insn_map[ft]] = true;
                 } 
 
                 // branch target is a leader
                 uint64_t tgt = insn->getBranchTarget();
                 if (inRange(tgt)){
-                    // loop up the index in leaders based on virtual address
+                    // look up the index in leaders based on virtual address
                     leaders[insn_map[tgt]] = true;
                 } 
             }
