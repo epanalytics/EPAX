@@ -470,6 +470,15 @@ namespace EPAX {
     extern uint64_t FUNC_addr(FUNC func);
 
     /**
+     * Return whether a function contains a given address
+     *
+     * @param func a FUNC object
+     * @param addr a virtual address
+     * @return true iff the virtual address is in func
+     */
+    extern bool FUNC_hasAddr(FUNC func, uint64_t addr);
+
+    /**
      * Get the hash (unique ID) of a FUNC
      * 
      * @param func a FUNC object
@@ -1480,6 +1489,17 @@ namespace EPAX {
      * @return the number of BBLs that are control targets for bbl
      */
     extern uint32_t BBL_targets(BBL bbl, std::vector<BBL>& bblList);
+
+    /**
+     * Returns whether the given block has a target that leaves the
+     * given block's function. If yes, set the target function
+     *
+     * @param bbl a BBL object
+     * @param bin a BIN to search for a target function
+     * @param (out) the FUNC that the given BBL targets
+     * @return true iff bbl has a target that leaves its function
+     */
+    extern bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target);
 
     /**
      * Tells whether control can fall through the end of a BBL

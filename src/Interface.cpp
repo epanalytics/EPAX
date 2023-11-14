@@ -429,6 +429,11 @@ namespace EPAX {
         return func->getMemoryAddress();
     }
 
+    bool FUNC_hasAddr(FUNC func, uint64_t addr){
+        EPAXVerifyType(FUNC, func);
+        return func->inRange(addr);
+    }
+
     uint64_t FUNC_hash(FUNC func){
         EPAXVerifyType(FUNC, func);
         return func->getHash();
@@ -1265,6 +1270,7 @@ namespace EPAX {
         return bbl->countMemops();
     }
 
+    // Note: these are *internal* targets
     uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();
@@ -1272,6 +1278,31 @@ namespace EPAX {
             bblList.push_back(bbl->getTarget(i));
         }
         return c;
+    }
+
+    bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(BIN, bin);
+        FUNC thisFunction = BBL_func(bbl);
+        // The last instruction instruction in the block will have the target
+        INSN lastInsn = BBL_tail(bbl);
+        std::vector<uint64_t> allTargets;
+        (void) INSN_targets(lastInsn, allTargets);
+        for (auto titr = allTargets.begin(); titr != allTargets.end(); titr++){
+            // Check if the target is in range of this block's function
+            if (!FUNC_hasAddr(thisFunction, *titr)) {
+                FUNC targetFunction = BIN_findFuncAt(bin, *titr);
+                // If not in range, then check to see if we can find the
+                // target function and return
+                if (IS_VALID_PTR(targetFunction)) {
+                    target = targetFunction;
+                    return true;
+                }
+            }
+        }
+        // If none of the targets left the function, then return false
+        target = nullptr;
+        return false;
     }
 
     bool BBL_hasFallthroughTarget(BBL bbl){
