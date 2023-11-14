@@ -83,13 +83,6 @@ namespace EPAX {
         return binary->getUniqueID();
     }
 
-    void Binary::printStaticFile(std::string& fname){
-        printStaticFile(fname.c_str());
-    }
-
-    void Binary::printStaticFile(const char* fname){
-    }
-
     void Binary::printFunctions(std::ostream& stream){
         binary->printFunctions(stream);
     }

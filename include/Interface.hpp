@@ -336,16 +336,6 @@ namespace EPAX {
     extern uint32_t BIN_fileSize(BIN bin);
 
     /**
-     * Print a static file containing detailed information about the structures
-     * found in a BIN
-     *
-     * @param bin a BIN
-     * @param fname the name of the output file to catch static analysis
-     * @return none
-     */
-    extern void BIN_printStaticFile(BIN bin, std::string fname);
-
-    /**
      * Find the function at a given virtual address
      *
      * @param bin a BIN

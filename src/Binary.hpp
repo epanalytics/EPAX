@@ -197,8 +197,6 @@ namespace EPAX {
         bool isELF();
         bool sanityCheck();
 
-        void printStaticFile(std::string& fname);
-        void printStaticFile(const char* fname);
         void printFunctions(std::ostream& stream);
         void printSections(std::ostream& stream);
         void printBinaryToFile();
