@@ -39,7 +39,6 @@
 #ifdef HAVE_EPA_INST_LIBS  // For snippets that use epa-inst-libs
 #include "Metasim.hpp"
 #include "AddressStreamStats.hpp"
-#include "InstrumentationCommon.hpp"
 // TODO figure out how to import vecMeter.hpp here so we don't need to pass 
 // offsets to INSN_getPredicateBytes
 #include "vecMeter.hpp"
