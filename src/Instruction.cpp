@@ -50,18 +50,47 @@ namespace EPAX {
         "INVALID"
     };
 
-    Instruction::Instruction(const uint64_t a, const rawbyte_t* r, Function*
-      func)
+    // Create an instruction from a rawbyte_t array
+    InstructionBase::InstructionBase(const uint64_t a, const rawbyte_t* r)
          : MemoryBase(a, 0),
            IndexBase(0),
            EPAXExport(EPAXExportClass_INSN),
-           function(func),
-           basicblock(INVALID_PTR),
            linkTo(INVALID_PTR)
-     {}
+    {
+        if (IS_VALID_PTR(r)) {
+            memcpy(instructionBytes, r, 4);
+            setMemorySize(4);
+        // If not passed bytes to copy, then set the bytes to 0
+        // Assume a size of 0 until the bytes are set
+        } else
+            memset(instructionBytes, 0, 4);
 
+        linkedBy.reserve(0);
+    }
 
-    Instruction::~Instruction() {
+    // Create an instruction from vector of bytes
+    InstructionBase::InstructionBase(const uint64_t a, std::vector<uint8_t>&
+      insnBytes)
+        : MemoryBase(a, 0),
+          IndexBase(0),
+          EPAXExport(EPAXExportClass_INSN),
+          linkTo(INVALID_PTR)
+    {
+        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
+        uint32_t bytesNum = 0;
+        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
+          it != insnBytes.end(); it++) {
+
+            uint8_t byte = (uint8_t)(*it);
+            buf[bytesNum] = byte;
+            bytesNum++;
+        }
+        memcpy(instructionBytes, buf, bytesNum);
+        setMemorySize(bytesNum);
+        delete[] buf;
+    }
+
+    InstructionBase::~InstructionBase() {
         if (IS_VALID_PTR(linkTo))
             delete linkTo;
     }
@@ -72,8 +101,8 @@ namespace EPAX {
     //       assembly strings
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
-    uint32_t Instruction::assembleFromString(std::vector<uint8_t>& bytes, 
-      std::string insnString, uint64_t startAddr){
+    uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
+      std::string insnString, uint64_t startAddr) {
 
         // Using keystone
         ks_engine *ks;
@@ -99,36 +128,241 @@ namespace EPAX {
         return bytes.size();
     }
 
-    // Some instructions must be created with an offset instead of the end 
-    // address. Will implement this when we need it
-    //uint32_t Instruction::assembleWithOffset(std::vector<uint8_t>& bytes, std::string insnString, uint64_t startAddr){
-    //    ShouldNotArrive;
-    //}
+    uint32_t InstructionBase::getBytes(std::vector<uint8_t>& bytes) {
+        for (uint32_t i = 0; i < getNumBytes(); i++) {
+            bytes.push_back(instructionBytes[i]);
+        }
+        return bytes.size();
+    }
 
-    const char* const Instruction::getConditionName(){
+    void InstructionBase::replaceBytes(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        InstructionBase::replaceInstruction(buf, 4);
+    }
+
+    void InstructionBase::replaceInstruction(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        replaceInstruction(buf, 4);
+    }
+
+    void InstructionBase::replaceInstruction(rawbyte_t* insnBuf, const uint32_t
+      size) {
+        EPAXAssert(size == 4, "Basic instructions should only be made up of "
+          "4 bytes.");
+        memcpy(instructionBytes, insnBuf, size);
+    }
+
+    uint64_t InstructionBase::getNumBytes() {
+        return getMemorySize();
+    }
+
+    DetailedInstruction::DetailedInstruction(const uint64_t a, const rawbyte_t*
+      r, Function* func)
+         : InstructionBase(a, r),
+           basicblock(INVALID_PTR),
+           function(func),
+           useDefRegsSet(false)
+    {}
+
+    uint64_t DetailedInstruction::fallthroughTarget() {
+        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
+          "fallthrough");
+        return getMemoryAddress() + getMemorySize();
+    }
+
+    const char* const DetailedInstruction::getConditionName() {
         return PredConditionNames[getCondition()];
     }
 
-    bool Instruction::isALUOp(){
+    uint32_t DetailedInstruction::getControlTargets(std::vector<uint64_t>&
+      tgts) {
+        if (hasFallthrough()) {
+            tgts.push_back(fallthroughTarget());
+        }
+        if (isBranch()) {
+            tgts.push_back(getBranchTarget());
+        }
+        if (!isReturn()) {
+            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
+              "control targets");
+        }
+        return tgts.size();
+    }
+
+    bool DetailedInstruction::hasFallthrough() {
+        if (isReturn()) {
+            return false;
+        }
+        if (!isBranch()) {
+            return true;
+        }
+        if (isConditionalBranch()) {
+            return true;
+        }
+        // Function calls are special cases. For the purposes of a control
+        // flow graph, a function call would produce a basic block between
+        // this insn and the fallthrough insn. On the other hand, CFGs are
+        // by function anyway, so maybe we don't care so much for CFGs.
+        // For the purposes of instrumentation, we need to know that the 
+        // fallthrough insn is the next one to be executed TODO
+        if (isCall()) {
+            return true;
+        }
+
+        return false;
+    }
+
+    bool DetailedInstruction::isCall(){
+        return isFunctionCall();
+    }
+    
+    bool DetailedInstruction::isOffsetFromPage() { 
+        return isADRPInsn();
+    }
+
+    bool DetailedInstruction::isALUOp(){
         return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
           || isMinMaxOp() || isMultiplyOp() || isOtherALUOp() || 
           isPermutationOp() || isReductionOp() || isSqrtOp()); 
     }
 
-    bool Instruction::isBranch(){
+    bool DetailedInstruction::isBranch(){
         return (isConditionalBranch() || isUnconditionalBranch()); 
     }
 
-    bool Instruction::isHelperOp(){
+    bool DetailedInstruction::isHelperOp(){
         return (isAddrGenHelperOp() || isBitLogicHelperOp() ||
           isConversionHelperOp() || isMoveHelperOp() || isOtherHelperOp()); 
     }
 
-    bool Instruction::isMemop(){
+    bool DetailedInstruction::isMemop(){
         return (isLoad() || isStore() || isPrefetch());
     }
 
-    Link* Instruction::generateLinkTo() {
+    void DetailedInstruction::cleanLiveness() {
+        useDefRegsSet = false;
+        usedRegs.clear();
+        defdRegs.clear();
+    }
+
+    void DetailedInstruction::getDefinedRegs(std::set<EPAXRegister>& regs) {
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
+        regs.insert(defdRegs.begin(), defdRegs.end());
+    }
+
+    void DetailedInstruction::getUsedRegs(std::set<EPAXRegister>& regs) {
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
+        regs.insert(usedRegs.begin(), usedRegs.end());
+    }
+
+    std::string DetailedInstruction::getDeadGPR(bool in) {
+        std::set<EPAXRegister> deadRegs;
+        getDeadGPRs(deadRegs, in);
+        // If there are no dead registers, return ""
+        if (deadRegs.empty())
+            return "";
+
+        std::string regName(EPAXRegisterString[*(deadRegs.begin())]);
+        return regName;
+    }
+
+    void DetailedInstruction::getDeadGPRs(std::queue<EPAXRegister>& regs,
+      bool in, uint32_t numRegs) {
+        std::set<EPAXRegister> deadRegs;
+        getDeadGPRs(deadRegs, in);
+
+        // If there are no dead registers, return
+        // Otherwise, use the lowest dead registers (trying to
+        // avoid x29 and x30 (fp and lr) since they are more likely
+        // to cause huge problems if there was an error in analysis
+        // (x29 and x30 are now labeled higher)
+        if (deadRegs.empty())
+            return;
+
+        auto it = deadRegs.begin();
+        uint32_t numDeadRegs = deadRegs.size();
+        // Why were we grabbing cs_handle right here???
+        //csh csHandle = getFunction()->getCapstoneHandle();
+        for (auto i = 0; i < numRegs && i < numDeadRegs; i++) {
+            regs.push(*it);
+            it++;
+        }
+    }
+
+    void DetailedInstruction::getDeadGPRs(std::set<EPAXRegister>& regs, bool
+      in) {
+        std::set<EPAXRegister> deadRegs;
+        if (in)
+            deadRegs = deadInRegs;
+        else
+            deadRegs = deadOutRegs;
+        regs.insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs,
+      bool in) {
+        std::set<EPAXRegister>* toFill;
+        if (in) {
+            toFill = &deadInRegs;
+        } else {
+            toFill = &deadOutRegs;
+        }
+        toFill->insert(deadRegs.begin(), deadRegs.end());
+    }
+
+    void DetailedInstruction::setDeadRegs(std::set<EPAXRegister>& liveRegs,
+      bool in) {
+        std::set<EPAXRegister>* deadRegs;
+        if (in) {
+            deadRegs = &deadInRegs;
+        } else {
+            deadRegs = &deadOutRegs;
+        }
+
+        for (auto i = 0; i <= 30; i++) {
+            // If Wi is live, then it's not dead. Continue
+            EPAXRegister wReg = EPAX_W_REG(i);
+            if (liveRegs.find(wReg) != liveRegs.end())
+                continue;
+            // If Xi is live, then not dead. Add it.
+            EPAXRegister xReg;
+            xReg = EPAX_X_REG(i);
+            if (liveRegs.find(xReg) == liveRegs.end())
+                deadRegs->insert(xReg);
+        }
+    }
+
+    bool DetailedInstruction::isMemOperandScalarImm() {
+        return (getAddressingMode() == EPAXAddressingMode_Imm);
+    }
+
+    bool DetailedInstruction::isMemOperandScalarScalar() {
+        return (getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Scalar);
+    }
+
+    bool DetailedInstruction::isMemOperandScalarVector() {
+        return (getAddressingMode() ==
+          EPAXAddressingMode_SVE_Scalar_Plus_Vector);
+    }
+
+    bool DetailedInstruction::isMemOperandVectorImm() {
+        return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
+    }
+
+    Link* DetailedInstruction::generateLinkTo() {
         EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
           "instruction");
         if (isBranch()) {
@@ -139,22 +373,128 @@ namespace EPAX {
                 linkTo->setLinkAddress(addr);
             }
         }
-
         return linkTo;
     }
 
-    uint32_t Instruction::getGroupNames(std::vector<std::string>& cls){
-        return 0;
+    // Create Instrumentation Instruction from raw bytes
+    InstrumentationInstruction::InstrumentationInstruction(const uint64_t a,
+      const rawbyte_t* r, InstrumentationPoint* instPt)
+        : InstructionBase(a, r),
+          instrumentationPoint(instPt),
+          relocatedInstruction(INVALID_PTR)
+    {}
+
+    // Create Instrumentation Instruction from vector of bytes
+    InstrumentationInstruction::InstrumentationInstruction(const uint64_t a,
+      std::vector<uint8_t>& insnBytes, InstrumentationPoint* instPt)
+        : InstructionBase(a, insnBytes),
+          instrumentationPoint(instPt),
+          relocatedInstruction(INVALID_PTR)
+    {}
+
+    // Create an instrumentation insn from assembly
+    InstrumentationInstruction* InstrumentationInstruction::
+      createInstrumentationInstruction(std::string insnString, uint64_t
+      insnAddr, InstrumentationPoint* instPt) {
+
+        std::vector<uint8_t> insnBytes;
+        if (insnString.rfind("0x", 0) == 0) {
+            // parse string which should be in format:
+            // 0xb1b2b3b4 where b1 is the first byte and so on
+            insnBytes.push_back(stoi(insnString.substr(2,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(4,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(6,2), nullptr, 16));
+            insnBytes.push_back(stoi(insnString.substr(8,2), nullptr, 16));
+        } else {
+            InstructionBase::assembleFromString(insnBytes, insnString,
+              insnAddr);
+        }
+
+        return new InstrumentationInstruction(insnAddr, insnBytes, instPt);
     }
 
-    void Instruction::replaceInstruction(std::vector<uint8_t>& bytes) {
-        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
-          "that is not made up of 4 bytes.");
-        rawbyte_t buf[4];
-        for (uint32_t idx = 0; idx < 4; idx++)
-            buf[idx] = bytes[idx];
+    // Create an instrumentation insn from a single instruction
+    // For certain instruction types, we can just copy bytes over.
+    // For other instruction types, we will have to regenerate assembly and
+    // create the instruction from that.
+    InstrumentationInstruction* InstrumentationInstruction::
+      createInstrumentationInstruction(DetailedInstruction* insn, uint64_t
+      insnAddr, InstrumentationPoint* instPt) {
+        EPAXAssert(IS_VALID_PTR(insn), "Can't create instruction from another "
+          "instruction if not given one.");
 
-        replaceInstruction(buf, 4);
-    } 
+        // First, see if we can just copy the bytes over (or if we *have to* --
+        // we currently cannot assemble SVE instructions).
+        std::vector<uint8_t> insnBytes;
 
+        // If the instruction cannot be assembled then we have to just copy the
+        // bytes over
+        if (!insn->isAssemblable()) {
+            uint64_t tempAddr = insn->getMemoryAddress();
+            // Maybe check for relative loads and stores too?
+            // if we need to generate PCRelativeOffset, copying the raw bytes
+            // wont work, generatesPCRelativeOffsetEscape is a work around of a
+            // non sve instruction that generates PCRO while the SVE instruction
+            // does not, so if this particular instruction comes up we can short
+            // cut this check
+            if (insn->generatesPCRelativeOffset() 
+              && !insn->generatesPCRelativeOffsetEscape()) {
+                EPAXWarn("insn->addr: " << HEX(tempAddr))
+                EPAXWarn("Have an SVE instruction that needs to be "
+                  << "recreated with an offset from the PC, Keystone can't "
+                  << "handle this at the moment, exiting");
+                EPAXDie("createInstrumentationInstruction, sveop generates"
+                  " PCRelative offset, dieing");
+            } else {
+                insn->getBytes(insnBytes);
+            }
+        } else if (!insn->generatesPCRelativeOffset() && !insn->isBranch())
+            insn->getBytes(insnBytes);
+
+        // If we copied bytes over, then create the instrumentation instruction
+        // from that
+        if (!insnBytes.empty()) {
+            InstrumentationInstruction* newInsn = new 
+              InstrumentationInstruction(insnAddr, insnBytes, instPt);
+            newInsn->setRelocatedInstruction(insn);
+            return newInsn;
+        }
+
+        // If we are still in this function, then we have to generate a string
+        // and create the instruction from that string
+        std::string insnString;
+        if (insn->generatesPCRelativeOffset()) {
+            insnString = insn->stringForAssembly(insnAddr);
+        } else {
+            insnString = insn->stringForAssembly(insn->getMemoryAddress());
+        }
+        // LDR and STR only allows a label within 0x100000
+        if (insn->isLoad() || insn->isStore()) {
+            if (insn->hasMemImmediate()) {
+                int32_t opImm = insn->getMemOperandImmediate();
+                if (insnAddr - opImm >= 0x100000) {
+                    EPAXErr << "Loads and stores that "
+                      " use a label can only access immediates within 12 bits "
+                      " (4095). Trying to create an inst insn from a load/store " 
+                      " immediate but the new location is greater than 12 bits "
+                      " away. Need to implement a way around this?" << ENDL; 
+                    EPAXErr << "New location = " << HEX(insnAddr) << ENDL;
+                    EPAXErr << "Immediate = " << HEX(opImm) << ENDL;
+                    EPAXErr << "Original instruction:" << ENDL;
+                    insn->print();
+                    EPAXDie("Can't create equivalent insn. Aborting.")
+                }
+            }
+        }
+        InstrumentationInstruction* newInsn = InstrumentationInstruction::
+          createInstrumentationInstruction(insnString, insnAddr, instPt);
+        newInsn->setRelocatedInstruction(insn);
+        return newInsn;
+    }
+
+    DetailedInstruction* InstrumentationInstruction::getDetailedInstruction() {
+        if (!isDetailed())
+            ShouldNotArrive;
+        return relocatedInstruction;
+    }
 }; // namespace EPAX

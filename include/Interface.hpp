@@ -38,8 +38,7 @@ namespace EPAX {
     class ControlFlow;
     class Loop;
     class BasicBlock;
-    class Instruction;
-    class CapstoneInstruction;
+    class DetailedInstruction;
     class Symbol;
     class FlowEquation; // TODO: DNE. will represent a scheme for general data flow analysis, a la http://en.wikipedia.org/wiki/Data-flow_analysis
     // TODO: do we really want stl in this interface? (std::string and std::vector)
@@ -53,7 +52,7 @@ namespace EPAX {
     typedef ControlFlow*              CFG;
     typedef Loop*                     LOOP;
     typedef BasicBlock*               BBL;
-    typedef Instruction*              INSN;
+    typedef DetailedInstruction*      INSN;
     typedef Symbol*                   SYM;
     typedef FlowEquation*             FLOW;
     typedef InstrumentationFunction*  IFUNC;

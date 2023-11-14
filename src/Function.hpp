@@ -34,16 +34,15 @@ namespace EPAX {
     class BaseBinary;
     class BasicBlock;
     class ControlFlow;
+    class DetailedInstruction;
     class FunctionHash;
     class HashBase;
-    class Instruction;
     class InstrumentationSnippet;
     class Link;
     class Symbol;
     class SymbolBase;
 
     class DetachedText : public FileBase, public MemoryBase, public IndexBase {
-
     public:
         DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t
           i);
@@ -71,6 +70,8 @@ namespace EPAX {
           Symbol* y, HashBase& h, bool isv8);
         virtual ~Function();
 
+        void freedisasm();
+
         bool checkARMv8() { return isARMv8; } 
         bool checkIfRelocatable();
         virtual bool isRelocatable() { return relocatable; }
@@ -90,14 +91,15 @@ namespace EPAX {
         uint32_t countBranches();
 
         uint32_t countInstructions(); 
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getFunctionEntryInsn();
-        std::vector<Instruction*> getFunctionExitInsns();
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getFunctionEntryInsn();
+        std::vector<DetailedInstruction*> getFunctionExitInsns();
         FunctionHash* getFunctionHash() { return hash; }
         uint64_t getHash(); // hash value
-        Instruction* getInstruction(uint32_t idx); // index begins at 0
-        Instruction* getLastInstruction();
-        std::vector<Instruction*> getNextInstructions(Instruction* insn);
+        DetailedInstruction* getInstruction(uint32_t idx); // index begins at 0
+        DetailedInstruction* getLastInstruction();
+        std::vector<DetailedInstruction*> getNextInstructions(
+          DetailedInstruction* insn);
 
         void addLink(Link* l) { insnLinks.push_back(l); }
         void clearLinks() { insnLinks.clear(); }
@@ -111,8 +113,6 @@ namespace EPAX {
     }; // class Function
 
     class InstrumentedFunction : public Function {
-    protected:
-        Function* original;
     public:
         InstrumentedFunction(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a,
           uint32_t i, Symbol* y, HashBase& h, bool isv8, Function* orig);
@@ -122,7 +122,7 @@ namespace EPAX {
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);
-        bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
+        bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos);
 
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
           makeDynamic = false, uint64_t dynamicKey = 0);
@@ -136,7 +136,7 @@ namespace EPAX {
         void instrumentReturnsWithTauPrintExit(Function* exitFunc,
           InstrumentationVariable* funcNameVar);
 
-        InstrumentationPoint* instrumentInstruction(Instruction* insn, 
+        InstrumentationPoint* instrumentInstruction(DetailedInstruction* insn, 
           InsnPosition pos, bool makeDynamic, uint64_t dynamicKey);
     }; // class InstrumentedFunction
 

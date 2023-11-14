@@ -51,8 +51,8 @@ namespace EPAX {
     }
 
     BasicBlock::~BasicBlock(){
-        for (auto it = instructions.begin(); it != instructions.end(); it++){
-            Instruction* insn = (*it);
+        for (auto it = instructions.begin(); it != instructions.end(); it++) {
+            DetailedInstruction* insn = (*it);
             delete insn;
         }
         if (IS_VALID_PTR(hash))
@@ -75,7 +75,7 @@ namespace EPAX {
         uint32_t insnCount = this->countInstructions();
         uint32_t memOpCount = 0;
         for (uint32_t i=0;i<insnCount;i++) {
-            Instruction* curInsn = getInstruction(i);
+            DetailedInstruction* curInsn = getInstruction(i);
             // curInsn->isMemop() includes prefetches which we want to ignore
             // for now.
             if (curInsn->isLoad() || curInsn->isStore()) {
@@ -103,28 +103,28 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    Instruction* BasicBlock::head(){
+    DetailedInstruction* BasicBlock::head() {
         if (instructions.size() == 0){
             return INVALID_PTR;
         }
         return instructions.front();
     }
 
-    Instruction* BasicBlock::tail(){
+    DetailedInstruction* BasicBlock::tail() {
         if (instructions.size() == 0){
             return INVALID_PTR;
         }
         return instructions.back();
     }
 
-    Instruction* BasicBlock::findInstruction(uint64_t addr){
-        if (instructions.size() == 0 || !inRange(addr)){
+    DetailedInstruction* BasicBlock::findInstruction(uint64_t addr) {
+        if (instructions.size() == 0 || !inRange(addr)) {
             return INVALID_PTR;
         }
         // TODO: binary search?
-        for (auto it = instructions.begin(); it != instructions.end(); it++){
-            Instruction* insn = (*it);
-            if (insn->inRange(addr)){
+        for (auto it = instructions.begin(); it != instructions.end(); it++) {
+            DetailedInstruction* insn = (*it);
+            if (insn->inRange(addr)) {
                 return insn;
             }
         }
@@ -175,7 +175,7 @@ namespace EPAX {
         return instructions.size();
     }
 
-    void BasicBlock::addInstruction(Instruction* i, bool incMem) {
+    void BasicBlock::addInstruction(DetailedInstruction* i, bool incMem) {
         EPAXAssert(IS_VALID_PTR(i), "Adding instruction that is not a valid "
           "pointer.");
         instructions.push_back(i);
@@ -184,7 +184,7 @@ namespace EPAX {
         }
     }
 
-    Instruction* BasicBlock::getInstruction(uint32_t idx){
+    DetailedInstruction* BasicBlock::getInstruction(uint32_t idx){
         if (idx < instructions.size()){
             EPAXAssert(IS_VALID_PTR(instructions[idx]), "BasicBlock::getInstr"
               "uction(idx) passed valid index but still returning an invalid "
@@ -194,7 +194,7 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    uint32_t BasicBlock::getInstructionIndex(Instruction* insn) {
+    uint32_t BasicBlock::getInstructionIndex(DetailedInstruction* insn) {
         auto it = find(instructions.begin(), instructions.end(), insn);
         if (it != instructions.end()) {
             return it - instructions.begin();
@@ -213,7 +213,7 @@ namespace EPAX {
     }
 
     bool BasicBlock::isFallThrough(){
-        Instruction* t = tail();
+        DetailedInstruction* t = tail();
         if (inRange(t->fallthroughTarget())){
             return true;
         }
@@ -232,12 +232,17 @@ namespace EPAX {
         setIndex(original->getIndex());
 
         // Create Instructions
+        // ORIG-TODO: Currently not a memory bottleneck but could become one
+        // This is an opportunity to release the original's memory if it is
+        // not a debug build
         for (uint32_t origInsnIndex = 0; origInsnIndex < 
           original->countInstructions(); origInsnIndex++) {
-            Instruction* origInsn = original->getInstruction(origInsnIndex);
+            DetailedInstruction* origInsn =
+              (DetailedInstruction*)original->getInstruction(origInsnIndex);
             EPAXAssert(IS_VALID_PTR(origInsn), "Could not find insn at index "
               << origInsnIndex);
-            Instruction* newInsn = origInsn->createInstrumentedInstruction(f);
+            DetailedInstruction* newInsn =
+              origInsn->createInstrumentedInstruction(f);
             EPAXAssert(IS_VALID_PTR(newInsn), "Creating Instrumented "
               "instruction at index " << origInsnIndex << " failed.");
             // Set the Insn BB:
@@ -269,7 +274,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return false;
 
-        Instruction* entryInsn = head();
+        DetailedInstruction* entryInsn = head();
         return insnIsInstrumentable(entryInsn, pos);
     }
 
@@ -277,11 +282,11 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return false;
 
-        Instruction* exitInsn = tail();
+        DetailedInstruction* exitInsn = tail();
         return insnIsInstrumentable(exitInsn, pos);
     }
 
-    bool InstrumentedBasicBlock::insnIsInstrumentable(Instruction* insn,
+    bool InstrumentedBasicBlock::insnIsInstrumentable(DetailedInstruction* insn,
       InsnPosition pos) {
         return getFunction()->getBinary()->insnIsInstrumentable(insn, pos);
     }
@@ -291,7 +296,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        Instruction* entryInsn = head();
+        DetailedInstruction* entryInsn = head();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(entryInsn, InsnPosition_after, makeDynamic,
@@ -310,7 +315,7 @@ namespace EPAX {
         if (countInstructions() <= 0)
             return;
 
-        Instruction* exitInsn = tail();
+        DetailedInstruction* exitInsn = tail();
 
         InstrumentationPoint* instPt = getFunction()->getBinary()->
           instrumentInstruction(exitInsn, InsnPosition_before, makeDynamic,
