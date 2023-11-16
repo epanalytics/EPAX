@@ -588,11 +588,6 @@ namespace EPAX {
         std::cout << ENDL;
     }
 
-    void BIN_deleteOriginals(BIN bin) {
-        EPAXVerifyType(BIN, bin);
-        bin->deleteOriginals();
-    }
-
     FUNC FUNC_create(uint8_t* bytes, uint32_t size){
         ShouldNotArrive; // TODO        
         return INVALID_PTR;

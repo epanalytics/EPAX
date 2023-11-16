@@ -1266,6 +1266,11 @@ namespace EPAX {
             }
 
             updateLinks();
+
+#ifndef DEBUG
+            deleteOriginals();
+#endif
+
             te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: inst find functions: " << DEC(te - ts));
         }

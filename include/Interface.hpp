@@ -418,14 +418,6 @@ namespace EPAX {
      */
     extern void BIN_printInstrumentationPoints(BIN bin);
 
-    /**
-     * After creating the instrumented version of structures, go through and 
-     * free up space by deleting the original versions of the structures. This
-     * DOES NOT delete the original ElfBinary as it is used a lot during 
-     * finalization.
-     */
-    extern void BIN_deleteOriginals(BIN bin);
-
 
     /**
      * Generate a function using the supplied bytes. Note that the size of the function

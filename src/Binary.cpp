@@ -337,10 +337,6 @@ namespace EPAX {
         return binary->verify();
     }
 
-    void Binary::deleteOriginals() {
-        binary->deleteOriginals();
-    }
-
     uint32_t Binary::getFileSize(){
         EPAXAssert(IS_VALID_PTR(binary), "Binary is not valid");
         return binary->getFileSize();
