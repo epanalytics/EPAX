@@ -28,6 +28,7 @@
 #include "BasicBlock.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
+#include "CapstoneInstruction.hpp"
 #include "Hash.hpp"
 #include "Section.hpp"
 #include "Symbol.hpp"
@@ -268,6 +269,15 @@ namespace EPAX {
         //if (IS_VALID_PTR(original)) {
         //    delete original;
         //}
+    }
+
+    void InstrumentedBasicBlock::deleteOriginals() {
+        for (auto it = instructions.begin();it != instructions.end();it++) {
+            InstrumentedCapstoneInstructionV8* instInsn = 
+              (InstrumentedCapstoneInstructionV8*)(*it);
+            instInsn->deleteOriginals();
+        }
+        original = nullptr;
     }
 
     bool InstrumentedBasicBlock::entryIsInstrumentable(InsnPosition pos) {

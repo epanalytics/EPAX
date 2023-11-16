@@ -236,6 +236,7 @@ namespace EPAX {
             void findFunctions();
             bool verify();
 
+            void deleteOriginals();
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects

@@ -37,8 +37,6 @@ namespace EPAX {
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
     private:
-        std::vector<DetailedInstruction*> instructions;
-
         std::vector<BasicBlock*> sources;
         std::vector<BasicBlock*> targets;
 
@@ -47,6 +45,9 @@ namespace EPAX {
         Loop* loop;
 
         bool reachable;
+
+    protected:
+        std::vector<DetailedInstruction*> instructions;
 
     public:
         BasicBlock(Function* f, uint64_t a, uint32_t i);
@@ -99,6 +100,8 @@ namespace EPAX {
         InstrumentedBasicBlock(Function* f, uint64_t a, uint32_t i, BasicBlock*
           orig);
         virtual ~InstrumentedBasicBlock();
+
+        void deleteOriginals();
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool exitIsInstrumentable(InsnPosition pos);

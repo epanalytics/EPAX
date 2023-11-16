@@ -5210,6 +5210,12 @@ namespace EPAX {
             return true;
         }
 
+        void InstrumentedElfBinary::deleteOriginals() {
+            for (auto it = functions->begin();it != functions->end();it++) {
+                InstrumentedFunction* instFunc = (InstrumentedFunction*)(*it);
+                instFunc->deleteOriginals();
+            }
+        }
 
         ElfBinary32::ElfBinary32(std::string n)
             : ElfBinary(n)

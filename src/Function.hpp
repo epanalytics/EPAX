@@ -54,7 +54,6 @@ namespace EPAX {
 
     class Function : public DetachedText, public SymbolBase, public EPAXExport {
     private:
-        ControlFlow* controlflow;
         FunctionHash* hash;
         std::vector<Link*> insnLinks;  // Links that have a parent in this 
         bool isARMv8;
@@ -63,6 +62,7 @@ namespace EPAX {
         DisasmMode disassembleMode();
 
     protected:
+        ControlFlow* controlflow;
         bool relocatable;
 
     public:
@@ -113,12 +113,16 @@ namespace EPAX {
     }; // class Function
 
     class InstrumentedFunction : public Function {
+    private:
+        Function* original;
     public:
         InstrumentedFunction(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a,
           uint32_t i, Symbol* y, HashBase& h, bool isv8, Function* orig);
         // We assume that original pointers will be deleted when the original
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedFunction() {};
+
+        void deleteOriginals();
 
         bool entryIsInstrumentable(InsnPosition pos);
         bool returnsAreInstrumentable(InsnPosition pos);

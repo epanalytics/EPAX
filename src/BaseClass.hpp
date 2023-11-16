@@ -216,6 +216,8 @@ namespace EPAX {
         virtual csh getCapstoneHandle() { return capstoneHandle; }
 #endif
         void setOutputFile(std::string n);
+
+        virtual void deleteOriginals() { ShouldNotArrive; }
         
         virtual uint64_t getFileSize();
 

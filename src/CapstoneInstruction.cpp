@@ -1876,6 +1876,10 @@ namespace EPAX {
     InstrumentedCapstoneInstructionV8::~InstrumentedCapstoneInstructionV8() {
     }
 
+    void InstrumentedCapstoneInstructionV8::deleteOriginals() {
+        original = nullptr;
+    }
+
 } // namespace EPAX
 
 #endif
