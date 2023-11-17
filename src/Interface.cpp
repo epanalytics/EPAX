@@ -1667,8 +1667,8 @@ namespace EPAX {
         return insn->getControlPredicate();
     }
 
+#ifdef HAVE_EPAX_TOOLS
     void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
-
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, threadDataVar);
         EPAXAssert(insn->isPredicated(), "Trying to grab predicate bytes from "
@@ -1677,6 +1677,7 @@ namespace EPAX {
           threadDataVar, predIDInBit);
         insn->instrumentWithSnippet(&snippet);
     }
+#endif
 
     // ALU ops
     bool INSN_isSveOp(INSN insn){

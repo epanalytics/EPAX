@@ -1442,6 +1442,7 @@ lowMemAddr  NZCV    sp
 
 #endif // HAVE_EPA_INST_LIBS
 
+#ifdef HAVE_EPAX_TOOLS
     void GetPredicateBytesSnippet::insertInstructions(InstrumentationPoint* pt) {
         // This is coppied from FillBufferEntrySnippet::putStartOfBufferInReg2
         /*
@@ -1558,6 +1559,7 @@ lowMemAddr  NZCV    sp
         pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x3);
         pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x2);
     }
+#endif
 
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Closing a file with "close()":
