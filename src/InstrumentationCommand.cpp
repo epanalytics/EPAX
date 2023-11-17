@@ -35,11 +35,14 @@
 #include "Instruction.hpp"
 #include "OutputFile.hpp"
 
-
 #ifdef HAVE_EPA_INST_LIBS  // For snippets that use epa-inst-libs
 #include "Metasim.hpp"
 #include "AddressStreamStats.hpp"
-// TODO figure out how to import vecMeter.hpp here so we don't need to pass 
+// vecMeter.hpp is not yet part of epa-inst-libs, but probably will be 
+// eventually. Also, has references to typedefs in epa-inst libs.
+#endif
+
+#ifdef HAVE_EPAX_TOOLS
 // offsets to INSN_getPredicateBytes
 #include "vecMeter.hpp"
 #endif
