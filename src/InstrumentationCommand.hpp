@@ -364,7 +364,9 @@ namespace EPAX {
         void putStartOfAddressStreamStatsInReg1(InstrumentationPoint* pt);
         void putStartOfBufferInReg2(InstrumentationPoint* pt);
     }; // class CheckBufferForFlushSnippet
+#endif // HAVE_EPA_INST_LIBS
 
+#ifdef HAVE_EPAX_TOOLS
     // A command to store the predicate bytes of the indidicated predicate
     // register at the indicated address. The amount of space allocated is for
     // the maximum number of predicate bytes possible so it works with sve 
@@ -372,18 +374,17 @@ namespace EPAX {
     class GetPredicateBytesSnippet : public InstrumentationSnippet {
     protected:
         Instruction* insn; // Do we need this?
-        InstrumentationVariable* var;
-        uint64_t offset;
+        InstrumentationVariable* threadDataVariable;
+        int predID;
     public:
         GetPredicateBytesSnippet(Instruction* origInsn, 
-          InstrumentationVariable* destVar, uint64_t destOffset) 
-          : insn(origInsn), var(destVar), offset(destOffset) {}
+          InstrumentationVariable* tdv, int predIDInBin) 
+          : insn(origInsn), threadDataVariable(tdv), predID(predIDInBin) {}
         virtual ~GetPredicateBytesSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
     }; // class GetPredicateBytesSnippet
-
-#endif // HAVE_EPA_INST_LIBS
+#endif // HAVE_EPAX_TOOLS
 
     // Close a file
     class CloseFileSnippet : public InstrumentationSnippet {

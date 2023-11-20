@@ -38,6 +38,13 @@
 #ifdef HAVE_EPA_INST_LIBS  // For snippets that use epa-inst-libs
 #include "Metasim.hpp"
 #include "AddressStreamStats.hpp"
+// vecMeter.hpp is not yet part of epa-inst-libs, but probably will be 
+// eventually. Also, has references to typedefs in epa-inst libs.
+#endif
+
+#ifdef HAVE_EPAX_TOOLS
+// offsets to INSN_getPredicateBytes
+#include "vecMeter.hpp"
 #endif
 
 namespace EPAX {
@@ -1435,19 +1442,124 @@ lowMemAddr  NZCV    sp
 
 #endif // HAVE_EPA_INST_LIBS
 
+#ifdef HAVE_EPAX_TOOLS
     void GetPredicateBytesSnippet::insertInstructions(InstrumentationPoint* pt) {
+        // This is coppied from FillBufferEntrySnippet::putStartOfBufferInReg2
         /*
+         *    1. Get the Thread Data (a VecMeterData)
+         *    x1 <-- thread id
+         *    x1 <-- hash (thread id)
+         *    x1 <-- hash * sizeof(ThreadData)  (16)
+         *    x1 <-- x1 + 8 (x1 is now index into threadDataTable + 8 (data))
+         *    x2 <-- address of ThreadData Table
+         *    x2 <-- address of ThreadData[hash].data
+         *    x1 <-- value at x2 (VecMeterData*)
+         */
+
+        std::string reg1Str = "x1";
+        std::string reg2Str = "x2";
+        std::string reg3Str = "x3";
+        std::stringstream command;
+        // R1 <-- thread ID
+        //    mrs R1, tpidr_el0
+        //    sub R1, R1, #0x700
+        command.str("");
+        command << "mrs " << reg1Str << ", tpidr_el0";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "sub " << reg1Str << ", " << reg1Str << ", #0x700";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- hash(threadID)
+        //    lsr R1, R1, #0x10
+        //    and R1, R1, #0x3ffff
+        command.str("");
+        command << "lsr " << reg1Str << ", " << reg1Str << ", #0x10";
+        pt->addSimpleCommand(command.str());
+        command.str("");
+        command << "and " << reg1Str << ", " << reg1Str << ", #0x3ffff";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 * sizeof(ThreadData)
+        //    lsl R1, R1, #0x4
+        command.str("");
+        command << "lsl " << reg1Str << ", " << reg1Str << ", #0x4";
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- R1 + 8
+        //    add R1, R1, #0x8
+        command.str("");
+        command << "add " << reg1Str << ", " << reg1Str << ", #0x8";
+        pt->addSimpleCommand(command.str());
+
+        // R2 <-- address of ThreadData
+        pt->addLoadAddrCommand(EPAXRegister_x2, threadDataVariable, 0);
+
+        // R2 <-- address of ThreadData[hash].data
+        //    add R2, R2, R1
+        command.str("");
+        command << "add " << reg2Str << ", " << reg2Str << ", " << reg1Str;
+        pt->addSimpleCommand(command.str());
+
+        // R1 <-- value at x2 (VecMeterData*)
+        //    ldr R1, [R2]
+        command.str("");
+        command << "ldr " << reg1Str << ", [" << reg2Str << "]";
+        pt->addSimpleCommand(command.str());
+
+        /*
+         * should have our current thread's VecMeterData in x1
+         * offset1 is the offset into VecMeterData to predBitsToProcess
+         * offset2 is the sub offset into PredBits of predSeq
+         * offset3 is the sub offset into PredBits of value
+         * we will be storing data to x2+offset1+offset2 (predID) and 
+         * x2+offset1+offset3 (actual predicate bytes)
+         * Algo:
+         * R2 <-- x1 + (offset1+offset2)
+         * R3 <-- predID
+         * store R3 --> R2
+         * R2 <-- x1 + (offset1+offset3)
+         */
+        // R2 <-- x1 + (offset1+offset2) (&(VecMeterData->predBitsToProcess.predSeq))
+        //    add R2, R1, #offsetA
+        // offset1
+        uint64_t offset1 = offsetof(VecMeterData_s, predBitsToProcess);
+        uint64_t offset2 = offsetof(PredBits_s, predSeq);
+        uint64_t offset3 = offsetof(PredBits_s, value);
+        uint64_t offsetA = offset1+offset2;
+        command.str("");
+        command << "add " << reg2Str << ", " << reg1Str << ", #" 
+          << std::dec << offsetA;
+        pt->addSimpleCommand(command.str());
+        // move predID into R3
+        //     mov R3, predID
+        command.str("");
+        command << "mov " << reg3Str << ", #" << std::dec << predID;
+        pt->addSimpleCommand(command.str());
+        // store predID at R2
+        //     str predID, [R2]
+        command.str("");
+        command << "str " << reg3Str << ", [" << reg2Str << "]";
+        pt->addSimpleCommand(command.str());
+        // R2 <-- x1 + (offset1+offset3) (&(VecMeterData->predBitsForProcessing.value))
+        //    add R2, R1, #offsetB
+        uint64_t offsetB = offset1+offset3;
+        command.str("");
+        command << "add " << reg2Str << ", " << reg1Str << ", #" 
+          << std::dec << offsetB;
+        pt->addSimpleCommand(command.str());
+
+        /* 
          * get control pred reg number
          * restore that pred back into itself
-         * load var + offset into x0
-         * store predicate at reg x0
+         * store predicate at R2
          */
         uint16_t predRegNum = insn->getControlPredicate();
         EPAXRegister eReg = EPAX_P_REG(predRegNum);
-        pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x1);
-        pt->addLoadAddrCommand(EPAXRegister_x0, var, offset);
-        pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x0);
+        pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x3);
+        pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x2);
     }
+#endif
 
     void CloseFileSnippet::insertInstructions(InstrumentationPoint* pt) {
         /* Closing a file with "close()":
