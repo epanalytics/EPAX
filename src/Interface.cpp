@@ -122,20 +122,20 @@ namespace EPAX {
           GENERATE_KEY(imageNum, PointType_inits));
     }
 
-    void BIN_setSVERegisterLength(BIN bin, int sveLength){
-        EPAXVerifyType(BIN, bin);
-        bin->setSVERegisterLength(sveLength);
-    }
+    //void BIN_setSVERegisterLength(BIN bin, int sveLength){
+    //    EPAXVerifyType(BIN, bin);
+    //    bin->setSVERegisterLength(sveLength);
+    //}
 
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
     }
 
-    uint32_t BIN_getSVELength(BIN bin){
-        EPAXVerifyType(BIN, bin);
-        return bin->getSVELength();
-    }
+    //uint32_t BIN_getSVELength(BIN bin){
+    //    EPAXVerifyType(BIN, bin);
+    //    return bin->getSVELength();
+    //}
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
@@ -1687,10 +1687,10 @@ namespace EPAX {
         return insn->getSourceDatatypeSizeInBits();
     }
 
-    uint32_t INSN_sourceNumberOfElements(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceNumberOfElements();
-    }
+    //uint32_t INSN_sourceNumberOfElements(INSN insn) {
+    //    EPAXVerifyType(INSN, insn);
+    //    return insn->getSourceNumberOfElements();
+    //}
 
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
@@ -1843,13 +1843,13 @@ extern "C" {
         return (EPAX_bin)EPAX::BIN_create(s);
     }
 
-    void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
-        EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
-    }
+    //void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
+    //    EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
+    //}
 
-    uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
-        return EPAX::BIN_getSVELength((EPAX::BIN)bin);
-    }
+    //uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
+    //    return EPAX::BIN_getSVELength((EPAX::BIN)bin);
+    //}
 
     const char* EPAX_bin_getName(EPAX_bin bin){
         std::string s(EPAX::BIN_getName((EPAX::BIN)bin));
@@ -2290,9 +2290,9 @@ extern "C" {
         return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
-        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
-    }
+    //uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
+    //    return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
+    //}
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
         EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for "

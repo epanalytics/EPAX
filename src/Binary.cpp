@@ -71,13 +71,13 @@ namespace EPAX {
         binary->setOutputFile(fname);
     }
 
-    void Binary::setSVERegisterLength(int sveLength){
-        binary->setSVELength(sveLength);
-    }
+    //void Binary::setSVERegisterLength(int sveLength){
+    //    binary->setSVELength(sveLength);
+    //}
 
-    uint32_t Binary::getSVELength(){
-        return binary->getSVELength();
-    }
+    //uint32_t Binary::getSVELength(){
+    //    return binary->getSVELength();
+    //}
 
     uint64_t Binary::getUniqueID() {
         return binary->getUniqueID();
