@@ -214,9 +214,10 @@ namespace EPAX {
 
     bool BasicBlock::isFallThrough(){
         Instruction* t = tail();
-        if (inRange(t->fallthroughTarget())){
+        if (!t->hasFallthrough())
+            return false;
+        if (function->inRange(t->fallthroughTarget()))
             return true;
-        }
         return false;
     }
 
