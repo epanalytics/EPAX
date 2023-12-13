@@ -534,7 +534,7 @@ namespace EPAX {
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
-            SectionHash sectionHash = SectionHash();
+            SectionHash sectionHash;
 
             // The .plt section holds helper functions for libary 
             // routines. A user may want to be able to instrument the helper
@@ -732,7 +732,7 @@ namespace EPAX {
               ".plt section or we shouldn't be in the findPLTFunctions "
               "function.");
 
-            SectionHash pltSectionHash = SectionHash(pltSection->getIndex());
+            SectionHash pltSectionHash(pltSection->getIndex());
             Function* pltFunction = new Function(this, 
               vaddrToFile(pltSection->getVirtAddr()), 
               pltSection->getSize(), pltSection->getVirtAddr(), 0, tempSymbol,
@@ -1191,7 +1191,7 @@ namespace EPAX {
 
             functions = new std::vector<Function*>();
             foundfunctions = true;
-            SectionHash sectionHash = SectionHash();
+            SectionHash sectionHash;
 
             // We can match indices from Symbols and 
             // SymbolTables in the original binary since
