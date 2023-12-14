@@ -1990,6 +1990,16 @@ namespace EPAX {
         insn->instrumentWithSnippet(&snippet);
     }
 
+    void INSN_initializeFieldWithIntSimple(INSN insn, VAR var, int64_t val) {
+        int64_t offset = 0;
+        int64_t size = 0;
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        InitializeFieldWithIntSnippet snippet =
+            InitializeFieldWithIntSnippet(var, offset, val, size);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
     void INSN_initializeVariableWithVariableOffsetPtr(INSN insn, VAR dest, VAR
       src, VAR srcOffset, uint64_t elemSize) {
         EPAXVerifyType(INSN, insn);

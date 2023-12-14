@@ -2104,8 +2104,22 @@ namespace EPAX {
      * @param var the VAR that will hold the value
      * @param val the integer value that we are saving
      * @param diffOffset the offset into  var to save the value
+     * @param size the size in bytes to copy.
      */
     extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
+      int64_t val, int64_t diffOffset, int64_t size);
+
+    /**
+     * Initialize a variable at an offset with an int at the indicated
+     * Instruction (INSN) functionally equivalent to
+     * myVar[0] = myVal or *myVar = myVal and size = sizeof(myVar)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR that will hold the value
+     * @param val the integer value that we are saving
+     * @param diffOffset the offset into  var to save the value
+     */
+    extern void INSN_initializeFieldWithIntSimple(INSN insn, VAR var, 
       int64_t val, int64_t diffOffset, int64_t size);
 
     /**
