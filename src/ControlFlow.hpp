@@ -35,7 +35,6 @@ namespace EPAX {
     class ControlFlow : public EPAXExport {
     private:
         Function* function;
-        std::vector<BasicBlock*> basicblocks;
         std::vector<Loop*> loops;
 
         // all instructions in the cfg. their IndexBase index is kept per-block
@@ -43,6 +42,8 @@ namespace EPAX {
 
         void initialize(std::vector<BasicBlock*> bbs);
 
+    protected:
+        std::vector<BasicBlock*> basicblocks;
     public:
         ControlFlow(Function* f, std::vector<BasicBlock*> bbs);
         virtual ~ControlFlow();
@@ -77,6 +78,7 @@ namespace EPAX {
 
     class InstrumentedControlFlow : public ControlFlow {
     protected:
+        ControlFlow* original;
         // ORIG-TODO: Potential for weirdness since original was removed. 
         // Consider putting back in for a debug build.
         void initialize(ControlFlow* orig);
@@ -84,6 +86,8 @@ namespace EPAX {
         InstrumentedControlFlow(Function* f, std::vector<BasicBlock*> bbs,
           ControlFlow* orig);
         virtual ~InstrumentedControlFlow();
+
+        void deleteOriginals();
     };
 } // namespace EPAX
 

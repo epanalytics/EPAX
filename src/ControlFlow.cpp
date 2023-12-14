@@ -675,7 +675,8 @@ namespace EPAX {
 
     InstrumentedControlFlow::InstrumentedControlFlow(Function* f, 
       std::vector<BasicBlock*> bbs, ControlFlow* orig)
-        : ControlFlow(f, bbs)
+        : ControlFlow(f, bbs),
+          original(orig)
     {
         // ControlFlow::initialize() will be called, but will return
         // immediately assuming InstrumentedControlFlow is constructed with
@@ -830,5 +831,13 @@ namespace EPAX {
     
         // Lastly, loops for BBs are set during Loop creation. We don't need
         // to set it here. Also. not all BBs will be a part of a loop.
+    }
+
+    void InstrumentedControlFlow::deleteOriginals() {
+        for (auto it = basicblocks.begin();it != basicblocks.end();it++) {
+            InstrumentedBasicBlock* instBB = (InstrumentedBasicBlock*)(*it);
+            instBB->deleteOriginals();
+        }
+        original = nullptr;
     }
 } // namespace EPAX

@@ -340,7 +340,8 @@ namespace EPAX {
     InstrumentedFunction::InstrumentedFunction(BaseBinary* b, uint64_t o, 
       uint64_t s, uint64_t a, uint32_t i, Symbol* y, HashBase& h, bool isv8,
       Function* orig)
-        : Function(b, o, s, a, i, y, h, isv8)
+        : Function(b, o, s, a, i, y, h, isv8),
+        original(orig)
     {
         // Once we've set up the new InstrumentedFunction, 
         // we need to make a copy of the ControlFlow
@@ -356,6 +357,11 @@ namespace EPAX {
         setControlFlow(newFlow);
         relocatable = orig->isRelocatable();
         // ORIG-TODO
+    }
+
+    void InstrumentedFunction::deleteOriginals() {
+        ((InstrumentedControlFlow*)controlflow)->deleteOriginals();
+        original = nullptr;
     }
 
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {

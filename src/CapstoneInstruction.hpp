@@ -376,6 +376,8 @@ namespace EPAX {
         // binary is deleted...maybe this is a poor assumption.
         virtual ~InstrumentedCapstoneInstructionV8();
 
+        void deleteOriginals();
+
     }; // class InstrumentedCapstoneInstructionV8
 
 } // namespace EPAX
