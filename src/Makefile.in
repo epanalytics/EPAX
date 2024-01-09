@@ -42,15 +42,21 @@ CapstoneClassification.o: CapstoneClassification.cpp
 CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
 	$(PYC) ./c_classification.py $< $@
 
+Instruction.o: Instruction.cpp EPAXCommonInternal.o
+	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
+
+InstrumentationCommand.o: InstrumentationCommand.cpp EPAXCommonInternal.o
+	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
+
 lib: $(LIBTGT)
 
 bin: $(BINTGT)
 
-$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o
+$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
-$(LIBTGT): interface $(OBJS) CapstoneClassification.o
-	$(CXX) -o $@ $(OBJS) CapstoneClassification.o $(SHARED) $(LDFLAGS)
+$(LIBTGT): interface $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
+	$(CXX) -o $@ $(OBJS) CapstoneClassification.o EPAXCommonInternal.o $(SHARED) $(LDFLAGS)
 
 local-install: $(BINTGT) $(LIBTGT)
 	$(CP) $(LIBTGT) $(LIBDIR)

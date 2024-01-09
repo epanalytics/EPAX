@@ -96,6 +96,7 @@ namespace EPAX {
               pltStubFunction(INVALID_PTR)
         {
             char* allBytes = new char[getFileSize()];
+            inputfile->getBytes(0, getFileSize(), allBytes);
             fileSha1sum = sha1sum(allBytes, getFileSize(), &fileID);
             EPAXAssert(strcmp("da39a3ee5e6b4b0d3255bfef95601890afd80709",
               fileSha1sum), "Found an empty file");
@@ -295,20 +296,27 @@ namespace EPAX {
         uint64_t ElfBinary::functionEndAddress(Function* f, Function* nextf){
             uint64_t addr = INVALID_ADDRESS;
 
-            ElfSymbol* s = (ElfSymbol*)f->getSymbol();
-            if (IS_VALID_PTR(s)){
-                if (s->getSection() < sections->size()){
-                    //SectionHeader* sh = (*sections)[s->getSection()];
-                    SectionHeader* sh = s->inSection();
+            ElfSymbol* sym = (ElfSymbol*)f->getSymbol();
+            if (IS_VALID_PTR(sym)) {
+                if (sym->getSection() < sections->size()) {
+                    SectionHeader* sh = sym->inSection();
                     EPAXAssert(IS_VALID_PTR(sh), "Couldn't find the section?");
                     addr = sh->getFOffset() + sh->getSize();
                 }
             }
             
             
-            if (IS_VALID_PTR(nextf)){
-                if (nextf->getFileOffset() < addr){
+            if (IS_VALID_PTR(nextf)) {
+                if (nextf->getFileOffset() < addr) {
                     addr = nextf->getFileOffset();
+                }
+            }
+
+            // Reset end address to the size given by the symbol (if it has a
+            // size)
+            if (IS_VALID_PTR(sym) && sym->getSize() > 0) {
+                if (f->getFileOffset() + sym->getSize() < addr) {
+                    addr = f->getFileOffset() + sym->getSize();
                 }
             }
 
@@ -665,9 +673,11 @@ namespace EPAX {
                 uint64_t end_addr = INVALID_ADDRESS;
                 BaseBinary* b = f->getBinary();
                 if (IS_VALID_PTR(b)){
-                    end_addr = b->functionEndAddress(f, i+1 < functions->size()? (*functions)[i+1]:INVALID_PTR);
+                    end_addr = b->functionEndAddress(f, i+1 < functions->size()
+                      ? (*functions)[i+1]:INVALID_PTR);
                 }
-                //EPAXAssert(end_addr != INVALID_ADDRESS, "No end address for function " << f->getName() << " found");
+                //EPAXAssert(end_addr != INVALID_ADDRESS, "No end address for function " 
+                //  << f->getName() << " found");
                 if (INVALID_ADDRESS != end_addr){
                     f->setMemorySize(end_addr - f->getFileOffset());
                 }
@@ -683,7 +693,9 @@ namespace EPAX {
 
 
             Function* prev = INVALID_PTR;
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it = functions->begin(); 
+              it != functions->end(); it++){
+
                 Function* f = *it;
                 if (IS_VALID_PTR(prev)){
                     EPAXAssert(prev->getMemoryAddress() <
@@ -760,7 +772,7 @@ namespace EPAX {
                 uint32_t funcEndAddr = 0;
                 uint32_t currInsnIndex = 0;
                 std::string funcName = "";
-                Instruction* currInsn = INVALID_PTR;
+                DetailedInstruction* currInsn = INVALID_PTR;
 
                 // Get first "real" instruction (skip any nops).
                 currInsn = bb->getInstruction(currInsnIndex);
@@ -1181,7 +1193,7 @@ namespace EPAX {
             // First, analyze the original binary
             original->findFunctions();
 
-            // Open and capstone handle for this binary
+            // Open a capstone handle for this binary
             this->openCapstoneHandle();
 
             // From the original binary, create the 
@@ -1205,26 +1217,28 @@ namespace EPAX {
               f = original->getNextFunction(f)) {
                 // Get original symbol and symbol table
                 ElfSymbol* originalSymbol = (ElfSymbol*)f->getSymbol();
-                uint32_t origSymTabIndex = 
+                uint32_t origSymTabIndex =
                   original->getSymTabIndexWithSymbol(originalSymbol);
                 uint32_t origSymIndex = originalSymbol->getIndex();
 
                 // Find the equivalent symbol for the instrumented binary
-                ElfSymbolTable* instrumentedSymTab = 
+                ElfSymbolTable* instrumentedSymTab =
                   (ElfSymbolTable*)getSymbolTable(origSymTabIndex);
-                ElfSymbol* instrumentedSymbol = 
+                ElfSymbol* instrumentedSymbol =
                   (ElfSymbol*)instrumentedSymTab->getSymbol(origSymIndex);
         
                 // Add the new function
                 sectionHash.update(instrumentedSymbol->getSection());
-                InstrumentedFunction* newFunction = 
-                  new InstrumentedFunction(this, 
+                InstrumentedFunction* newFunction =
+                  new InstrumentedFunction(this,
                   f->getFileOffset(), f->getFileSize(), f->getMemoryAddress(),
                   f->getIndex(), instrumentedSymbol, sectionHash,
                   fileheader->getBits() == 64, f);
                 newFunction->setIndex(f->getIndex());
                 newFunction->setMemorySize(f->getMemorySize());
                 functions->push_back(newFunction);
+                // ORIG-TODO: A place to check if things go wonky (deleting
+                // original)
             }
 
             Function* origPltFunction = original->getPLTStubFunction();
@@ -1242,15 +1256,21 @@ namespace EPAX {
             // copies of the internal data structures
             // Check to make sure functions are sorted
             Function* prev = INVALID_PTR;
-            for (std::vector<Function*>::const_iterator it = functions->begin(); it != functions->end(); it++){
+            for (std::vector<Function*>::const_iterator it =
+              functions->begin(); it != functions->end(); it++) {
                 Function* f = *it;
-                if (IS_VALID_PTR(prev)){
+                if (IS_VALID_PTR(prev)) {
                     EPAXAssert(prev->getMemoryAddress() < f->getMemoryAddress(),
                       "Functions should be sorted");
                 }
             }
 
             updateLinks();
+
+#ifndef DEBUG
+            deleteOriginals();
+#endif
+
             te = EPAX::getTimeStamp();
             EPAXOut("EPAX Timing: inst find functions: " << DEC(te - ts));
         }
@@ -1330,7 +1350,7 @@ namespace EPAX {
                     EPAXAssert(IS_VALID_PTR(pltFunction), "PLT relocation "
                       "had no function");
                     // Rewrite plt function
-                    Instruction* currInsn = pltFunction->getInstruction(0);
+                    DetailedInstruction* currInsn = pltFunction->getInstruction(0);
                     EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
                       "in plt function."); 
                     EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
@@ -1355,7 +1375,7 @@ namespace EPAX {
 
                         // Create the new insn and replace
                         insnBytes.clear();
-                        (void) Instruction::assembleFromString(insnBytes,
+                        (void) InstructionBase::assembleFromString(insnBytes,
                           pltInsns[idx], currInsn->getMemoryAddress());
                         currInsn->replaceInstruction(insnBytes);
                     }
@@ -1384,15 +1404,15 @@ namespace EPAX {
                     EPAXAssert(pltInsns.size() == 4, "plt stubs should be "
                       "made up of 4 instructions");
 
-                    Instruction* currInsn;
+                    InstrumentationInstruction* currInsn;
                     // Create insns
                     for (int idx = 0; idx < pltInsns.size(); idx++) {
-                        currInsn = 
-                          Instruction::createInstrumentationInstruction(
-                          nullptr, pltInsns[idx], instAddress, instPt, this);
+                        currInsn = InstrumentationInstruction::
+                          createInstrumentationInstruction(pltInsns[idx],
+                          instAddress, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
-                        newBytesWritten += 4;
-                        instAddress += 4;
+                        newBytesWritten += currInsn->getNumBytes();
+                        instAddress += currInsn->getNumBytes();
                     }
                 } // write plt stub for relocation
             }
@@ -1403,7 +1423,7 @@ namespace EPAX {
             EPAXAssert(IS_VALID_PTR(pltStubFunction), "Could not find PLT stub "
               "function");
             uint32_t currInsnIndex = 0;
-            Instruction* currInsn = pltStubFunction->getInstruction(0);
+            DetailedInstruction* currInsn = pltStubFunction->getInstruction(0);
             EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
               "in plt function."); 
             while (!currInsn->isADRPInsn()) {
@@ -1442,7 +1462,7 @@ namespace EPAX {
 
                 // Create the new insn and replace
                 insnBytes.clear();
-                (void) Instruction::assembleFromString(insnBytes,
+                (void) InstructionBase::assembleFromString(insnBytes,
                   pltInsns[idx], currInsn->getMemoryAddress());
                 currInsn->replaceInstruction(insnBytes);
             }
@@ -1452,9 +1472,9 @@ namespace EPAX {
 
         // Generate a branch based off of the given instruction. If there 
         // is no instruction, generate an unconditional branch
-        bool InstrumentedElfBinary::generateJump(Instruction* jumpFromInsn,
-          std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
-          uint64_t jumpToAddr, std::string regName) {
+        bool InstrumentedElfBinary::generateJump(DetailedInstruction*
+          jumpFromInsn, std::vector<std::string>& insnStrs, uint64_t
+          jumpFromAddr, uint64_t jumpToAddr, std::string regName) {
             EPAXAssert(insnStrs.empty(), "Generating jump but there are "
               "already strings in the instruction vector.");
 
@@ -1986,7 +2006,7 @@ namespace EPAX {
             return stream.str();
         }
 
-        bool InstrumentedElfBinary::insnIsInstrumentable(Instruction* insn,
+        bool InstrumentedElfBinary::insnIsInstrumentable(DetailedInstruction* insn,
           InsnPosition pos) {
             if (!IS_VALID_PTR(insn))
                 return false;
@@ -1996,7 +2016,7 @@ namespace EPAX {
             if (insn->isCall() && pos != InsnPosition_after)
                 return false;
 
-            std::vector<Instruction*> nextInsns;
+            std::vector<DetailedInstruction*> nextInsns;
             // Branches can only be 1 MB apart...//TODO is there a better way to
             // handle this?
             if (insn->isCall()) {
@@ -2007,7 +2027,7 @@ namespace EPAX {
                 // Conditional branches will either leave or go to the 
                 // fallthrough instruction
                 if (insn->hasFallthrough()) {
-                    Instruction* FTInsn = insn->getFunction()->findInstruction(
+                    DetailedInstruction* FTInsn = insn->getFunction()->findInstruction(
                       insn->fallthroughTarget());
                     if (!IS_VALID_PTR(FTInsn)) {
                           return false;
@@ -2031,7 +2051,7 @@ namespace EPAX {
         // different data structure. Since this should *really* only be used
         // by ElfBinary, this is set as false by default.
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          Instruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
+          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
           dynamicKey, bool isRelocatedFunction) {
 
             EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
@@ -2060,7 +2080,7 @@ namespace EPAX {
                     return INVALID_PTR;
                 }
             }
-            std::vector<Instruction*> nextInsns;
+            std::vector<DetailedInstruction*> nextInsns;
             if (!usingRelocation) {
             // Branches can only be 1 MB apart...//TODO is there a better way to
             // handle this?
@@ -2068,7 +2088,7 @@ namespace EPAX {
                     // Conditional branches will either leave or go to the
                     // fallthrough instruction
                     if (insn->hasFallthrough()) {
-                        Instruction* FTInsn = insn->getFunction()->
+                        DetailedInstruction* FTInsn = insn->getFunction()->
                           findInstruction(insn->fallthroughTarget());
                         if (!IS_VALID_PTR(FTInsn)) {
                           EPAXOut("  Could not find fallthrough instruction for "
@@ -3059,9 +3079,9 @@ namespace EPAX {
                         // the next point into the point we are keeping.
                         pointToKeep->addCommandsToBack(nextPoint->
                           getCommands());
-                        Instruction* currTramp = pointToKeep->
+                        DetailedInstruction* currTramp = pointToKeep->
                           getTrampolineBackInsn();
-                        Instruction* nextTramp = nextPoint->
+                        DetailedInstruction* nextTramp = nextPoint->
                           getTrampolineBackInsn();
                         EPAXAssert(currTramp == nextTramp, "Merged "
                           "instrumentation points that had two different "
@@ -3123,9 +3143,9 @@ namespace EPAX {
                         // the next point into the point we are keeping.
                         pointToKeep->addCommandsToBack(nextPoint->
                           getCommands());
-                        Instruction* currTramp = pointToKeep->
+                        DetailedInstruction* currTramp = pointToKeep->
                           getTrampolineBackInsn();
-                        Instruction* nextTramp = nextPoint->
+                        DetailedInstruction* nextTramp = nextPoint->
                           getTrampolineBackInsn();
                         EPAXAssert(currTramp == nextTramp, "Merged "
                           "instrumentation points that had two different "
@@ -3164,7 +3184,7 @@ namespace EPAX {
 
                     // If the child moved, then use that as the target 
                     // instruction. Otherwise, use the original child
-                    Instruction* targetInsn = l->getLinkInstruction();
+                    InstructionBase* targetInsn = l->getLinkInstruction();
                     if (l->hasRelocatedInstruction())
                         targetInsn = l->getRelocatedInstruction();
                     EPAXAssert(IS_VALID_PTR(targetInsn), "Could not find "
@@ -3172,21 +3192,25 @@ namespace EPAX {
 
                     // The parent is supposed to be set by this point,
                     // whether the parent insn was relocated or not
-                    Instruction* linkingInsn = l->getParentInstruction();
+                    InstructionBase* linkingInsn = l->getParentInstruction();
                     EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find "
                       "parent insn.");
 
                     // Save the old target in case we run into a problem and 
                     // have to reset it
+                    EPAXAssert(linkingInsn->isDetailed(), "Need a detailed "
+                      "insn here. Maybe we should set branch information in "
+                      "base.");
                     int64_t oldTarget = linkingInsn->getBranchTarget();
 
                     // Set the new target and relocate the jump
-                    linkingInsn->setBranchTarget(targetInsn->
-                      getMemoryAddress());
+                    linkingInsn->setBranchTarget(
+                      targetInsn->getMemoryAddress());
                     std::vector<std::string> jumpInsns;
                     jumpInsns.clear();
-                    relocateJump(linkingInsn, jumpInsns, linkingInsn->
-                      getMemoryAddress(), targetInsn->getMemoryAddress());
+                    relocateJump(linkingInsn->getDetailedInstruction(),
+                      jumpInsns, linkingInsn->getMemoryAddress(),
+                      targetInsn->getMemoryAddress());
 
                     // If the parent instruction was not relocated, there 
                     // may not be enough room to insert the jump. For now,
@@ -3209,7 +3233,7 @@ namespace EPAX {
                     // If there is enough room, then replace the instruction
                     } else if (!IS_VALID_PTR(entryInstPt)) {
                         insnBytes.clear();
-                        (void) Instruction::assembleFromString(insnBytes,
+                        (void) InstructionBase::assembleFromString(insnBytes,
                           jumpInsns[0], linkingInsn->getMemoryAddress());
                         linkingInsn->replaceInstruction(insnBytes);
                     // If this was a relocated instruction, then there should 
@@ -3224,12 +3248,12 @@ namespace EPAX {
                           linkingInsn);
                         for (uint32_t jidx = 0; jidx < jumpInsns.size(); jidx++)
                         {
-                            Instruction* currInsn = entryInstPt->
+                            InstructionBase* currInsn = entryInstPt->
                               getInstructionAtIndex(insnIdx + jidx);
                             EPAXAssert(IS_VALID_PTR(currInsn), "Could not find "
                               "instruction to create jump"); 
                             insnBytes.clear();
-                            (void) Instruction::assembleFromString(insnBytes,
+                            (void) InstructionBase::assembleFromString(insnBytes,
                               jumpInsns[jidx], currInsn->getMemoryAddress());
                             currInsn->replaceInstruction(insnBytes);
                         }
@@ -3243,9 +3267,9 @@ namespace EPAX {
         }
 
         // Relocate a jump instruction
-        void InstrumentedElfBinary::relocateJump(Instruction* jumpFromInsn, 
-          std::vector<std::string>& insnStrs, uint64_t jumpFromAddr, 
-          uint64_t jumpToAddr) {
+        void InstrumentedElfBinary::relocateJump(DetailedInstruction*
+          jumpFromInsn, std::vector<std::string>& insnStrs, uint64_t
+          jumpFromAddr, uint64_t jumpToAddr) {
             EPAXAssert(IS_VALID_PTR(jumpFromInsn), "Relocating a jump "
               "requires having a jump insn.");
             // TODO Get a dead reg for potential multi-insn jumps
@@ -3686,7 +3710,7 @@ namespace EPAX {
                 // trampolines to this function's instrumentation points, and 
                 // any inlined assembly. It will be located at 
                 // currRelocationAddr
-                Instruction* firstInstruction = instrumentedFunc->
+                DetailedInstruction* firstInstruction = instrumentedFunc->
                   getFunctionEntryInsn();
                 InstrumentationPoint* entryInstPt = NULL;
                 entryInstPt = instrumentInstruction(firstInstruction,
@@ -3783,7 +3807,7 @@ namespace EPAX {
                 entryInstPt->setFileOffset(currInstOffset);
 
                 std::string currInsnString;
-                Instruction* currInsn;
+                InstrumentationInstruction* currInsn;
                 std::stringstream stream;
 
 
@@ -3791,17 +3815,18 @@ namespace EPAX {
 
                 // First, restore any saved registers
                 if (saveRegToRelocated) { 
-                    Instruction* restoreRegInsn = 
-                      Instruction::createInstrumentationInstruction(
-                      nullptr, getRestoreJumpRegString(regToJumpToRelocated), 
-                      currRelocationAddr, entryInstPt, this);
+                    InstrumentationInstruction* restoreRegInsn = 
+                      InstrumentationInstruction::
+                      createInstrumentationInstruction(getRestoreJumpRegString(
+                      regToJumpToRelocated), currRelocationAddr, entryInstPt);
                     entryInstPt->addInstrumentationInsn(restoreRegInsn);
                     currRelocationAddr += restoreRegInsn->getNumBytes();
                 }
 
                 // Set trampoline back to the last instrucion in function
                 // Should hopefully be unnecessary
-                Instruction* lastInsn = instrumentedFunc->getLastInstruction();
+                DetailedInstruction* lastInsn = instrumentedFunc->
+                  getLastInstruction();
                 EPAXAssert(IS_VALID_PTR(lastInsn), "Could not find last insn "
                   "of function");
                 uint64_t lastInsnAddress = lastInsn->getMemoryAddress();
@@ -3822,7 +3847,7 @@ namespace EPAX {
                 // structure.
                 std::queue<InstrumentationPoint*> instPts = fitr->second;
                 // Create the insns queue
-                std::queue<Instruction*> insns;
+                std::queue<DetailedInstruction*> insns;
                 for(auto iidx = 0; iidx < instrumentedFunc->countInstructions();
                   iidx++)
                     insns.push(instrumentedFunc->getInstruction(iidx));
@@ -3843,15 +3868,15 @@ namespace EPAX {
                 // Declare some variables we will use in the while loop
                 std::vector<uint8_t> insnBytes;
                 InstrumentationPoint* prevInstPt = INVALID_PTR;
-                Instruction* startOfPrevInstPt = INVALID_PTR;
+                InstrumentationInstruction* startOfPrevInstPt = INVALID_PTR;
                 bool resetStartOfPrevInstPt = false;
                 uint32_t jumpIndex = 0;
-                Instruction* prevInsn = INVALID_PTR;
+                DetailedInstruction* prevInsn = INVALID_PTR;
 
                 // Get the first inst pt and first insn
                 InstrumentationPoint* nextInstPt = instPts.front();
                 instPts.pop();
-                Instruction* nextInsn = insns.front();
+                DetailedInstruction* nextInsn = insns.front();
                 insns.pop();
 
                 // While we still have to create an insn or inst pt
@@ -3887,10 +3912,11 @@ namespace EPAX {
 
                         // Make a copy of the original instruction, setting the 
                         // address to the next relocation address
-                        Instruction* original = nextInsn;
-                        Instruction* copy =
-                          Instruction::createInstrumentationInstruction(
-                          original, currRelocationAddr, entryInstPt);
+                        DetailedInstruction* original = nextInsn;
+                        InstrumentationInstruction* copy =
+                          InstrumentationInstruction::
+                          createInstrumentationInstruction(original,
+                          currRelocationAddr, entryInstPt);
                         currRelocationAddr += copy->getNumBytes();
 
                         // If the original insn was *linked to*, then set the 
@@ -3932,14 +3958,12 @@ namespace EPAX {
                         // If the branch becomes a long jump, we need to make 
                         // sure there is room to put there.
                         // Add some nops to prep for potential long jump
-                        if (copy->isBranch()) {
+                        if (original->isBranch()) {
                             for (auto nopIdx = 0; nopIdx < MAX_JUMP - 1;
                               nopIdx++) {
-                                currInsn = Instruction::
-                                  createInstrumentationInstruction(
-                                  nullptr, "nop", currRelocationAddr, 
-                                  entryInstPt, this);
-                                currInsn->setFunction(instrumentedFunc);
+                                currInsn = InstrumentationInstruction::
+                                  createInstrumentationInstruction("nop",
+                                  currRelocationAddr, entryInstPt);
                                 entryInstPt->addInstrumentationInsn(currInsn);
                                 currRelocationAddr += currInsn->getNumBytes();
                             }
@@ -3951,10 +3975,11 @@ namespace EPAX {
                         // trampoline instructions, then just continue
                         if (jumpIndex < jumpInsns.size()) {
                             insnBytes.clear();
-                            (void) Instruction::assembleFromString(insnBytes,
+                            (void) InstructionBase::assembleFromString(
+                              insnBytes,
                               jumpInsns[jumpIndex], 
                               original->getMemoryAddress());
-                            original->replaceInstruction(insnBytes);
+                            original->replaceBytes(insnBytes);
                             jumpIndex++;
                         } // if still have jump insns
 
@@ -4001,10 +4026,9 @@ namespace EPAX {
                         // commands
                         bool firstNop = true;
                         while (currRelocationAddr < newRelocAddr) {
-                            currInsn = Instruction::
-                              createInstrumentationInstruction(
-                              nullptr, "nop", currRelocationAddr, entryInstPt,
-                              this);
+                            currInsn = InstrumentationInstruction::
+                              createInstrumentationInstruction("nop",
+                              currRelocationAddr, entryInstPt);
                             entryInstPt->addInstrumentationInsn(currInsn);
                             currRelocationAddr += currInsn->getNumBytes();
                             if (firstNop && resetStartOfPrevInstPt)
@@ -4122,16 +4146,18 @@ namespace EPAX {
                           getInstrumentedTextStartOffset() + 
                           (currInstPtAddr - getInstrumentedTextStartAddress());
                         nextInstPt->setFileOffset(currInstPtOffset);
-                        Instruction* trampolineBack = INVALID_PTR;
+                        InstrumentationInstruction* trampolineBack =
+                          INVALID_PTR;
 
                         // Add to our relocated function (entryInstPt) the 
                         // trampoline to the inst pt
                         for (uint32_t jidx = 0; jidx < nextJumpInsns.size(); 
                           jidx++) {
-                            Instruction* jumpInsn = 
-                              Instruction::createInstrumentationInstruction(
-                              nullptr, nextJumpInsns[jidx], currRelocationAddr,
-                              entryInstPt, this);
+                            InstrumentationInstruction* jumpInsn = 
+                              InstrumentationInstruction::
+                              createInstrumentationInstruction(
+                              nextJumpInsns[jidx], currRelocationAddr,
+                              entryInstPt);
                             entryInstPt->addInstrumentationInsn(jumpInsn);
                             currRelocationAddr += jumpInsn->getNumBytes();
                             if (jidx == 0 && resetStartOfPrevInstPt)
@@ -4141,10 +4167,11 @@ namespace EPAX {
 
                         // Add register restore at inst pt
                         if (saveRegTo) { 
-                            Instruction* restoreRegInsn = 
-                              Instruction::createInstrumentationInstruction(
-                              nullptr, getRestoreJumpRegString(regToJumpTo), 
-                              currInstPtAddr, nextInstPt, this);
+                            InstrumentationInstruction* restoreRegInsn = 
+                              InstrumentationInstruction::
+                              createInstrumentationInstruction(
+                              getRestoreJumpRegString(regToJumpTo), 
+                              currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(
                               restoreRegInsn);
                             currInstPtAddr += restoreRegInsn->getNumBytes();
@@ -4158,10 +4185,9 @@ namespace EPAX {
 
                             for (auto sItr = saveInsns.begin(); sItr != 
                               saveInsns.end(); sItr++) {
-                                currInsn = 
-                                  Instruction::createInstrumentationInstruction(
-                                  nullptr, (*sItr), currInstPtAddr, nextInstPt, 
-                                  this);
+                                currInsn = InstrumentationInstruction::
+                                  createInstrumentationInstruction((*sItr),
+                                  currInstPtAddr, nextInstPt);
                                 nextInstPt->addInstrumentationInsn(currInsn);  
                                 currInstPtAddr += currInsn->getNumBytes();
                             }
@@ -4181,10 +4207,9 @@ namespace EPAX {
 
                             for (auto rItr = restoreInsns.begin(); rItr != 
                               restoreInsns.end(); rItr++) {
-                                currInsn = 
-                                  Instruction::createInstrumentationInstruction(
-                                  nullptr, (*rItr), currInstPtAddr, nextInstPt, 
-                                  this);
+                                currInsn = InstrumentationInstruction::
+                                  createInstrumentationInstruction((*rItr),
+                                  currInstPtAddr, nextInstPt);
                                 nextInstPt->addInstrumentationInsn(currInsn);  
                                 currInstPtAddr += currInsn->getNumBytes();
                             }
@@ -4195,17 +4220,19 @@ namespace EPAX {
                         // If we are going to save a register to get back to
                         // the relocated function, add the save and restore
                         if (saveRegFrom) { 
-                            Instruction* saveRegInsn = 
-                              Instruction::createInstrumentationInstruction(
-                              nullptr, getSaveJumpRegString(regToJumpBack), 
-                              currInstPtAddr, nextInstPt, this);
+                            InstrumentationInstruction* saveRegInsn = 
+                              InstrumentationInstruction::
+                              createInstrumentationInstruction(
+                              getSaveJumpRegString(regToJumpBack), 
+                              currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(saveRegInsn);
                             currInstPtAddr += saveRegInsn->getNumBytes();
 
-                            Instruction* restoreRegInsn = 
-                              Instruction::createInstrumentationInstruction(
-                              nullptr, getRestoreJumpRegString(regToJumpBack), 
-                              currRelocationAddr, entryInstPt, this);
+                            InstrumentationInstruction* restoreRegInsn = 
+                              InstrumentationInstruction::
+                              createInstrumentationInstruction(
+                              getRestoreJumpRegString(regToJumpBack), 
+                              currRelocationAddr, entryInstPt);
                             entryInstPt->addInstrumentationInsn(
                               restoreRegInsn);
                             currRelocationAddr += restoreRegInsn->getNumBytes();
@@ -4230,10 +4257,9 @@ namespace EPAX {
                         // Add jumpBackInsns to inst pt
                         for (auto jumpBackInsn = jumpBackInsns.begin(); 
                           jumpBackInsn != jumpBackInsns.end(); jumpBackInsn++) {
-                            currInsn = Instruction::
-                              createInstrumentationInstruction(
-                              nullptr, (*jumpBackInsn), currInstPtAddr, 
-                              nextInstPt, this);
+                            currInsn = InstrumentationInstruction::
+                              createInstrumentationInstruction((*jumpBackInsn),
+                              currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(currInsn);
                             currInstPtAddr += currInsn->getNumBytes();
                         }
@@ -4293,10 +4319,9 @@ namespace EPAX {
                 // Add jumpBackInsns to relocated function
                 for (auto jumpBackInsn = jumpBackInsns.begin(); 
                   jumpBackInsn != jumpBackInsns.end(); jumpBackInsn++) {
-                    currInsn = Instruction::
-                      createInstrumentationInstruction(
-                      nullptr, (*jumpBackInsn), currRelocationAddr, 
-                      entryInstPt, this);
+                    currInsn = InstrumentationInstruction::
+                      createInstrumentationInstruction((*jumpBackInsn),
+                      currRelocationAddr, entryInstPt);
                     entryInstPt->addInstrumentationInsn(currInsn);
                     currRelocationAddr += currInsn->getNumBytes();
                 }
@@ -4309,9 +4334,9 @@ namespace EPAX {
                 // If we allocated too much space, fill the space with nops
                 if (currInstPtAddr > beginInstPtsAddr){
                     while (currRelocationAddr < beginInstPtsAddr) {
-                        currInsn = Instruction::
-                          createInstrumentationInstruction(
-                          nullptr, "nop", currRelocationAddr, entryInstPt, this);
+                        currInsn = InstrumentationInstruction::
+                          createInstrumentationInstruction("nop",
+                          currRelocationAddr, entryInstPt);
                         entryInstPt->addInstrumentationInsn(currInsn);
                         currRelocationAddr += currInsn->getNumBytes();
                     }
@@ -4500,7 +4525,7 @@ namespace EPAX {
                 // that will be replaced. In this case, the last insn is the 3rd
                 // if no reg was saved coming in and 4th if a reg was saved
                 if (longJumpTo) {
-                    Instruction* lastInsnToReplace;
+                    DetailedInstruction* lastInsnToReplace;
                     if (saveRegTo)
                         lastInsnToReplace = instrumentedBlock->
                           getInstruction(indexInBBL + 3);
@@ -4569,11 +4594,15 @@ namespace EPAX {
                   (currInstAddr - getInstrumentedTextStartAddress());
                 instPt->setFileOffset(currInstOffset);
                 
-                std::vector<Instruction*> instInsnCopies;
+                std::vector<InstrumentationInstruction*> instInsnCopies;
                 instInsnCopies.clear();
+                // Keep track of the last instrumentation copy. If it is a 
+                // return, we won't need to add some trampoline back insns
+                // (see if statement below that uses this)
+                bool lastInstInsnIsReturn = false;
 
                 std::string currInsnString;
-                Instruction* currInsn;
+                InstrumentationInstruction* currInsn;
                 std::stringstream stream;
 
 
@@ -4581,10 +4610,11 @@ namespace EPAX {
                 if (instPt->executeInsnBefore()) {
                     // Restore the register that is saved to trampoline here
                     if (saveRegTo) { 
-                        Instruction* restoreRegInsn = 
-                          Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(regToJumpTo), 
-                          currInstAddr, instPt, this);
+                        InstrumentationInstruction* restoreRegInsn = 
+                          InstrumentationInstruction::
+                          createInstrumentationInstruction(
+                          getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr, instPt);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
@@ -4597,18 +4627,22 @@ namespace EPAX {
                     for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
-                        Instruction* original = instrumentedBlock->
+                        DetailedInstruction* original = instrumentedBlock->
                           getInstruction(indexInBBL + jidx);
-                        Instruction* copy =
-                          Instruction::createInstrumentationInstruction(
-                            original, currInstAddr, instPt);
+                        InstrumentationInstruction* copy =
+                          InstrumentationInstruction::
+                          createInstrumentationInstruction(original,
+                          currInstAddr, instPt);
                         instInsnCopies.push_back(copy);
                         currInstAddr += copy->getNumBytes();
+                        lastInstInsnIsReturn = (original->isReturn()) ? true :
+                          false;
 
                         // Create instruction from the string
                         insnBytes.clear();
-                        (void) Instruction::assembleFromString(insnBytes,
+                        (void) InstructionBase::assembleFromString(insnBytes,
                           jumpInsns[jidx], original->getMemoryAddress());
+                        // Note: Just replaces the bytes
                         original->replaceInstruction(insnBytes);
 
                         // Ugh. Hack for now. If there is only one insn, 
@@ -4616,10 +4650,13 @@ namespace EPAX {
                         // just fine in Function.cpp
                         if (needsTrampolineBack) {
                             instPt->setTrampolineBackInsn(original);
-                            if (copy->isUnconditionalBranch() && 
-                              !copy->isCall())
+                            // Can use original for this check since the
+                            // replacement only replaces bytes and doesn't
+                            // regenerate details
+                            if (original->isUnconditionalBranch() && 
+                              !original->isCall())
                                 needsTrampolineBack = false;
-                            else if (copy->isReturn())
+                            else if (original->isReturn())
                                 needsTrampolineBack = false;
                         }
                     }
@@ -4629,9 +4666,9 @@ namespace EPAX {
                     // This is only accurate if we're restoring a register.
                     // Otherwise, its the next instruction
                     if (!saveRegFrom && needsTrampolineBack) {
-                        Instruction* lastJumpInsn = instPt->
+                        DetailedInstruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
-                        Instruction* nextInsn = instrumentedFunc->
+                        DetailedInstruction* nextInsn = instrumentedFunc->
                           findInstruction(lastJumpInsn->getMemoryAddress() + 
                           lastJumpInsn->getMemorySize());
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
@@ -4655,9 +4692,9 @@ namespace EPAX {
 
                     for (auto sItr = saveInsns.begin(); sItr != saveInsns.end();
                       sItr++) {
-                        currInsn = 
-                          Instruction::createInstrumentationInstruction(
-                          nullptr, (*sItr), currInstAddr, instPt, this);
+                        currInsn = InstrumentationInstruction::
+                          createInstrumentationInstruction((*sItr),
+                          currInstAddr, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
@@ -4675,9 +4712,9 @@ namespace EPAX {
 
                     for (auto rItr = restoreInsns.begin(); rItr != 
                       restoreInsns.end(); rItr++) {
-                        currInsn = 
-                          Instruction::createInstrumentationInstruction(
-                          nullptr, (*rItr), currInstAddr, instPt, this);
+                        currInsn = InstrumentationInstruction::
+                          createInstrumentationInstruction((*rItr),
+                          currInstAddr, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
                         currInstAddr += currInsn->getNumBytes();
                     }
@@ -4691,11 +4728,11 @@ namespace EPAX {
                     "copies of the instrumented instruction!");
 
                     if (saveRegTo) { 
-                        Instruction* restoreRegInsn = 
-                          Instruction::createInstrumentationInstruction(
-                          nullptr, getRestoreJumpRegString(regToJumpTo), 
-                          currInstAddr,
-                          instPt, this);
+                        InstrumentationInstruction* restoreRegInsn = 
+                          InstrumentationInstruction::
+                          createInstrumentationInstruction(
+                          getRestoreJumpRegString(regToJumpTo), 
+                          currInstAddr, instPt);
                         instPt->addInstrumentationInsn(restoreRegInsn);
                         currInstAddr += restoreRegInsn->getNumBytes();
                     }
@@ -4708,18 +4745,22 @@ namespace EPAX {
                     for (uint32_t jidx = 0; jidx < numJumpInsns; jidx++) {
                         // Make a copy of the instruction we're going to
                         // replace
-                        Instruction* original = instrumentedBlock->
+                        DetailedInstruction* original = instrumentedBlock->
                           getInstruction(indexInBBL + jidx);
-                        Instruction* copy =
-                          Instruction::createInstrumentationInstruction(
-                            original, currInstAddr, instPt);
+                        InstrumentationInstruction* copy =
+                          InstrumentationInstruction::
+                            createInstrumentationInstruction(original,
+                            currInstAddr, instPt);
                         instInsnCopies.push_back(copy);
                         currInstAddr += copy->getNumBytes();
+                        lastInstInsnIsReturn = (original->isReturn()) ? true :
+                          false;
 
                         // Create instruction from the string
                         insnBytes.clear();
-                        (void) Instruction::assembleFromString(insnBytes,
+                        (void) InstructionBase::assembleFromString(insnBytes,
                           jumpInsns[jidx], original->getMemoryAddress());
+                        // Note: just exchanges bytes
                         original->replaceInstruction(insnBytes);
 
                         // Ugh. Hack for now. If there is only one insn, 
@@ -4727,10 +4768,13 @@ namespace EPAX {
                         // just fine in Function.cpp
                         if (needsTrampolineBack) {
                             instPt->setTrampolineBackInsn(original);
-                            if (copy->isUnconditionalBranch() && 
-                              !copy->isCall())
+                            // Can use original for this check since the
+                            // replacement only replaces bytes and doesn't
+                            // regenerate details
+                            if (original->isUnconditionalBranch() && 
+                              !original->isCall())
                                 needsTrampolineBack = false;
-                            else if (copy->isReturn())
+                            else if (original->isReturn())
                                 needsTrampolineBack = false;
                         }
                     }
@@ -4739,9 +4783,9 @@ namespace EPAX {
                     // This is only accurate if we're saving a register.
                     // Otherwise, its the next instruction
                     if (!saveRegFrom && needsTrampolineBack) {
-                        Instruction* lastJumpInsn = instPt->
+                        DetailedInstruction* lastJumpInsn = instPt->
                           getTrampolineBackInsn();
-                        Instruction* nextInsn = instrumentedFunc->
+                        DetailedInstruction* nextInsn = instrumentedFunc->
                           findInstruction(lastJumpInsn->getMemoryAddress() + 
                           lastJumpInsn->getMemorySize());
                         EPAXAssert(IS_VALID_PTR(nextInsn), "Could not find "
@@ -4761,10 +4805,10 @@ namespace EPAX {
 
                 // Save the jump register if we restored it
                 if (saveRegFrom) { 
-                    Instruction* saveRegInsn = 
-                      Instruction::createInstrumentationInstruction(nullptr,
-                      getSaveJumpRegString(regToJumpBack), currInstAddr, 
-                      instPt, this);
+                    InstrumentationInstruction* saveRegInsn = 
+                      InstrumentationInstruction::
+                      createInstrumentationInstruction(
+                      getSaveJumpRegString(regToJumpBack), currInstAddr,instPt);
                     instPt->addInstrumentationInsn(saveRegInsn);
                     currInstAddr += saveRegInsn->getNumBytes();
                 }
@@ -4772,13 +4816,13 @@ namespace EPAX {
                 // Can't BL cuz we would need to save x30
                 // If our instrumented insn is a return then we don't need to
                 // add anymore code
-                if (instInsnCopies.back()->isReturn()) {
+                if (lastInstInsnIsReturn) {
                     continue;
                 }
                 
                 //get trampolineBack address and create instrumentation insn
                 //strings for jumping back
-                Instruction* trampolineBack = instPt->getTrampolineBackInsn();
+                DetailedInstruction* trampolineBack = instPt->getTrampolineBackInsn();
                 EPAXAssert(IS_VALID_PTR(trampolineBack), 
                   "If the instrumented insn isn't a return, we should know "
                   "where to jump back to. ");
@@ -4796,8 +4840,9 @@ namespace EPAX {
                 // Add jumpInsns to inst pt
                 for (auto jumpInsn = jumpInsns.begin(); jumpInsn !=
                   jumpInsns.end(); jumpInsn++) {
-                    currInsn = Instruction::createInstrumentationInstruction(
-                      nullptr, (*jumpInsn), currInstAddr, instPt, this);
+                    currInsn = InstrumentationInstruction::
+                      createInstrumentationInstruction((*jumpInsn),
+                      currInstAddr, instPt);
                     instPt->addInstrumentationInsn(currInsn);
                     currInstAddr += 4;
                 }
@@ -5170,6 +5215,12 @@ namespace EPAX {
             return true;
         }
 
+        void InstrumentedElfBinary::deleteOriginals() {
+            for (auto it = functions->begin();it != functions->end();it++) {
+                InstrumentedFunction* instFunc = (InstrumentedFunction*)(*it);
+                instFunc->deleteOriginals();
+            }
+        }
 
         ElfBinary32::ElfBinary32(std::string n)
             : ElfBinary(n)
@@ -6285,7 +6336,7 @@ namespace EPAX {
 
                     // Get the child address
                     uint32_t linkingAddress = l->getLinkAddress();
-                    Instruction* linkingInsn = findInstruction(linkingAddress);
+                    DetailedInstruction* linkingInsn = findInstruction(linkingAddress);
                     // Ignore links to addresses that aren't insns
                     if (!IS_VALID_PTR(linkingInsn)) {
                         l->getParentInstruction()->resetLinkTo();

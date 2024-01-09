@@ -29,20 +29,21 @@ namespace EPAX {
 
     class BasicBlock;
     class Function;
-    class Instruction;
+    class DetailedInstruction;
     class Loop;
 
     class ControlFlow : public EPAXExport {
     private:
         Function* function;
-        std::vector<BasicBlock*> basicblocks;
         std::vector<Loop*> loops;
 
         // all instructions in the cfg. their IndexBase index is kept per-block
-        std::vector<Instruction*> instructions;
+        std::vector<DetailedInstruction*> instructions;
 
         void initialize(std::vector<BasicBlock*> bbs);
 
+    protected:
+        std::vector<BasicBlock*> basicblocks;
     public:
         ControlFlow(Function* f, std::vector<BasicBlock*> bbs);
         virtual ~ControlFlow();
@@ -59,10 +60,11 @@ namespace EPAX {
         std::vector<BasicBlock*> getExitBlocks();
 
         uint32_t countInstructions();
-        void addInstruction(Instruction* newInsn);
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getInstruction(uint32_t idx);
-        std::vector<Instruction*> getNextInstructions(Instruction* insn);
+        void addInstruction(DetailedInstruction* newInsn);
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getInstruction(uint32_t idx);
+        std::vector<DetailedInstruction*> getNextInstructions(
+          DetailedInstruction* insn);
 
         uint32_t countLoops();
         void addLoop(Loop* newLoop);
@@ -77,11 +79,15 @@ namespace EPAX {
     class InstrumentedControlFlow : public ControlFlow {
     protected:
         ControlFlow* original;
-        void initialize();
+        // ORIG-TODO: Potential for weirdness since original was removed. 
+        // Consider putting back in for a debug build.
+        void initialize(ControlFlow* orig);
     public:
         InstrumentedControlFlow(Function* f, std::vector<BasicBlock*> bbs,
           ControlFlow* orig);
         virtual ~InstrumentedControlFlow();
+
+        void deleteOriginals();
     };
 } // namespace EPAX
 

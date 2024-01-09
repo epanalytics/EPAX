@@ -31,14 +31,12 @@ namespace EPAX {
     class BlockHash;
     class ControlFlow;
     class Function;
-    class Instruction;
+    class DetailedInstruction;
     class InstrumentationSnippet;
     class Loop;
 
     class BasicBlock : public MemoryBase, public IndexBase, public EPAXExport {
     private:
-        std::vector<Instruction*> instructions;
-
         std::vector<BasicBlock*> sources;
         std::vector<BasicBlock*> targets;
 
@@ -48,6 +46,9 @@ namespace EPAX {
 
         bool reachable;
 
+    protected:
+        std::vector<DetailedInstruction*> instructions;
+
     public:
         BasicBlock(Function* f, uint64_t a, uint32_t i);
         virtual ~BasicBlock();
@@ -55,14 +56,14 @@ namespace EPAX {
         uint32_t countInstructions();
         // If you don't need to increase the block size, set the incMem bool
         // to false
-        void addInstruction(Instruction* insn, bool incMem = true);
-        Instruction* getInstruction(uint32_t idx);
+        void addInstruction(DetailedInstruction* insn, bool incMem = true);
+        DetailedInstruction* getInstruction(uint32_t idx);
         // TODO make signed and return -1 on not included?
-        uint32_t getInstructionIndex(Instruction* insn);
+        uint32_t getInstructionIndex(DetailedInstruction* insn);
 
-        Instruction* head();
-        Instruction* tail();
-        Instruction* findInstruction(uint64_t addr);
+        DetailedInstruction* head();
+        DetailedInstruction* tail();
+        DetailedInstruction* findInstruction(uint64_t addr);
 
         void addSource(BasicBlock* bb);
         void addTarget(BasicBlock* bb);
@@ -100,9 +101,11 @@ namespace EPAX {
           orig);
         virtual ~InstrumentedBasicBlock();
 
+        void deleteOriginals();
+
         bool entryIsInstrumentable(InsnPosition pos);
         bool exitIsInstrumentable(InsnPosition pos);
-        bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
+        bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos);
         void instrumentEntryWithSnippet(InstrumentationSnippet* snippet, bool
           makeDynamic = false, uint64_t dynamicKey = 0);
         void instrumentExitWithSnippet(InstrumentationSnippet* snippet, bool
