@@ -81,9 +81,6 @@ namespace EPAX {
             newDetail->groups = nullptr;
         }
 
-        // then set is 64
-        newDetail->is64 = true;
-
         // then set
         toRet->detail = newDetail;
 

@@ -69,7 +69,6 @@ namespace EPAX {
             diet_cs_arm64 arm64;
             diet_cs_arm arm;
         };
-        bool is64;
     } diet_cs_detail;
 
     typedef struct diet_cs_insn {
