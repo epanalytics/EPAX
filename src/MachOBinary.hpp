@@ -84,11 +84,11 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
-            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
-              { ShouldNotArrive; }
-            InstrumentationPoint* instrumentInstruction(Instruction* insn,
-              InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
-              isRelocatedFunction = false) { ShouldNotArrive; }
+            bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition
+              pos) { ShouldNotArrive; }
+            InstrumentationPoint* instrumentInstruction(DetailedInstruction*
+              insn, InsnPosition pos, bool makeDynamic, uint64_t dynamicKey,
+              bool isRelocatedFunction = false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; }
             void makeRoomForInstrumentation() { ShouldNotArrive; }
             void regenerateLinkedInstructions() { ShouldNotArrive; }

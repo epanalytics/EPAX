@@ -52,7 +52,7 @@ namespace EPAX {
     }
 
     InstrumentationPoint::InstrumentationPoint(BaseBinary* b, 
-      Instruction* insn, InsnPosition pos)
+      DetailedInstruction* insn, InsnPosition pos)
         : FileBase(b, 0, 0),
           MemoryBase(),
           IndexBase(0),
@@ -69,12 +69,11 @@ namespace EPAX {
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
-        instrumentationInsns = new std::vector<Instruction*>();
+        instrumentationInsns = new std::vector<InstructionBase*>();
         instCommands = new std::vector<InstrumentationCommand*>();
     }
 
     InstrumentationPoint::~InstrumentationPoint() {
-        Instruction::freedisasm(handlers);
         if (IS_VALID_PTR(instrumentationInsns)) {
             while (instrumentationInsns->size()) {
                 delete instrumentationInsns->back();
@@ -121,7 +120,7 @@ namespace EPAX {
         instCommands->push_back(c);
     }
 
-    void InstrumentationPoint::addInstrumentationInsn(Instruction* insn) {
+    void InstrumentationPoint::addInstrumentationInsn(InstructionBase* insn) {
         instrumentationInsns->push_back(insn);
     }
 
@@ -253,7 +252,7 @@ namespace EPAX {
         for (std::vector<InstrumentationCommand*>::const_iterator it = 
           instCommands->begin(); it != instCommands->end(); it++) {
             InstrumentationCommand* c = (*it);
-            startAddr = c->submitInstructions(startAddr);
+            startAddr = c->generateCommandInstructions(startAddr);
         }
         return startAddr;
     }
@@ -262,7 +261,7 @@ namespace EPAX {
         // similar to function emit
         std::vector<uint8_t> bytesInInstPt;
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
-            Instruction* insn = instrumentationInsns->at(i);
+            InstructionBase* insn = instrumentationInsns->at(i);
             insn->getBytes(bytesInInstPt);
         }
 
@@ -284,30 +283,31 @@ namespace EPAX {
           numRegs);
     }
 
-    Instruction* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
+    InstructionBase* InstrumentationPoint::getInstructionAtIndex(uint32_t idx) {
         if (idx >= instrumentationInsns->size())
             return INVALID_PTR;
         return instrumentationInsns->at(idx);
     }
 
-    uint32_t InstrumentationPoint::getInstructionIndex(Instruction* insn) {
+    uint32_t InstrumentationPoint::getInstructionIndex(InstructionBase*
+      insn) {
         EPAXAssert(IS_VALID_PTR(insn), "Can't get an index for an invalid "
           "instruction.");
         for (uint32_t i = 0; i < instrumentationInsns->size(); i++) {
-            Instruction* check = instrumentationInsns->at(i);
+            InstructionBase* check = instrumentationInsns->at(i);
             if (check->getMemoryAddress() == insn->getMemoryAddress())
                 return i;
         }
         return (uint32_t)(-1);
     }
 
-    Instruction* InstrumentationPoint::getInstrumentedInsn() {
+    DetailedInstruction* InstrumentationPoint::getInstrumentedInsn() {
         EPAXAssert(IS_VALID_PTR(instrumentedInsn), "Could not find insn to "
           "trampoline back to.");
         return instrumentedInsn;
     }
         
-    Instruction* InstrumentationPoint::getTrampolineBackInsn() {
+    DetailedInstruction* InstrumentationPoint::getTrampolineBackInsn() {
         return trampolineBack;
     }
 
@@ -317,12 +317,12 @@ namespace EPAX {
         int64_t maxJumpUnConditional = 128 * 1024 * 1024;
         // Max jump for conditional branch is 1 MB
         int64_t maxJumpConditional = 1024 * 1024;
-        Instruction* toCheck = getInstrumentedInsn();
+        DetailedInstruction* toCheck = getInstrumentedInsn();
         uint32_t firstInsnIdx = toCheck->getIndex();
         Function* function = toCheck->getFunction();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
             if (i > 0) {
-                Instruction* nextInsn = function->findInstruction(toCheck->
+                DetailedInstruction* nextInsn = function->findInstruction(toCheck->
                   getMemoryAddress() + toCheck->getMemorySize());
                 toCheck = nextInsn;
             }
@@ -357,7 +357,7 @@ namespace EPAX {
 
     bool InstrumentationPoint::isFarLdSt(uint64_t currAddr, uint32_t 
       numOfInsnsNeeded) {
-        Instruction* toCheck = this->getInstrumentedInsn();
+        DetailedInstruction* toCheck = this->getInstrumentedInsn();
         for (int i = 0; i < numOfInsnsNeeded; i++) {
             if ( toCheck->isLoad() || toCheck->isStore() ) {
                 if ( toCheck->hasMemImmediate()) {
@@ -377,7 +377,7 @@ namespace EPAX {
         instrumentationAddr = addr;
     }
         
-    void InstrumentationPoint::setTrampolineBackInsn(Instruction* insn) {
+    void InstrumentationPoint::setTrampolineBackInsn(DetailedInstruction* insn) {
         trampolineBack = insn;
     }
 
@@ -402,7 +402,7 @@ namespace EPAX {
     }
 
     DynamicInstrumentationPoint::DynamicInstrumentationPoint(BaseBinary* b,
-      Instruction* insn, InsnPosition pos, uint64_t key)
+      DetailedInstruction* insn, InsnPosition pos, uint64_t key)
         : InstrumentationPoint(b, insn, pos),
           dynamicKey(key),
           dynamicSize(0) {
