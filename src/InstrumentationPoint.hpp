@@ -31,31 +31,33 @@
 namespace EPAX {
 
     class DynamicInstrumentationData;
-    class Instruction;
+    class DetailedInstruction;
+    class InstructionBase;
     class InstrumentationCommand;
 
     // Memory Base is going to be the instrumented insn address
+    // Most of the detailed instructions here will probably be turned into
+    // InstructionBase
     class InstrumentationPoint : public FileBase, public MemoryBase, 
       public IndexBase, public EPAXExport {
     protected:
-        Instruction* instrumentedInsn;    // The InstrumentedInsn that we will
-                                          // replace with a trampoline
-        Instruction* trampolineBack;      // The InstrumentedInsn that we will
-                                          // be jumping back to
-        std::vector<Instruction*>* instrumentationInsns;
+        // The InstrumentedInsn that we will replace with a trampoline
+        DetailedInstruction* instrumentedInsn;
+        // The InstrumentedInsn that we will be jumping back to
+        DetailedInstruction* trampolineBack;
+        std::vector<InstructionBase*>* instrumentationInsns;
                                           // InstrumentationInsns to emit
         std::vector<InstrumentationCommand*>* instCommands;
 
         InsnPosition insnPosition;
         bool trampolineCreated;
-        std::vector<void*> handlers;
         uint64_t instrumentationAddr;
         bool inlineCommands;
         int inlineLength;
         // State to save?
         
     public:
-        InstrumentationPoint(BaseBinary* b, Instruction* insn, 
+        InstrumentationPoint(BaseBinary* b, DetailedInstruction* insn, 
           InsnPosition pos);
 
         virtual ~InstrumentationPoint();
@@ -67,7 +69,7 @@ namespace EPAX {
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
         void addBranchCommand(PredCondition compType, int32_t insnsToJump);
-        void addInstrumentationInsn(Instruction* insn);
+        void addInstrumentationInsn(InstructionBase* insn);
         void addLoadAddrCommand(EPAXRegister reg, InstrumentationVariable* var,
           int64_t offset = 0);
         void addMoveValueIntoRegCommand(EPAXRegister reg, uint64_t val);
@@ -88,7 +90,6 @@ namespace EPAX {
           destReg);
         void addLoadRegFromRegCommand(EPAXRegister srcReg, EPAXRegister destReg);
         void restoreFromStack(EPAXRegister dest, EPAXRegister origReg);
-        void addToHandlers(void* handler) { handlers.push_back(handler); }
         void clear();
         // returns next address
         uint64_t createInsnsFromCommands(uint64_t startAddr); 
@@ -99,11 +100,11 @@ namespace EPAX {
           { return instCommands; }
         void getDeadGPRs(std::queue<EPAXRegister>& regNames, uint32_t numRegs);
         int getInlineLength() { return inlineLength; }
-        Instruction* getInstructionAtIndex(uint32_t idx);
-        uint32_t getInstructionIndex(Instruction* insn);
-        Instruction* getInstrumentedInsn();
+        InstructionBase* getInstructionAtIndex(uint32_t idx);
+        uint32_t getInstructionIndex(InstructionBase* insn);
+        DetailedInstruction* getInstrumentedInsn();
         uint64_t getStartAddr() { return instrumentationAddr; }
-        Instruction* getTrampolineBackInsn();
+        DetailedInstruction* getTrampolineBackInsn();
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         virtual bool isDynamic() { return false; }
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
@@ -111,7 +112,7 @@ namespace EPAX {
         void setInlineLength(int l) { inlineLength = l; }
         void setToInline() { inlineCommands = true; }
         void setStartAddr(uint64_t addr);
-        void setTrampolineBackInsn(Instruction* insn);
+        void setTrampolineBackInsn(DetailedInstruction* insn);
         virtual void setDynamicSize(uint64_t size) { ShouldNotArrive; }
         virtual void setDynamicVirtualAddress(uint64_t addr) {ShouldNotArrive;}
         void writeSPToFile(uint32_t numBytesToWrite, 
@@ -127,7 +128,7 @@ namespace EPAX {
         uint64_t dynamicSize;
         uint64_t dynamicVirtualAddress;
     public:
-        DynamicInstrumentationPoint(BaseBinary* b, Instruction* insn,
+        DynamicInstrumentationPoint(BaseBinary* b, DetailedInstruction* insn,
           InsnPosition pos, uint64_t key);
 
         virtual ~DynamicInstrumentationPoint() {}

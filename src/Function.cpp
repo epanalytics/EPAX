@@ -39,7 +39,8 @@
 
 namespace EPAX {
 
-    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, uint64_t a, uint32_t i)
+    DetachedText::DetachedText(BaseBinary* b, uint64_t o, uint64_t s, 
+      uint64_t a, uint32_t i)
         : FileBase(b, o, s),
           MemoryBase(a, s),
           IndexBase(i)
@@ -63,17 +64,14 @@ namespace EPAX {
         rawbyte_t* buf = new rawbyte_t[limit];
         getInputFile()->getBytes(getFileOffset(), limit, buf);
 
-        std::vector<Instruction*> insns;
+        std::vector<DetailedInstruction*> insns;
         fastmap<uint64_t, uint32_t>::map insn_map;
 
         DisasmMode mode = disassembleMode();
 
         // TODO: seems like this should be a member of Function instead
-        if (isARMv8){
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
-        }  else {
-            Instruction::disassemble(buf, getMemoryAddress(), limit, insns, insn_map, mode, this, handlers, isARMv8);
-        }
+        DetailedInstruction::disassemble(buf, getMemoryAddress(), limit, insns,
+          insn_map, mode, this, isARMv8);
 
         delete[] buf;
 
@@ -82,15 +80,16 @@ namespace EPAX {
             return;
         }
 
-        // find block leaders
+        // find block leaders, the first instruction in a basic block
         // Simultaneously check for and create links
+        // this vector is the length of the number of instructions in the func
         std::vector<bool> leaders;
         leaders.push_back(true);
         for (uint32_t i = 1; i < insns.size(); i++){
             leaders.push_back(false);
         }
-        for (std::vector<Instruction*>::const_iterator it = insns.begin(); it != insns.end(); it++){
-            Instruction* insn = (*it);
+        for (auto it = insns.begin(); it != insns.end(); it++) {
+            DetailedInstruction* insn = (*it);
 
             Link* insnLink = insn->generateLinkTo();
             if (IS_VALID_PTR(insnLink))
@@ -99,15 +98,18 @@ namespace EPAX {
             if (insn->isBranch()){
 
                 // the instruction after a branch is a leader
+                // ft is fallthrough
                 uint64_t ft = insn->getMemoryAddress() + insn->getMemorySize();
 
                 if (inRange(ft)){
+                    // look up the index in leaders based on virtual address
                     leaders[insn_map[ft]] = true;
                 } 
 
                 // branch target is a leader
                 uint64_t tgt = insn->getBranchTarget();
                 if (inRange(tgt)){
+                    // look up the index in leaders based on virtual address
                     leaders[insn_map[tgt]] = true;
                 } 
             }
@@ -143,7 +145,6 @@ namespace EPAX {
           hash(INVALID_PTR),
           isARMv8(isv8),
           relocatable(true)  // Set to true until proven otherwise
-          
     {
         hash = new FunctionHash(h, i);
         if (IS_VALID_PTR(getSymbol())){
@@ -153,7 +154,6 @@ namespace EPAX {
     }
 
     Function::~Function(){
-        Instruction::freedisasm(handlers);
         if (IS_VALID_PTR(hash))
             delete hash;
         if (IS_VALID_PTR(controlflow))
@@ -169,7 +169,6 @@ namespace EPAX {
         std::vector<BasicBlock*> bbs;
         disasm(bbs);
         controlflow = new ControlFlow(this, bbs);
-        //print();
     }
 
     // Go through the function and check for conditions that make the 
@@ -178,7 +177,7 @@ namespace EPAX {
         relocatable = true;
         // Go through instructions and check for unrelocatable ones
         for (uint32_t i = 0; i < countInstructions(); i++) {
-            Instruction* insn = getInstruction(i);
+            DetailedInstruction* insn = getInstruction(i);
             if (!(insn->isRelocatable())) {
                 relocatable = false;
                 return relocatable;
@@ -195,7 +194,7 @@ namespace EPAX {
         // TODO: Probably could be optimized a bit
         std::vector<uint8_t> bytesInFunction;
         for (uint32_t i = 0; i < countInstructions(); i++) {
-            Instruction* insn = getInstruction(i);
+            DetailedInstruction* insn = getInstruction(i);
             insn->getBytes(bytesInFunction);
         }
 
@@ -277,7 +276,7 @@ namespace EPAX {
     uint32_t Function::countBranches() {
         uint32_t numBranches = 0;
         for (int i = 0; i < countInstructions(); i++) {
-            Instruction* insn = getInstruction(i);
+            DetailedInstruction* insn = getInstruction(i);
             if (insn->isBranch())
                 numBranches++;
         }
@@ -291,19 +290,19 @@ namespace EPAX {
         return 0;
     }
 
-    Instruction* Function::findInstruction(uint64_t addr){
+    DetailedInstruction* Function::findInstruction(uint64_t addr){
         if (IS_VALID_PTR(controlflow)){
             return controlflow->findInstruction(addr);
         }
         return INVALID_PTR;
     }
 
-    Instruction* Function::getFunctionEntryInsn(){
+    DetailedInstruction* Function::getFunctionEntryInsn(){
         return findInstruction(getMemoryAddress());
     }
 
-    std::vector<Instruction*> Function::getFunctionExitInsns(){
-        std::vector<Instruction*> exitInsns;
+    std::vector<DetailedInstruction*> Function::getFunctionExitInsns(){
+        std::vector<DetailedInstruction*> exitInsns;
         std::vector<BasicBlock*> exitBlocks = controlflow->getExitBlocks();
         for (std::vector<BasicBlock*>::const_iterator it = exitBlocks.begin();
           it != exitBlocks.end(); it++) {
@@ -317,19 +316,20 @@ namespace EPAX {
         return hash->getHash();
     }
 
-    Instruction* Function::getInstruction(uint32_t idx) {
+    DetailedInstruction* Function::getInstruction(uint32_t idx) {
         if (IS_VALID_PTR(controlflow)){
             return controlflow->getInstruction(idx);
         }
         return INVALID_PTR;
     }
 
-    Instruction* Function::getLastInstruction() {
+    DetailedInstruction* Function::getLastInstruction() {
         uint32_t lastInsnIndex = countInstructions() - 1;
         return getInstruction(lastInsnIndex);
     }
 
-    std::vector<Instruction*> Function::getNextInstructions(Instruction* insn) {
+    std::vector<DetailedInstruction*> Function::getNextInstructions(
+      DetailedInstruction* insn) {
         return getControlFlow()->getNextInstructions(insn);
     }
 
@@ -341,26 +341,34 @@ namespace EPAX {
       uint64_t s, uint64_t a, uint32_t i, Symbol* y, HashBase& h, bool isv8,
       Function* orig)
         : Function(b, o, s, a, i, y, h, isv8),
-          original(orig)
+        original(orig)
     {
         // Once we've set up the new InstrumentedFunction, 
         // we need to make a copy of the ControlFlow
         // object and so on. 
         // Pass an empty vector of bbs
         std::vector<BasicBlock*> bbs;
-        EPAXAssert(IS_VALID_PTR(original), "Control Flow was not set. Can't "
+        EPAXAssert(IS_VALID_PTR(orig), "Funcion was not set. Can't "
           "create an instrumented version of it.");
+        EPAXAssert(IS_VALID_PTR(orig->getControlFlow()), "Control Flow was not "
+          "set. Can't create an instrumented version of it.");
         InstrumentedControlFlow* newFlow = new InstrumentedControlFlow(this,
-          bbs, original->getControlFlow());
+          bbs, orig->getControlFlow());
         setControlFlow(newFlow);
         relocatable = orig->isRelocatable();
+        // ORIG-TODO
+    }
+
+    void InstrumentedFunction::deleteOriginals() {
+        ((InstrumentedControlFlow*)controlflow)->deleteOriginals();
+        original = nullptr;
     }
 
     bool InstrumentedFunction::entryIsInstrumentable(InsnPosition pos) {
         if (countInstructions() <= 0) {
             return false;
         }
-        Instruction* entryInsn = getFunctionEntryInsn();
+        DetailedInstruction* entryInsn = getFunctionEntryInsn();
         return insnIsInstrumentable(entryInsn, pos);
     }
 
@@ -370,7 +378,7 @@ namespace EPAX {
         if (countInstructions() <= 0) {
             return false;
         }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::vector<DetailedInstruction*> exitInsns = getFunctionExitInsns();
         
         if (exitInsns.size() <= 0) {
             return false;
@@ -378,10 +386,10 @@ namespace EPAX {
             
         // If there were no returns we should return false
         bool foundAReturn = false;
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
+        for (std::vector<DetailedInstruction*>::const_iterator 
+          it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
-            Instruction* exitInsn = (*it);
+            DetailedInstruction* exitInsn = (*it);
             if (exitInsn->isCall())
                 continue;
             if (!(exitInsn->isReturn() || exitInsn->isUnconditionalBranch())) {
@@ -396,7 +404,7 @@ namespace EPAX {
         return foundAReturn;
     }
 
-    bool InstrumentedFunction::insnIsInstrumentable(Instruction* insn,
+    bool InstrumentedFunction::insnIsInstrumentable(DetailedInstruction* insn,
       InsnPosition pos) {
         return getBinary()->insnIsInstrumentable(insn, pos);
     }
@@ -406,7 +414,7 @@ namespace EPAX {
         if (countInstructions() <= 0) {
             return;
         }
-        Instruction* entryInsn = getFunctionEntryInsn();
+        DetailedInstruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
           InsnPosition_after, makeDynamic, dynamicKey);
         if (!IS_VALID_PTR(instPt)) {
@@ -423,11 +431,11 @@ namespace EPAX {
         if (countInstructions() <= 0) {
             return;
         }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
+        std::vector<DetailedInstruction*> exitInsns = getFunctionExitInsns();
+        for (std::vector<DetailedInstruction*>::const_iterator 
+          it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
-            Instruction* exitInsn = (*it);
+            DetailedInstruction* exitInsn = (*it);
             InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
               InsnPosition_after, makeDynamic, dynamicKey);
             if (!IS_VALID_PTR(instPt)) {
@@ -448,12 +456,12 @@ namespace EPAX {
         if (countInstructions() <= 0) {
             return;
         }
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::vector<DetailedInstruction*> exitInsns = getFunctionExitInsns();
             
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
+        for (std::vector<DetailedInstruction*>::const_iterator 
+          it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
-            Instruction* exitInsn = (*it);
+            DetailedInstruction* exitInsn = (*it);
             // Only instrument returns and unconditional branches
             // Filter out function calls
             if (exitInsn->isCall())
@@ -479,7 +487,7 @@ namespace EPAX {
         }
         EPAXAssert(IS_VALID_PTR(entryFunction), "Tau Entry function not defined.");
 
-        Instruction* entryInsn = getFunctionEntryInsn();
+        DetailedInstruction* entryInsn = getFunctionEntryInsn();
         InstrumentationPoint* instPt = instrumentInstruction(entryInsn, 
           InsnPosition_after, false, 0);
         if (!IS_VALID_PTR(instPt)) {
@@ -514,7 +522,7 @@ namespace EPAX {
         }
         EPAXAssert(IS_VALID_PTR(exitFunction), "Tau exit function not defined.");
 
-        std::vector<Instruction*> exitInsns = getFunctionExitInsns();
+        std::vector<DetailedInstruction*> exitInsns = getFunctionExitInsns();
         std::stringstream sstream;
 
         // First, create the string to branch to tau_print_entry_
@@ -525,10 +533,10 @@ namespace EPAX {
         std::stringstream sizeStream;
         sizeStream << "mov x1, " << funcNameVar->getVariableSize();
             
-        for (std::vector<Instruction*>::const_iterator it = exitInsns.begin();
-          it != exitInsns.end(); it++) {
+        for (std::vector<DetailedInstruction*>::const_iterator 
+          it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
-            Instruction* exitInsn = (*it);
+            DetailedInstruction* exitInsn = (*it);
             // Only instrument returns
             if (!(exitInsn->isReturn())) {
                 continue;
@@ -555,7 +563,7 @@ namespace EPAX {
     }
 
     InstrumentationPoint* InstrumentedFunction::instrumentInstruction(
-      Instruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
+      DetailedInstruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
       dynamicKey) {
         return getBinary()->instrumentInstruction(insn, pos, makeDynamic,
           dynamicKey);

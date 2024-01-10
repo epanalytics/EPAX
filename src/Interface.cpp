@@ -35,7 +35,6 @@
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
-#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -983,7 +982,7 @@ namespace EPAX {
         EPAXVerifyType(LOOP, loop);
         BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
-            Instruction* tail = bbl->tail();
+            DetailedInstruction* tail = bbl->tail();
             if (IS_VALID_PTR(tail) && tail->getIndex() == insn->getIndex()){
                 bbl = loop->getNextBasicBlock(bbl->getIndex());
                 if (IS_VALID_PTR(bbl)){
@@ -1002,8 +1001,9 @@ namespace EPAX {
         EPAXVerifyType(LOOP, loop);
         BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
-            Instruction* tail = bbl->tail();
-            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() == insn->getIndex()){
+            DetailedInstruction* tail = bbl->tail();
+            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() ==
+              insn->getIndex()){
                 return true;
             }
         }
@@ -1312,7 +1312,7 @@ namespace EPAX {
 
     BBL BBL_fallthroughTarget(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        INSN tailInsn = BBL_tail(bbl);
+        DetailedInstruction* tailInsn = BBL_tail(bbl);
         if (!tailInsn->hasFallthrough())
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
@@ -1386,7 +1386,7 @@ namespace EPAX {
             //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
             //  << disassembly << ENDL;
         }
-        Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
+        InstructionBase::assembleFromString(insnBytes, disassembly, insnAddr);
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t byteNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
@@ -1609,7 +1609,7 @@ namespace EPAX {
     // Memops
     bool INSN_isAtomicMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isAtomicMemop();
+        return insn->isReturn();
     }
 
     bool INSN_isHintingMemop(INSN insn){
@@ -1707,7 +1707,7 @@ namespace EPAX {
     uint32_t INSN_getWriteSize(INSN insn) {
         EPAXVerifyType(INSN, insn);
         // TODO verify insn is a memop?
-        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        uint32_t count = (uint32_t) insn->getWriteSize();
         return count;
     }
 

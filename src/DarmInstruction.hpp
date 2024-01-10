@@ -37,9 +37,11 @@ namespace EPAX {
     class DarmInstruction : public Instruction {
     private:
         epax_darm_t* info;
+        bool disasm_res;
 
     public:
-        DarmInstruction(const uint64_t a, const rawbyte_t* r, Function* func, const DisasmMode mode);
+        DarmInstruction(const uint64_t a, const rawbyte_t* r, Function* func, 
+          const DisasmMode mode);
         virtual ~DarmInstruction();
         
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
@@ -50,11 +52,12 @@ namespace EPAX {
           { ShouldNotArrive }
 
         void printOperandTypes() { ShouldNotArrive; }
+        void cleanLiveness() { ShouldNotArrive; }
         void getDefinedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         void getUsedRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
         std::string getDeadGPR(bool in) { ShouldNotArrive; }
-        void setLiveInRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
-        void setLiveOutRegs(std::set<arm64_reg>& regs) { ShouldNotArrive; }
+        void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in)
+          { ShouldNotArrive; }
 
         // control-related
         bool generatesPCRelativeOffset();
