@@ -29,7 +29,7 @@ namespace EPAX {
 
     class BasicBlock;
     class ControlFlow;
-    class Instruction;
+    class DetailedInstruction;
 
     class dyn_bitset;
 
@@ -61,8 +61,8 @@ namespace EPAX {
         BasicBlock* head();
         BasicBlock* tail();
 
-        Instruction* findInstruction(uint64_t addr);
-        Instruction* getInstruction(uint32_t idx);
+        DetailedInstruction* findInstruction(uint64_t addr);
+        DetailedInstruction* getInstruction(uint32_t idx);
         bool isLastInstruction(uint32_t idx);
 
         dyn_bitset* createCopyOfMembers();
@@ -75,9 +75,6 @@ namespace EPAX {
     }; // class Loop
 
     class InstrumentedLoop : public Loop {
-    protected:
-        Loop* original;
-
     public:
         InstrumentedLoop(ControlFlow* c, uint32_t h, uint32_t t, uint32_t d, 
           dyn_bitset* m, uint32_t i, Loop* orig);

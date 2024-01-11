@@ -37,7 +37,9 @@ extern "C" {
 
 namespace EPAX {
 
-    void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, const uint32_t size, std::vector<Instruction*>& insns, std::map<uint64_t, uint32_t>& insn_map, DisasmMode mode, Function* func, std::vector<void*>& handlers, bool isARMv8){
+    void Instruction::disassemble(rawbyte_t* buf, uint64_t addr, 
+      const uint32_t size, std::vector<Instruction*>& insns, std::map<uint64_t, 
+      uint32_t>& insn_map, DisasmMode mode, Function* func, bool isARMv8){
 
         EPAXAssert(!isARMv8, "Cannot handle ARMv8 with darm disassembler");
 
@@ -76,11 +78,6 @@ namespace EPAX {
             insn_map[addr] = insns.size();
             insns.push_back(insn);
         }
-    }
-
-    void Instruction::freedisasm(std::vector<void*>& handlers){
-        EPAXAssert(handlers.size() == 0, "Incorrect number of handlers for "
-          "this disassembler");
     }
 
 #define DARM_REGLIST_HASREG(__list, __reg) ((__list >> __reg) != 0)

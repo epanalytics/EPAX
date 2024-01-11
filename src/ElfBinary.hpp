@@ -180,9 +180,9 @@ namespace EPAX {
             InstrumentationVariable* getGlobalVariable(std::string varName) 
               { ShouldNotArrive; }
             uint64_t getInstrumentedDataStartAddress() { ShouldNotArrive; }
-            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
+            bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos)
               { ShouldNotArrive; }
-            InstrumentationPoint* instrumentInstruction(Instruction* insn,
+            InstrumentationPoint* instrumentInstruction(DetailedInstruction* insn,
               InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
               isRelocatedFunction = false) { ShouldNotArrive; }
             bool isGlobalVariable(std::string varName) { ShouldNotArrive; } 
@@ -216,7 +216,7 @@ namespace EPAX {
             std::vector<InstrumentationPoint*>* instrumentationPoints;
             // TODO verify that each instruction here is an instrumentation
             // instruction
-            std::vector<Instruction*>* instrumentationInsns;
+            std::vector<DetailedInstruction*>* instrumentationInsns;
             std::vector<InstrumentationPoint*>* relocatedFunctions;
 
             // Variables to marks certain sections
@@ -236,6 +236,7 @@ namespace EPAX {
             void findFunctions();
             bool verify();
 
+            void deleteOriginals();
 
             // Virtual instrumentation functions
             // Should only be executed by InstrumentedXBinary objects
@@ -251,7 +252,7 @@ namespace EPAX {
             void addRelocatedFunction(InstrumentationPoint* instPt);
             uint64_t fixPLTStubs(uint64_t currentInstAddr, uint64_t 
               currentInstOffset);
-            bool generateJump(Instruction* jumpFromInsn, 
+            bool generateJump(DetailedInstruction* jumpFromInsn, 
               std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
               uint64_t jumpToAddr, std::string deadReg);
             bool generateUnconditionalJump(std::vector<std::string>& insnsStrs, 
@@ -270,8 +271,8 @@ namespace EPAX {
             uint64_t getInstrumentedTextStartOffset();
             std::string getRestoreJumpRegString(std::string reg);
             std::string getSaveJumpRegString(std::string reg);
-            bool insnIsInstrumentable(Instruction* insn, InsnPosition pos);
-            InstrumentationPoint* instrumentInstruction(Instruction* insn,
+            bool insnIsInstrumentable(DetailedInstruction* insn, InsnPosition pos);
+            InstrumentationPoint* instrumentInstruction(DetailedInstruction* insn,
               InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
               isRelocatedFunction = false);
             bool isGlobalVariable(std::string varName);
@@ -290,7 +291,7 @@ namespace EPAX {
             void makeRoomForInstrumentation();
             void mergeSameInstrumentationPoints();
             void regenerateLinkedInstructions();
-            void relocateJump(Instruction* jumpFromInsn, 
+            void relocateJump(DetailedInstruction* jumpFromInsn, 
               std::vector<std::string>& insnsStrs, uint64_t jumpFromAddr, 
               uint64_t jumpToAddr);
             void setUpForDynamicInstrumentation();

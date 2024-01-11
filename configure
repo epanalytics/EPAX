@@ -715,6 +715,7 @@ with_epax_tools
 enable_pebil_libs
 enable_sve_insns
 enable_verbose
+enable_debug
 enable_unittests
 '
       ac_precious_vars='build_alias
@@ -1346,6 +1347,7 @@ Optional Features:
   --disable-sve-insns     Do not instrument with sve instructions (Default:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
+  --enable-debug          Turn on debug mode
   --disable-unittests     Do not configure unittests (in
                           external/epax-unittests)
 
@@ -4755,6 +4757,17 @@ fi
 
 if test "x$enable_verbose" != "xno"; then :
   CXXFLAGS="${CXXFLAGS} -DVERBOSE"
+fi
+
+# Assume release build
+# Check whether --enable-debug was given.
+if test "${enable_debug+set}" = set; then :
+  enableval=$enable_debug;
+fi
+
+
+if test "x$enable_debug" == "xyes"; then :
+  CXXFLAGS="${CXXFLAGS} -DDEBUG"
 fi
 
 # Configure unittests by default

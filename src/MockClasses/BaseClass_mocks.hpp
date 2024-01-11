@@ -50,10 +50,11 @@ class MockBaseBinary : public EPAX::BaseBinary {
     MOCK_METHOD(EPAX::InstrumentationVariable*, getGlobalVariable,
       (std::string), (override));
     MOCK_METHOD(uint64_t, getInstrumentedDataStartAddress, (), (override));
-    MOCK_METHOD(bool, insnIsInstrumentable, (EPAX::Instruction*, InsnPosition),
-      (override));
+    MOCK_METHOD(bool, insnIsInstrumentable, (EPAX::DetailedInstruction*,
+      InsnPosition), (override));
     MOCK_METHOD(EPAX::InstrumentationPoint*, instrumentInstruction,
-      (EPAX::Instruction*, InsnPosition, bool, uint64_t, bool), (override));
+      (EPAX::DetailedInstruction*, InsnPosition, bool, uint64_t, bool),
+      (override));
     MOCK_METHOD(bool, isGlobalVariable, (std::string), (override));
     MOCK_METHOD(void, makeRoomForInstrumentation, (), (override));
     MOCK_METHOD(void, regenerateLinkedInstructions, (), (override));

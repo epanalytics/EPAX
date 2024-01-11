@@ -35,7 +35,6 @@
 #include "Symbol.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
-#include "CapstoneInstruction.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Loop.hpp"
@@ -356,8 +355,10 @@ namespace EPAX {
         uint32_t bblid = 0;
         uint32_t funcid = 0;
         uint32_t loopid = 0;
+
         for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); 
           func = BIN_nextFunc(bin, func)){
+
             if (!FUNC_countBbl(func)){
                 continue;
             }
@@ -380,6 +381,7 @@ namespace EPAX {
                        << TAB << "#"
                        << TAB << HEX(BBL_hash(bbl))
                        << ENDL;
+
 
                     staticfile << TAB << "+str"
                                << TAB << INSN_string(insn)
@@ -411,26 +413,28 @@ namespace EPAX {
 
                     std::vector<uint64_t> tlist;
                     INSN_targets(insn, tlist);
-            if (tlist.size() > 0){
-                staticfile << TAB << "+flw";
-                for (std::vector<uint64_t>::const_iterator it = tlist.begin(); it != tlist.end(); it++){
-                uint64_t addr = *it;
-                if (INVALID_ADDRESS == addr) continue;
-                staticfile << TAB << HEX(*it);
-            }
-            staticfile << ENDL;
-            }
+                    if (tlist.size() > 0){
+                        staticfile << TAB << "+flw";
+                        for (std::vector<uint64_t>::const_iterator it = tlist.begin(); 
+                          it != tlist.end(); it++){
+
+                            uint64_t addr = *it;
+                            if (INVALID_ADDRESS == addr) continue;
+                            staticfile << TAB << HEX(*it);
+                        }
+                        staticfile << ENDL;
+                    }
 
                     CFG cfg = FUNC_cfg(func);
                     LOOP loop = CFG_findLoop(cfg, INSN_addr(insn));
                     if (loop){
                         staticfile << TAB << "+lpi"
-                                   << TAB << DEC(CFG_countLoop(cfg))
-                                   << TAB << DEC(LOOP_index(loop))
-                                   << TAB << DEC(LOOP_depth(loop))
-                                   << TAB << HEX(INSN_addr(BBL_head(LOOP_head(loop))))
-                                   << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(loop))))
-                                   << ENDL;
+                            << TAB << DEC(CFG_countLoop(cfg))
+                            << TAB << DEC(LOOP_index(loop))
+                            << TAB << DEC(LOOP_depth(loop))
+                            << TAB << HEX(INSN_addr(BBL_head(LOOP_head(loop))))
+                            << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(loop))))
+                            << ENDL;
 
                         LOOP parent = LOOP_parent(loop);
                         if (parent){
@@ -442,11 +446,11 @@ namespace EPAX {
                     }
 
                     staticfile << TAB << "+cnt"
-                               << TAB << DEC(INSN_isBranch(insn))
-                               << TAB << DEC(INSN_isFpOp(insn))
-                               << TAB << DEC(INSN_isLoad(insn))
-                               << TAB << DEC(INSN_isStore(insn))
-                               << ENDL;
+                      << TAB << DEC(INSN_isBranch(insn))
+                      << TAB << DEC(INSN_isFpOp(insn))
+                      << TAB << DEC(INSN_isLoad(insn))
+                      << TAB << DEC(INSN_isStore(insn))
+                      << ENDL;
 
                     bool hasSVE = bin->hasSetSVELen();
                     uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
@@ -468,7 +472,7 @@ namespace EPAX {
                     // make sure this is only printing when we want it to
                     uint32_t sveLength = BIN_getSVELength(bin);
                     uint32_t numOfElems = INSN_sourceNumberOfElements(insn);
-                    
+
                     if (bitsInReg != 0 && bitsInElem != 0 && numOfElems != 0
                       && INSN_isSveOp(insn) 
                       && (INSN_isPredicated(insn) || INSN_isALUOp(insn))) {
@@ -497,9 +501,9 @@ namespace EPAX {
                     if (tgt){
                         FUNC ftgt = BIN_findFuncAt(bin, tgt);
                         staticfile << TAB << "+ipa"
-                                   << TAB << HEX(tgt)
-                                   << TAB << (IS_VALID_PTR(ftgt)? FUNC_name(ftgt):NAME_UNKNOWN)
-                                   << ENDL;
+                          << TAB << HEX(tgt) << TAB 
+                          << (IS_VALID_PTR(ftgt)? FUNC_name(ftgt):NAME_UNKNOWN)
+                          << ENDL;
                     }
                     insnid++;
                 }
@@ -1194,7 +1198,7 @@ namespace EPAX {
         EPAXVerifyType(LOOP, loop);
         BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
-            Instruction* tail = bbl->tail();
+            DetailedInstruction* tail = bbl->tail();
             if (IS_VALID_PTR(tail) && tail->getIndex() == insn->getIndex()){
                 bbl = loop->getNextBasicBlock(bbl->getIndex());
                 if (IS_VALID_PTR(bbl)){
@@ -1213,8 +1217,9 @@ namespace EPAX {
         EPAXVerifyType(LOOP, loop);
         BasicBlock* bbl = insn->getBasicBlock();
         if (IS_VALID_PTR(bbl)){
-            Instruction* tail = bbl->tail();
-            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() == insn->getIndex()){
+            DetailedInstruction* tail = bbl->tail();
+            if (loop->isLastBasicBlock(bbl->getIndex()) && tail->getIndex() ==
+              insn->getIndex()){
                 return true;
             }
         }
@@ -1502,7 +1507,7 @@ namespace EPAX {
 
     BBL BBL_fallthroughTarget(BBL bbl){
         EPAXVerifyType(BBL, bbl);
-        INSN tailInsn = BBL_tail(bbl);
+        DetailedInstruction* tailInsn = BBL_tail(bbl);
         if (!tailInsn->hasFallthrough())
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
@@ -1576,7 +1581,7 @@ namespace EPAX {
             //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
             //  << disassembly << ENDL;
         }
-        Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
+        InstructionBase::assembleFromString(insnBytes, disassembly, insnAddr);
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t byteNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
@@ -1816,7 +1821,7 @@ namespace EPAX {
     // Memops
     bool INSN_isAtomicMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isAtomicMemop();
+        return insn->isReturn();
     }
 
     bool INSN_isHintingMemop(INSN insn){
@@ -1914,7 +1919,7 @@ namespace EPAX {
     uint32_t INSN_getWriteSize(INSN insn) {
         EPAXVerifyType(INSN, insn);
         // TODO verify insn is a memop?
-        uint32_t count = (uint32_t) ((CapstoneInstruction*)insn)->getWriteSize();
+        uint32_t count = (uint32_t) insn->getWriteSize();
         return count;
     }
 

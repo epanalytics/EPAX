@@ -203,6 +203,13 @@ AC_ARG_ENABLE(verbose, [AS_HELP_STRING([--disable-verbose],
 AS_IF([test "x$enable_verbose" != "xno"], 
   [CXXFLAGS="${CXXFLAGS} -DVERBOSE"])
 
+# Assume release build
+AC_ARG_ENABLE(debug, [AS_HELP_STRING([--enable-debug],
+  [Turn on debug mode])])
+
+AS_IF([test "x$enable_debug" == "xyes"],
+  [CXXFLAGS="${CXXFLAGS} -DDEBUG"])
+
 # Configure unittests by default
 AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--disable-unittests], 
   [Do not configure unittests (in external/epax-unittests)])],

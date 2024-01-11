@@ -28,6 +28,8 @@
 
 namespace EPAX {
 
+    class InstrumentationInstruction;
+
     enum PredCondition_e : int;
     typedef PredCondition_e PredCondition;
 
@@ -40,18 +42,25 @@ namespace EPAX {
     protected:
         InstrumentationPoint* instPoint;
         bool instructionsSubmitted;
+        // Internal function to submit instructions. InstrumentationCommand
+        // classes must implement this function
+        virtual uint64_t submitInstructions(uint64_t startAddr)
+          { ShouldNotArrive; }
+        uint64_t submitInstructionFromString(std::string insnString, uint64_t
+          startAddr);
     public:
         InstrumentationCommand(InstrumentationPoint* pt);
         virtual ~InstrumentationCommand();
-    
+   
+        InstrumentationInstruction* createInstrumentationInstruction(
+          std::string insnString, uint64_t addr, InstrumentationPoint* instPt); 
+        // Submits the instructions -- Users should use this one to submit
+        // and it can only be performed once. Returns the next address
+        uint64_t generateCommandInstructions(uint64_t addr);
         void setInstrumentationPoint(InstrumentationPoint* newPt) 
           { instPoint = newPt; }
  
-        virtual void print() = 0;
-        // NOTE: Can only submit insructions to inst point ONCE
-        // returns next address
-        virtual uint64_t submitInstructions(uint64_t startAddr) = 0;
-
+        virtual void print() { ShouldNotArrive; };
     }; // class InstrumentationCommand
 
     // Simplest command - It is a single string that the user wants 
@@ -59,13 +68,13 @@ namespace EPAX {
     class SimpleInstrumentationCommand : public InstrumentationCommand {
     protected:
         std::string insnString;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         SimpleInstrumentationCommand(InstrumentationPoint* pt, 
           std::string insnAssembly);
         virtual ~SimpleInstrumentationCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
 
 
     }; // class SimpleInstrumentationCommand
@@ -75,6 +84,7 @@ namespace EPAX {
     protected:
         PredCondition compType;
         int32_t insnsToJump;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         BranchCommand(InstrumentationPoint* pt, PredCondition compType, 
           int32_t insnsToJump) : InstrumentationCommand(pt), compType(compType),
@@ -82,19 +92,18 @@ namespace EPAX {
         virtual ~BranchCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class BranchCommand
 
     // Call a function (for now, call an instrumentation function)
     class CallCommand : public InstrumentationCommand {
     protected:
         InstrumentationFunction* function;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
-      CallCommand(InstrumentationPoint* pt, InstrumentationFunction* func);
-      virtual ~CallCommand() {}
+        CallCommand(InstrumentationPoint* pt, InstrumentationFunction* func);
+        virtual ~CallCommand() {}
 
-      void print();
-      uint64_t submitInstructions(uint64_t startAddr);
+        void print();
     }; // class CallCommand
 
     // Add a register and an immediate together
@@ -104,13 +113,13 @@ namespace EPAX {
         EPAXRegister sourceReg;
         EPAXRegister tempReg;   // Needed for adding immediates >= 0xfff
         int64_t immediate;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         AddRegImmCommand(InstrumentationPoint* pt, EPAXRegister dest,
           EPAXRegister source, EPAXRegister temp, int64_t imm);
         virtual ~AddRegImmCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class AddRegImmCommand
 
     // Move the 64 bits indicated by the passed in val into the specified reg
@@ -120,15 +129,15 @@ namespace EPAX {
         uint64_t value;
         uint64_t sizeOfValue;
         virtual uint64_t getValue();
+        uint64_t submitInstructions(uint64_t startAddr);
+        uint64_t submitInstructionsForSmallValue(uint64_t startAddr);
+        bool valueIsSmall();
     public: 
         MoveValueIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
           uint64_t val, uint64_t valSize = sizeof(uint64_t));
         virtual ~MoveValueIntoRegCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
-        uint64_t submitInstructionsForSmallValue(uint64_t startAddr);
-        bool valueIsSmall();
     }; // class MoveValueIntoRegCommand
 
     // Load the address for a user variable into a register
@@ -154,6 +163,7 @@ namespace EPAX {
     protected:
         uint64_t elemSize;
         uint64_t predRegNum;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         PtrueCommand(InstrumentationPoint* instPoint, uint64_t elementSize,
           uint64_t predRegNumber) : InstrumentationCommand(instPoint),
@@ -161,7 +171,6 @@ namespace EPAX {
         virtual ~PtrueCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class PtrueCommand
 
     // This class restores a specified X Register, that was saved before
@@ -176,15 +185,15 @@ namespace EPAX {
         EPAXRegister origRegEnum; 
         std::string destRegStr; // the string representation of the enum
         std::string origRegStr; // the string representation of the enum
+        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset);
+        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset);
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         RestoreFromStackCommand(InstrumentationPoint* instPoint, 
           EPAXRegister destRegEnum, EPAXRegister origRegEnum);
         virtual ~RestoreFromStackCommand() {}
 
         void print();
-        uint64_t loadSPFromOffsetInto(uint64_t startAddr, uint64_t offset);
-        uint64_t movSPPlusOffsetInto(uint64_t startAddr, uint64_t offset);
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreFromStackCommand
 
     // Restore a predicate register, currently only p0 - p7, from where we saved
@@ -193,13 +202,13 @@ namespace EPAX {
     protected:
         uint64_t predRegNum;
         EPAXRegister tempReg;   // Temporary x register for saving an address
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         RestorePredicateFromStackCommand(InstrumentationPoint* instPoint,
           uint64_t p, EPAXRegister t);
         virtual ~RestorePredicateFromStackCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     };
 
     // This class restores the specified Z Register that, if it was saved onto 
@@ -208,14 +217,14 @@ namespace EPAX {
     protected:
         uint64_t zRegNum;
         EPAXRegister tempReg;   // Temporary x register for saving an address
+        uint64_t loadSPFromOffsetIntoZReg(uint64_t startAddr, uint64_t offset);
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         RestoreZRegFromStackCommand(InstrumentationPoint* instPoint, int zReg,
           EPAXRegister t);
         virtual ~RestoreZRegFromStackCommand() {}
 
         void print();
-        uint64_t loadSPFromOffsetIntoZReg(uint64_t startAddr, uint64_t offset);
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class RestoreZRegFromStackCommand
 
     // Store value in srcReg to address in destReg
@@ -225,6 +234,7 @@ namespace EPAX {
         EPAXRegister srcReg;
         EPAXRegister destReg;
         std::string storeMnemonic;
+        uint64_t submitInstructions(uint64_t startAddr);
     public: 
         StoreRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg);
@@ -235,29 +245,26 @@ namespace EPAX {
         virtual ~StoreRegAtRegCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreRegAtRegCommand
 
     class StorePredicateRegAtRegCommand : public StoreRegAtRegCommand {
     protected:
         // srcReg must be predicate reg and destReg must be X reg
+        uint64_t submitInstructions(uint64_t startAddr);
     public: 
         StorePredicateRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StorePredicateRegAtRegCommand() {}
-
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class StorePredicateRegAtRegCommand
 
     class StoreZRegAtRegCommand : public StoreRegAtRegCommand {
     protected:
         // srcReg must be z reg and destReg must be X reg
+        uint64_t submitInstructions(uint64_t startAddr);
     public: 
         StoreZRegAtRegCommand(InstrumentationPoint* instPoint,
           EPAXRegister srcReg, EPAXRegister destReg);
         virtual ~StoreZRegAtRegCommand() {}
-
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class StoreZRegAtRegCommand
 
     // load from srcReg into destReg eg
@@ -266,6 +273,7 @@ namespace EPAX {
     protected:
         EPAXRegister srcReg;
         EPAXRegister destReg;
+        uint64_t submitInstructions(uint64_t startAddr);
     public:
         LoadRegFromRegCommand(InstrumentationPoint* instPoint, 
           EPAXRegister srcReg, EPAXRegister destReg) : 
@@ -273,7 +281,6 @@ namespace EPAX {
         virtual ~LoadRegFromRegCommand() {}
 
         void print();
-        uint64_t submitInstructions(uint64_t startAddr);
     }; // class LoadRegFromRegCommand
 
     // An interface for generating a common series of Instrumentation Commands
@@ -373,11 +380,11 @@ namespace EPAX {
     // registers of all size
     class GetPredicateBytesSnippet : public InstrumentationSnippet {
     protected:
-        Instruction* insn; // Do we need this?
+        DetailedInstruction* insn; // Do we need this?
         InstrumentationVariable* threadDataVariable;
         int predID;
     public:
-        GetPredicateBytesSnippet(Instruction* origInsn, 
+        GetPredicateBytesSnippet(DetailedInstruction* origInsn, 
           InstrumentationVariable* tdv, int predIDInBin) 
           : insn(origInsn), threadDataVariable(tdv), predID(predIDInBin) {}
         virtual ~GetPredicateBytesSnippet() {}

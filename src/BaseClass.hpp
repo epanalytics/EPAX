@@ -44,7 +44,7 @@ namespace EPAX {
     class InstrumentationPoint;
     class InstrumentationVariable;
     class InstrumentationStringVariable;
-    class Instruction;
+    class DetailedInstruction;
     class OutputFile;
     class RelocationTable;
     class StringTable;
@@ -219,6 +219,8 @@ namespace EPAX {
         virtual csh getCapstoneHandle() { return capstoneHandle; }
 #endif
         void setOutputFile(std::string n);
+
+        virtual void deleteOriginals() { ShouldNotArrive; }
         
         virtual uint64_t getFileSize();
 
@@ -228,7 +230,7 @@ namespace EPAX {
         uint32_t getSymTabIndexWithSymbol(Symbol* sym);
         virtual bool insideTextRange(uint64_t a) = 0;
 
-        virtual Instruction* findInstruction(uint64_t addr);
+        virtual DetailedInstruction* findInstruction(uint64_t addr);
 
         virtual void printSections(std::ostream& stream = std::cout) = 0;
         virtual void printFunctions(std::ostream& stream = std::cout) = 0;
@@ -249,11 +251,11 @@ namespace EPAX {
         virtual InstrumentationVariable* getGlobalVariable(std::string varName) 
           = 0;
         virtual uint64_t getInstrumentedDataStartAddress() = 0;
-        virtual bool insnIsInstrumentable(Instruction* insn, InsnPosition pos)
-          = 0;
-        virtual InstrumentationPoint* instrumentInstruction(Instruction* insn,
-          InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
-          isRelocatedFunction = false) = 0;
+        virtual bool insnIsInstrumentable(DetailedInstruction* insn,
+          InsnPosition pos) = 0;
+        virtual InstrumentationPoint* instrumentInstruction(
+          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic,
+          uint64_t dynamicKey, bool isRelocatedFunction = false) = 0;
         virtual bool isGlobalVariable(std::string varName) = 0;
         virtual void makeRoomForInstrumentation() = 0;
         virtual void regenerateLinkedInstructions() = 0;
