@@ -30,6 +30,7 @@
 
 #include "CapstoneInstruction.hpp"
 #include "Hash.hpp"
+#include "InstructionTable.hpp"
 #include "InstrumentationCommand.hpp"
 #include "InstrumentationPoint.hpp"
 #include "Section.hpp"
@@ -226,12 +227,17 @@ namespace EPAX {
                 break;
             // default is empty
         }
+
+        classification = &(InstructionClassificationTable[
+          getEPAXInstruction()]);
     }
 
     CapstoneInstructionV8::CapstoneInstructionV8(const uint64_t a, 
       const rawbyte_t* r, Function* func, size_t h)
       : CapstoneInstruction(a, r, func, h)
     {
+        classification = &(InstructionClassificationTable[
+          EPAXInstruction_INVALID]);
     }
 
     CapstoneInstruction::CapstoneInstruction(epax_cs_insn* insn, 
@@ -1842,6 +1848,8 @@ namespace EPAX {
         EPAXAssert(info->size == 4, "Expecting instruction to be four bytes, "
           << "but it is " << std::hex << info->size);
         setMemorySize(info->size);
+
+        classification = original->getClassification();
 
         // Set Index
         setIndex(original->getIndex());

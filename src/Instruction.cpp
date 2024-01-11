@@ -26,6 +26,7 @@
 #include "BaseClass.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
+#include "InstructionTable.hpp"
 #include "Link.hpp"
 
 #include <keystone/keystone.h>
@@ -169,6 +170,7 @@ namespace EPAX {
     DetailedInstruction::DetailedInstruction(const uint64_t a, const rawbyte_t*
       r, Function* func)
          : InstructionBase(a, r),
+           classification(INVALID_PTR),
            basicblock(INVALID_PTR),
            function(func),
            useDefRegsSet(false)

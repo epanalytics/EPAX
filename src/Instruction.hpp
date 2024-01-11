@@ -29,6 +29,7 @@
 #include <queue>
 
 typedef struct cs_insn epax_cs_insn;
+typedef struct InstructionClassification_s InstructionClassification;
 
 namespace EPAX {
 
@@ -91,7 +92,6 @@ namespace EPAX {
         DisasmMode_INVLD = -1,
     } DisasmMode;
 
-
     // Basic Instruction
     // Has a location, the bytes required to emit it, and any links (to/from)
     // The links are not required. This should be used for instructions added 
@@ -146,8 +146,10 @@ namespace EPAX {
     // instructions that will eventually be relocated
     class DetailedInstruction : public InstructionBase {
     protected:
+        InstructionClassification* classification;
         BasicBlock* basicblock;
         Function* function;
+
 
         bool useDefRegsSet;
         std::set<EPAXRegister> defdRegs;
@@ -162,6 +164,8 @@ namespace EPAX {
         virtual bool isDetailed() { return true; }
 
         // Getters and Setters for Class Members
+        InstructionClassification* getClassification()
+          { return classification; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
         void setBasicBlock(BasicBlock* bb) { basicblock = bb; }

@@ -29,6 +29,8 @@
 #ifdef HAVE_CAPSTONE
 
 typedef struct cs_insn epax_cs_insn;
+enum EPAXInstruction_e : int;
+typedef EPAXInstruction_e EPAXInstruction;
 
 namespace EPAX {
 
@@ -312,6 +314,7 @@ namespace EPAX {
         bool isAssemblable();
 
         // Classification helper functions
+        EPAXInstruction getEPAXInstruction();
         bool isFPTypeHelper();
         bool isPolyTypeHelper();
 

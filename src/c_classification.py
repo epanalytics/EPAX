@@ -182,6 +182,21 @@ def main():
     # Next, write each part of the file
     printHeader(outp)
 
+    outp.write('    EPAXInstruction CapstoneInstructionV8::getEPAXInstruction'
+        + '(){\n')
+    outp.write('        unsigned int id = info->id;\n')
+    outp.write('        switch (id) {\n')
+    outp.write('        case ARM64_INS_ABS:\n')
+    outp.write('            return EPAXInstruction_abs;\n')
+    outp.write('        case ARM64_INS_ADC:\n')
+    outp.write('            return EPAXInstruction_adc;\n')
+    outp.write('        case ARM64_INS_ADD:\n')
+    outp.write('            return EPAXInstruction_add;\n')
+    outp.write('        }\n')
+
+    outp.write('        return EPAXInstruction_INVALID;\n')
+    outp.write('    }\n\n')
+
     printV8HelperFunction(outp, type_fp, "isFPTypeHelper")
     printV8HelperFunction(outp, type_poly, "isPolyTypeHelper")
 
@@ -253,6 +268,7 @@ def printHeader(outp):
     outp.write('#include \"BaseClass.hpp\"\n')
     outp.write('#include \"Instruction.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')
+    outp.write('#include \"InstructionTable.hpp\"\n')
     outp.write('#include \"Section.hpp\"\n')
     outp.write('#include \"Symbol.hpp\"\n')
     outp.write('#include \"Function.hpp\"\n')
