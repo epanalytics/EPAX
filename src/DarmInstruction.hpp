@@ -63,7 +63,6 @@ namespace EPAX {
         bool generatesPCRelativeOffset();
         bool isOffsetFromPage() { ShouldNotArrive; }
         bool hasFallthrough();
-        bool touchesPC();
         bool isCall();
         uint64_t fallthroughTarget();
         uint64_t getBranchTarget();
@@ -71,43 +70,13 @@ namespace EPAX {
         virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
 
         // ***Instruction Operations
-        bool isAlias() { ShouldNotArrive; }
-
-        //    ALU bools
-        bool isFpOp();
-        bool isPolyOp() { ShouldNotArrive; }
-        bool isAddSubOp() { ShouldNotArrive; }
-        bool isComparisonOp() { ShouldNotArrive; }
-        bool isDivideOp() { ShouldNotArrive; }
-        bool isLogicOp() { ShouldNotArrive; }
-        bool isMinMaxOp() { ShouldNotArrive; }
-        bool isMultiplyOp() { ShouldNotArrive; }
-        bool isOtherALUOp() { ShouldNotArrive; }
-        bool isPermutationOp() { ShouldNotArrive; }
-        bool isReductionOp() { ShouldNotArrive; }
-        bool isSqrtOp() { ShouldNotArrive; }
 
         //    Branch bools
-        bool isConditionalBranch();
-        bool isUnconditionalBranch();   
         bool isFunctionCall() { ShouldNotArrive; }
 
-        //   Helper bools
-        bool isAddrGenHelperOp() { ShouldNotArrive; }
-        bool isBitLogicHelperOp() { ShouldNotArrive; }
-        bool isConversionHelperOp() { ShouldNotArrive; }
-        bool isMoveHelperOp() { ShouldNotArrive; }
-        bool isOtherHelperOp() { ShouldNotArrive; }
-
         //   Memop bools
-        bool isAtomicMemop() { ShouldNotArrive; }
-        bool isHintingMemop() { ShouldNotArrive; }
         bool isLoad();
         bool isStore();
-        bool isPrefetch() { ShouldNotArrive; }
-        bool isSingleMemop() { ShouldNotArrive; }
-        bool isPairMemop() { ShouldNotArrive; }
-        bool isMultipleMemop() { ShouldNotArrive; }
 
         bool isNop();
 
@@ -116,7 +85,6 @@ namespace EPAX {
         uint32_t getSourceDatatypeSizeInBits();
 
         // More specific insns
-        bool isADRPInsn();
 
         // Workaround for insns that are not in the assembler yet
         virtual bool isAssemblable() = { ShouldNotArrive; }
@@ -129,7 +97,6 @@ namespace EPAX {
         std::string stringRep();
         void print(std::ostream& stream = std::cout);
         uint32_t getBytes(std::vector<uint8_t>& bytes);
-        uint64_t getNumBytes();
 
         Instruction* createInstrumentedInstruction(Function* newFunction);
     }; // class Instruction

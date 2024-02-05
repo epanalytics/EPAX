@@ -390,12 +390,12 @@ namespace EPAX {
           it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
             DetailedInstruction* exitInsn = (*it);
-            if (exitInsn->isCall())
+            // Instrument exits that are returns or unconditional jumps
+            if (exitInsn->isReturn() || exitInsn->isUnconditionalJump())
+                foundAReturn = true;
+            // Not instrumenting other exit types
+            else
                 continue;
-            if (!(exitInsn->isReturn() || exitInsn->isUnconditionalBranch())) {
-                continue;
-            }
-            foundAReturn = true;
             if(!insnIsInstrumentable(exitInsn, pos)) {
                 return false;
             }
@@ -462,21 +462,19 @@ namespace EPAX {
           it = exitInsns.begin(); it != exitInsns.end(); it++) {
             
             DetailedInstruction* exitInsn = (*it);
-            // Only instrument returns and unconditional branches
-            // Filter out function calls
-            if (exitInsn->isCall())
+            // Instrument exits that are returns or unconditional jumps
+            if (exitInsn->isReturn() || exitInsn->isUnconditionalJump()) {
+                InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
+                  InsnPosition_after, makeDynamic, dynamicKey);
+                if (!IS_VALID_PTR(instPt)) {
+                    EPAXOut("Didn't find inst point for " << getName() 
+                      << ". Returning.");
+                    return;
+                }
+                snippet->insertInstructions(instPt);
+            // Not instrumenting other exit types
+            } else
                 continue;
-            if (!(exitInsn->isReturn() || exitInsn->isUnconditionalBranch())) {
-                continue;
-            }
-            InstrumentationPoint* instPt = instrumentInstruction(exitInsn, 
-              InsnPosition_after, makeDynamic, dynamicKey);
-            if (!IS_VALID_PTR(instPt)) {
-                EPAXOut("Didn't find inst point for " << getName() 
-                  << ". Returning.");
-                return;
-            }
-            snippet->insertInstructions(instPt);
         }
     }
 

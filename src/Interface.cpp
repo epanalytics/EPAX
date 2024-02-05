@@ -121,20 +121,10 @@ namespace EPAX {
           GENERATE_KEY(imageNum, PointType_inits));
     }
 
-    //void BIN_setSVERegisterLength(BIN bin, int sveLength){
-    //    EPAXVerifyType(BIN, bin);
-    //    bin->setSVERegisterLength(sveLength);
-    //}
-
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
     }
-
-    //uint32_t BIN_getSVELength(BIN bin){
-    //    EPAXVerifyType(BIN, bin);
-    //    return bin->getSVELength();
-    //}
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
@@ -1352,30 +1342,12 @@ namespace EPAX {
         }
         return c;
     }
-/*
-    void INSN_assembleDisassemble(INSN insn) {
+    // STATIC-TODO DELETE THIS
+    bool INSN_isValid(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        std::string disassembly = INSN_string(insn);
-        uint64_t insnAddr = INSN_addr(insn);
-        std::vector<uint8_t> insnBytes;
-        if (insn->isConditionalBranch() ||
-            insn->generatesPCRelativeOffset()) {
-            insn->getBytes(insnBytes); 
-        } else {
-            Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
-        }
-        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-        uint32_t byteNum = 0;
-        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
-          it != insnBytes.end(); it++) {
-            uint8_t byte = (uint8_t)(*it);
-            buf[byteNum] = byte;
-            byteNum++;
-        }
-        insn->replaceInstruction(buf, insnBytes.size());
-        delete buf;
+        return insn->isValid();
     }
-*/
+
     void INSN_assembleDisassemble(INSN insn) {
         EPAXVerifyType(INSN, insn);
         std::string disassembly = INSN_string(insn);
@@ -1383,8 +1355,6 @@ namespace EPAX {
         std::vector<uint8_t> insnBytes;
         if (insn->generatesPCRelativeOffset()) {
             disassembly = insn->stringForAssembly(insnAddr);
-            //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
-            //  << disassembly << ENDL;
         }
         InstructionBase::assembleFromString(insnBytes, disassembly, insnAddr);
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
@@ -1462,9 +1432,39 @@ namespace EPAX {
         return 0;
     }
 
-    bool INSN_isAlias(INSN insn){
+    bool INSN_convertsToFP(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isAlias();
+        return insn->endsAsFP();
+    }
+
+    bool INSN_convertsToInt(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->endsAsInt();
+    }
+
+    bool INSN_convertsToVector(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->endsAsVector();
+    }
+
+    bool INSN_isConversion(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isConversion();
+    }
+
+    bool INSN_isFP(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isFP();
+    }
+
+    bool INSN_isInt(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInt();
+    }
+
+    bool INSN_isVector(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isVector();
     }
 
     bool INSN_isPredicated(INSN insn) {
@@ -1472,111 +1472,42 @@ namespace EPAX {
         return insn->isPredicated();
     }
 
-    // ALU ops
-    bool INSN_isSveOp(INSN insn){
+    // Data Size
+    int32_t INSN_getConvertedElementSize(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isSveOp();
+        return insn->getElementSizeAfter();
     }
 
-    bool INSN_isALUOp(INSN insn){
+    int32_t INSN_getElementSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getElementSize();
+    }
+
+    // Number of Elements
+    bool INSN_convertsToScalableNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->numberOfElementsIsScalableAfter();
+    }
+
+    int32_t INSN_getNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfElements();
+    }
+
+    int32_t INSN_getNumberOfConvertedElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfElementsAfter();
+    }
+
+    bool INSN_isScalableNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->numberOfElementsIsScalable();
+    }
+
+    // ALU ops
+    bool INSN_isALU(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isALUOp();
-    }
-
-    bool INSN_isFpOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isFpOp();
-    }
-
-    bool INSN_isIntOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return !(INSN_isFpOp(insn) || INSN_isPolyOp(insn));
-    }
-
-    bool INSN_isPolyOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPolyOp();
-    }
-
-    bool INSN_isAddSubOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isAddSubOp();
-    }
-
-    bool INSN_isComparisonOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isComparisonOp();
-    }
-
-    bool INSN_isDivideOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isDivideOp();
-    }
-
-    bool INSN_isLogicOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isLogicOp();
-    }
-
-    bool INSN_isMinMaxOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMinMaxOp();
-    }
-
-    bool INSN_isMultiplyOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMultiplyOp();
-    }
-
-    bool INSN_isOtherALUOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isOtherALUOp();
-    }
-
-    bool INSN_isPermutationOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPermutationOp();
-    }
-
-    bool INSN_isReductionOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isReductionOp();
-    }
-
-    bool INSN_isSqrtOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isSqrtOp();
-    }
-
-    // Helper
-    bool INSN_isHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isHelperOp();
-    }
-
-    bool INSN_isAddrGenHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isAddrGenHelperOp();
-    }
-
-    bool INSN_isBitLogicHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isBitLogicHelperOp();
-    }
-
-    bool INSN_isConversionHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isConversionHelperOp();
-    }
-
-    bool INSN_isMoveHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMoveHelperOp();
-    }
-
-    bool INSN_isOtherHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isOtherHelperOp();
     }
 
     // Branches
@@ -1587,7 +1518,7 @@ namespace EPAX {
 
     bool INSN_isConditionalBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isConditionalBranch();
+        return insn->isConditionalJump();
     }
 
     bool INSN_isUnconditionalBranch(INSN insn){
@@ -1597,24 +1528,12 @@ namespace EPAX {
 
     bool INSN_isFunctionCall(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isFunctionCall();
+        return insn->isCall();
     }
 
     bool INSN_isReturn(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isReturn();
-    }
-
-    
-    // Memops
-    bool INSN_isAtomicMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isReturn();
-    }
-
-    bool INSN_isHintingMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isHintingMemop();
     }
 
     bool INSN_isMemop(INSN insn){
@@ -1632,26 +1551,6 @@ namespace EPAX {
         return insn->isStore();
     }
 
-    bool INSN_isPrefetch(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPrefetch();
-    }
-
-    bool INSN_isSingleMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isSingleMemop();
-    }
-
-    bool INSN_isPairMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPairMemop();
-    }
-
-    bool INSN_isMultipleMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMultipleMemop();
-    }
-
     uint32_t INSN_size(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getMemorySize();        
@@ -1667,31 +1566,6 @@ namespace EPAX {
         return insn->hasFallthrough();
     }
 
-    uint32_t INSN_destinationRegisterSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getDestinationRegisterSizeInBits();
-    }
-
-    uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getDestinationDatatypeSizeInBits();
-    }
-
-    uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceRegisterSizeInBits();
-    }
-
-    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceDatatypeSizeInBits();
-    }
-
-    //uint32_t INSN_sourceNumberOfElements(INSN insn) {
-    //    EPAXVerifyType(INSN, insn);
-    //    return insn->getSourceNumberOfElements();
-    //}
-
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
         return insn->getGroupNames(groups);
@@ -1701,13 +1575,6 @@ namespace EPAX {
         EPAXVerifyType(INSN, insn);
         std::vector<std::string> groups;
         uint32_t count = INSN_groupNames(insn, groups);
-        return count;
-    }
-
-    uint32_t INSN_getWriteSize(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        // TODO verify insn is a memop?
-        uint32_t count = (uint32_t) insn->getWriteSize();
         return count;
     }
 
@@ -1842,14 +1709,6 @@ extern "C" {
         std::string s(fileName);
         return (EPAX_bin)EPAX::BIN_create(s);
     }
-
-    //void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
-    //    EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
-    //}
-
-    //uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
-    //    return EPAX::BIN_getSVELength((EPAX::BIN)bin);
-    //}
 
     const char* EPAX_bin_getName(EPAX_bin bin){
         std::string s(EPAX::BIN_getName((EPAX::BIN)bin));
@@ -2253,10 +2112,6 @@ extern "C" {
         return (uint32_t)EPAX::INSN_isBranch((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_isFpop(EPAX_insn insn){
-        return (uint32_t)EPAX::INSN_isFpOp((EPAX::INSN)insn);
-    }
-
     uint32_t EPAX_insn_isMemop(EPAX_insn insn){
         return (uint32_t)EPAX::INSN_isMemop((EPAX::INSN)insn);
     }
@@ -2281,18 +2136,6 @@ extern "C" {
     uint32_t EPAX_insn_fallsThrough(EPAX_insn insn){
         return (uint32_t)EPAX::INSN_fallsThrough((EPAX::INSN)insn);
     }
-
-    uint32_t EPAX_insn_sourceRegisterSizeInBits(EPAX_insn insn){
-        return EPAX::INSN_sourceRegisterSizeInBits((EPAX::INSN)insn);
-    }
-
-    uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn){
-        return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
-    }
-
-    //uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
-    //    return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
-    //}
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
         EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for "

@@ -281,35 +281,6 @@ namespace EPAX {
     bool DarmInstruction::generatesPCRelativeOffset() {
         ShouldNotArrive;
     }
-    bool DarmInstruction::isConditionalBranch(){
-        if (touchesPC() && (!DARM_PREDICATE_UNCOND(info->cond) || I_CBZ == info->instr || I_CBNZ == info->instr)){
-            return true;
-        }
-        return false;
-    }
-
-    bool DarmInstruction::touchesPC(){
-        if (I_B    == info->instr || 
-            I_BL   == info->instr || 
-            I_BX   == info->instr || 
-            I_BLX  == info->instr || 
-            I_BXJ  == info->instr ||
-            I_CBZ  == info->instr ||
-            I_CBNZ == info->instr ||
-            PC  == info->Rd || 
-            PC  == info->Rd ||
-            DARM_REGLIST_HASREG(info->reglist, PC)){
-            return true;
-        }
-        return false;
-    }
-
-    bool DarmInstruction::isUnconditionalBranch(){
-        if (touchesPC() && DARM_PREDICATE_UNCOND(info->cond)){
-            return true;
-        }
-        return false;
-    }
 
     bool DarmInstruction::isCall(){
         if (I_BL  == info->instr ||
@@ -489,15 +460,7 @@ namespace EPAX {
         ShouldNotArrive;
     }
 
-    bool DarmInstruction::isADRPInsn() {
-        ShouldNotArrive;
-    }
-
     uint32_t DarmInstruction::getBytes(std::vector<uint8_t>& bytes) {
-      ShouldNotArrive;
-    }
-
-    uint64_t DarmInstruction::getNumBytes() {
       ShouldNotArrive;
     }
 

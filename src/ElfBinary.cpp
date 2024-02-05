@@ -821,7 +821,7 @@ namespace EPAX {
 
                 // So, need to get the first adrp insn (sometimes the first
                 // insn of a function is a stp):
-                while (!currInsn->isADRPInsn()) {
+                while (!currInsn->isADRP()) {
                     currInsnIndex++;
                     EPAXAssert(currInsnIndex < bb->countInstructions(), 
                       "Disassembled plt section has a basic block that had "
@@ -833,7 +833,7 @@ namespace EPAX {
                       "returning NULL. Something is corrupted. Aborting.");
                 } 
                 
-                EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+                EPAXAssert(currInsn->isADRP(), "Couldn't find an adrp "
                   "insn for the bb while parsing the plt section.");
                 uint32_t reloAddr = 0;
                 reloAddr = currInsn->getADRPImmediate();
@@ -1353,7 +1353,7 @@ namespace EPAX {
                     DetailedInstruction* currInsn = pltFunction->getInstruction(0);
                     EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
                       "in plt function."); 
-                    EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+                    EPAXAssert(currInsn->isADRP(), "Couldn't find an adrp "
                       "insn for plt function.");
 
                     std::vector<std::string> pltInsns;
@@ -1411,8 +1411,8 @@ namespace EPAX {
                           createInstrumentationInstruction(pltInsns[idx],
                           instAddress, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
-                        newBytesWritten += currInsn->getNumBytes();
-                        instAddress += currInsn->getNumBytes();
+                        newBytesWritten += currInsn->getMemorySize();
+                        instAddress += currInsn->getMemorySize();
                     }
                 } // write plt stub for relocation
             }
@@ -1426,7 +1426,7 @@ namespace EPAX {
             DetailedInstruction* currInsn = pltStubFunction->getInstruction(0);
             EPAXAssert(IS_VALID_PTR(currInsn), "Could not find insns "
               "in plt function."); 
-            while (!currInsn->isADRPInsn()) {
+            while (!currInsn->isADRP()) {
                 currInsnIndex++;
                 EPAXAssert(currInsnIndex < pltStubFunction->
                   countInstructions(),
@@ -1439,7 +1439,7 @@ namespace EPAX {
                   "corrupted. Aborting.");
             } 
             
-            EPAXAssert(currInsn->isADRPInsn(), "Couldn't find an adrp "
+            EPAXAssert(currInsn->isADRP(), "Couldn't find an adrp "
               "insn for plt function.");
 
             std::vector<std::string> pltInsns;
@@ -1483,11 +1483,11 @@ namespace EPAX {
             bool unconditionalBranch = false;
 
             if (IS_VALID_PTR(jumpFromInsn)) {
-                if (jumpFromInsn->isConditionalBranch())
+                if (jumpFromInsn->isConditionalJump())
                     conditionalBranch = true;
-                else if (jumpFromInsn->isFunctionCall())
+                else if (jumpFromInsn->isCall())
                     functionCall = true;
-                else if (jumpFromInsn->isUnconditionalBranch())
+                else if (jumpFromInsn->isUnconditionalJump())
                     unconditionalBranch = true;
                 else
                     EPAXAssert(false, "Unable to determine instruction jump "
@@ -3201,10 +3201,11 @@ namespace EPAX {
                     EPAXAssert(linkingInsn->isDetailed(), "Need a detailed "
                       "insn here. Maybe we should set branch information in "
                       "base.");
-                    int64_t oldTarget = linkingInsn->getBranchTarget();
+                    int64_t oldTarget = ((DetailedInstruction*)linkingInsn)->
+                      getBranchTarget();
 
                     // Set the new target and relocate the jump
-                    linkingInsn->setBranchTarget(
+                    ((DetailedInstruction*)linkingInsn)->setBranchTarget(
                       targetInsn->getMemoryAddress());
                     std::vector<std::string> jumpInsns;
                     jumpInsns.clear();
@@ -3224,7 +3225,8 @@ namespace EPAX {
                     // insns, then reset the instruction, print a warning, and 
                     // skip.
                     if (!IS_VALID_PTR(entryInstPt) && jumpInsns.size() > 1) {
-                        linkingInsn->setBranchTarget(oldTarget);
+                        ((DetailedInstruction*)linkingInsn)->setBranchTarget(
+                          oldTarget);
                         EPAXWarn("Could not regenerate instruction " << 
                           HEX(linkingInsn->getMemoryAddress()) << 
                           " because there is not enough room for the target " 
@@ -3820,7 +3822,7 @@ namespace EPAX {
                       createInstrumentationInstruction(getRestoreJumpRegString(
                       regToJumpToRelocated), currRelocationAddr, entryInstPt);
                     entryInstPt->addInstrumentationInsn(restoreRegInsn);
-                    currRelocationAddr += restoreRegInsn->getNumBytes();
+                    currRelocationAddr += restoreRegInsn->getMemorySize();
                 }
 
                 // Set trampoline back to the last instrucion in function
@@ -3917,7 +3919,7 @@ namespace EPAX {
                           InstrumentationInstruction::
                           createInstrumentationInstruction(original,
                           currRelocationAddr, entryInstPt);
-                        currRelocationAddr += copy->getNumBytes();
+                        currRelocationAddr += copy->getMemorySize();
 
                         // If the original insn was *linked to*, then set the 
                         // link's relocated instruction to our copy.
@@ -3965,7 +3967,7 @@ namespace EPAX {
                                   createInstrumentationInstruction("nop",
                                   currRelocationAddr, entryInstPt);
                                 entryInstPt->addInstrumentationInsn(currInsn);
-                                currRelocationAddr += currInsn->getNumBytes();
+                                currRelocationAddr += currInsn->getMemorySize();
                             }
                         }
 
@@ -4030,7 +4032,7 @@ namespace EPAX {
                               createInstrumentationInstruction("nop",
                               currRelocationAddr, entryInstPt);
                             entryInstPt->addInstrumentationInsn(currInsn);
-                            currRelocationAddr += currInsn->getNumBytes();
+                            currRelocationAddr += currInsn->getMemorySize();
                             if (firstNop && resetStartOfPrevInstPt)
                                 startOfPrevInstPt = currInsn;
                             firstNop = false;
@@ -4159,7 +4161,7 @@ namespace EPAX {
                               nextJumpInsns[jidx], currRelocationAddr,
                               entryInstPt);
                             entryInstPt->addInstrumentationInsn(jumpInsn);
-                            currRelocationAddr += jumpInsn->getNumBytes();
+                            currRelocationAddr += jumpInsn->getMemorySize();
                             if (jidx == 0 && resetStartOfPrevInstPt)
                                 startOfPrevInstPt = jumpInsn;
                             trampolineBack = jumpInsn;
@@ -4174,7 +4176,7 @@ namespace EPAX {
                               currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(
                               restoreRegInsn);
-                            currInstPtAddr += restoreRegInsn->getNumBytes();
+                            currInstPtAddr += restoreRegInsn->getMemorySize();
                         }
 
                         // Add save state (for inst pt)
@@ -4189,7 +4191,7 @@ namespace EPAX {
                                   createInstrumentationInstruction((*sItr),
                                   currInstPtAddr, nextInstPt);
                                 nextInstPt->addInstrumentationInsn(currInsn);  
-                                currInstPtAddr += currInsn->getNumBytes();
+                                currInstPtAddr += currInsn->getMemorySize();
                             }
                         } else {
                             ShouldNotArrive;
@@ -4211,7 +4213,7 @@ namespace EPAX {
                                   createInstrumentationInstruction((*rItr),
                                   currInstPtAddr, nextInstPt);
                                 nextInstPt->addInstrumentationInsn(currInsn);  
-                                currInstPtAddr += currInsn->getNumBytes();
+                                currInstPtAddr += currInsn->getMemorySize();
                             }
                         } else {
                             ShouldNotArrive;
@@ -4226,7 +4228,7 @@ namespace EPAX {
                               getSaveJumpRegString(regToJumpBack), 
                               currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(saveRegInsn);
-                            currInstPtAddr += saveRegInsn->getNumBytes();
+                            currInstPtAddr += saveRegInsn->getMemorySize();
 
                             InstrumentationInstruction* restoreRegInsn = 
                               InstrumentationInstruction::
@@ -4235,7 +4237,8 @@ namespace EPAX {
                               currRelocationAddr, entryInstPt);
                             entryInstPt->addInstrumentationInsn(
                               restoreRegInsn);
-                            currRelocationAddr += restoreRegInsn->getNumBytes();
+                            currRelocationAddr +=
+                              restoreRegInsn->getMemorySize();
                             trampolineBack = restoreRegInsn;
                         }
 
@@ -4261,7 +4264,7 @@ namespace EPAX {
                               createInstrumentationInstruction((*jumpBackInsn),
                               currInstPtAddr, nextInstPt);
                             nextInstPt->addInstrumentationInsn(currInsn);
-                            currInstPtAddr += currInsn->getNumBytes();
+                            currInstPtAddr += currInsn->getMemorySize();
                         }
 
                         // If this is a dynamic instrumentation point, set
@@ -4323,7 +4326,7 @@ namespace EPAX {
                       createInstrumentationInstruction((*jumpBackInsn),
                       currRelocationAddr, entryInstPt);
                     entryInstPt->addInstrumentationInsn(currInsn);
-                    currRelocationAddr += currInsn->getNumBytes();
+                    currRelocationAddr += currInsn->getMemorySize();
                 }
 
                 // We estimated where the instrumentation points would begin. 
@@ -4338,7 +4341,7 @@ namespace EPAX {
                           createInstrumentationInstruction("nop",
                           currRelocationAddr, entryInstPt);
                         entryInstPt->addInstrumentationInsn(currInsn);
-                        currRelocationAddr += currInsn->getNumBytes();
+                        currRelocationAddr += currInsn->getMemorySize();
                     }
 
                     currRelocationAddr = currInstPtAddr;
@@ -4616,7 +4619,7 @@ namespace EPAX {
                           getRestoreJumpRegString(regToJumpTo), 
                           currInstAddr, instPt);
                         instPt->addInstrumentationInsn(restoreRegInsn);
-                        currInstAddr += restoreRegInsn->getNumBytes();
+                        currInstAddr += restoreRegInsn->getMemorySize();
                     }
 
                     std::vector<uint8_t> insnBytes;
@@ -4634,7 +4637,7 @@ namespace EPAX {
                           createInstrumentationInstruction(original,
                           currInstAddr, instPt);
                         instInsnCopies.push_back(copy);
-                        currInstAddr += copy->getNumBytes();
+                        currInstAddr += copy->getMemorySize();
                         lastInstInsnIsReturn = (original->isReturn()) ? true :
                           false;
 
@@ -4653,10 +4656,8 @@ namespace EPAX {
                             // Can use original for this check since the
                             // replacement only replaces bytes and doesn't
                             // regenerate details
-                            if (original->isUnconditionalBranch() && 
-                              !original->isCall())
-                                needsTrampolineBack = false;
-                            else if (original->isReturn())
+                            if (original->isUnconditionalJump() || 
+                              original->isReturn())
                                 needsTrampolineBack = false;
                         }
                     }
@@ -4696,7 +4697,7 @@ namespace EPAX {
                           createInstrumentationInstruction((*sItr),
                           currInstAddr, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
+                        currInstAddr += currInsn->getMemorySize();
                     }
                 } else {
                     ShouldNotArrive;
@@ -4716,7 +4717,7 @@ namespace EPAX {
                           createInstrumentationInstruction((*rItr),
                           currInstAddr, instPt);
                         instPt->addInstrumentationInsn(currInsn);  
-                        currInstAddr += currInsn->getNumBytes();
+                        currInstAddr += currInsn->getMemorySize();
                     }
                 } else {
                     ShouldNotArrive;
@@ -4734,7 +4735,7 @@ namespace EPAX {
                           getRestoreJumpRegString(regToJumpTo), 
                           currInstAddr, instPt);
                         instPt->addInstrumentationInsn(restoreRegInsn);
-                        currInstAddr += restoreRegInsn->getNumBytes();
+                        currInstAddr += restoreRegInsn->getMemorySize();
                     }
 
                     std::vector<uint8_t> insnBytes;
@@ -4752,7 +4753,7 @@ namespace EPAX {
                             createInstrumentationInstruction(original,
                             currInstAddr, instPt);
                         instInsnCopies.push_back(copy);
-                        currInstAddr += copy->getNumBytes();
+                        currInstAddr += copy->getMemorySize();
                         lastInstInsnIsReturn = (original->isReturn()) ? true :
                           false;
 
@@ -4771,10 +4772,8 @@ namespace EPAX {
                             // Can use original for this check since the
                             // replacement only replaces bytes and doesn't
                             // regenerate details
-                            if (original->isUnconditionalBranch() && 
-                              !original->isCall())
-                                needsTrampolineBack = false;
-                            else if (original->isReturn())
+                            if (original->isUnconditionalJump() ||
+                              original->isReturn())
                                 needsTrampolineBack = false;
                         }
                     }
@@ -4810,7 +4809,7 @@ namespace EPAX {
                       createInstrumentationInstruction(
                       getSaveJumpRegString(regToJumpBack), currInstAddr,instPt);
                     instPt->addInstrumentationInsn(saveRegInsn);
-                    currInstAddr += saveRegInsn->getNumBytes();
+                    currInstAddr += saveRegInsn->getMemorySize();
                 }
 
                 // Can't BL cuz we would need to save x30
