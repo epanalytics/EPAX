@@ -271,6 +271,7 @@ namespace EPAX {
         virtual bool isMultipleMemop() { ShouldNotArrive; }
 
         virtual bool isPredicated() { ShouldNotArrive; }
+        virtual uint16_t getControlPredicate() { ShouldNotArrive; }
 
         virtual bool hasMemBaseRegister() { ShouldNotArrive; }
         virtual bool hasMemIndexRegister() { ShouldNotArrive; }
