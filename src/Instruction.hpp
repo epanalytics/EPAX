@@ -264,7 +264,8 @@ namespace EPAX {
         virtual int64_t getElementSize();
         virtual int64_t getElementSizeAfter(); // if element size changes
 
-        // -- Number of Elements
+        // -- Number of Elements in the source/destination register
+        //    (not total elements operated on in a particular instruction)
         virtual uint64_t getNumberOfElements();
         virtual uint64_t getNumberOfElementsAfter(); // if changes
         virtual bool numberOfElementsIsScalable();

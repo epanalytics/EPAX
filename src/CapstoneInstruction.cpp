@@ -558,51 +558,40 @@ namespace EPAX {
     // Get operands described by operand type
     void CapstoneInstructionV8::getOperands(EPAXOperands operandType,
       std::vector<cs_arm64_op*>& operands) {
-        switch (operandType) {
-        case EPAXOperands_Source:
-        case EPAXOperands_SourceNoPredicate: {
-            std::vector<int> srcOperandIndices;
-                
-            bool isPredicatedInsn = isPredicated();
-            for (auto itr = srcOperandIndices.begin(); itr !=
-              srcOperandIndices.begin(); itr++) {
-                auto index = (*itr);
-                // If this is a predicated instruction and this is the predicate
-                // operand, then skip it for the NoPredicate Type
-                if (operandType == EPAXOperands_SourceNoPredicate &&
-                  isPredicatedInsn &&
-                  index == classification->predicateOperandIndex)
-                    continue;
-                operands.push_back(getOperand(index));
-            }
-        }
-        case EPAXOperands_Destination:
-        case EPAXOperands_DestinationNoPredicate: {
-            std::vector<int> dstOperandIndices;
-                
-            bool isPredicatedInsn = isPredicated();
-            for (auto itr = dstOperandIndices.begin(); itr !=
-              dstOperandIndices.begin(); itr++) {
-                auto index = (*itr);
-                // If this is a predicated instruction and this is the predicate
-                // operand, then skip it for the NoPredicate Type
-                if (operandType == EPAXOperands_DestinationNoPredicate &&
-                  isPredicatedInsn &&
-                  index == classification->predicateOperandIndex)
-                    continue;
-                operands.push_back(getOperand(index));
-            }
-        }
         // If we are checking the predicate operand
-        case EPAXOperands_Predicate: {
+        // NOTE: Need to do this before the call to isPredicated, since that
+        // can eventually make its way back here
+        if (operandType == EPAXOperands_Predicate) {
             if(classification->canBePredicated !=
               EPAX_PredicatedInstruction_never)
                 operands.push_back(getOperand(classification->
                   predicateOperandIndex));
-            break;
+            return;
         }
-        default:
+
+        bool isPredicatedInsn = isPredicated();
+        std::vector<int> operandIndices;
+        if (operandType == EPAXOperands_Source ||
+            operandType == EPAXOperands_SourceNoPredicate) {
+            getSourceOperandIndices(operandIndices);
+
+        } else if (operandType == EPAXOperands_Destination ||
+                   operandType == EPAXOperands_DestinationNoPredicate) {
+            getDestinationOperandIndices(operandIndices);
+        } else {
             ShouldNotArrive;
+        }
+        for (auto itr = operandIndices.begin(); itr !=
+          operandIndices.end(); itr++) {
+            auto index = (*itr);
+            // If this is a predicated instruction and this is the predicate
+            // operand, then skip it for the NoPredicate Type
+            if (isPredicatedInsn &&
+              index == classification->predicateOperandIndex &&
+              (operandType == EPAXOperands_SourceNoPredicate ||
+              operandType == EPAXOperands_DestinationNoPredicate))
+                continue;
+            operands.push_back(getOperand(index));
         }
     }
 
@@ -1205,28 +1194,20 @@ namespace EPAX {
             return -1;
 
         // If still here, get the register length for the first register operand
-        // Check it against all other register operands to make sure that it
-        // is the correct length
-        uint32_t registerLength = 0;
-        bool lengthIsSet = false;
-
+        // Note: Annoyingly, there are some instructions that have register
+        // operands of different sizes (e.g., add x0, x0, w1, sxtw #2)
+        // It is probably safe to assume that the first register we encounter
+        // is the appropriate size.
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_arm64_op* operand = (*itr); 
             if (operand->type == ARM64_OP_REG) {
                 uint32_t newLength = getLengthOfRegister(operand);
-                if (lengthIsSet) {
-                    EPAXAssert(newLength == registerLength, "Found an operand "
-                      "with different lengths");
-                } else {
-                    registerLength = newLength;
-                    lengthIsSet = true;
-                }
+                return newLength;
             }
         }
 
-        EPAXAssert(lengthIsSet, "Register length never set!");
-        EPAXAssert(registerLength > 0, "Register length was set to 0");
-        return registerLength;
+        EPAXAssert(false, "Register length never set!");
+        return -1;
     }
 
     // Returns 0 if there is an error
@@ -1259,7 +1240,7 @@ namespace EPAX {
                 int32_t newNum = decodeVASNumber(operand);
                 EPAXAssert(newNum > 0, "There was an error decoding a VAS");
                 if (numIsSet) {
-                    EPAXAssert(newNum == numIsSet, "Found an operand "
+                    EPAXAssert(newNum == numElements, "Found an operand "
                       "with different number of SIMD elements");
                 } else {
                     numElements = newNum;
@@ -1303,7 +1284,7 @@ namespace EPAX {
                 int32_t newSize = decodeVASSize(operand);
                 EPAXAssert(newSize > 0, "There was an error decoding a VAS");
                 if (sizeIsSet) {
-                    EPAXAssert(newSize == sizeIsSet, "Found an operand "
+                    EPAXAssert(newSize == elementSize, "Found an operand "
                       "with different SIMD sizes");
                 } else {
                     elementSize = newSize;
@@ -1347,7 +1328,7 @@ namespace EPAX {
                 int32_t newSize = decodeVASSize(operand);
                 EPAXAssert(newSize > 0, "There was an error decoding a VAS");
                 if (sizeIsSet) {
-                    EPAXAssert(newSize == sizeIsSet, "Found an operand "
+                    EPAXAssert(newSize == elementSize, "Found an operand "
                       "with different SVE sizes");
                 } else {
                     elementSize = newSize;

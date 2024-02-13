@@ -17,6 +17,8 @@ typedef enum EPAXInstruction_e : int {
     EPAXInstruction_nop,
     EPAXInstruction_ret,
     EPAXInstruction_st2d,
+    EPAXInstruction_tbnz,
+    EPAXInstruction_tbz,
     EPAXInstruction_INVALID,
     EPAXInstruction_total
 } EPAXInstruction;
@@ -78,7 +80,7 @@ typedef struct InstructionClassification_s {
     // -- ALU
     bool isALU;
     bool isCompare; // Often ALU; Loop analysis
-    // -- Branching
+    // -- Branching -- Note: can only be one branch type
     bool isConditionalJump;
     bool isUnconditionalJump;
     bool isCall;

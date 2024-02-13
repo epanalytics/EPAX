@@ -100,6 +100,10 @@ def main():
     outp.write('            return EPAXInstruction_ret;\n')
     outp.write('        case ARM64_INS_ST2D:\n')
     outp.write('            return EPAXInstruction_st2d;\n')
+    outp.write('        case ARM64_INS_TBNZ:\n')
+    outp.write('            return EPAXInstruction_tbnz;\n')
+    outp.write('        case ARM64_INS_TBZ:\n')
+    outp.write('            return EPAXInstruction_tbz;\n')
     outp.write('        }\n')
 
     outp.write('        return EPAXInstruction_INVALID;\n')

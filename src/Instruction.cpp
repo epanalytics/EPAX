@@ -277,7 +277,7 @@ namespace EPAX {
             break;
         case EPAX_UseSVERegister_maybe:
             hasZRegistersInDestination = doCheckForZRegister(
-              EPAXOperands_Destination);
+              EPAXOperands_DestinationNoPredicate);
             break;
         case EPAX_UseSVERegister_always:
             hasZRegistersInDestination = true;
@@ -305,7 +305,7 @@ namespace EPAX {
             break;
         case EPAX_UseSVERegister_maybe:
             hasZRegistersInSource = doCheckForZRegister(
-              EPAXOperands_Source);
+              EPAXOperands_SourceNoPredicate);
             break;
         case EPAX_UseSVERegister_always:
             hasZRegistersInSource = true;
