@@ -121,11 +121,6 @@ namespace EPAX {
           GENERATE_KEY(imageNum, PointType_inits));
     }
 
-    void BIN_setSVERegisterLength(BIN bin, int sveLength){
-        EPAXVerifyType(BIN, bin);
-        bin->setSVERegisterLength(sveLength);
-    }
-
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
@@ -134,6 +129,13 @@ namespace EPAX {
     uint32_t BIN_getSVELength(BIN bin){
         EPAXVerifyType(BIN, bin);
         return bin->getSVELength();
+    }
+
+    void BIN_setSveLength(BIN bin, int sveLength) {
+        EPAXVerifyType(BIN, bin);
+        bin->setSVERegisterLength(sveLength);
+        // says we are using a non default value
+        bin->setUsesSVELen(true);
     }
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
@@ -1265,6 +1267,11 @@ namespace EPAX {
         return bbl->countMemops();
     }
 
+    uint32_t BBL_countPredicatedInsns(BBL bbl){
+        EPAXVerifyType(BBL, bbl);
+        return bbl->countPredicatedInsns();
+    }
+
     uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();
@@ -1440,6 +1447,23 @@ namespace EPAX {
         EPAXVerifyType(INSN, insn);
         return insn->isPredicated();
     }
+
+    uint16_t INSN_getControlPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getControlPredicate();
+    }
+
+#ifdef HAVE_EPAX_TOOLS
+    void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, threadDataVar);
+        EPAXAssert(insn->isPredicated(), "Trying to grab predicate bytes from "
+          << "an unpredicated instruction\n");
+        GetPredicateBytesSnippet snippet = GetPredicateBytesSnippet(insn, 
+          threadDataVar, predIDInBit);
+        insn->instrumentWithSnippet(&snippet);
+    }
+#endif
 
     // ALU ops
     bool INSN_isSveOp(INSN insn){
@@ -1744,11 +1768,21 @@ namespace EPAX {
     }
 
     void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
-      int64_t offset = 0) {
+      int64_t offset, int64_t size) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
         InitializeFieldWithIntSnippet snippet =
-          InitializeFieldWithIntSnippet(var, offset, val, 0);
+          InitializeFieldWithIntSnippet(var, offset, val, size);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeFieldWithIntSimple(INSN insn, VAR var, int64_t val) {
+        int64_t offset = 0;
+        int64_t size = 0;
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        InitializeFieldWithIntSnippet snippet =
+            InitializeFieldWithIntSnippet(var, offset, val, size);
         insn->instrumentWithSnippet(&snippet);
     }
 
@@ -1810,10 +1844,6 @@ extern "C" {
     EPAX_bin EPAX_bin_create(const char* fileName){
         std::string s(fileName);
         return (EPAX_bin)EPAX::BIN_create(s);
-    }
-
-    void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
-        EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
     }
 
     uint32_t EPAX_bin_getSVELength(EPAX_bin bin){

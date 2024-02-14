@@ -1087,17 +1087,63 @@ namespace EPAX {
     // FIXME Not all instructions that have a predicate register, are predicated
     // They do work on predicate registers but are unpredictated.
     bool CapstoneInstructionV8::isPredicated() {
-        if (!isSveOp())
+        if (!isSveOp()) {
             return false;
+        }
+
+        switch(info->id) {
+            case ARM64_INS_PTRUE:
+            case ARM64_INS_PTRUES:
+            case ARM64_INS_WHILELE:
+            case ARM64_INS_WHILELO:
+            case ARM64_INS_WHILELS:
+            case ARM64_INS_WHILELT:
+                return false;
+            // default just fall through
+        }
+
+        bool has1pred = false;
         uint32_t op_cnt = info->detail->arm64.op_count;
         for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
             cs_arm64_op* currOp = getOperand(opNum);
             // If this operand is a register and the register is a P reg
             if (currOp->type == ARM64_OP_REG && (
-              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15))
-                return true;
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15)) {
+                if (opNum == 0 && (isLoad() || isStore())) {
+                    return false;
+                }
+                // We are assuming any instruction with multiple predicate 
+                // registers are just doing work around setting predicate 
+                // registers and aren't using the predicates to control work.
+                if (has1pred) {
+                    return false;
+                } else {
+                    has1pred = true;
+                }
+            }
         }
-        return false;
+        return has1pred;
+    }
+
+    uint16_t CapstoneInstructionV8::getControlPredicate() {
+        // isPredicated will only return true for instructions with one 
+        // predicate register, more than one and everything after the assert 
+        // will not be run.
+        EPAXAssert(this->isPredicated(), "Attempting to get control "
+          << "predicate register from an unpredicated instruction");
+
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
+            cs_arm64_op* currOp = getOperand(opNum);
+            if (currOp->type == ARM64_OP_REG && (
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15)) {
+                EPAXRegister pReg = getEPAXRegister(currOp->reg);
+                uint16_t pRegNum = GET_P_REG_NUM(pReg);
+                return pRegNum;
+            } // if the operand we are looking for
+        } // for operand in operands
+        // We should have found it by now, if not fail an assert
+        EPAXAssert(false, "failed to find control predicate register\n");
     }
 
     // Get the operand that would represent the memory operand
@@ -1621,8 +1667,6 @@ namespace EPAX {
                     // type that can be found from the instruction so return 0
                     // indicating there is no element size
                     // TODO harden this section of code
-                    // EEO TODO good debugging spot for sve op with no
-                    // predicate register
                     return 0;
                 } 
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
@@ -1685,8 +1729,6 @@ namespace EPAX {
             //return 0;
         }
         if (op->vas == ARM64_VAS_INVALID) {
-            //EPAXWarn << "Found instruction with unknown element size at "
-              //<< "address: " << HEX(this->getMemoryAddress()) << std::endl;
             return 0;
         }
         // get element bits number and divide by assumed sve register length to 
@@ -1718,13 +1760,11 @@ namespace EPAX {
                 return 1;
             // at this point if vas isn't set correctly, return 0 as an error
             default:
-                //EPAXWarn << "Found instruction with unknown element size at "
-                  //<< "address: " << HEX(this->getMemoryAddress()) << std::endl;
                 return 0;
         }
     }
 
-    // Returns 0 
+    // Returns 0 if there is no immediate
     int32_t CapstoneInstructionV8::getADRPImmediate() {
         if (!(isADRPInsn())) {
             return 0;

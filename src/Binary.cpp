@@ -79,6 +79,16 @@ namespace EPAX {
         return binary->getSVELength();
     }
 
+    // a nonDefault value of true means we are using a custom value passed by
+    // an environment variable that is valid
+    void Binary::setUsesSVELen(bool nonDefault) {
+        binary->setUsesSVELen(nonDefault);
+    }
+
+    bool Binary::hasSetSVELen() {
+        return binary->hasSetSVELen();
+    }
+
     uint64_t Binary::getUniqueID() {
         return binary->getUniqueID();
     }

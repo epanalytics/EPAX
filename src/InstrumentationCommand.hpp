@@ -373,6 +373,26 @@ namespace EPAX {
     }; // class CheckBufferForFlushSnippet
 #endif // HAVE_EPA_INST_LIBS
 
+#ifdef HAVE_EPAX_TOOLS
+    // A command to store the predicate bytes of the indidicated predicate
+    // register at the indicated address. The amount of space allocated is for
+    // the maximum number of predicate bytes possible so it works with sve 
+    // registers of all size
+    class GetPredicateBytesSnippet : public InstrumentationSnippet {
+    protected:
+        DetailedInstruction* insn; // Do we need this?
+        InstrumentationVariable* threadDataVariable;
+        int predID;
+    public:
+        GetPredicateBytesSnippet(DetailedInstruction* origInsn, 
+          InstrumentationVariable* tdv, int predIDInBin) 
+          : insn(origInsn), threadDataVariable(tdv), predID(predIDInBin) {}
+        virtual ~GetPredicateBytesSnippet() {}
+
+        void insertInstructions(InstrumentationPoint* pt);
+    }; // class GetPredicateBytesSnippet
+#endif // HAVE_EPAX_TOOLS
+
     // Close a file
     class CloseFileSnippet : public InstrumentationSnippet {
     protected:
@@ -471,7 +491,7 @@ namespace EPAX {
         void setMemseq(uint64_t s) { memseq = s; }
         void setVectorLength(uint64_t l) { vectorLength = l; }
 
-        void insertInstructions(InstrumentationPoint* pt);
+        virtual void insertInstructions(InstrumentationPoint* pt);
         bool isScratchReg(EPAXRegister reg);
 
         void putStartOfBufferEntryInReg2(InstrumentationPoint* pt);
@@ -487,6 +507,7 @@ namespace EPAX {
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusScalar(InstrumentationPoint* pt);
     };
+
 #endif // HAVE_EPA_INST_LIBS
 
 

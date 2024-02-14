@@ -131,7 +131,7 @@ namespace EPAX {
           foundfunctions(false), functions(INVALID_PTR),
           foundsymbols(false), reltabs(INVALID_PTR), 
           symtabs(INVALID_PTR), strtabs(INVALID_PTR),
-          sveRegLength(512)
+          sveRegLength(512), sveLenSet(false)
     {
         inputfile = new InputFile(getName());
     }
@@ -202,8 +202,18 @@ namespace EPAX {
         sveRegLength = sveLength;
     }
 
+    // a nonDefault value of true means we are using a custom value passed by
+    // an environment variable that is valid
+    void BaseBinary::setUsesSVELen(bool nonDefault) {
+        sveLenSet = nonDefault;
+    }
+
     uint32_t BaseBinary::getSVELength(){
         return (uint32_t)sveRegLength;
+    }
+
+    bool BaseBinary::hasSetSVELen() {
+        return sveLenSet;
     }
 
     const char* BaseBinary::getFormatName(BinaryFormat f){
