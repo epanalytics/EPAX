@@ -629,6 +629,7 @@ EPA_INST_LIBS_INCLUDE
 EPA_INST_LIBS_PATH
 EPA_PEBIL_TOOLS_PATH
 EPAX_PEBIL_AVAILABLE
+EPAX_TOOLS_INCLUDE
 EPAX_TOOLS_HOME
 BUILD_EPAX_TOOLS
 subdirs
@@ -4709,6 +4710,7 @@ if test "x$pebil_libs_ok" != "xno"; then
     EPA_INST_LIBS_INCLUDE="-DHAVE_EPA_INST_LIBS -I\${INST_LIBS_ROOT}"
 fi
 
+EPAX_TOOLS_INCLUDE=""
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
         BUILD_EPAX_TOOLS="yes"
@@ -4717,14 +4719,17 @@ if test "x$epax_tools" != "xno"; then
 
 subdirs="$subdirs external/epax-tools"
 
+        EPAX_TOOLS_INCLUDE="-DHAVE_EPAX_TOOLS -I$EPAX_TOOLS_HOME/src"
     else
         BUILD_EPAX_TOOLS="no"
         EPAX_TOOLS_HOME="$epax-tools"
+        EPAX_TOOLS_INCLUDE="-DHAVE_EPAX_TOOLS -I$EPAX_TOOLS_HOME/src"
     fi
 else
     BUILD_EPAX_TOOLS="no"
     EPAX_TOOLS_HOME=""
 fi
+
 
 
 

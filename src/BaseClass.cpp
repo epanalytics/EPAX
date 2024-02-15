@@ -197,14 +197,6 @@ namespace EPAX {
     }
 #endif
 
-    //void BaseBinary::setSVELength(int sveLength){
-    //    sveRegLength = sveLength;
-    //}
-
-    //uint32_t BaseBinary::getSVELength(){
-    //    return (uint32_t)sveRegLength;
-    //}
-
     const char* BaseBinary::getFormatName(BinaryFormat f){
         EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, 
           "Invalid BinaryFormat (" << DEC(f) << ").");
