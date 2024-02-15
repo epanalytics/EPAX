@@ -111,7 +111,7 @@ namespace EPAX {
 	   * @return the unique ID (also known as image ID) for bin
 	   */
     extern uint64_t BIN_getImageID(BIN bin);
-    
+
     /**
      * Declares a global string variable to be used in instrumentation,
      * but does not add null terminating character at the end of the string
@@ -1466,13 +1466,20 @@ namespace EPAX {
     extern uint32_t BBL_countMemops(BBL bbl);
 
     /**
+     * Gets the number of predicated instructions in a BBL.
+     *
+     * @param bbl the BBL object to count the predicated insns in
+     */
+    extern uint32_t BBL_countPredicatedInsns(BBL bbl);
+
+    /**
      * Gets the control flow targets for a BBL
      *
      * @param bbl a BBL object
      * @param (out) the BBLs that are control flow targets for bbl
      * @return the number of BBLs that are control targets for bbl
      */
-    extern uint32_t BBL_targets(BBL bbl, std::vector<BBL>& bblList);
+    extern uint32_t BBL_internalTargets(BBL bbl, std::vector<BBL>& bblList);
 
     /**
      * Returns whether the given block has a target that leaves the
@@ -1611,6 +1618,31 @@ namespace EPAX {
      * @return the address of the call target of insn, or 0 if the target cannot be found
      */
     extern uint64_t INSN_callTarget(INSN insn);
+
+    /**
+     * Grab the controlling predicate register number
+     * only call on instructions that would return true if INSN_isPredicated was
+     * called on it
+     *
+     * @param insn a preidcated INSN to grab the controlling predicate register
+     * from
+     * @return the controlling predicate register number
+     */
+    extern uint16_t INSN_getControlPredicate(INSN insn);
+
+    /** 
+     * Store the predicate bytes into the thread specific location passing along
+     * the predSeq number
+     *
+     * @param insn a predicated INSN to grab the controlling predicate bytes
+     * from
+     * @param var a VAR that stores all the thread's pointers to underlying
+     * VecMeterData
+     * @param predIDInBin the predicated instruction sequence number for 
+     * identifying the predicated instructions.
+     */
+    extern void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, 
+      int predIDInBin);
 
     /**** Data Type ****/
     /**
@@ -1920,9 +1952,23 @@ namespace EPAX {
      * @param var the VAR that will hold the value
      * @param val the integer value that we are saving
      * @param diffOffset the offset into  var to save the value
+     * @param size the size in bytes to copy.
      */
     extern void INSN_initializeFieldWithInt(INSN insn, VAR var, 
-      int64_t val, int64_t diffOffset);
+      int64_t val, int64_t diffOffset, int64_t size);
+
+    /**
+     * Initialize a variable at an offset with an int at the indicated
+     * Instruction (INSN) functionally equivalent to
+     * myVar[0] = myVal or *myVar = myVal and size = sizeof(myVar)
+     *
+     * @param insn the INSN object where this initialization will occur at
+     * @param var the VAR that will hold the value
+     * @param val the integer value that we are saving
+     * @param diffOffset the offset into  var to save the value
+     */
+    extern void INSN_initializeFieldWithIntSimple(INSN insn, VAR var, 
+      int64_t val, int64_t diffOffset, int64_t size);
 
     /**
      * Initializes an instrumentation variable by instrumenting an

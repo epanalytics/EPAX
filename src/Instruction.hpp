@@ -293,6 +293,10 @@ namespace EPAX {
           newFunction) { ShouldNotArrive; }
         virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
         virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
+
+        // STATIC-TODOL Where should this go
+        virtual uint16_t getControlPredicate() { ShouldNotArrive; }
+
         // Workaround for insns that are not in the assembler yet
         virtual bool isAssemblable() { ShouldNotArrive; }
         virtual bool isRelocatable() { ShouldNotArrive; };

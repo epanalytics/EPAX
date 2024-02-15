@@ -1005,6 +1005,28 @@ namespace EPAX {
         return CapstoneToPredCondition(info->detail->arm64.cc);
     }
 
+    // STATIC-TODO: What to do with this function
+    uint16_t CapstoneInstructionV8::getControlPredicate() {
+        // isPredicated will only return true for instructions with one 
+        // predicate register, more than one and everything after the assert 
+        // will not be run.
+        EPAXAssert(this->isPredicated(), "Attempting to get control "
+          << "predicate register from an unpredicated instruction");
+
+        uint32_t op_cnt = info->detail->arm64.op_count;
+        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
+            cs_arm64_op* currOp = getOperand(opNum);
+            if (currOp->type == ARM64_OP_REG && (
+              currOp->reg >= ARM64_REG_P0 && currOp->reg <= ARM64_REG_P15)) {
+                EPAXRegister pReg = getEPAXRegister(currOp->reg);
+                uint16_t pRegNum = GET_P_REG_NUM(pReg);
+                return pRegNum;
+            } // if the operand we are looking for
+        } // for operand in operands
+        // We should have found it by now, if not fail an assert
+        EPAXAssert(false, "failed to find control predicate register\n");
+    }
+
     // grabs the appropriate capstone operand and converts it to an 
     // EPAXRegister STATIC-TODO
     EPAXRegister CapstoneInstructionV8::getPredicateRegister() {

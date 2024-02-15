@@ -1260,8 +1260,13 @@ namespace EPAX {
         return bbl->countMemops();
     }
 
+    uint32_t BBL_countPredicatedInsns(BBL bbl){
+        EPAXVerifyType(BBL, bbl);
+        return bbl->countPredicatedInsns();
+    }
+
     // Note: these are *internal* targets
-    uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
+    uint32_t BBL_internalTargets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();
         for (uint32_t i = 0; i < c; i++){
@@ -1307,7 +1312,7 @@ namespace EPAX {
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
         std::vector<BBL> bblsTargets;
-        if (BBL_targets(bbl, bblsTargets) <= 0)
+        if (BBL_internalTargets(bbl, bblsTargets) <= 0)
             return INVALID_PTR;
         for (auto itr = bblsTargets.begin(); itr != bblsTargets.end(); itr++) {
             BBL targetBBL = (*itr);
@@ -1431,6 +1436,24 @@ namespace EPAX {
         }
         return 0;
     }
+
+
+    uint16_t INSN_getControlPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getControlPredicate();
+    }
+
+#ifdef HAVE_EPAX_TOOLS
+    void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, threadDataVar);
+        EPAXAssert(insn->isPredicated(), "Trying to grab predicate bytes from "
+          << "an unpredicated instruction\n");
+        GetPredicateBytesSnippet snippet = GetPredicateBytesSnippet(insn, 
+          threadDataVar, predIDInBit);
+        insn->instrumentWithSnippet(&snippet);
+    }
+#endif
 
     bool INSN_convertsToFP(INSN insn) {
         EPAXVerifyType(INSN, insn);
@@ -1642,11 +1665,21 @@ namespace EPAX {
     }
 
     void INSN_initializeFieldWithInt(INSN insn, VAR var, int64_t val,
-      int64_t offset = 0) {
+      int64_t offset, int64_t size) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, var);
         InitializeFieldWithIntSnippet snippet =
-          InitializeFieldWithIntSnippet(var, offset, val, 0);
+          InitializeFieldWithIntSnippet(var, offset, val, size);
+        insn->instrumentWithSnippet(&snippet);
+    }
+
+    void INSN_initializeFieldWithIntSimple(INSN insn, VAR var, int64_t val) {
+        int64_t offset = 0;
+        int64_t size = 0;
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, var);
+        InitializeFieldWithIntSnippet snippet =
+            InitializeFieldWithIntSnippet(var, offset, val, size);
         insn->instrumentWithSnippet(&snippet);
     }
 
@@ -2019,7 +2052,7 @@ extern "C" {
         EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
           "output parameter");
         std::vector<EPAX::BBL> bv;
-        uint32_t res = EPAX::BBL_targets((EPAX::BBL)bbl, bv);
+        uint32_t res = EPAX::BBL_internalTargets((EPAX::BBL)bbl, bv);
 
         uint32_t cur = 0;
         for (std::vector<EPAX::BBL>::const_iterator it = bv.begin(); it != bv.end(); it++, cur++){
