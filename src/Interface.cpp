@@ -456,6 +456,8 @@ namespace EPAX {
                     uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
                     uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
                     uint32_t isMemOp = INSN_isMemop(insn) ? 1 : 0;
+                    uint32_t isLoadOp = INSN_isLoad(insn) ? 1 : 0;
+                    uint32_t isStoreOp = INSN_isStore(insn) ? 1 : 0;
 
                     if(bitsInReg != 0 && bitsInElem != 0 && !INSN_isSveOp(insn)) {
                         staticfile << TAB << "+srg";
@@ -463,7 +465,7 @@ namespace EPAX {
                         uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
                         uint32_t elemInReg = bitsInReg / bitsInElem;
                         staticfile << TAB << elemInReg << "x" << bitsInElem 
-                          << ":" << isFp << ":" << isInt << ":" << isMemOp;
+                          << ":" << isFp << ":" << isInt << ":" << isLoadOp << ":" << isStoreOp;
                         staticfile << ENDL;
                     }
 
@@ -492,7 +494,7 @@ namespace EPAX {
                         }
                         staticfile << "x" << bitsInElem;
                         staticfile << ":" << isFp << ":" << isInt << ":" 
-                          << isMemOp;
+                          << isLoadOp << ":" << isStoreOp;
                         //TODO add is load and is store
                         staticfile << ENDL;
                     }
