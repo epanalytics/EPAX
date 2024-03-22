@@ -1541,6 +1541,7 @@ namespace EPAX {
 
     // TODO clean up and comment this function.
     // TODO verify use case for this function, if there is one.
+    // Return 0 for SVE instructions
     uint32_t CapstoneInstructionV8::getDestinationRegisterSizeInBits(){
         if (getOpCount() > 0){
             cs_arm64_op* op = getOperand(0);
@@ -1549,10 +1550,11 @@ namespace EPAX {
                     return 0;
                 }
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-                    // SVELength will not be set by this time
-                    uint32_t sveLength = this->getFunction()->getBinary()->
-                      getSVELength();
-                    return sveLength; 
+                    return 0;
+                    //// SVELength will not be set by this time
+                    //uint32_t sveLength = this->getFunction()->getBinary()->
+                    //  getSVELength();
+                    //return sveLength; 
                     //return getDatatypeBitsV8(op);
                 } 
                 return getRegisterBitsV8(op);
@@ -1562,7 +1564,7 @@ namespace EPAX {
     }
 
     uint32_t CapstoneInstructionV8::getSourceRegisterSizeInBits(){
-        uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
+        //uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
         if (getOpCount() > 1){
             cs_arm64_op* op = getOperand(1);
             if (op->type == ARM64_OP_REG){
@@ -1580,7 +1582,7 @@ namespace EPAX {
                 // now that we have the operand we are checking, check if it is
                 // a z register and if so, return the sve register length
                 if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-                    return sveLength; 
+                    return 0; 
                 }
                 // otherwise get the register size in bits
                 return getRegisterBitsV8(op);
@@ -1643,7 +1645,8 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
-                        return this->getFunction()->getBinary()->getSVELength();
+                        return 0;
+                        //return this->getFunction()->getBinary()->getSVELength();
                     } else {
                         return datatypeBits;
                     }
@@ -1676,7 +1679,8 @@ namespace EPAX {
                     // to be the value we actually want to return
                     uint32_t datatypeBits = getDatatypeBitsV8(op);
                     if (datatypeBits == 256) {
-                        return this->getFunction()->getBinary()->getSVELength();
+                        return 0;
+                        //return this->getFunction()->getBinary()->getSVELength();
                     } else {
                         return datatypeBits;
                     }
@@ -1687,82 +1691,86 @@ namespace EPAX {
         return 0;
     }
 
-    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(){
-        uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
-        // if we have only one operand we return 0 as an error out value
-        if (getOpCount() <= 1) {
-            return 0;
-        }
-        cs_arm64_op* op = getOperand(1);
-        // if our operand isn't a reg we return 0 as an error out value
-        if (op->type != ARM64_OP_REG) {
-            return 0;
-        }
-        // we have the special case were the 2nd operand is a p register we
-        // need to check the first operand to figure out the number of elements
-        if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-            op = getOperand(0);
-            // if the first register is not a reg and second register is a p
-            // register we return 0 as an error out value
-            if (op->type != ARM64_OP_REG) {
-                return 0;
-            }
-            // if both the first and second registers are p registers we cannot
-            // determine number of elements and return 0 as an error out val
-            if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
-                return 0;
-            }
-        }
-        // special case of zero register, we return 0 as an error out value
-        if ( op->reg == ARM64_REG_WZR || op->reg == ARM64_REG_XZR) {
-            return 0;
-        }
-        // TODO this was originall return 0, but after looking at it and playing
-        // around with it, I belive it should be 1
-        // if any of the standard registers, return number of elements as 1
-        if ( (op->reg >= ARM64_REG_X0 && op->reg <= ARM64_REG_X28)
-          || (op->reg >= ARM64_REG_FP && op->reg <= ARM64_REG_SP) 
-          || (op->reg >= ARM64_REG_B0 && op->reg <= ARM64_REG_H31) //b,d,h regs
-          || (op->reg >= ARM64_REG_Q0 && op->reg <= ARM64_REG_W30) //q,s,w regs
-        ) { //end of if statement logic
-            return 1;
-            //return 0;
-        }
-        if (op->vas == ARM64_VAS_INVALID) {
-            return 0;
-        }
-        // get element bits number and divide by assumed sve register length to 
-        // get number of elements if we are looking at a z register
-        uint32_t datatypeBits = getDatatypeBitsV8(op);
-        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
-            return sveLength/datatypeBits;
-        }
-        // lastly check vas for number of elements that are to be specified
-        // and return the number of elements indicated
-        switch (op->vas) {
-            case ARM64_VAS_16B:
-                return 16;
-            case ARM64_VAS_8B:
-            case ARM64_VAS_8H:
-                return 8;
-            case ARM64_VAS_4B:
-            case ARM64_VAS_4H:
-            case ARM64_VAS_4S:
-                return 4;
-            case ARM64_VAS_2H:
-            case ARM64_VAS_2S:
-            case ARM64_VAS_2D:
-                return 2;
-            case ARM64_VAS_1H:
-            case ARM64_VAS_1S:
-            case ARM64_VAS_1D: 
-            case ARM64_VAS_1Q:
-                return 1;
-            // at this point if vas isn't set correctly, return 0 as an error
-            default:
-                return 0;
-        }
-    }
+//    uint32_t CapstoneInstructionV8::getSourceNumberOfElements(){
+//        uint32_t sveLength = this->getFunction()->getBinary()->getSVELength();
+//        // if we have only one operand we return 0 as an error out value
+//        if (getOpCount() <= 1) {
+//            return 0;
+//        }
+//        cs_arm64_op* op = getOperand(1);
+//        // if our operand isn't a reg we return 0 as an error out value
+//        if (op->type != ARM64_OP_REG) {
+//            return 0;
+//        }
+//        // we have the special case were the 2nd operand is a p register we
+//        // need to check the first operand to figure out the number of elements
+//        if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+//            op = getOperand(0);
+//            // if the first register is not a reg and second register is a p
+//            // register we return 0 as an error out value
+//            if (op->type != ARM64_OP_REG) {
+//                return 0;
+//            }
+//            // if both the first and second registers are p registers we cannot
+//            // determine number of elements and return 0 as an error out val
+//            if (op->reg >= ARM64_REG_P0 && op->reg <= ARM64_REG_P15) {
+//                return 0;
+//            }
+//        }
+//        // special case of zero register, we return 0 as an error out value
+//        if ( op->reg == ARM64_REG_WZR || op->reg == ARM64_REG_XZR) {
+//            return 0;
+//        }
+//        // TODO this was originall return 0, but after looking at it and playing
+//        // around with it, I belive it should be 1
+//        // if any of the standard registers, return number of elements as 1
+//        if ( (op->reg >= ARM64_REG_X0 && op->reg <= ARM64_REG_X28)
+//          || (op->reg >= ARM64_REG_FP && op->reg <= ARM64_REG_SP) 
+//          || (op->reg >= ARM64_REG_B0 && op->reg <= ARM64_REG_H31) //b,d,h regs
+//          || (op->reg >= ARM64_REG_Q0 && op->reg <= ARM64_REG_W30) //q,s,w regs
+//        ) { //end of if statement logic
+//            return 1;
+//            //return 0;
+//        }
+//        if (op->vas == ARM64_VAS_INVALID) {
+//            //EPAXWarn << "Found instruction with unknown element size at "
+//              //<< "address: " << HEX(this->getMemoryAddress()) << std::endl;
+//            return 0;
+//        }
+//        // get element bits number and divide by assumed sve register length to 
+//        // get number of elements if we are looking at a z register
+//        uint32_t datatypeBits = getDatatypeBitsV8(op);
+//        if (op->reg >= ARM64_REG_Z0 && op->reg <= ARM64_REG_Z31) {
+//            return sveLength/datatypeBits;
+//        }
+//        // lastly check vas for number of elements that are to be specified
+//        // and return the number of elements indicated
+//        switch (op->vas) {
+//            case ARM64_VAS_16B:
+//                return 16;
+//            case ARM64_VAS_8B:
+//            case ARM64_VAS_8H:
+//                return 8;
+//            case ARM64_VAS_4B:
+//            case ARM64_VAS_4H:
+//            case ARM64_VAS_4S:
+//                return 4;
+//            case ARM64_VAS_2H:
+//            case ARM64_VAS_2S:
+//            case ARM64_VAS_2D:
+//                return 2;
+//            case ARM64_VAS_1H:
+//            case ARM64_VAS_1S:
+//            case ARM64_VAS_1D: 
+//            case ARM64_VAS_1Q:
+//                return 1;
+//            // at this point if vas isn't set correctly, return 0 as an error
+//            default:
+//                //EPAXWarn << "Found instruction with unknown element size at "
+//                  //<< "address: " << HEX(this->getMemoryAddress()) << std::endl;
+//                return 0;
+//        }
+//    }
 
     // Returns 0 if there is no immediate
     int32_t CapstoneInstructionV8::getADRPImmediate() {

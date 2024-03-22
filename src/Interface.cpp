@@ -121,22 +121,20 @@ namespace EPAX {
           GENERATE_KEY(imageNum, PointType_inits));
     }
 
+    //void BIN_setSVERegisterLength(BIN bin, int sveLength){
+    //    EPAXVerifyType(BIN, bin);
+    //    bin->setSVERegisterLength(sveLength);
+    //}
+
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
     }
 
-    uint32_t BIN_getSVELength(BIN bin){
-        EPAXVerifyType(BIN, bin);
-        return bin->getSVELength();
-    }
-
-    void BIN_setSveLength(BIN bin, int sveLength) {
-        EPAXVerifyType(BIN, bin);
-        bin->setSVERegisterLength(sveLength);
-        // says we are using a non default value
-        bin->setUsesSVELen(true);
-    }
+    //uint32_t BIN_getSVELength(BIN bin){
+    //    EPAXVerifyType(BIN, bin);
+    //    return bin->getSVELength();
+    //}
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
       std::string s) {
@@ -428,6 +426,11 @@ namespace EPAX {
     uint64_t FUNC_addr(FUNC func){
         EPAXVerifyType(FUNC, func);
         return func->getMemoryAddress();
+    }
+
+    bool FUNC_hasAddr(FUNC func, uint64_t addr){
+        EPAXVerifyType(FUNC, func);
+        return func->inRange(addr);
     }
 
     uint64_t FUNC_hash(FUNC func){
@@ -1272,13 +1275,39 @@ namespace EPAX {
         return bbl->countPredicatedInsns();
     }
 
-    uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
+    // Note: these are *internal* targets
+    uint32_t BBL_internalTargets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();
         for (uint32_t i = 0; i < c; i++){
             bblList.push_back(bbl->getTarget(i));
         }
         return c;
+    }
+
+    bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(BIN, bin);
+        FUNC thisFunction = BBL_func(bbl);
+        // The last instruction instruction in the block will have the target
+        INSN lastInsn = BBL_tail(bbl);
+        std::vector<uint64_t> allTargets;
+        (void) INSN_targets(lastInsn, allTargets);
+        for (auto titr = allTargets.begin(); titr != allTargets.end(); titr++){
+            // Check if the target is in range of this block's function
+            if (!FUNC_hasAddr(thisFunction, *titr)) {
+                FUNC targetFunction = BIN_findFuncAt(bin, *titr);
+                // If not in range, then check to see if we can find the
+                // target function and return
+                if (IS_VALID_PTR(targetFunction)) {
+                    target = targetFunction;
+                    return true;
+                }
+            }
+        }
+        // If none of the targets left the function, then return false
+        target = nullptr;
+        return false;
     }
 
     bool BBL_hasFallthroughTarget(BBL bbl){
@@ -1293,7 +1322,7 @@ namespace EPAX {
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
         std::vector<BBL> bblsTargets;
-        if (BBL_targets(bbl, bblsTargets) <= 0)
+        if (BBL_internalTargets(bbl, bblsTargets) <= 0)
             return INVALID_PTR;
         for (auto itr = bblsTargets.begin(); itr != bblsTargets.end(); itr++) {
             BBL targetBBL = (*itr);
@@ -1680,10 +1709,10 @@ namespace EPAX {
         return insn->getSourceDatatypeSizeInBits();
     }
 
-    uint32_t INSN_sourceNumberOfElements(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceNumberOfElements();
-    }
+    //uint32_t INSN_sourceNumberOfElements(INSN insn) {
+    //    EPAXVerifyType(INSN, insn);
+    //    return insn->getSourceNumberOfElements();
+    //}
 
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
@@ -1846,9 +1875,13 @@ extern "C" {
         return (EPAX_bin)EPAX::BIN_create(s);
     }
 
-    uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
-        return EPAX::BIN_getSVELength((EPAX::BIN)bin);
-    }
+    //void EPAX_bin_setSVERegisterLength(EPAX_bin bin, int sveLength){
+    //    EPAX::BIN_setSVERegisterLength((EPAX::BIN)bin, sveLength);
+    //}
+
+    //uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
+    //    return EPAX::BIN_getSVELength((EPAX::BIN)bin);
+    //}
 
     const char* EPAX_bin_getName(EPAX_bin bin){
         std::string s(EPAX::BIN_getName((EPAX::BIN)bin));
@@ -2159,7 +2192,7 @@ extern "C" {
         EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
           "output parameter");
         std::vector<EPAX::BBL> bv;
-        uint32_t res = EPAX::BBL_targets((EPAX::BBL)bbl, bv);
+        uint32_t res = EPAX::BBL_internalTargets((EPAX::BBL)bbl, bv);
 
         uint32_t cur = 0;
         for (std::vector<EPAX::BBL>::const_iterator it = bv.begin(); it != bv.end(); it++, cur++){
@@ -2289,9 +2322,9 @@ extern "C" {
         return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
-        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
-    }
+    //uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
+    //    return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
+    //}
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){
         EPAXAssert(IS_VALID_PTR(groups), "NULL pointer cannot be passed for "

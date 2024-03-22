@@ -112,20 +112,6 @@ namespace EPAX {
 	   */
     extern uint64_t BIN_getImageID(BIN bin);
 
-	  /**
-	   * Returns the length of the SVE Register
-	   *
-	   * @param the bin that we are retrieving the sve length for
-	   * @return the sve length that was set or the default of 512
-	   */
-    extern uint32_t BIN_getSVELength(BIN bin);
-
-    /** 
-     * Sets wether or not a valid SVE Register was passed via environment
-     * variable
-     */
-    extern void BIN_setSveLength(BIN bin, int sveLength);
-    
     /**
      * Declares a global string variable to be used in instrumentation,
      * but does not add null terminating character at the end of the string
@@ -466,6 +452,15 @@ namespace EPAX {
      * @return the virtual address of func
      */
     extern uint64_t FUNC_addr(FUNC func);
+
+    /**
+     * Return whether a function contains a given address
+     *
+     * @param func a FUNC object
+     * @param addr a virtual address
+     * @return true iff the virtual address is in func
+     */
+    extern bool FUNC_hasAddr(FUNC func, uint64_t addr);
 
     /**
      * Get the hash (unique ID) of a FUNC
@@ -1484,7 +1479,18 @@ namespace EPAX {
      * @param (out) the BBLs that are control flow targets for bbl
      * @return the number of BBLs that are control targets for bbl
      */
-    extern uint32_t BBL_targets(BBL bbl, std::vector<BBL>& bblList);
+    extern uint32_t BBL_internalTargets(BBL bbl, std::vector<BBL>& bblList);
+
+    /**
+     * Returns whether the given block has a target that leaves the
+     * given block's function. If yes, set the target function
+     *
+     * @param bbl a BBL object
+     * @param bin a BIN to search for a target function
+     * @param (out) the FUNC that the given BBL targets
+     * @return true iff bbl has a target that leaves its function
+     */
+    extern bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target);
 
     /**
      * Tells whether control can fall through the end of a BBL
@@ -1988,13 +1994,13 @@ namespace EPAX {
      */
     extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
 
-	/**
-	 * Number of elements in source registers
-	 *
-	 * @param insn an INSN object
-	 * @return the number of elements found in the source operand
-	 */
-    extern uint32_t INSN_sourceNumberOfElements(INSN insn);
+	///**
+	// * Number of elements in source registers
+	// *
+	// * @param insn an INSN object
+	// * @return the number of elements found in the source operand
+	// */
+  //  extern uint32_t INSN_sourceNumberOfElements(INSN insn);
 
     /**
      * Names of the groups this instruction belongs to

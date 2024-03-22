@@ -178,7 +178,7 @@ namespace EPAX {
         virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
         virtual uint32_t getSourceRegisterSizeInBits() = 0;
         virtual uint32_t getSourceDatatypeSizeInBits() = 0;
-        virtual uint32_t getSourceNumberOfElements() = 0;
+//        virtual uint32_t getSourceNumberOfElements() = 0;
 
         // More specific insns
         virtual bool isADRPInsn() = 0;
@@ -301,7 +301,7 @@ namespace EPAX {
         uint32_t getDestinationDatatypeSizeInBits();
         uint32_t getSourceRegisterSizeInBits();
         uint32_t getSourceDatatypeSizeInBits();
-        uint32_t getSourceNumberOfElements();
+//        uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
 

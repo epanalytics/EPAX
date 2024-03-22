@@ -225,11 +225,12 @@ namespace EPAX {
         return INVALID_PTR;
     }
 
-    bool BasicBlock::isFallThrough(){
+    bool BasicBlock::isFallThrough() {
         DetailedInstruction* t = tail();
-        if (inRange(t->fallthroughTarget())){
+        if (!t->hasFallthrough())
+            return false;
+        if (function->inRange(t->fallthroughTarget()))
             return true;
-        }
         return false;
     }
 

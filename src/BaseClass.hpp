@@ -173,8 +173,6 @@ namespace EPAX {
         std::vector<RelocationTable*>* reltabs; // relocation tables
         std::vector<SymbolTable*>* symtabs;
         std::vector<StringTable*>* strtabs;
-        int sveRegLength;
-        bool sveLenSet;
 
     public:
         BaseBinary(std::string n);
@@ -185,10 +183,6 @@ namespace EPAX {
         void closeCapstoneHandle();
 #endif
 
-        void setSVELength(int sveLength);
-        uint32_t getSVELength();
-        void setUsesSVELen(bool nonDefault);
-        bool hasSetSVELen();
         static const char* getFormatName(BinaryFormat f);
         virtual BinaryFormat getFormat() = 0;
         virtual uint64_t getStartAddr() = 0;

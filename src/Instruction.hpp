@@ -261,6 +261,51 @@ namespace EPAX {
         virtual bool isOtherHelperOp() { ShouldNotArrive; }
 
         // Memop bools
+//<<<<<<< HEAD
+//        virtual bool isMemop();
+//        virtual bool isAtomicMemop() = 0;
+//        virtual bool isHintingMemop() = 0;
+//        virtual bool isLoad() = 0;
+//        virtual bool isStore() = 0;
+//        virtual bool isPrefetch() = 0;
+//        virtual bool isSingleMemop() = 0;
+//        virtual bool isPairMemop() = 0;
+//        virtual bool isMultipleMemop() = 0;
+//
+//        virtual bool isPredicated() = 0;
+//
+//        virtual bool hasMemBaseRegister() = 0;
+//        virtual bool hasMemIndexRegister() = 0;
+//        virtual bool hasMemImmediate() = 0;
+//        virtual EPAXRegister getMemBaseRegister() = 0;
+//        virtual int64_t getMemOperandDisplacement() = 0;
+//        virtual int64_t getMemOperandImmediate() = 0;
+//        virtual EPAXRegister getMemIndexRegister() = 0;
+//        virtual bool doesMemOperandExtend() = 0;
+//        virtual std::string getMemOperandExtendString() = 0;
+//        virtual bool isMemOperandSignedExtend() = 0;
+//        virtual bool doesMemOperandShift() = 0;
+//        virtual uint64_t getMemOperandShiftAmnt() = 0;
+//        virtual uint64_t getElementSize() = 0;
+//        virtual uint64_t getMemoryElementSize() = 0;
+//
+//        virtual bool isMemOperandScalarImm() = 0;
+//        virtual bool isMemOperandScalarScalar() = 0;
+//        virtual bool isMemOperandScalarVector() = 0;
+//        virtual bool isMemOperandVectorImm() = 0;
+//        virtual EPAXRegister getPredicateRegister() = 0;
+//
+//        virtual bool isNop() = 0;
+//
+//        virtual EPAXAddressingMode getAddressingMode() = 0;
+//        virtual uint32_t getDestinationRegisterSizeInBits() = 0;
+//        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
+//        virtual uint32_t getSourceRegisterSizeInBits() = 0;
+//        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
+////        virtual uint32_t getSourceNumberOfElements() = 0;
+//
+//        virtual int32_t getADRPImmediate() = 0;
+//=======
         virtual bool isAtomicMemop() { ShouldNotArrive; }
         virtual bool isHintingMemop() { ShouldNotArrive; }
         virtual bool isLoad() { ShouldNotArrive; }
@@ -299,6 +344,7 @@ namespace EPAX {
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
 
         virtual int32_t getADRPImmediate() { ShouldNotArrive; }
+//>>>>>>> feature/newStaticReport
 
         // More specific insns
         virtual bool isADRPInsn() { ShouldNotArrive; }
