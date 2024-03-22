@@ -55,8 +55,8 @@ bin: $(BINTGT)
 $(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
-$(LIBTGT): interface $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
-	$(CXX) -o $@ $(OBJS) CapstoneClassification.o EPAXCommonInternal.o $(SHARED) $(LDFLAGS)
+$(LIBTGT): interface $(OBJS) CapstoneClassification.o EPAXCommonInternal.o InstructionTable.o
+	$(CXX) -o $@ $(OBJS) CapstoneClassification.o EPAXCommonInternal.o InstructionTable.o $(SHARED) $(LDFLAGS)
 
 local-install: $(BINTGT) $(LIBTGT)
 	$(CP) $(LIBTGT) $(LIBDIR)

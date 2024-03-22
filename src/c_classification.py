@@ -55,168 +55,59 @@ def main():
     if not file_exists(sys.argv[1]):
         print_usage('file cannot be found: ' + str(sys.argv[1]))
 
-    inp = open(sys.argv[1], 'r')
     outp = open(sys.argv[2], 'w')
-
-    # create a list of mnemonics for each column
-    type_int = []
-    type_fp = []
-    type_poly = []
-    reg_int = []
-    reg_scalar = []
-    reg_element = []
-    reg_vector = []
-    reg_predicate = []
-    branch_conditional = []
-    branch_unconditional = []
-    branch_functionCall = []
-    mem_load = []
-    mem_store = []
-    mem_prefetch = []
-    mem_single = []
-    mem_pair = []
-    mem_multiple = []
-    mem_hint = []
-    mem_atomic = []
-    alu_addSub = []
-    alu_multiply = []
-    alu_divide = []
-    alu_compare = []
-    alu_logic = []
-    alu_minMax = []
-    alu_sqrt = []
-    alu_permute = []
-    alu_reduction = []
-    alu_other = []
-    help_move = []
-    help_bitLogic = []
-    help_convert = []
-    help_addrGen = []
-    help_other = []
-    aliases = []
-
-    for line in inp:
-        line = line.strip()
-        toks = line.split(',')
-        if len(toks) != 36:
-            error_die("Code gen assumes that there are 35 columns in the "
-              "classification.csv file. If you have added/removed columns "
-              "you need to update the code generator.")
-        # If the first line, unnecessary. Could potentially do some sanity
-        # checking here
-        if toks[0] == 'Mnemonic':
-            continue
-        if toks[1] != '':
-            type_int.append(toks[0])
-        if toks[2] != '':
-            type_fp.append(toks[0])
-        if toks[3] != '':
-            type_poly.append(toks[0])
-        if toks[4] != '':
-            reg_int.append(toks[0])
-        if toks[5] != '':
-            reg_scalar.append(toks[0])
-        if toks[6] != '':
-            reg_element.append(toks[0])
-        if toks[7] != '':
-            reg_vector.append(toks[0])
-        if toks[8] != '':
-            reg_predicate.append(toks[0])
-        if toks[9] != '':
-            branch_conditional.append(toks[0])
-        if toks[10] != '':
-            branch_unconditional.append(toks[0])
-        if toks[11] != '':
-            branch_functionCall.append(toks[0])
-        if toks[12] != '':
-            mem_load.append(toks[0])
-        if toks[13] != '':
-            mem_store.append(toks[0])
-        if toks[14] != '':
-            mem_prefetch.append(toks[0])
-        if toks[15] != '':
-            mem_single.append(toks[0])
-        if toks[16] != '':
-            mem_pair.append(toks[0])
-        if toks[17] != '':
-            mem_multiple.append(toks[0])
-        if toks[18] != '':
-            mem_hint.append(toks[0])
-        if toks[19] != '':
-            mem_atomic.append(toks[0])
-        if toks[20] != '':
-            alu_addSub.append(toks[0])
-        if toks[21] != '':
-            alu_multiply.append(toks[0])
-        if toks[22] != '':
-            alu_divide.append(toks[0])
-        if toks[23] != '':
-            alu_compare.append(toks[0])
-        if toks[24] != '':
-            alu_logic.append(toks[0])
-        if toks[25] != '':
-            alu_minMax.append(toks[0])
-        if toks[26] != '':
-            alu_sqrt.append(toks[0])
-        if toks[27] != '':
-            alu_permute.append(toks[0])
-        if toks[28] != '':
-            alu_reduction.append(toks[0])
-        if toks[29] != '':
-            alu_other.append(toks[0])
-        if toks[30] != '':
-            help_move.append(toks[0])
-        if toks[31] != '':
-            help_bitLogic.append(toks[0])
-        if toks[32] != '':
-            help_convert.append(toks[0])
-        if toks[33] != '':
-            help_addrGen.append(toks[0])
-        if toks[34] != '':
-            help_other.append(toks[0])
-        if toks[35] != '':
-            aliases.append(toks[0])
-        
-    inp.close()
 
     # Next, write each part of the file
     printHeader(outp)
 
-    printV8HelperFunction(outp, type_fp, "isFPTypeHelper")
-    printV8HelperFunction(outp, type_poly, "isPolyTypeHelper")
+    outp.write('    EPAXInstruction CapstoneInstructionV8::getEPAXInstruction'
+        + '(){\n')
+    outp.write('        unsigned int id = info->id;\n')
+    outp.write('        switch (id) {\n')
+    outp.write('        case ARM64_INS_ADD:\n')
+    outp.write('            return EPAXInstruction_add;\n')
+    outp.write('        case ARM64_INS_ADRP:\n')
+    outp.write('            return EPAXInstruction_adrp;\n')
+    outp.write('        case ARM64_INS_B:\n')
+    outp.write('        {\n')
+    outp.write('            PredCondition condition = CapstoneToPredCondition'
+        + '(\n')
+    outp.write('              info->detail->arm64.cc);\n')
+    outp.write('            if (condition == PredCondition_AL ||\n')
+    outp.write('              condition == PredCondition_INVALID)\n')
+    outp.write('                return EPAXInstruction_b;\n')
+    outp.write('            return EPAXInstruction_b_cond;\n')
+    outp.write('        }\n')
+    outp.write('        case ARM64_INS_BL:\n')
+    outp.write('            return EPAXInstruction_bl;\n')
+    outp.write('        case ARM64_INS_BLR:\n')
+    outp.write('            return EPAXInstruction_blr;\n')
+    outp.write('        case ARM64_INS_BR:\n')
+    outp.write('            return EPAXInstruction_br;\n')
+    outp.write('        case ARM64_INS_CBNZ:\n')
+    outp.write('            return EPAXInstruction_cbnz;\n')
+    outp.write('        case ARM64_INS_CBZ:\n')
+    outp.write('            return EPAXInstruction_cbz;\n')
+    outp.write('        case ARM64_INS_FADD:\n')
+    outp.write('            return EPAXInstruction_fadd;\n')
+    outp.write('        case ARM64_INS_FCVTAS:\n')
+    outp.write('            return EPAXInstruction_fcvtas;\n')
+    outp.write('        case ARM64_INS_LDR:\n')
+    outp.write('            return EPAXInstruction_ldr;\n')
+    outp.write('        case ARM64_INS_NOP:\n')
+    outp.write('            return EPAXInstruction_nop;\n')
+    outp.write('        case ARM64_INS_RET:\n')
+    outp.write('            return EPAXInstruction_ret;\n')
+    outp.write('        case ARM64_INS_ST2D:\n')
+    outp.write('            return EPAXInstruction_st2d;\n')
+    outp.write('        case ARM64_INS_TBNZ:\n')
+    outp.write('            return EPAXInstruction_tbnz;\n')
+    outp.write('        case ARM64_INS_TBZ:\n')
+    outp.write('            return EPAXInstruction_tbz;\n')
+    outp.write('        }\n')
 
-    printV8HelperFunction(outp, branch_conditional, "isConditionalBranchHelper")
-    printV8HelperFunction(outp, branch_unconditional, 
-      "isUnconditionalBranchHelper")
-    printV8HelperFunction(outp, branch_functionCall, "isFunctionCallHelper")
-
-    printV8HelperFunction(outp, mem_load, "isLoadHelper")
-    printV8HelperFunction(outp, mem_store, "isStoreHelper")
-    printV8HelperFunction(outp, mem_prefetch, "isPrefetchHelper")
-    printV8HelperFunction(outp, mem_single, "isSingleMemopHelper")
-    printV8HelperFunction(outp, mem_pair, "isPairMemopHelper")
-    printV8HelperFunction(outp, mem_multiple, "isMultipleMemopHelper")
-    printV8HelperFunction(outp, mem_hint, "isHintMemopHelper")
-    printV8HelperFunction(outp, mem_atomic, "isAtomicMemopHelper")
-
-    printV8HelperFunction(outp, alu_addSub, "isAddSubHelper")
-    printV8HelperFunction(outp, alu_multiply, "isMultiplyHelper")
-    printV8HelperFunction(outp, alu_divide, "isDivideHelper")
-    printV8HelperFunction(outp, alu_compare, "isCompareHelper")
-    printV8HelperFunction(outp, alu_logic, "isLogicHelper")
-    printV8HelperFunction(outp, alu_minMax, "isMinMaxHelper")
-    printV8HelperFunction(outp, alu_sqrt, "isSqrtHelper")
-    printV8HelperFunction(outp, alu_permute, "isPermuteHelper")
-    printV8HelperFunction(outp, alu_reduction, "isReductionHelper")
-    printV8HelperFunction(outp, alu_other, "isOtherALUOpHelper")
-    
-    printV8HelperFunction(outp, help_move, "isMoveHelperOpHelper")
-    printV8HelperFunction(outp, help_bitLogic, "isBitLogicHelperOpHelper")
-    printV8HelperFunction(outp, help_convert, "isConversionHelperOpHelper")
-    printV8HelperFunction(outp, help_addrGen, "isAddrGenHelperOpHelper")
-    printV8HelperFunction(outp, help_other, "isOtherHelperOpHelper")
-
-    printV8HelperFunction(outp, aliases, "isAliasHelper")
+    outp.write('        return EPAXInstruction_INVALID;\n')
+    outp.write('    }\n\n')
 
     printEOF(outp)
     
@@ -253,6 +144,7 @@ def printHeader(outp):
     outp.write('#include \"BaseClass.hpp\"\n')
     outp.write('#include \"Instruction.hpp\"\n')
     outp.write('#include \"CapstoneInstruction.hpp\"\n')
+    outp.write('#include \"InstructionTable.hpp\"\n')
     outp.write('#include \"Section.hpp\"\n')
     outp.write('#include \"Symbol.hpp\"\n')
     outp.write('#include \"Function.hpp\"\n')

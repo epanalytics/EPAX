@@ -70,8 +70,6 @@ namespace EPAX {
           Symbol* y, HashBase& h, bool isv8);
         virtual ~Function();
 
-        void freedisasm();
-
         bool checkARMv8() { return isARMv8; } 
         bool checkIfRelocatable();
         virtual bool isRelocatable() { return relocatable; }
