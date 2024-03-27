@@ -1455,19 +1455,19 @@ namespace EPAX {
     }
 #endif
 
-    bool INSN_convertsToFP(INSN insn) {
+    bool INSN_convertsFromFP(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->endsAsFP();
+        return insn->beginsAsFP();
     }
 
-    bool INSN_convertsToInt(INSN insn) {
+    bool INSN_convertsFromInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->endsAsInt();
+        return insn->beginsAsInt();
     }
 
-    bool INSN_convertsToVector(INSN insn) {
+    bool INSN_convertsFromVector(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->endsAsVector();
+        return insn->beginsAsVector();
     }
 
     bool INSN_isConversion(INSN insn) {
@@ -1496,36 +1496,37 @@ namespace EPAX {
     }
 
     // Data Size
-    int32_t INSN_getConvertedElementSize(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getElementSizeAfter();
-    }
-
     int32_t INSN_getElementSize(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->getElementSize();
     }
 
-    // Number of Elements
-    bool INSN_convertsToScalableNumberOfElements(INSN insn) {
+    int32_t INSN_getElementSizeBeforeConversion(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->numberOfElementsIsScalableAfter();
+        return insn->getElementSizeBefore();
     }
 
+    // Number of Elements
     int32_t INSN_getNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->getNumberOfElements();
     }
 
-    int32_t INSN_getNumberOfConvertedElements(INSN insn) {
+    int32_t INSN_getNumberOfElementsBeforeConversion(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getNumberOfElementsAfter();
+        return insn->getNumberOfElementsBefore();
     }
 
     bool INSN_isScalableNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->numberOfElementsIsScalable();
     }
+
+    bool INSN_isScalableNumberOfElementsBeforeConversion(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->numberOfElementsIsScalableBefore();
+    }
+
 
     // ALU ops
     bool INSN_isALU(INSN insn){

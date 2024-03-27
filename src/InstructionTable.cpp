@@ -97,7 +97,7 @@ namespace EPAX {
           EPAX_UseGPRegister_never, EPAX_UseFPRegister_maybe,
           EPAX_UseSIMDRegister_maybe, EPAX_UseSVERegister_maybe, -1,
           EPAX_PredicatedInstruction_maybe, 1, 0, 0},
-        {EPAXInstruction_fcvtas, true, EPAXDataType_fp, EPAXDataType_int,
+        {EPAXInstruction_fcvtas, true, EPAXDataType_int, EPAXDataType_fp,
           false, false, false, false, false, false, false, false, false,
           false,
           EPAX_UseGPRegister_maybe, EPAX_UseFPRegister_maybe,

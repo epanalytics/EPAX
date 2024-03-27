@@ -572,33 +572,83 @@ namespace EPAX {
         return true;
     }
 
-    bool DetailedInstruction::endsAsFP() {
-        EPAXAssert(isConversion(), "endsAsFP can only be used on conversion "
+    bool DetailedInstruction::beginsAsFP() {
+        EPAXAssert(isConversion(), "beginsAsFP can only be used on conversion "
           "instructions");
+        return (classification->startingType == EPAXDataType_fp);
+    }
+
+    bool DetailedInstruction::beginsAsInt() {
+        EPAXAssert(isConversion(), "beginsAsInt can only be used on conversion "
+          "instructions");
+        return (classification->startingType == EPAXDataType_int);
+    }
+
+    bool DetailedInstruction::beginsAsPolynomial() {
+        EPAXAssert(isConversion(), "beginsAsPolynomial can only be used on "
+          "conversion instructions");
+        return (classification->startingType == EPAXDataType_polynomial);
+    }
+
+    bool DetailedInstruction::beginsAsPredicate() {
+        EPAXAssert(isConversion(), "beginsAsPredicate can only be used on "
+          "conversion instructions");
+        return (classification->startingType == EPAXDataType_predicate);
+    }
+
+    bool DetailedInstruction::beginsAsVector() {
+        EPAXAssert(isConversion(), "beginsAsVector can only be used on "
+          "conversion instructions");
+        // if always SIMD or always SVE, then this is a vector insn
+        if (classification->sourceCanBeSIMDRegister ==
+          EPAX_UseSIMDRegister_always || classification->sourceCanBeSVERegister
+          == EPAX_UseSVERegister_always)
+            return true;
+
+        // if never SIMD AND never SVE, then this is not a vector insn
+        if (classification->sourceCanBeSIMDRegister ==
+          EPAX_UseSIMDRegister_never && classification->sourceCanBeSVERegister
+          == EPAX_UseSVERegister_never)
+            return false;
+
+        // If this can be SVE, check if source operands are SVE
+        if (classification->sourceCanBeSVERegister ==
+          EPAX_UseSVERegister_maybe) {
+            if (getHasZRegistersInSource())
+                return true;
+        }
+
+        // If not SVE and if this can be SIMD, check if source operands are SIMD
+        if (classification->sourceCanBeSIMDRegister ==
+          EPAX_UseSIMDRegister_maybe) {
+            if (getHasVRegistersInSource())
+            return true;
+        }
+
+        return false;
+    }
+
+    bool DetailedInstruction::isConversion() {
+        return classification->isConversion;
+    }
+
+    bool DetailedInstruction::isFP() {
         return (classification->endingType == EPAXDataType_fp);
     }
 
-    bool DetailedInstruction::endsAsInt() {
-        EPAXAssert(isConversion(), "endsAsInt can only be used on conversion "
-          "instructions");
+    bool DetailedInstruction::isInt() {
         return (classification->endingType == EPAXDataType_int);
     }
 
-    bool DetailedInstruction::endsAsPolynomial() {
-        EPAXAssert(isConversion(), "endsAsPolynomial can only be used on "
-          "conversion instructions");
-        return (classification->endingType == EPAXDataType_polynomial);
-    }
-
-    bool DetailedInstruction::endsAsPredicate() {
-        EPAXAssert(isConversion(), "endsAsPredicate can only be used on "
-          "conversion instructions");
+    bool DetailedInstruction::isPolynomial() {
         return (classification->endingType == EPAXDataType_predicate);
     }
 
-    bool DetailedInstruction::endsAsVector() {
-        EPAXAssert(isConversion(), "endsAsVector can only be used on conversion"
-          " instructions");
+    bool DetailedInstruction::isPredicate() {
+        return (classification->endingType == EPAXDataType_predicate);
+    }
+
+    bool DetailedInstruction::isVector() {
         // if always SIMD or always SVE, then this is a vector insn
         if (classification->destinationCanBeSIMDRegister ==
           EPAX_UseSIMDRegister_always ||
@@ -631,88 +681,15 @@ namespace EPAX {
         return false;
     }
 
-    bool DetailedInstruction::isConversion() {
-        return classification->isConversion;
-    }
-
-    bool DetailedInstruction::isFP() {
-        return (classification->startingType == EPAXDataType_fp);
-    }
-
-    bool DetailedInstruction::isInt() {
-        return (classification->startingType == EPAXDataType_int);
-    }
-
-    bool DetailedInstruction::isPolynomial() {
-        return (classification->startingType == EPAXDataType_predicate);
-    }
-
-    bool DetailedInstruction::isPredicate() {
-        return (classification->startingType == EPAXDataType_predicate);
-    }
-
-    bool DetailedInstruction::isVector() {
-        // if always SIMD or always SVE, then this is a vector insn
-        if (classification->sourceCanBeSIMDRegister ==
-          EPAX_UseSIMDRegister_always || classification->sourceCanBeSVERegister
-          == EPAX_UseSVERegister_always)
-            return true;
-
-        // if never SIMD AND never SVE, then this is not a vector insn
-        if (classification->sourceCanBeSIMDRegister ==
-          EPAX_UseSIMDRegister_never && classification->sourceCanBeSVERegister
-          == EPAX_UseSVERegister_never)
-            return false;
-
-        // If this can be SVE, check if source operands are SVE
-        if (classification->sourceCanBeSVERegister ==
-          EPAX_UseSVERegister_maybe) {
-            if (getHasZRegistersInSource())
-                return true;
-        }
-
-        // If not SVE and if this can be SIMD, check if source operands are SIMD
-        if (classification->sourceCanBeSIMDRegister ==
-          EPAX_UseSIMDRegister_maybe) {
-            if (getHasVRegistersInSource())
-            return true;
-        }
-
-        return false;
-    }
-
-    // Get the size of the elements in the source operands
+    // Get the size of the elements in the destination operands
     int64_t DetailedInstruction::getElementSize() {
         // If this is a mask instruction the size probably depends on
         // the mnemonic
         if (isPredicate()) {
             ShouldNotArrive;  // STATIC-TODO: implement
         }
-
         // If it is a vector, get the element size
         if (isVector()) {
-            if (getHasVRegistersInSource())
-                return getSIMDElementSizeInBits(EPAXOperands_SourceNoPredicate);
-            if (getHasZRegistersInSource())
-                return getSVEElementSizeInBits(EPAXOperands_SourceNoPredicate);
-            ShouldNotArrive;
-        }
-        // If this is a regular GPR or FP register, we just need the register
-        // size
-        return getRegisterLengthInBits(EPAXOperands_SourceNoPredicate);
-    }
-
-    // Get the size of the elements in the destination operands
-    int64_t DetailedInstruction::getElementSizeAfter() {
-        EPAXAssert(isConversion(), "getElementSizeAfter can only be used on "
-          "conversion instructions");
-        // If this is a mask instruction the size probably depends on
-        // the mnemonic
-        if (endsAsPredicate()) {
-            ShouldNotArrive;  // STATIC-TODO: implement
-        }
-        // If it is a vector, get the element size
-        if (endsAsVector()) {
             if (getHasVRegistersInDestination())
                 return getSIMDElementSizeInBits(
                   EPAXOperands_DestinationNoPredicate);
@@ -724,6 +701,29 @@ namespace EPAX {
         // If this is a regular GPR or FP register, we just need the register
         // size
         return getRegisterLengthInBits(EPAXOperands_DestinationNoPredicate);
+    }
+
+    // Get the size of the elements in the source operands
+    int64_t DetailedInstruction::getElementSizeBefore() {
+        EPAXAssert(isConversion(), "getElementSizeBefore can only be used on "
+          "conversion instructions");
+        // If this is a mask instruction the size probably depends on
+        // the mnemonic
+        if (beginsAsPredicate()) {
+            ShouldNotArrive;  // STATIC-TODO: implement
+        }
+
+        // If it is a vector, get the element size
+        if (beginsAsVector()) {
+            if (getHasVRegistersInSource())
+                return getSIMDElementSizeInBits(EPAXOperands_SourceNoPredicate);
+            if (getHasZRegistersInSource())
+                return getSVEElementSizeInBits(EPAXOperands_SourceNoPredicate);
+            ShouldNotArrive;
+        }
+        // If this is a regular GPR or FP register, we just need the register
+        // size
+        return getRegisterLengthInBits(EPAXOperands_SourceNoPredicate);
     }
 
     // Get msize -- size of the element being loaded/stored
@@ -739,21 +739,6 @@ namespace EPAX {
         EPAXAssert(!numberOfElementsIsScalable(), "Can't get number of elements"
           " from a scalable instruction");
         if (isVector()) {
-            EPAXAssert(getHasVRegistersInSource(), "Only SIMD registers "
-              "should statically have multiple elements");
-            return getNumberOfSIMDElements(EPAXOperands_SourceNoPredicate);
-        }
-        // If this is not a vector then there is only one element
-        return 1;
-    }
-
-    // Cannot be called on a Z or P register
-    uint64_t DetailedInstruction::getNumberOfElementsAfter() {
-        EPAXAssert(isConversion(), "getNumberOfElementsAfter can only be used "
-          "on conversion instructions");
-        EPAXAssert(!numberOfElementsIsScalableAfter(), "Can't get number of "
-          "elements from a scalable instruction");
-        if (endsAsVector()) {
             EPAXAssert(getHasVRegistersInDestination(), "Only SIMD registers "
               "should statically have multiple elements");
             return getNumberOfSIMDElements(EPAXOperands_DestinationNoPredicate);
@@ -762,24 +747,39 @@ namespace EPAX {
         return 1;
     }
 
-    // Does the number of elements in the source scale depending on system?
+    // Cannot be called on a Z or P register
+    uint64_t DetailedInstruction::getNumberOfElementsBefore() {
+        EPAXAssert(isConversion(), "getNumberOfElementsBefore can only be used "
+          "on conversion instructions");
+        EPAXAssert(!numberOfElementsIsScalableBefore(), "Can't get number of "
+          "elements from a scalable instruction");
+        if (beginsAsVector()) {
+            EPAXAssert(getHasVRegistersInSource(), "Only SIMD registers "
+              "should statically have multiple elements");
+            return getNumberOfSIMDElements(EPAXOperands_SourceNoPredicate);
+        }
+        // If this is not a vector then there is only one element
+        return 1;
+    }
+
+    // Does the number of elements in the destination scale depending on system?
     bool DetailedInstruction::numberOfElementsIsScalable() {
-        // if source is Z or P register
-        if (getHasZRegistersInSource())
+        // if destination is Z or P register
+        if (getHasZRegistersInDestination())
             return true;
         if (isPredicate())
             return true;
         return false;
     }
 
-    // Does the number of elements in the destination scale depending on system?
-    bool DetailedInstruction::numberOfElementsIsScalableAfter() {
-        EPAXAssert(isConversion(), "numberOfElementsIsScalableAfter can only "
+    // Does the number of elements in the source scale depending on system?
+    bool DetailedInstruction::numberOfElementsIsScalableBefore() {
+        EPAXAssert(isConversion(), "numberOfElementsIsScalableBefore can only "
           "be used on conversion instructions");
-        // if destination is Z or P register
-        if (getHasZRegistersInDestination())
+        // if source is Z or P register
+        if (getHasZRegistersInSource())
             return true;
-        if (endsAsPredicate())
+        if (beginsAsPredicate())
             return true;
         return false;
     }

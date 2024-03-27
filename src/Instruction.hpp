@@ -248,11 +248,11 @@ namespace EPAX {
         virtual bool isSVE();
 
         // -- Data type
-        virtual bool endsAsFP();
-        virtual bool endsAsInt();
-        virtual bool endsAsPolynomial();
-        virtual bool endsAsPredicate();
-        virtual bool endsAsVector();
+        virtual bool beginsAsFP();
+        virtual bool beginsAsInt();
+        virtual bool beginsAsPolynomial();
+        virtual bool beginsAsPredicate();
+        virtual bool beginsAsVector();
         virtual bool isConversion();
         virtual bool isFP();
         virtual bool isInt();
@@ -262,15 +262,15 @@ namespace EPAX {
 
         // -- Data size
         virtual int64_t getElementSize();
-        virtual int64_t getElementSizeAfter(); // if element size changes
+        virtual int64_t getElementSizeBefore(); // if element size changes
         virtual int64_t getMemoryElementSize(); // For memory operations only
 
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
         virtual uint64_t getNumberOfElements();
-        virtual uint64_t getNumberOfElementsAfter(); // if changes
+        virtual uint64_t getNumberOfElementsBefore(); // if changes
         virtual bool numberOfElementsIsScalable();
-        virtual bool numberOfElementsIsScalableAfter();
+        virtual bool numberOfElementsIsScalableBefore();
  
         // -- Addressing Modes
         virtual bool isMemOperandScalarImm();

@@ -1196,11 +1196,11 @@ namespace EPAX {
         switch (operandType) {
             case EPAXOperands_Source:
             case EPAXOperands_SourceNoPredicate:
-                if (numberOfElementsIsScalable()) return -1;
+                if (numberOfElementsIsScalableBefore()) return -1;
                 break;
             case EPAXOperands_Destination:
             case EPAXOperands_DestinationNoPredicate:
-                if (numberOfElementsIsScalableAfter()) return -1;
+                if (numberOfElementsIsScalable()) return -1;
                 break;
             case EPAXOperands_Predicate:
                 return -1;
@@ -1228,7 +1228,6 @@ namespace EPAX {
             }
         }
 
-        EPAXAssert(false, "Register length never set!");
         return -1;
     }
 

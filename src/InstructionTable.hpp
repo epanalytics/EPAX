@@ -74,9 +74,9 @@ typedef struct InstructionClassification_s {
     EPAXInstruction mnemonic;
     // Data Type
     bool isConversion;
-    EPAXDataType startingType;
-    // -- For conversion only
     EPAXDataType endingType;
+    // -- For conversion only
+    EPAXDataType startingType;
 
     // Insn Category
     // -- ALU
