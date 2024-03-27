@@ -212,7 +212,6 @@ namespace EPAX {
         bool doesMemOperandExtend();
         bool doesMemOperandShift();
         EPAXAddressingMode getAddressingMode();
-        uint64_t getMemoryElementSize();
         EPAXRegister getMemBaseRegister();
         EPAXRegister getMemIndexRegister();
         int64_t getMemOperandDisplacement();

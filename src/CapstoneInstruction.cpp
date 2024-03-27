@@ -532,12 +532,12 @@ namespace EPAX {
           "getSourceOperandIndices");
         uint32_t numOperands = getOperandCount();
 
-        // If this is a load, then the source operands are the registers
-        // loaded to
-        if (isLoad()) {
-            EPAXAssert(classification->numOperandsLoadedTo > 0, "Loads should "
-              "have the number of operands loaded to");
-            for (auto i = 0; i < classification->numOperandsLoadedTo; i++)
+        // If this is a store, then the source operands are the registers
+        // stored from
+        if (isStore()) {
+            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
+              "should have the number of operands stored from");
+            for (auto i = 0; i < classification->numOperandsStoredFrom; i++)
                 srcIndices.push_back(i);
             return;
         }
@@ -547,10 +547,10 @@ namespace EPAX {
         if (classification->destinationIsASource && numOperands > 0)
             srcIndices.push_back(0);
 
-        // If this isn't a load, then the source operands begin after the 
-        // destination operand(s). For stores, this is the number of elements
-        // stored to. For all others, it's 1
-        uint32_t firstSrc = isStore() ? classification->numOperandsStoredTo : 1;
+        // If this isn't a store, then the source operands begin after the
+        // destination operand(s). For loads, this is the number of elements
+        // loaded to. For all others, it's 1
+        uint32_t firstSrc = isLoad() ? classification->numOperandsLoadedTo : 1;
         for (auto i = firstSrc; i < numOperands; i++)
             srcIndices.push_back(i);
     }
@@ -1408,7 +1408,7 @@ namespace EPAX {
 
         // If not an SVE op, then there are three addressing modes: Immediate
         // (already checked for), base, and base + index.
-        if (!isSVE()) {
+        if (!isScalableMemop()) {
             // Check that the base is register is an X or SP reg
             EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found a non-sve operation, "
               "but the base register is not an X or SP reg");
@@ -1444,60 +1444,6 @@ namespace EPAX {
 
         // Did not recognize the addressing mode so return INVALID
         return EPAXAddressingMode_INVALID;
-    }
-
-    // STATIC-TODO
-    // Maybe turn into DetailedInstruction::getMSize
-    // Get msize -- original size of the element being loaded/stored
-    uint64_t CapstoneInstructionV8::getMemoryElementSize() {
-        EPAXAssert(isSVE(), "getMemoryElementSize is supposed to return "
-          "the size of the element being loaded/stored. We have only "
-          "implemented this for SVE instructions. This will need to be "
-          "rewritten for SIMD instructions (like ldr d1, [MEM]) or other "
-          "non-sve instructions (like ldp), if this is desired.");
-        // 06/15/2023:
-        // HACK until static analysis is updated to get us this information
-        // look at mnemonic, if ends in b,h,w,d, return 8,16,32,64
-        int length = 0;
-        for (int index=0;index<32;index++) {
-            if (info->mnemonic[index] != '\0') {
-                length++;
-            } else {
-                break;
-            }
-        }
-        char lastChar = info->mnemonic[length-1];
-        uint32_t bitCount;
-        switch(lastChar) {
-        case 'b':
-            bitCount = 8;
-            return 8;
-            break;
-        case 'h':
-            bitCount = 16;
-            return 16;
-            break;
-        case 'w':
-            bitCount = 32;
-            return 32;
-            break;
-        case 'd':
-            bitCount = 64;
-            return 64;
-            break;
-        default:
-            if (!strcmp(info->mnemonic, "ldr") ||
-              !strcmp(info->mnemonic, "str")) {
-                return 8;
-            }
-            if (!strcmp(info->mnemonic, "ldp") ||
-              !strcmp(info->mnemonic, "stp")) {
-                return 16;
-            }
-            EPAXAssert(false, "Bad mnemonic ending: " << info->mnemonic 
-              << std::endl);
-            return 0;
-        }
     }
 
     // Return the base register from the memory operand for a given memory 

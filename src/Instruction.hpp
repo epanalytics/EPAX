@@ -263,6 +263,7 @@ namespace EPAX {
         // -- Data size
         virtual int64_t getElementSize();
         virtual int64_t getElementSizeAfter(); // if element size changes
+        virtual int64_t getMemoryElementSize(); // For memory operations only
 
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
@@ -276,6 +277,7 @@ namespace EPAX {
         virtual bool isMemOperandScalarScalar();
         virtual bool isMemOperandScalarVector();
         virtual bool isMemOperandVectorImm();
+        virtual bool isScalableMemop(); // ld/st to Z reg
 
         // The rest of these functions must be overwritten by a class that
         // extends this one. That class will disassemble the instruction,
@@ -338,7 +340,6 @@ namespace EPAX {
         virtual bool doesMemOperandExtend() { ShouldNotArrive; }
         virtual bool doesMemOperandShift() { ShouldNotArrive; }
         virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
-        virtual uint64_t getMemoryElementSize() { ShouldNotArrive; }
         virtual EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
         virtual EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
         virtual int64_t getMemOperandDisplacement() { ShouldNotArrive; }

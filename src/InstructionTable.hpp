@@ -11,11 +11,13 @@ typedef enum EPAXInstruction_e : int {
     EPAXInstruction_br,
     EPAXInstruction_cbnz,
     EPAXInstruction_cbz,
+    EPAXInstruction_cmp,
     EPAXInstruction_fadd,
     EPAXInstruction_fcvtas,
     EPAXInstruction_ldr,
     EPAXInstruction_nop,
     EPAXInstruction_ret,
+    EPAXInstruction_st1d,
     EPAXInstruction_st2d,
     EPAXInstruction_tbnz,
     EPAXInstruction_tbz,
@@ -104,14 +106,14 @@ typedef struct InstructionClassification_s {
     EPAX_UseFPRegister sourceCanBeFPRegister;
     EPAX_UseSIMDRegister sourceCanBeSIMDRegister;
     EPAX_UseSVERegister sourceCanBeSVERegister;
-    //signed int sourceElementSize; // For SIMD and SVE (
+    signed int memoryElementSize; // msize for SVE memops, -1 if N/A
 
     // Number Of Elements
     EPAX_PredicatedInstruction canBePredicated;
     signed int predicateOperandIndex; // 0-index; -1 if N/A
     // For Memory operations -- 0 if doesn't load/store
     unsigned int numOperandsLoadedTo;  // e.g., LDP -- 2
-    unsigned int numOperandsStoredTo;  // e.g., STP -- 2
+    unsigned int numOperandsStoredFrom;  // e.g., STP -- 2
 
 } InstructionClassification;
 

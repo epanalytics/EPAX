@@ -1558,7 +1558,7 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         DetailedInstruction* memInsn = pt->getInstrumentedInsn();
-        if (!(memInsn->isSVE()))
+        if (!(memInsn->isScalableMemop()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
         // 5. Set isSWPrefetch

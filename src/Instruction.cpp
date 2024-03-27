@@ -215,15 +215,15 @@ namespace EPAX {
             return hasVRegistersInDestination;
 
         // Otherwise, set the bool and return it
-        switch (classification->destinationCanBeSVERegister) {
-        case EPAX_UseSVERegister_never:
+        switch (classification->destinationCanBeSIMDRegister) {
+        case EPAX_UseSIMDRegister_never:
             hasVRegistersInDestination = false;
             break;
-        case EPAX_UseSVERegister_maybe:
+        case EPAX_UseSIMDRegister_maybe:
             hasVRegistersInDestination = doCheckForVRegister(
               EPAXOperands_Destination);
             break;
-        case EPAX_UseSVERegister_always:
+        case EPAX_UseSIMDRegister_always:
             hasVRegistersInDestination = true;
             break;
         default:
@@ -243,15 +243,15 @@ namespace EPAX {
             return hasVRegistersInSource;
 
         // Otherwise, set the bool and return it
-        switch (classification->sourceCanBeSVERegister) {
-        case EPAX_UseSVERegister_never:
+        switch (classification->sourceCanBeSIMDRegister) {
+        case EPAX_UseSIMDRegister_never:
             hasVRegistersInSource = false;
             break;
-        case EPAX_UseSVERegister_maybe:
+        case EPAX_UseSIMDRegister_maybe:
             hasVRegistersInSource = doCheckForVRegister(
               EPAXOperands_Source);
             break;
-        case EPAX_UseSVERegister_always:
+        case EPAX_UseSIMDRegister_always:
             hasVRegistersInSource = true;
             break;
         default:
@@ -688,6 +688,7 @@ namespace EPAX {
         if (isPredicate()) {
             ShouldNotArrive;  // STATIC-TODO: implement
         }
+
         // If it is a vector, get the element size
         if (isVector()) {
             if (getHasVRegistersInSource())
@@ -724,6 +725,14 @@ namespace EPAX {
         // size
         return getRegisterLengthInBits(EPAXOperands_DestinationNoPredicate);
     }
+
+    // Get msize -- size of the element being loaded/stored
+    int64_t DetailedInstruction::getMemoryElementSize() {
+        EPAXAssert(classification->memoryElementSize > 0, "Memory element "
+          "size was not set by classification.");
+        return classification->memoryElementSize;
+    }
+
 
     // Cannot be called on a Z or P register
     uint64_t DetailedInstruction::getNumberOfElements() {
@@ -791,6 +800,27 @@ namespace EPAX {
 
     bool DetailedInstruction::isMemOperandVectorImm() {
         return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
+    }
+
+    // Does this memory instruction load/store a scalable number of elements?
+    // i.e., does this load to/store from a Z register?
+    bool DetailedInstruction::isScalableMemop() {
+        EPAXAssert(isMemop(), "This function should only be called on memops");
+        EPAXAssert(!(isLoad() && isStore()), "This algorithm does not "
+          "handle memops that are both loads and stores");
+
+        // If this is a load, check if the instruction ends with scalable
+        // elements
+        if (isLoad()) //STATIC-TODO
+            return (numberOfElementsIsScalable() ? true : false);
+
+        // If this is a store, check if the instruction begins with scalable
+        // elements
+        if (isStore())
+            return (numberOfElementsIsScalable() ? true : false);
+
+        ShouldNotArrive;
+        return false;
     }
 
     void DetailedInstruction::instrumentWithSnippet(InstrumentationSnippet*
