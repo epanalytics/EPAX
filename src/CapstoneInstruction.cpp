@@ -496,33 +496,29 @@ namespace EPAX {
           "getSourceOperandIndices");
         uint32_t numOperands = getOperandCount();
 
-        // Set destination operands to all operands that aren't sources
-        std::vector<int> srcIndices;
-        getSourceOperandIndices(srcIndices);
+        // If this doesn't have operands, then there are no destination
+        // operands; just return
+        if (numOperands <= 0)
+            return;
 
-        auto srcIndex = 0;
-        for (auto i = 0; i < numOperands; i++) {
-            // If we have seen all src operands, add it
-            if (srcIndex >= srcIndices.size()) {
+        // If this is a store, then the destination operands are those after
+        // the ones stored from
+        if (isStore()) {
+            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
+              "should have the number of operands stored from");
+            for (auto i = classification->numOperandsStoredFrom; i <
+              numOperands; i++)
                 destIndices.push_back(i);
-                continue;
-            }
+            return;
+        }
 
-            // if this isn't a src operand, add it
-            if (srcIndices[srcIndex] != i) {
-                destIndices.push_back(i);
-                continue;
-            }
+        // If this isn't a store, then the destination operands are the
+        // first one, or the number of elements loaded to (if it is a load)
+        uint32_t numDestinations = isLoad() ?
+          classification->numOperandsLoadedTo : 1;
+        for (auto i = 0; i < numDestinations; i++)
+            destIndices.push_back(i);
 
-            // If this is a src operand, don't add it and move up the
-            // source index.
-            srcIndex++;
-        } 
-
-        // If the destination was a source operand, then add operand 0 if it
-        // exists
-        if (classification->destinationIsASource && numOperands > 0)
-            destIndices.push_back(0);
     }
 
     // STATIC-TODO: Probably want to store these
@@ -541,11 +537,6 @@ namespace EPAX {
                 srcIndices.push_back(i);
             return;
         }
-
-        // If the destination register is also a source, add operand 0 if it
-        // exists
-        if (classification->destinationIsASource && numOperands > 0)
-            srcIndices.push_back(0);
 
         // If this isn't a store, then the source operands begin after the
         // destination operand(s). For loads, this is the number of elements
@@ -1196,11 +1187,11 @@ namespace EPAX {
         switch (operandType) {
             case EPAXOperands_Source:
             case EPAXOperands_SourceNoPredicate:
-                if (numberOfElementsIsScalableBefore()) return -1;
+                if (isResultNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Destination:
             case EPAXOperands_DestinationNoPredicate:
-                if (numberOfElementsIsScalable()) return -1;
+                if (isInputNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Predicate:
                 return -1;

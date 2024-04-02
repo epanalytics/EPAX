@@ -94,6 +94,8 @@ def main():
     outp.write('            return EPAXInstruction_fadd;\n')
     outp.write('        case ARM64_INS_FCVTAS:\n')
     outp.write('            return EPAXInstruction_fcvtas;\n')
+    outp.write('        case ARM64_INS_LD1D:\n')
+    outp.write('            return EPAXInstruction_ld1d;\n')
     outp.write('        case ARM64_INS_LDR:\n')
     outp.write('            return EPAXInstruction_ldr;\n')
     outp.write('        case ARM64_INS_NOP:\n')

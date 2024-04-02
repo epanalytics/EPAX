@@ -14,6 +14,7 @@ typedef enum EPAXInstruction_e : int {
     EPAXInstruction_cmp,
     EPAXInstruction_fadd,
     EPAXInstruction_fcvtas,
+    EPAXInstruction_ld1d,
     EPAXInstruction_ldr,
     EPAXInstruction_nop,
     EPAXInstruction_ret,
@@ -96,8 +97,6 @@ typedef struct InstructionClassification_s {
     // Element size in bits
     // Note: destination is where result is written. For most insns,
     // this is the first operand(s). For stores, this is memory operand(s)
-    // For insns like INCW, where the destination register is also a source
-    bool destinationIsASource;
     EPAX_UseGPRegister destinationCanBeGPR;
     EPAX_UseFPRegister destinationCanBeFPRegister;
     EPAX_UseSIMDRegister destinationCanBeSIMDRegister;

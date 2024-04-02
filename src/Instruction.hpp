@@ -248,29 +248,30 @@ namespace EPAX {
         virtual bool isSVE();
 
         // -- Data type
-        virtual bool beginsAsFP();
-        virtual bool beginsAsInt();
-        virtual bool beginsAsPolynomial();
-        virtual bool beginsAsPredicate();
-        virtual bool beginsAsVector();
         virtual bool isConversion();
-        virtual bool isFP();
-        virtual bool isInt();
-        virtual bool isPolynomial();
-        virtual bool isPredicate();
-        virtual bool isVector();
+        virtual bool isInputFP();
+        virtual bool isInputInt();
+        virtual bool isInputPolynomial();
+        virtual bool isInputPredicate();
+        virtual bool isInputVector();
+        virtual bool isResultFP();
+        virtual bool isResultInt();
+        virtual bool isResultPolynomial();
+        virtual bool isResultPredicate();
+        virtual bool isResultVector();
 
         // -- Data size
-        virtual int64_t getElementSize();
-        virtual int64_t getElementSizeBefore(); // if element size changes
+        virtual int64_t getInputElementSize();
+        virtual int64_t getResultElementSize();
         virtual int64_t getMemoryElementSize(); // For memory operations only
 
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
-        virtual uint64_t getNumberOfElements();
-        virtual uint64_t getNumberOfElementsBefore(); // if changes
-        virtual bool numberOfElementsIsScalable();
-        virtual bool numberOfElementsIsScalableBefore();
+        virtual uint64_t getInputNumberOfElements();
+        virtual uint64_t getResultNumberOfElements(); // if changes
+        //virtual uint64_t getNumberOfElements();
+        virtual bool isInputNumberOfElementsScalable();
+        virtual bool isResultNumberOfElementsScalable();
  
         // -- Addressing Modes
         virtual bool isMemOperandScalarImm();
