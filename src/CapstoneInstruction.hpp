@@ -186,6 +186,7 @@ namespace EPAX {
         virtual bool isRelocatable();
 
         // Instruction Details
+        bool doCheckForAnyRegister(EPAXOperands operandType);
         bool doCheckForPredicateRegister(EPAXOperands operandType);
         bool doCheckForVRegister(EPAXOperands operandType);
         bool doCheckForZRegister(EPAXOperands operandType);

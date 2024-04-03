@@ -153,6 +153,12 @@ namespace EPAX {
         virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
     };
 
+    typedef struct DataShape_s {
+        int64_t elementSize;
+        int64_t numElements;
+        bool isVector;
+    } DataShape;
+
     // Detailed Instruction
     // For instructions where the user needs to know any sort of information
     // about it (e.g., is this a load/store). Should mostly be used for 
@@ -170,29 +176,23 @@ namespace EPAX {
         std::set<EPAXRegister> deadInRegs;
         std::set<EPAXRegister> deadOutRegs;
 
-        // Set some metadata so that we don't have to rerun functions
+        // Datatype information
+        bool datatypeSet;         // Has this insn been analyzed yet
+        DataShape inputDataShape;
+        DataShape resultDataShape;
+
+        // Check for predication of an insn
         bool checkedForPredication;               // set hasPredication
         bool hasPredication;
-        bool checkedDestinationForVRegisters;  // set hasVRegistersInDest
-        bool hasVRegistersInDestination;
-        bool checkedSourceForVRegisters;      // set hasVRegistersInSrc
-        bool hasVRegistersInSource;
-        bool checkedDestinationForZRegisters;  // set hasZRegistersInDest
-        bool hasZRegistersInDestination;
-        bool checkedSourceForZRegisters;      // set hasZRegistersInSrc
-        bool hasZRegistersInSource;
 
-        // Getters and Setters for metadata
+        // Datatype and predication functions
+        void analyzeDataShape(DataShape* shape, bool useResult);
         bool getHasPredication();
-        bool getHasVRegistersInDestination();
-        bool getHasVRegistersInSource();
-        bool getHasZRegistersInDestination();
-        bool getHasZRegistersInSource();
+        void setDatatype();
     public:
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function*
           func);
         virtual ~DetailedInstruction() {}
-
 
         // Getters and Setters for Class Members
         InstructionClassification* getClassification()
@@ -245,7 +245,6 @@ namespace EPAX {
         virtual bool isNop();
         virtual bool isOffsetFromPage();
         virtual bool isPredicated();
-        virtual bool isSVE();
 
         // -- Data type
         virtual bool isConversion();
@@ -268,8 +267,7 @@ namespace EPAX {
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
         virtual uint64_t getInputNumberOfElements();
-        virtual uint64_t getResultNumberOfElements(); // if changes
-        //virtual uint64_t getNumberOfElements();
+        virtual uint64_t getResultNumberOfElements();
         virtual bool isInputNumberOfElementsScalable();
         virtual bool isResultNumberOfElementsScalable();
  
@@ -307,6 +305,8 @@ namespace EPAX {
           bool makeDynamic = false, uint64_t dynamicKey = 0);
 
         // Instruction Details
+        virtual bool doCheckForAnyRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
         virtual bool doCheckForPredicateRegister(EPAXOperands operandType)
           { ShouldNotArrive; }
         virtual bool doCheckForVRegister(EPAXOperands operandType)

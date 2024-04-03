@@ -927,6 +927,24 @@ namespace EPAX {
         return (info->id == ARM64_INS_ADR && hasImmediate()) ? false : true;
     }
 
+    // Returns if this instruction has any registers operands in the given
+    // operand type
+    bool CapstoneInstructionV8::doCheckForAnyRegister(EPAXOperands
+      operandType) {
+        // Get the operands to check
+        std::vector<cs_arm64_op*> operandsToCheck;
+        getOperands(operandType, operandsToCheck);
+
+        // Go through each operand. Check for registers
+        for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
+          itr++) {
+            cs_arm64_op* operand = (*itr);
+            if (operand->type == ARM64_OP_REG)
+                return true;
+        }
+        return false;
+    }
+
     // Returns if this instruction has any P registers in the given operand type
     bool CapstoneInstructionV8::doCheckForPredicateRegister(EPAXOperands
       operandType) {
@@ -939,8 +957,8 @@ namespace EPAX {
           itr++) {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
-                V8_REG_IN_RANGE_P(operand->reg))
-                    return true;
+              V8_REG_IN_RANGE_P(operand->reg))
+                return true;
         }
         return false;
     }
@@ -957,7 +975,7 @@ namespace EPAX {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
               V8_REG_IN_RANGE_V(operand->reg))
-                    return true;
+                return true;
         }
         return false;
     }
@@ -974,7 +992,7 @@ namespace EPAX {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
               V8_REG_IN_RANGE_Z(operand->reg))
-                    return true;
+                return true;
         }
         return false;
     }
@@ -1187,11 +1205,11 @@ namespace EPAX {
         switch (operandType) {
             case EPAXOperands_Source:
             case EPAXOperands_SourceNoPredicate:
-                if (isResultNumberOfElementsScalable()) return -1;
+                if (isInputNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Destination:
             case EPAXOperands_DestinationNoPredicate:
-                if (isInputNumberOfElementsScalable()) return -1;
+                if (isResultNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Predicate:
                 return -1;

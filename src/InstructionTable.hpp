@@ -34,33 +34,6 @@ typedef enum EPAXDataType_e : int {
     EPAXDataType_INVALID
 } EPAXDataType;
 
-// Do operands use the GPRs (W, X)?
-typedef enum EPAX_UseGPRegister_e : int {
-    EPAX_UseGPRegister_never = 0,
-    EPAX_UseGPRegister_maybe,
-    EPAX_UseGPRegister_always
-} EPAX_UseGPRegister;
-
-// Do operands use the SIMD&FP floating-point registers (H, S, D)?
-typedef enum EPAX_UseFPRegister_e : int {
-    EPAX_UseFPRegister_never = 0,
-    EPAX_UseFPRegister_maybe,
-    EPAX_UseFPRegister_always
-} EPAX_UseFPRegister;
-
-// Do operands use the SIMD&FP vector registers (V)?
-typedef enum EPAX_UseSIMDRegister_e : int {
-    EPAX_UseSIMDRegister_never = 0,
-    EPAX_UseSIMDRegister_maybe,
-    EPAX_UseSIMDRegister_always
-} EPAX_UseSIMDRegister;
-
-// Do operands use the SVE vector registers (Z)?
-typedef enum EPAX_UseSVERegister_e : int {
-    EPAX_UseSVERegister_never = 0,
-    EPAX_UseSVERegister_maybe,
-    EPAX_UseSVERegister_always
-} EPAX_UseSVERegister;
 
 // Is the instruction predicated?
 typedef enum EPAX_PredicatedInstruction_e : int {
@@ -95,16 +68,6 @@ typedef struct InstructionClassification_s {
     bool isNop;
 
     // Element size in bits
-    // Note: destination is where result is written. For most insns,
-    // this is the first operand(s). For stores, this is memory operand(s)
-    EPAX_UseGPRegister destinationCanBeGPR;
-    EPAX_UseFPRegister destinationCanBeFPRegister;
-    EPAX_UseSIMDRegister destinationCanBeSIMDRegister;
-    EPAX_UseSVERegister destinationCanBeSVERegister;
-    EPAX_UseGPRegister sourceCanBeGPR;
-    EPAX_UseFPRegister sourceCanBeFPRegister;
-    EPAX_UseSIMDRegister sourceCanBeSIMDRegister;
-    EPAX_UseSVERegister sourceCanBeSVERegister;
     signed int memoryElementSize; // msize for SVE memops, -1 if N/A
 
     // Number Of Elements
