@@ -27,7 +27,7 @@ SRCS         = $(foreach var,$(FILS),$(var).cpp)
 HDRS         = $(foreach var,$(FILS),$(var).hpp)
 OBJS         = $(foreach var,$(FILS),$(var).o)
 
-CLASSIFIER   = $(FMTDIR)/ARMv8_Instruction_Classification.csv
+CLASSIFIER   = $(FMTDIR)/InstructionDictionary/BaseInstructions.json
 
 .PHONY: all lib bin local-install clean depend interface
 
@@ -40,7 +40,7 @@ CapstoneClassification.o: CapstoneClassification.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
 CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
-	$(PYC) ./c_classification.py $< $@
+	$(PYC) ./genInstructionTable.py $<
 
 Instruction.o: Instruction.cpp EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
@@ -52,10 +52,10 @@ lib: $(LIBTGT)
 
 bin: $(BINTGT)
 
-$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
+$(BINTGT): $(BINTGT).o $(LIBTGT) CapstoneClassification.o $(OBJS) EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
-$(LIBTGT): interface $(OBJS) CapstoneClassification.o EPAXCommonInternal.o InstructionTable.o
+$(LIBTGT): interface CapstoneClassification.o $(OBJS) EPAXCommonInternal.o InstructionTable.o
 	$(CXX) -o $@ $(OBJS) CapstoneClassification.o EPAXCommonInternal.o InstructionTable.o $(SHARED) $(LDFLAGS)
 
 local-install: $(BINTGT) $(LIBTGT)
@@ -70,6 +70,6 @@ $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
 	$(PYC) ./c_interface.py $@pp $@
 
 clean:
-	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h CapstoneClassification.cpp
+	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h CapstoneClassification.cpp InstructionTable.hpp InstructionTable.cpp
 
 -include .EPAX_DEPENDS

@@ -1,0 +1,270 @@
+{
+  "ADD" : {
+    "mnemonic" : "ADD",
+    "ALU" : {
+      "isALU" : 1,
+      "isAdd" : 1
+    },
+    "datatype" : {
+      "type": "int"
+    },
+    "predication" : {
+      "isPredicated" : "maybe",
+      "register" : 1
+    }
+  },
+
+  "ADRP" : {
+    "mnemonic" : "ADRP",
+    "ALU" : {
+      "isALU" : 1
+    },
+    "datatype" : {
+      "type": "int"
+    }
+  },
+
+  "B" : {
+    "mnemonic" : "B",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 0,
+      "isUnconditionalJump" : 1,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "B.COND" : {
+    "mnemonic" : "B.COND",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 1,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "BL" : {
+    "mnemonic" : "BL",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 0,
+      "isUnconditionalJump" : 0,
+      "isCall" : 1,
+      "isReturn" : 0
+    }
+  },
+
+  "BLR" : {
+    "mnemonic" : "BLR",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 0,
+      "isUnconditionalJump" : 0,
+      "isCall" : 1,
+      "isReturn" : 0
+    }
+  },
+
+  "BR" : {
+    "mnemonic" : "BR",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 0,
+      "isUnconditionalJump" : 1,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "CBNZ" : {
+    "mnemonic" : "CBNZ",
+    "datatype" : {
+      "type": "int"
+    },
+    "ALU" : {
+      "isALU" : 1,
+      "isCompare" : 1
+    },
+    "branch" : {
+      "isConditionalJump" : 1,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "CBZ" : {
+    "mnemonic" : "CBZ",
+    "datatype" : {
+      "type": "int"
+    },
+    "ALU" : {
+      "isALU" : 1,
+      "isCompare" : 1
+    },
+    "branch" : {
+      "isConditionalJump" : 1,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "CMP" : {
+    "mnemonic" : "CMP",
+    "datatype" : {
+      "type": "int"
+    },
+    "ALU" : {
+      "isALU" : 1,
+      "isCompare" : 1
+    }
+  },
+
+  "FADD" : {
+    "mnemonic" : "FADD",
+    "datatype" : {
+      "type": "fp"
+    },
+    "ALU" : {
+      "isALU" : 1
+    },
+    "predication" : {
+        "isPredicated" : "maybe",
+        "register" : 1
+    }
+  },
+
+  "FCVTAS" : {
+    "mnemonic" : "FCVTAS",
+    "datatype" : {
+      "canConvert" : 1,
+      "resultType": "int",
+      "inputType" : "fp"
+    }
+  },
+
+  "LD1D" : {
+    "mnemonic" : "LD1D",
+    "datatype" : {
+      "resultType": "int"
+    },
+    "memory" : {
+      "isLoad" : 1,
+      "msize" : 64,
+      "numLoads" : 1
+    },
+    "predication" : {
+        "isPredicated" : "maybe",
+        "register" : 1
+    }
+  },
+
+  "LDR" : {
+    "mnemonic" : "LDR",
+    "datatype" : {
+      "resultType": "int"
+    },
+    "memory" : {
+      "isLoad" : 1,
+      "numLoads" : 1
+    }
+  },
+
+  "NOP" : {
+    "mnemonic" : "NOP",
+    "isNop" : 1
+  },
+
+  "RET" : {
+    "mnemonic" : "RET",
+    "datatype" : {
+      "type": "int"
+    },
+    "branch" : {
+      "isConditionalJump" : 0,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 1
+    }
+  },
+
+  "ST1D" : {
+    "mnemonic" : "ST1D",
+    "datatype" : {
+      "resultType": "int"
+    },
+    "memory" : {
+      "isStore" : 1,
+      "msize" : 64,
+      "numStores" : 1
+    },
+    "predication" : {
+        "isPredicated" : "maybe",
+        "register" : 1
+    }
+  },
+
+  "ST2D" : {
+    "mnemonic" : "S21D",
+    "datatype" : {
+      "resultType": "int"
+    },
+    "memory" : {
+      "isStore" : 1,
+      "msize" : 64,
+      "numStores" : 2
+    },
+    "predication" : {
+        "isPredicated" : "maybe",
+        "register" : 2
+    }
+  },
+
+  "TBNZ" : {
+    "mnemonic" : "TBNZ",
+    "datatype" : {
+      "type": "int"
+    },
+    "ALU" : {
+      "isALU" : 1,
+      "isCompare" : 1
+    },
+    "branch" : {
+      "isConditionalJump" : 1,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  },
+
+  "TBZ" : {
+    "mnemonic" : "TBZ",
+    "datatype" : {
+      "type": "int"
+    },
+    "ALU" : {
+      "isALU" : 1,
+      "isCompare" : 1
+    },
+    "branch" : {
+      "isConditionalJump" : 1,
+      "isUnconditionalJump" : 0,
+      "isCall" : 0,
+      "isReturn" : 0
+    }
+  }
+}
