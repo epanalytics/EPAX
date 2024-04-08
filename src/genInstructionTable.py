@@ -184,47 +184,30 @@ def printTableFile(outp, fileName, insnDict):
         # Datatype
         if ("datatype" not in classification):
             outp.write("false, EPAXDataType_INVALID, EPAXDataType_INVALID,\n")
-            print("ERROR: " + mnemonic + " does not have datatype defined")
         else:
             datatype = classification["datatype"]
-            isConversion = False
-            if ("canConvert" in datatype and datatype["canConvert"] != 0):
-                isConversion = True
-            allowedTypes = ["int", "fp"]
+            isConversion = datatype["canconvert"]
             # If conversion, print true and both types
             if (isConversion):
                 outp.write("true, ")
-                finalType = datatype["resultType"]
-                startType = datatype["inputType"]
-                if (finalType.lower() not in allowedTypes):
-                    print("ERROR: " + mnemonic + " has illegal type " +
-                      finalType)
-                if (startType.lower() not in allowedTypes):
-                    print("ERROR: " + mnemonic + " has illegal type " +
-                      finalType)
-                outp.write("EPAXDataType_" + finalType.lower() + ", ")
-                outp.write("EPAXDataType_" + startType.lower() + ",\n")
+                finalType = datatype["resulttype"]
+                startType = datatype["inputtype"]
+                outp.write("EPAXDataType_" + finalType + ", ")
+                outp.write("EPAXDataType_" + startType + ",\n")
             # If not conversion, print false and type
             else:
                 outp.write("false, ")
-                theType = ""
-                if ("type" in datatype):
-                    theType = datatype["type"]
-                else:
-                    theType = datatype["resultType"]
-                if (theType.lower() not in allowedTypes):
-                    print("ERROR: " + mnemonic + " has illegal type " +
-                      theType)
-                outp.write("EPAXDataType_" + theType.lower() + ", ")
+                theType = datatype["resulttype"]
+                outp.write("EPAXDataType_" + theType + ", ")
                 outp.write("EPAXDataType_INVALID,\n")
 
         # Instruction category
         outp.write("          ")
         # ALU op
-        if ("ALU" in classification):
+        if ("alu" in classification):
             outp.write("true, ")
-            alu = classification["ALU"]
-            if ("isCompare" in alu and alu["isCompare"] != 0):
+            alu = classification["alu"]
+            if ("iscompare" in alu and alu["iscompare"]):
                 outp.write("true, ")
             else:
                 outp.write("false, ")
@@ -235,10 +218,10 @@ def printTableFile(outp, fileName, insnDict):
         # Branches
         if ("branch" in classification):
             br = classification["branch"]
-            brTypes = ["isConditionalJump", "isUnconditionalJump", "isCall",
-              "isReturn"]
+            brTypes = ["isconditionaljump", "isunconditionaljump", "iscall",
+              "isreturn"]
             for t in brTypes:
-                if (t in br and br[t] != 0):
+                if (t in br and br[t]):
                     outp.write("true, ")
                 else:
                     outp.write("false, ")
@@ -253,24 +236,13 @@ def printTableFile(outp, fileName, insnDict):
         outp.write("          ")
         if ("memory" in classification):
             mem = classification["memory"]
-            doesLoad = False
-            doesStore = False
-            if ("isLoad" in mem and mem["isLoad"] != 0):
-                doesLoad = True
-                if ("numLoads" in mem):
-                    loadOperands = mem["numLoads"]
-                else:
-                    print("ERROR: " + mnemonic + " does a load but does not "
-                      + "have the number of load operands")
-            if ("isStore" in mem and mem["isStore"] != 0):
-                doesStore = True
-                if ("numStores" in mem):
-                    storeOperands = mem["numStores"]
-                else:
-                    print("ERROR: " + mnemonic + " does a store but does not "
-                      + "have the number of store operands")
+            doesLoad = mem["isload"]
+            doesStore = mem["isstore"]
+            loadOperands = mem["numloads"]
+            storeOperands = mem["numstores"]
             if ("msize" in mem):
                 msize = mem["msize"]
+
             if (doesLoad):
                 outp.write("true, ")
             else:
@@ -283,7 +255,7 @@ def printTableFile(outp, fileName, insnDict):
             outp.write("false, false, ")
 
         # Other Ops
-        if ("isNop" in classification and classification["isNop"] != 0):
+        if ("isnop" in classification and classification["isnop"]):
             outp.write("true, \n")
         else:
             outp.write("false, \n")
@@ -296,20 +268,12 @@ def printTableFile(outp, fileName, insnDict):
         outp.write("          ")
         if ("predication" in classification):
             predication = classification["predication"]
-            predOptions = ["never", "maybe", "always"]
             # Can be predicated
-            if ("isPredicated" in predication):
-                option = predication["isPredicated"]
-                if (option.lower() not in predOptions):
-                    print("ERROR: " + mnemonic + " has illegal predication type"
-                      + option)
+            if ("ispredicated" in predication):
+                option = predication["ispredicated"]
                 outp.write("EPAX_PredicatedInstruction_" + option.lower())
                 outp.write(", ")
-                if ("register" in predication):
-                    outp.write(str(predication["register"]) + ", ")
-                else:
-                    print("ERROR: " + mnemonic + " is predicated by predication"
-                      + " register is not available")
+                outp.write(str(predication["register"]) + ", ")
             else:
                 outp.write("EPAX_PredicatedInstruction_never, -1, ")
         else:
