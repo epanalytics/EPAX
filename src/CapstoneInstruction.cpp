@@ -496,33 +496,29 @@ namespace EPAX {
           "getSourceOperandIndices");
         uint32_t numOperands = getOperandCount();
 
-        // Set destination operands to all operands that aren't sources
-        std::vector<int> srcIndices;
-        getSourceOperandIndices(srcIndices);
+        // If this doesn't have operands, then there are no destination
+        // operands; just return
+        if (numOperands <= 0)
+            return;
 
-        auto srcIndex = 0;
-        for (auto i = 0; i < numOperands; i++) {
-            // If we have seen all src operands, add it
-            if (srcIndex >= srcIndices.size()) {
+        // If this is a store, then the destination operands are those after
+        // the ones stored from
+        if (isStore()) {
+            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
+              "should have the number of operands stored from");
+            for (auto i = classification->numOperandsStoredFrom; i <
+              numOperands; i++)
                 destIndices.push_back(i);
-                continue;
-            }
+            return;
+        }
 
-            // if this isn't a src operand, add it
-            if (srcIndices[srcIndex] != i) {
-                destIndices.push_back(i);
-                continue;
-            }
+        // If this isn't a store, then the destination operands are the
+        // first one, or the number of elements loaded to (if it is a load)
+        uint32_t numDestinations = isLoad() ?
+          classification->numOperandsLoadedTo : 1;
+        for (auto i = 0; i < numDestinations; i++)
+            destIndices.push_back(i);
 
-            // If this is a src operand, don't add it and move up the
-            // source index.
-            srcIndex++;
-        } 
-
-        // If the destination was a source operand, then add operand 0 if it
-        // exists
-        if (classification->destinationIsASource && numOperands > 0)
-            destIndices.push_back(0);
     }
 
     // STATIC-TODO: Probably want to store these
@@ -532,25 +528,20 @@ namespace EPAX {
           "getSourceOperandIndices");
         uint32_t numOperands = getOperandCount();
 
-        // If this is a load, then the source operands are the registers
-        // loaded to
-        if (isLoad()) {
-            EPAXAssert(classification->numOperandsLoadedTo > 0, "Loads should "
-              "have the number of operands loaded to");
-            for (auto i = 0; i < classification->numOperandsLoadedTo; i++)
+        // If this is a store, then the source operands are the registers
+        // stored from
+        if (isStore()) {
+            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
+              "should have the number of operands stored from");
+            for (auto i = 0; i < classification->numOperandsStoredFrom; i++)
                 srcIndices.push_back(i);
             return;
         }
 
-        // If the destination register is also a source, add operand 0 if it
-        // exists
-        if (classification->destinationIsASource && numOperands > 0)
-            srcIndices.push_back(0);
-
-        // If this isn't a load, then the source operands begin after the 
-        // destination operand(s). For stores, this is the number of elements
-        // stored to. For all others, it's 1
-        uint32_t firstSrc = isStore() ? classification->numOperandsStoredTo : 1;
+        // If this isn't a store, then the source operands begin after the
+        // destination operand(s). For loads, this is the number of elements
+        // loaded to. For all others, it's 1
+        uint32_t firstSrc = isLoad() ? classification->numOperandsLoadedTo : 1;
         for (auto i = firstSrc; i < numOperands; i++)
             srcIndices.push_back(i);
     }
@@ -936,6 +927,24 @@ namespace EPAX {
         return (info->id == ARM64_INS_ADR && hasImmediate()) ? false : true;
     }
 
+    // Returns if this instruction has any registers operands in the given
+    // operand type
+    bool CapstoneInstructionV8::doCheckForAnyRegister(EPAXOperands
+      operandType) {
+        // Get the operands to check
+        std::vector<cs_arm64_op*> operandsToCheck;
+        getOperands(operandType, operandsToCheck);
+
+        // Go through each operand. Check for registers
+        for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
+          itr++) {
+            cs_arm64_op* operand = (*itr);
+            if (operand->type == ARM64_OP_REG)
+                return true;
+        }
+        return false;
+    }
+
     // Returns if this instruction has any P registers in the given operand type
     bool CapstoneInstructionV8::doCheckForPredicateRegister(EPAXOperands
       operandType) {
@@ -948,8 +957,8 @@ namespace EPAX {
           itr++) {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
-                V8_REG_IN_RANGE_P(operand->reg))
-                    return true;
+              V8_REG_IN_RANGE_P(operand->reg))
+                return true;
         }
         return false;
     }
@@ -966,7 +975,7 @@ namespace EPAX {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
               V8_REG_IN_RANGE_V(operand->reg))
-                    return true;
+                return true;
         }
         return false;
     }
@@ -983,7 +992,7 @@ namespace EPAX {
             cs_arm64_op* operand = (*itr);
             if (operand->type == ARM64_OP_REG &&
               V8_REG_IN_RANGE_Z(operand->reg))
-                    return true;
+                return true;
         }
         return false;
     }
@@ -1196,11 +1205,11 @@ namespace EPAX {
         switch (operandType) {
             case EPAXOperands_Source:
             case EPAXOperands_SourceNoPredicate:
-                if (numberOfElementsIsScalable()) return -1;
+                if (isInputNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Destination:
             case EPAXOperands_DestinationNoPredicate:
-                if (numberOfElementsIsScalableAfter()) return -1;
+                if (isResultNumberOfElementsScalable()) return -1;
                 break;
             case EPAXOperands_Predicate:
                 return -1;
@@ -1228,7 +1237,6 @@ namespace EPAX {
             }
         }
 
-        EPAXAssert(false, "Register length never set!");
         return -1;
     }
 
@@ -1408,7 +1416,7 @@ namespace EPAX {
 
         // If not an SVE op, then there are three addressing modes: Immediate
         // (already checked for), base, and base + index.
-        if (!isSVE()) {
+        if (!isScalableMemop()) {
             // Check that the base is register is an X or SP reg
             EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found a non-sve operation, "
               "but the base register is not an X or SP reg");
@@ -1444,60 +1452,6 @@ namespace EPAX {
 
         // Did not recognize the addressing mode so return INVALID
         return EPAXAddressingMode_INVALID;
-    }
-
-    // STATIC-TODO
-    // Maybe turn into DetailedInstruction::getMSize
-    // Get msize -- original size of the element being loaded/stored
-    uint64_t CapstoneInstructionV8::getMemoryElementSize() {
-        EPAXAssert(isSVE(), "getMemoryElementSize is supposed to return "
-          "the size of the element being loaded/stored. We have only "
-          "implemented this for SVE instructions. This will need to be "
-          "rewritten for SIMD instructions (like ldr d1, [MEM]) or other "
-          "non-sve instructions (like ldp), if this is desired.");
-        // 06/15/2023:
-        // HACK until static analysis is updated to get us this information
-        // look at mnemonic, if ends in b,h,w,d, return 8,16,32,64
-        int length = 0;
-        for (int index=0;index<32;index++) {
-            if (info->mnemonic[index] != '\0') {
-                length++;
-            } else {
-                break;
-            }
-        }
-        char lastChar = info->mnemonic[length-1];
-        uint32_t bitCount;
-        switch(lastChar) {
-        case 'b':
-            bitCount = 8;
-            return 8;
-            break;
-        case 'h':
-            bitCount = 16;
-            return 16;
-            break;
-        case 'w':
-            bitCount = 32;
-            return 32;
-            break;
-        case 'd':
-            bitCount = 64;
-            return 64;
-            break;
-        default:
-            if (!strcmp(info->mnemonic, "ldr") ||
-              !strcmp(info->mnemonic, "str")) {
-                return 8;
-            }
-            if (!strcmp(info->mnemonic, "ldp") ||
-              !strcmp(info->mnemonic, "stp")) {
-                return 16;
-            }
-            EPAXAssert(false, "Bad mnemonic ending: " << info->mnemonic 
-              << std::endl);
-            return 0;
-        }
     }
 
     // Return the base register from the memory operand for a given memory 

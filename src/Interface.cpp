@@ -1455,39 +1455,24 @@ namespace EPAX {
     }
 #endif
 
-    bool INSN_convertsToFP(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->endsAsFP();
-    }
-
-    bool INSN_convertsToInt(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->endsAsInt();
-    }
-
-    bool INSN_convertsToVector(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->endsAsVector();
-    }
-
     bool INSN_isConversion(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isConversion();
     }
 
-    bool INSN_isFP(INSN insn) {
+    bool INSN_isInputFP(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isFP();
+        return insn->isInputFP();
     }
 
-    bool INSN_isInt(INSN insn) {
+    bool INSN_isInputInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isInt();
+        return insn->isInputInt();
     }
 
-    bool INSN_isVector(INSN insn) {
+    bool INSN_isInputVector(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isVector();
+        return insn->isInputVector();
     }
 
     bool INSN_isPredicated(INSN insn) {
@@ -1495,37 +1480,53 @@ namespace EPAX {
         return insn->isPredicated();
     }
 
-    // Data Size
-    int32_t INSN_getConvertedElementSize(INSN insn) {
+    bool INSN_isResultFP(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getElementSizeAfter();
+        return insn->isResultFP();
     }
 
-    int32_t INSN_getElementSize(INSN insn) {
+    bool INSN_isResultInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getElementSize();
+        return insn->isResultInt();
+    }
+
+    bool INSN_isResultVector(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultVector();
+    }
+
+    // Data Size
+    int32_t INSN_getInputElementSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getInputElementSize();
+    }
+
+    int32_t INSN_getResultElementSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getResultElementSize();
     }
 
     // Number of Elements
-    bool INSN_convertsToScalableNumberOfElements(INSN insn) {
+    int32_t INSN_getInputNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->numberOfElementsIsScalableAfter();
+        return insn->getInputNumberOfElements();
     }
 
-    int32_t INSN_getNumberOfElements(INSN insn) {
+    bool INSN_isInputNumberOfElementsScalable(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getNumberOfElements();
+        return insn->isInputNumberOfElementsScalable();
     }
 
-    int32_t INSN_getNumberOfConvertedElements(INSN insn) {
+    int32_t INSN_getResultNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getNumberOfElementsAfter();
+        return insn->getResultNumberOfElements();
     }
 
-    bool INSN_isScalableNumberOfElements(INSN insn) {
+    bool INSN_isResultNumberOfElementsScalable(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->numberOfElementsIsScalable();
+        return insn->isResultNumberOfElementsScalable();
     }
+
 
     // ALU ops
     bool INSN_isALU(INSN insn){

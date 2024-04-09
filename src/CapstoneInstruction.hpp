@@ -186,6 +186,7 @@ namespace EPAX {
         virtual bool isRelocatable();
 
         // Instruction Details
+        bool doCheckForAnyRegister(EPAXOperands operandType);
         bool doCheckForPredicateRegister(EPAXOperands operandType);
         bool doCheckForVRegister(EPAXOperands operandType);
         bool doCheckForZRegister(EPAXOperands operandType);
@@ -212,7 +213,6 @@ namespace EPAX {
         bool doesMemOperandExtend();
         bool doesMemOperandShift();
         EPAXAddressingMode getAddressingMode();
-        uint64_t getMemoryElementSize();
         EPAXRegister getMemBaseRegister();
         EPAXRegister getMemIndexRegister();
         int64_t getMemOperandDisplacement();

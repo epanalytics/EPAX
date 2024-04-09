@@ -187,7 +187,7 @@ int main(int argc, char** argv){
                 // +cnt <branch_op> <fp_op> <load_op> <store_op>
                 staticFile << "\t" << "+cnt"
                            << "\t" << std::dec << EPAX::INSN_isBranch(insn)
-                           << "\t" << std::dec << EPAX::INSN_isFP(insn)
+                           << "\t" << std::dec << EPAX::INSN_isResultFP(insn)
                            << "\t" << std::dec << EPAX::INSN_isLoad(insn)
                            << "\t" << std::dec << EPAX::INSN_isStore(insn)
                            << std::endl;

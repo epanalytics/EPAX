@@ -1645,29 +1645,6 @@ namespace EPAX {
       int predIDInBin);
 
     /**** Data Type ****/
-    /**
-     * Does instruction end as floating point
-     *
-     * @param insn an converting INSN object
-     * @return true iff insn ends as floating point
-     */
-    extern bool INSN_convertsToFP(INSN insn);
-
-    /**
-     * Does instruction end as integer
-     *
-     * @param insn an converting INSN object
-     * @return true iff insn ends as integer
-     */
-    extern bool INSN_convertsToInt(INSN insn);
-
-    /**
-     * Does instruction end as vector
-     *
-     * @param insn an converting INSN object
-     * @return true iff insn ends as vector
-     */
-    extern bool INSN_convertsToVector(INSN insn);
 
     /**
      * Does the instruction change data type
@@ -1678,32 +1655,28 @@ namespace EPAX {
     extern bool INSN_isConversion(INSN insn);
 
     /**
-     * Does instruction operate on floating point
+     * Does instruction begin as floating point
      *
-     * @param insn an INSN object
-     * @return true iff insn operates on fp (or begins as fp if 
-     *   there is a conversion)
+     * @param insn an converting INSN object
+     * @return true iff insn begins as floating point
      */
-    extern bool INSN_isFP(INSN insn);
+    extern bool INSN_isInputFP(INSN insn);
 
     /**
-     * Does instruction operate on integer
+     * Does instruction begin as integer
      *
-     * @param insn an INSN object
-     * @return true iff insn operates on ints (or begins as int if 
-     *   there is a conversion)
+     * @param insn an converting INSN object
+     * @return true iff insn begins as integer
      */
-    extern bool INSN_isInt(INSN insn);
+    extern bool INSN_isInputInt(INSN insn);
 
     /**
-     * Is an INSN is a vector instruction
+     * Does instruction begins as vector
      *
-     * @param insn an INSN object
-     * @return true iff insn uses vector registers (or begins with vector
-     *   if conversion)
+     * @param insn an converting INSN object
+     * @return true iff insn begins as vector
      */
-    extern bool INSN_isVector(INSN insn);
-
+    extern bool INSN_isInputVector(INSN insn);
 
     /**
      * Is an INSN predicated (or masked)
@@ -1713,49 +1686,76 @@ namespace EPAX {
      */
     extern bool INSN_isPredicated(INSN insn);
 
-    /**** Data Size ****/
-
     /**
-     * Size of element in bits after a conversion (-1 for error)
+     * Does instruction operate on floating point
      *
      * @param insn an INSN object
-     * @return the number of bits in the destination datatype
+     * @return true iff insn operates on fp (or ends as fp if
+     *   there is a conversion)
      */
-    extern int32_t INSN_getConvertedElementSize(INSN insn);
+    extern bool INSN_isResultFP(INSN insn);
+
+    /**
+     * Does instruction operate on integer
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on ints (or ends as int if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultInt(INSN insn);
+
+    /**
+     * Is an INSN is a vector instruction
+     *
+     * @param insn an INSN object
+     * @return true iff insn uses vector registers (or ends with vector
+     *   if conversion)
+     */
+    extern bool INSN_isResultVector(INSN insn);
+
+    /**** Data Size ****/
+    /**
+     * Size of element in bits before a conversion (-1 for error)
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the source datatype
+     */
+    extern int32_t INSN_getInputElementSize(INSN insn);
 
     /**
      * Size of element in bits (-1 for error)
      *
      * @param insn an INSN object
-     * @return the number of bits in the source datatype
+     * @return the number of bits in the destination datatype
      */
-    extern int32_t INSN_getElementSize(INSN insn);
+    extern int32_t INSN_getResultElementSize(INSN insn);
+
 
     /**** Number of Elements ****/
 
     /**
-     * Is an INSN an SVE operation (after conversion)
+     * Number of Elements operated on before a conversion
+     *
+     * @param insn an INSN object
+     * @return the number of elements operated on by soure regs
+     */
+    extern int32_t INSN_getInputNumberOfElements(INSN insn);
+
+    /**
+     * Is an INSN an SVE operation (before conversion)
      *
      * @param insn an INSN object
      * @return true if insn is an sve op
      */
-    extern bool INSN_convertsToScalableNumberOfElements(INSN insn);
+    extern bool INSN_isInputNumberOfElementsScalable(INSN insn);
 
     /**
-     * Number of Elements operated on 
-     *
-     * @param insn an INSN object
-     * @return the number of elements operated on by source regs
-     */
-    extern int32_t INSN_getNumberOfElements(INSN insn);
-
-    /**
-     * Number of Elements operated on after a conversion
+     * Number of Elements operated on
      *
      * @param insn an INSN object
      * @return the number of elements operated on by dest regs
      */
-    extern int32_t INSN_getNumberOfConvertedElements(INSN insn);
+    extern int32_t INSN_getResultNumberOfElements(INSN insn);
 
     /**
      * Is an INSN an SVE operation
@@ -1763,7 +1763,7 @@ namespace EPAX {
      * @param insn an INSN object
      * @return true if insn is an sve op
      */
-    extern bool INSN_isScalableNumberOfElements(INSN insn);
+    extern bool INSN_isResultNumberOfElementsScalable(INSN insn);
 
     /**** ALU OPS ****/
 
