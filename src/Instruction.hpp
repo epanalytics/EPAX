@@ -186,7 +186,7 @@ namespace EPAX {
         bool hasPredication;
 
         // Datatype and predication functions
-        void analyzeDataShape(DataShape* shape, bool useResult);
+        void analyzeDataShape(DataShape& shape, bool useResult);
         bool getHasPredication();
         void setDatatype();
     public:
