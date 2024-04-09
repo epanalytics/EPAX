@@ -71,6 +71,7 @@ def main():
 
     outp = open(jsonFile, 'w')
     outp.write(json.dumps(baseJson, indent = 4))
+    outp.write("\n")
     outp.close()
 
 
@@ -146,7 +147,7 @@ def makeInt(dic, key, mnemonic):
 
     # Check strings
     if (isinstance(dic[key], str)):
-        if (dic[key].isdigit()):
+        if (dic[key].lstrip('-+').isdigit()):
             dic[key] = int(dic[key])
             return
 
