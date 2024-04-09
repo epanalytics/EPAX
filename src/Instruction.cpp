@@ -181,12 +181,12 @@ namespace EPAX {
 
     // Analyze either the result (destination) or input (source) of this
     // instruction and set the given shape
-    void DetailedInstruction::analyzeDataShape(DataShape* shape, bool
+    void DetailedInstruction::analyzeDataShape(DataShape& shape, bool
       useResult) {
         // Clear the shape
-        shape->elementSize = -1;
-        shape->numElements = -1;
-        shape->isVector = false;
+        shape.elementSize = -1;
+        shape.numElements = -1;
+        shape.isVector = false;
 
         // Have not implemented predicate data types yet
         if (useResult && isResultPredicate()) {
@@ -207,30 +207,30 @@ namespace EPAX {
 
         // If it is a vector, get the element size
         if (hasVRegister) {
-            shape->elementSize = getSIMDElementSizeInBits(operandType);
-            shape->isVector = true;
+            shape.elementSize = getSIMDElementSizeInBits(operandType);
+            shape.isVector = true;
         } else if (hasZRegister) {
-            shape->elementSize = getSVEElementSizeInBits(operandType);
-            shape->isVector = true;
+            shape.elementSize = getSVEElementSizeInBits(operandType);
+            shape.isVector = true;
         // If not a vector, get register length
         } else
-            shape->elementSize = getRegisterLengthInBits(operandType);
+            shape.elementSize = getRegisterLengthInBits(operandType);
 
-        EPAXAssert(shape->elementSize != -1, "Something went wrong "
+        EPAXAssert(shape.elementSize != -1, "Something went wrong "
           "calculating element size");
 
         // If the number of elements is scalable, then set to -2
         if (hasZRegister)
-            shape->numElements = -2;
-        else if (shape->isVector) {
+            shape.numElements = -2;
+        else if (shape.isVector) {
             EPAXAssert(hasVRegister, "Only SIMD registers should "
               "statically have multiple elements");
-            shape->numElements = getNumberOfSIMDElements(operandType);
+            shape.numElements = getNumberOfSIMDElements(operandType);
         // If this is not a vector then there is only one element
         } else
-            shape->numElements = 1;
+            shape.numElements = 1;
 
-        EPAXAssert(shape->numElements != -1, "Something went wrong "
+        EPAXAssert(shape.numElements != -1, "Something went wrong "
           "calculating num elements");
     }
 
@@ -312,11 +312,11 @@ namespace EPAX {
 
         // Get the datatype from the result (destination)
         if (canAnalyzeResult)
-            analyzeDataShape(&tempResult, true);
+            analyzeDataShape(tempResult, true);
 
         // Get the datatype from the input (source)
         if (canAnalyzeInput)
-            analyzeDataShape(&tempInput, false);
+            analyzeDataShape(tempInput, false);
 
         // If could analyze both, let's check to see if they were the same
         if (canAnalyzeInput && canAnalyzeResult) {
@@ -741,12 +741,12 @@ namespace EPAX {
         // If this is a load, check if the instruction ends with scalable
         // elements
         if (isLoad())
-            return (isResultNumberOfElementsScalable() ? true : false);
+            return isResultNumberOfElementsScalable();
 
         // If this is a store, check if the instruction begins with scalable
         // elements
         if (isStore())
-            return (isInputNumberOfElementsScalable() ? true : false);
+            return isInputNumberOfElementsScalable();
 
         ShouldNotArrive;
         return false;
