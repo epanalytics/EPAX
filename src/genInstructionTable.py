@@ -143,6 +143,11 @@ def printHeaderFile(outp, fileName, insnDict):
     outp.write("    // Number Of Elements\n")
     outp.write("    EPAX_PredicatedInstruction canBePredicated;\n")
     outp.write("    signed int predicateOperandIndex; // 0-index; -1 if N/A\n")
+    outp.write("    // For SVE insns where the number of elements does not fill out the entire\n")
+    outp.write("    // length of the register\n")
+    outp.write("    // Example: if even-numbered 8-bit elements are used, then active num\n")
+    outp.write("    // elements is EPAXNumElements_VL_BY_16 (num elements = VL/16, not VL/8)\n")
+    outp.write("    EPAXNumElements activeNumElements; // INVALID if N/A\n")
     outp.write("    // For Memory operations -- 0 if doesn't load/store\n")
     outp.write("    unsigned int numOperandsLoadedTo;  // e.g., LDP -- 2\n")
     outp.write("    unsigned int numOperandsStoredFrom;  // e.g., STP -- 2\n")
@@ -163,6 +168,7 @@ def printTableFile(outp, fileName, insnDict):
     printCopyright(outp, fileName)
 
     # Include the header file
+    outp.write("#include \"EPAXCommonInternal.hpp\"\n")
     outp.write("#include \"" + fileName.replace(".cpp", ".hpp") + "\"\n\n")
 
     # Start the namespace
@@ -279,7 +285,18 @@ def printTableFile(outp, fileName, insnDict):
         else:
             outp.write("EPAX_PredicatedInstruction_never, -1, ")
 
+        # Adjustments to number of elements
+        if ("adjustedelementsize" in classification):
+            newSize = classification["adjustedelementsize"]
+            if (newSize == -1):
+                outp.write("EPAXNumElements_INVALID,\n")
+            else:
+                outp.write("EPAXNumElements_VL_BY_" + str(newSize) + ",\n")
+        else:
+            outp.write("EPAXNumElements_INVALID,\n")
+
         # More memory operand stuff
+        outp.write("          ")
         outp.write(str(loadOperands) + ", " + str(storeOperands))
 
         # Close out the entry

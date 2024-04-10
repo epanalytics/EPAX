@@ -269,6 +269,24 @@ def interact(jsonFile):
                   + "predication register (0 is the first operand)?", jsonFile,
                   insnDict, mnemonic)
 
+        # Adjusting the element size to get the actual number of elements used
+        adjustSize = getYesNo("Does " + mnemonic + " use all the elements in "
+          + "the vector (if vector insn)? For example, converting even-numbered"
+          + " elements", jsonFile, insnDict, mnemonic)
+        if (adjustSize):
+            allowedSizes = [8, 16, 32, 64, 128]
+            classification["adjustedelementsize"] = getInt("What should be the "
+              + "adjusted element size? For example, converting even-numbered "
+              + "32-bit elements would mean an adjust element size of 64, "
+              + "since the number of elements would be VL/64. Options: "
+              + str(allowedSizes), jsonFile, insnDict, mnemonic)
+            if (classification["adjustedelementsize"] not in allowedSizes):
+                print("error: The element size must be one of " +
+                  str(allowedSizes) + ". Try again.")
+                classification["adjustedelementsize"] = getInt("What should be "
+                  + "the adjusted element size? Options: " + str(allowedSizes),
+                  jsonFile, insnDict, mnemonic)
+
         # Show added entry
         print("Added new entry:")
         print(json.dumps(insnDict[mnemonic], indent = 4))

@@ -185,7 +185,7 @@ def verifyJson(insnDict):
         makeKeysLower(classification, mnemonic)
         # Check that we understand all the given keys
         checkKeys(classification, mnemonic, ["mnemonic", "isnop", "datatype",
-          "alu", "branch", "memory", "predication"])
+          "alu", "branch", "memory", "predication", "adjustedelementsize"])
 
         # Start with isnop since this is the most basic instruction and only
         # requires one key
@@ -365,6 +365,22 @@ def verifyJson(insnDict):
                     makeInt(predication, "register", mnemonic)
                     if (predication["register"] < 0):
                         print_die(mnemonic + " has invalide register position")
+
+        # Some SVE insns do not use all elements in the vector. Use an
+        # adjusted element size to get the actual number of elements used
+        if ("adjustedelementsize" in classification):
+            # Should be an int, -1 if N/A
+            makeInt(classification, "adjustedelementsize", mnemonic)
+            activeSize = classification["adjustedelementsize"]
+            # Just delete it from classification if it is not N/A
+            if (activeSize == -1):
+                del classification["adjustedelementsize"]
+            # Should be one of these values: 8, 16, 32, 64, or 128
+            else:
+                allowedSizes = [8, 16, 32, 64, 128]
+                if (activeSize not in allowedSizes):
+                    print_die(mnemonic + " has an invalid adjusted element "
+                      + "size")
 
 
 if __name__ == '__main__':
