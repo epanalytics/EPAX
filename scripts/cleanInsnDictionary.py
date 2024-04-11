@@ -102,7 +102,7 @@ def makeKeysLower(keys, mnemonic):
 # Turn the given entry into a bool. The following are true:
 # numbers != 0
 # bool = True
-# these strings: "True", "yes", "always", "1"
+# these strings: "True", "yes", "y", "always", "1"
 def makeBool(dic, key, mnemonic):
     # Bools are good, just return
     if (isinstance(dic[key], bool)):
