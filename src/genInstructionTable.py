@@ -43,10 +43,6 @@ def print_usage(msg=''):
     print('usage: ' + str(sys.argv[0]) + ' <InsnDictionary.json>')
     error_die(msg)
 
-def char_range(c1, c2):
-    for c in xrange(ord(c1), ord(c2)+1):
-        yield chr(c)
-
 def main():
     if len(sys.argv) != 2:
         print_usage('exactly 1 argument required')
@@ -77,6 +73,7 @@ def main():
 def printHeaderFile(outp, fileName, insnDict):
     # Print first lines
     printAutoGen(outp)
+    printCopyright(outp, fileName)
     outp.write("#ifndef __EPAX_" + fileName.replace('.', '_') + "__\n")
     outp.write("#define __EPAX_" + fileName.replace('.', '_') + "__\n")
     outp.write("\n")
