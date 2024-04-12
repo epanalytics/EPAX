@@ -1845,6 +1845,22 @@ namespace EPAX {
     extern bool INSN_isStore(INSN insn);
 
     /**
+     * Get the number of load operands
+     *
+     * @param insn an INSN object
+     * @return the number of load operands
+     */
+    extern uint32_t INSN_numLoadOperands(INSN insn);
+
+    /**
+     * Get the number of store operands
+     *
+     * @param insn an INSN object
+     * @return the number of store operands
+     */
+    extern uint32_t INSN_numStoreOperands(INSN insn);
+
+    /**
      * Get the size in of an INSN in bytes
      *
      * @param insn an INSN object

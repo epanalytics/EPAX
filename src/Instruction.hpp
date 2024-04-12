@@ -268,6 +268,8 @@ namespace EPAX {
         //    (not total elements operated on in a particular instruction)
         virtual EPAXNumElements getEPAXNumElements(int64_t numElements, bool
           isSVE);
+        virtual uint32_t getNumberOfOperandsLoadedTo();
+        virtual uint32_t getNumberOfOperandsStoredFrom();
         virtual EPAXNumElements getInputNumberOfElements();
         virtual EPAXNumElements getResultNumberOfElements();
         virtual bool isInputNumberOfElementsScalable();

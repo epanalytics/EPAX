@@ -723,6 +723,20 @@ namespace EPAX {
         return EPAXNumElements_INVALID;
     }
 
+    uint32_t DetailedInstruction::getNumberOfOperandsLoadedTo() {
+        // If no operands, then 0
+        if (classification->numOperandsLoadedTo <= 0)
+            return 0;
+        return classification->numOperandsLoadedTo;
+    }
+
+    uint32_t DetailedInstruction::getNumberOfOperandsStoredFrom() {
+        // If no operands, then 0
+        if (classification->numOperandsStoredFrom <= 0)
+            return 0;
+        return classification->numOperandsStoredFrom;
+    }
+
     EPAXNumElements DetailedInstruction::getInputNumberOfElements() {
         if (!datatypeSet)
             setDatatype();

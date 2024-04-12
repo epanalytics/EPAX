@@ -1577,6 +1577,16 @@ namespace EPAX {
         return insn->isStore();
     }
 
+    uint32_t INSN_numLoadOperands(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfOperandsLoadedTo();
+    }
+
+    uint32_t INSN_numStoreOperands(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfOperandsStoredFrom();
+    }
+
     uint32_t INSN_size(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->getMemorySize();        
