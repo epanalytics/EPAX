@@ -59,6 +59,13 @@ namespace EPAX {
     typedef InstrumentationVariable*  VAR;
 
     /**
+     * Returns a string that represents the EPAX version
+     * 
+     * @return version of EPAX as a string
+     */
+    extern std::string EPAX_getVersion();
+
+    /**
      * Creates a BIN object
      * 
      * @param fileName The name of a binary file. Allowed formats are: ELF,

@@ -124,6 +124,10 @@ static int _arrayBacktraceIterator;
 #define EPAXDie(__msg__) EPAXAssert(false, __msg__)
 #define ShouldNotArrive EPAXDie("This function is not yet implemented")
 
+#ifndef EPAX_VERSION
+#define EPAX_VERSION "Version Not Found"
+#endif
+
 typedef enum {
     EPAXExportClass_undefined = 0,
     EPAXExportClass_BBL,
@@ -326,6 +330,7 @@ typedef enum {
 namespace EPAX {
     extern const char* EPAXNumElementsString[EPAXNumElements_total];
     extern const char* EPAXRegisterString[EPAXRegister_total];
+    char* EPAXGetGitVersion();
 };
 
 #endif // __EPAX_EPAXCommonInternal_hpp__

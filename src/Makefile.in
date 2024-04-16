@@ -3,10 +3,15 @@ LIBDIR       = ../lib
 INCDIR       = ../include
 FMTDIR       = ../formats
 
+# Create GIT version name
+GIT_BRANCH := $(shell git symbolic-ref HEAD)
+GIT_HASH := $(shell git rev-parse HEAD)
+EPAX_VERSION := "\"$(GIT_BRANCH) $(GIT_HASH)\""
+
 # compile settings
 CXX          = @CXX@
 INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ @EPA_INST_LIBS_INCLUDE@ @EPAX_TOOLS_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DEPAX_INST_TOOL -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
-CXXFLAGS     = @CXXFLAGS@ $(INCLUDE)
+CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) -DEPAX_VERSION=$(EPAX_VERSION)
 LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@
 PYC					 = @PYTHON_FULL_PATH@
 

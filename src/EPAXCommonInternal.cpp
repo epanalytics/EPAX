@@ -157,4 +157,8 @@ namespace EPAX {
         "INVALID"
     };
 
+    char* EPAXGetGitVersion() {
+        return EPAX_VERSION;
+    }
+
 }; // namespace EPAX

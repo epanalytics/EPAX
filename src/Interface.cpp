@@ -53,6 +53,10 @@ extern "C" {
 
 namespace EPAX {
 
+    std::string EPAX_getVersion() {
+        return std::string(EPAXGetGitVersion());
+    }
+
     BIN BIN_create(std::string fileName){
         return new Binary(fileName, BinaryFormat_undefined);
     }
