@@ -766,7 +766,7 @@ namespace EPAX {
         // if destination is Z or P register
         if (isResultPredicate())
             return true;
-        if (getResultNumberOfElements() == EPAXNumElements_1)
+        if (getResultNumberOfElements() < EPAXNumElements_1)
             return true;
         return false;
     }
