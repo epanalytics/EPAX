@@ -26,6 +26,22 @@
 
 namespace EPAX {
 
+    const char* EPAXNumElementsString[EPAXNumElements_total] {
+        "B",
+        "H",
+        "W",
+        "D",
+        "Q",
+        "1",
+        "2",
+        "4",
+        "8",
+        "16",
+        "32",
+        "64",
+        "INVALID"
+    };
+
     const char* EPAXRegisterString[EPAXRegister_total] {
         "x0",
         "x1",

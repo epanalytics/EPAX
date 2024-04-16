@@ -171,6 +171,23 @@ typedef enum InsnPosition_e : short {
     InsnPosition_total    // # possible positions
 } InsnPosition; // Where to position instrumented insn
 
+typedef enum EPAXNumElements_e : int {  // VL = SVE Vector Length
+    EPAXNumElements_VL_BY_8 = 0,   // numElements = VL/8
+    EPAXNumElements_VL_BY_16,      // numElements = VL/16
+    EPAXNumElements_VL_BY_32,      // numElements = VL/32
+    EPAXNumElements_VL_BY_64,      // numElements = VL/64
+    EPAXNumElements_VL_BY_128,     // numElements = VL/128
+    EPAXNumElements_1,             // numElements = 1
+    EPAXNumElements_2,             // numElements = 2
+    EPAXNumElements_4,             // numElements = 4
+    EPAXNumElements_8,             // numElements = 8
+    EPAXNumElements_16,            // numElements = 16
+    EPAXNumElements_32,            // numElements = 32
+    EPAXNumElements_64,            // numElements = 64
+    EPAXNumElements_INVALID,       // Invalid numElements
+    EPAXNumElements_total
+} EPAXNumElements; // Number of elements
+
 typedef enum {
     EPAXRegister_x0 = 0,
     EPAXRegister_x1,
@@ -307,6 +324,7 @@ typedef enum {
 #define GET_Z_REG_NUM(__reg) (__reg - EPAXRegister_z0)
 
 namespace EPAX {
+    extern const char* EPAXNumElementsString[EPAXNumElements_total];
     extern const char* EPAXRegisterString[EPAXRegister_total];
 };
 

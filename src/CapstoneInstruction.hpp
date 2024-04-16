@@ -204,7 +204,7 @@ namespace EPAX {
         std::string stringForAssembly(uint64_t addr);
 
         // Operand Details
-        uint32_t getNumberOfSIMDElements(EPAXOperands operandType);
+        EPAXNumElements getNumberOfSIMDElements(EPAXOperands operandType);
         int32_t getRegisterLengthInBits(EPAXOperands operandType);
         int32_t getSIMDElementSizeInBits(EPAXOperands operandType);
         int32_t getSVEElementSizeInBits(EPAXOperands operandType);

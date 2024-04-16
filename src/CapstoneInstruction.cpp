@@ -1240,13 +1240,13 @@ namespace EPAX {
         return -1;
     }
 
-    // Returns 0 if there is an error
+    // Returns EPAXNumElements_INVALID if there is an error
     // Should only be used on V registers
-    uint32_t CapstoneInstructionV8::getNumberOfSIMDElements(EPAXOperands
+    EPAXNumElements CapstoneInstructionV8::getNumberOfSIMDElements(EPAXOperands
       operandType) {
         // First, check that this is not function is not being used improperly
         if (operandType == EPAXOperands_Predicate) {
-            return 0;
+            return EPAXNumElements_INVALID;
         }
 
         // Get the operands based on the type
@@ -1255,20 +1255,21 @@ namespace EPAX {
 
         // If there are no operands
         if (operands.empty())
-            return 0;
+            return EPAXNumElements_INVALID;
 
         // If still here, get the element number for all V registers
         // Check it against all other V register operands to make sure that it
         // is the correct number
-        uint32_t numElements = 0;
+        EPAXNumElements numElements = EPAXNumElements_INVALID;
         bool numIsSet = false;
 
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_arm64_op* operand = (*itr); 
             if (operand->type == ARM64_OP_REG && V8_REG_IN_RANGE_V(
               operand->reg)) {
-                int32_t newNum = decodeVASNumber(operand);
-                EPAXAssert(newNum > 0, "There was an error decoding a VAS");
+                int32_t decoded = decodeVASNumber(operand);
+                EPAXAssert(decoded > 0, "There was an error decoding a VAS");
+                EPAXNumElements newNum = getEPAXNumElements(decoded, false);
                 if (numIsSet) {
                     EPAXAssert(newNum == numElements, "Found an operand "
                       "with different number of SIMD elements");
@@ -1280,7 +1281,8 @@ namespace EPAX {
         }
 
         EPAXAssert(numIsSet, "# of SIMD elements never set!");
-        EPAXAssert(numElements > 0, "# of SIMD elements was set to 0");
+        EPAXAssert(numElements != EPAXNumElements_INVALID, "# of SIMD elements "
+          "was set to INVALID");
         return numElements;
     }
 

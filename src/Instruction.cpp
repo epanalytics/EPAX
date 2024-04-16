@@ -185,7 +185,7 @@ namespace EPAX {
       useResult) {
         // Clear the shape
         shape.elementSize = -1;
-        shape.numElements = -1;
+        shape.numElements = EPAXNumElements_INVALID;
         shape.isVector = false;
 
         // Have not implemented predicate data types yet
@@ -219,19 +219,23 @@ namespace EPAX {
         EPAXAssert(shape.elementSize != -1, "Something went wrong "
           "calculating element size");
 
-        // If the number of elements is scalable, then set to -2
-        if (hasZRegister)
-            shape.numElements = -2;
-        else if (shape.isVector) {
+        // If the number of elements is scalable, use the given EPAXNumElements
+        // in classification, or use the element size to create the enum
+        if (hasZRegister) {
+            if (classification->activeNumElements != EPAXNumElements_INVALID)
+                shape.numElements = classification->activeNumElements;
+            else
+                shape.numElements = getEPAXNumElements(shape.elementSize, true);
+        } else if (shape.isVector) {
             EPAXAssert(hasVRegister, "Only SIMD registers should "
               "statically have multiple elements");
             shape.numElements = getNumberOfSIMDElements(operandType);
         // If this is not a vector then there is only one element
         } else
-            shape.numElements = 1;
+            shape.numElements = EPAXNumElements_1;
 
-        EPAXAssert(shape.numElements != -1, "Something went wrong "
-          "calculating num elements");
+        EPAXAssert(shape.numElements != EPAXNumElements_INVALID,
+          "Something went wrong calculating num elements");
     }
 
     // Set hasPredication:
@@ -307,8 +311,8 @@ namespace EPAX {
 
         // We'll set the values here and make checks before setting the class
         // members
-        DataShape tempInput{-1, -1, false};
-        DataShape tempResult{-1, -1, false};
+        DataShape tempInput{-1, EPAXNumElements_INVALID, false};
+        DataShape tempResult{-1, EPAXNumElements_INVALID, false};
 
         // Get the datatype from the result (destination)
         if (canAnalyzeResult)
@@ -364,8 +368,8 @@ namespace EPAX {
            function(func),
            useDefRegsSet(false),
            datatypeSet(false),
-           inputDataShape({-1, -1, false}),
-           resultDataShape({-1, -1, false}),
+           inputDataShape({-1, EPAXNumElements_INVALID, false}),
+           resultDataShape({-1, EPAXNumElements_INVALID, false}),
            checkedForPredication(false),
            hasPredication(false)
     {}
@@ -678,15 +682,55 @@ namespace EPAX {
         return classification->memoryElementSize;
     }
 
-    // STATIC-TODO: Update this with enums?
-    uint64_t DetailedInstruction::getInputNumberOfElements() {
+    // Convert an int into the EPAXNumElements enum
+    EPAXNumElements DetailedInstruction::getEPAXNumElements(int64_t
+      numElements, bool isSVE) {
+        if (isSVE) {
+            switch (numElements) {
+              case 8:
+                return EPAXNumElements_VL_BY_8;
+              case 16:
+                return EPAXNumElements_VL_BY_16;
+              case 32:
+                return EPAXNumElements_VL_BY_32;
+              case 64:
+                return EPAXNumElements_VL_BY_64;
+              case 128:
+                return EPAXNumElements_VL_BY_128;
+              default:
+                ShouldNotArrive;
+            }
+
+        }
+        switch (numElements) {
+          case 1:
+            return EPAXNumElements_1;
+          case 2:
+            return EPAXNumElements_2;
+          case 4:
+            return EPAXNumElements_4;
+          case 8:
+            return EPAXNumElements_8;
+          case 16:
+            return EPAXNumElements_16;
+          case 32:
+            return EPAXNumElements_32;
+          case 64:
+            return EPAXNumElements_64;
+          default:
+            ShouldNotArrive;
+        }
+        return EPAXNumElements_INVALID;
+    }
+
+    EPAXNumElements DetailedInstruction::getInputNumberOfElements() {
         if (!datatypeSet)
             setDatatype();
 
         return inputDataShape.numElements;
     }
 
-    uint64_t DetailedInstruction::getResultNumberOfElements() {
+    EPAXNumElements DetailedInstruction::getResultNumberOfElements() {
         if (!datatypeSet)
             setDatatype();
 
@@ -698,7 +742,7 @@ namespace EPAX {
         // if source is Z or P register
         if (isInputPredicate())
             return true;
-        if (getInputNumberOfElements() == -2)
+        if (getInputNumberOfElements() < EPAXNumElements_1)
             return true;
         return false;
     }
@@ -708,7 +752,7 @@ namespace EPAX {
         // if destination is Z or P register
         if (isResultPredicate())
             return true;
-        if (getResultNumberOfElements() == -2)
+        if (getResultNumberOfElements() < EPAXNumElements_1)
             return true;
         return false;
     }

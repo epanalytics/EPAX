@@ -1507,9 +1507,10 @@ namespace EPAX {
     }
 
     // Number of Elements
-    int32_t INSN_getInputNumberOfElements(INSN insn) {
+    std::string INSN_getInputNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getInputNumberOfElements();
+        return std::string(EPAXNumElementsString[
+          insn->getInputNumberOfElements()]);
     }
 
     bool INSN_isInputNumberOfElementsScalable(INSN insn) {
@@ -1517,9 +1518,10 @@ namespace EPAX {
         return insn->isInputNumberOfElementsScalable();
     }
 
-    int32_t INSN_getResultNumberOfElements(INSN insn) {
+    std::string INSN_getResultNumberOfElements(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->getResultNumberOfElements();
+        return std::string(EPAXNumElementsString[
+          insn->getResultNumberOfElements()]);
     }
 
     bool INSN_isResultNumberOfElementsScalable(INSN insn) {

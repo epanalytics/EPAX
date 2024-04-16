@@ -155,7 +155,7 @@ namespace EPAX {
 
     typedef struct DataShape_s {
         int64_t elementSize;
-        int64_t numElements;
+        EPAXNumElements numElements;
         bool isVector;
     } DataShape;
 
@@ -266,8 +266,10 @@ namespace EPAX {
 
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
-        virtual uint64_t getInputNumberOfElements();
-        virtual uint64_t getResultNumberOfElements();
+        virtual EPAXNumElements getEPAXNumElements(int64_t numElements, bool
+          isSVE);
+        virtual EPAXNumElements getInputNumberOfElements();
+        virtual EPAXNumElements getResultNumberOfElements();
         virtual bool isInputNumberOfElementsScalable();
         virtual bool isResultNumberOfElementsScalable();
  
@@ -328,8 +330,8 @@ namespace EPAX {
         virtual std::string stringRep() { ShouldNotArrive; }
 
         // Operand Details
-        virtual uint32_t getNumberOfSIMDElements(EPAXOperands operandType)
-          { ShouldNotArrive; }
+        virtual EPAXNumElements getNumberOfSIMDElements(EPAXOperands
+          operandType) { ShouldNotArrive; }
         virtual int32_t getRegisterLengthInBits(EPAXOperands operandType)
           { ShouldNotArrive; }
         virtual int32_t getSIMDElementSizeInBits(EPAXOperands operandType)
