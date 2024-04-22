@@ -333,7 +333,17 @@ def printCapstoneConversion(outp, fileName, insnDict):
         # b.cond is not in capstone
         if (mnemonic.upper() == "B.COND"):
             continue;
-        capEnum = "ARM64_INS_" + mnemonic.upper()
+
+        # Write out the capstone enum, which usually looks like
+        # AArch64_INS_MNEMONIC
+        capEnum = "AArch64_INS_" + mnemonic.upper()
+        # But some are aliases
+        if (mnemonic.upper() == "NOP"):
+            capEnum = "AArch64_INS_HINT"
+        # STATIC-TODO: Is this really how we want to handle this?
+        if (mnemonic.upper() == "CMP"):
+            continue
+ 
         outp.write("        case " + capEnum + ":\n")
 
         # b is a special case
@@ -341,7 +351,7 @@ def printCapstoneConversion(outp, fileName, insnDict):
             outp.write("        {\n")
             outp.write("            PredCondition condition = ")
             outp.write("CapstoneToPredCondition(\n")
-            outp.write("              info->detail->arm64.cc);\n")
+            outp.write("              info->detail->aarch64.cc);\n")
             outp.write("            if (condition == PredCondition_AL ||\n")
             outp.write("              condition == PredCondition_INVALID)\n")
             outp.write("                return EPAXInstruction_b;\n")

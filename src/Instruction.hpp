@@ -231,7 +231,7 @@ namespace EPAX {
         virtual bool isALUOp();
         virtual bool isBranch();  // Jumps + calls
         virtual bool isCall();
-        virtual bool isCompare();
+        //virtual bool isCompare();
         virtual bool isConditionalJump();
         virtual bool isJump();
         virtual bool isLoad();

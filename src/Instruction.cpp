@@ -547,10 +547,6 @@ namespace EPAX {
         return classification->isCall;
     }
 
-    bool DetailedInstruction::isCompare(){
-        return classification->isCompare;
-    }
-
     bool DetailedInstruction::isConditionalJump() {
         return classification->isConditionalJump;
     }
