@@ -16,6 +16,19 @@
         },
         "isnop": false
     },
+    "ADR": {
+        "mnemonic": "ADR",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "isadd": true,
+            "iscompare": false
+        }
+    },
     "ADRP": {
         "mnemonic": "ADRP",
         "datatype": {

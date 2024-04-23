@@ -529,6 +529,34 @@ namespace EPAX {
         return linkTo;
     }
 
+    // See Section C6.3 of ARM reference manual
+    // STATIC-TODO Is this the best way to implement this
+    bool DetailedInstruction::generatesPCRelativeOffset(){
+        switch (classification->mnemonic) {
+          case EPAXInstruction_adr:
+          case EPAXInstruction_adrp:
+          case EPAXInstruction_b_cond:
+          case EPAXInstruction_cbnz:
+          case EPAXInstruction_cbz:
+          case EPAXInstruction_tbnz:
+          case EPAXInstruction_tbz:
+            return true;
+            break;
+        }
+        return false;
+    }
+
+    // there is a non sve instruction version of the ADR instruction
+    // that generates a PCRO, however the SVE version does not generate a
+    // PCRO, in the case of this instruction, and any others that might crop up
+    // in the future, if the non sve version generates a PCRO but the SVE
+    // version does not, we put them in here as a return true, everything else
+    // is return false
+    // STATIC-TODO Is this the best way to implement this
+    bool DetailedInstruction::generatesPCRelativeOffsetEscape(){
+        return (classification->mnemonic != EPAXInstruction_adr);
+    }
+
     // STATIC-TODO: Delete this
     bool DetailedInstruction::isValid() {
         return (classification->mnemonic != EPAXInstruction_INVALID);
@@ -597,6 +625,36 @@ namespace EPAX {
 
     bool DetailedInstruction::isPredicated() {
         return getHasPredication();
+    }
+
+    // Workaround for insns that are not in the assembler yet
+    bool DetailedInstruction::isAssemblable() {
+        // STATIC-TODO: Used to return false for SVE instructions
+        // STATIC-TODO: Add these to classification table
+        //if (classification->mnemonic == EPAXInstruction_ldaddal ||
+        //  classification->mnemonic == EPAXInstruction_casal)
+        //    return false;
+        return true;
+    }
+
+
+    // Check if this instruction can be relocated
+    bool DetailedInstruction::isRelocatable() {
+        // adr/l instructions cannot be relocated that load an immediate
+        // 0x425ec0: ...
+        // .
+        // .
+        // .
+        // 0x425ec4: put data ref in register x2 (via adr)
+        // 0x425ec8: load value from [x2 + index] (index unknown)
+        // 0x425ecc: x0 <-- 0x425ed8
+        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
+        // 0x425ed4: br x2
+        // 0x425ed8: nop
+        // ...
+        // return false if ADR/L instruction that has an immediate
+        return (classification->mnemonic == EPAXInstruction_adr &&
+          hasImmediate()) ? false : true;
     }
 
     bool DetailedInstruction::isConversion() {

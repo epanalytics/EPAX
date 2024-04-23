@@ -227,11 +227,12 @@ namespace EPAX {
 
         // Instruction Classification
         // -- Instruction Categories
+        virtual bool generatesPCRelativeOffset();
+        virtual bool generatesPCRelativeOffsetEscape();
         virtual bool isValid(); // STATIC-TODO delete this
         virtual bool isALUOp();
         virtual bool isBranch();  // Jumps + calls
         virtual bool isCall();
-        //virtual bool isCompare();
         virtual bool isConditionalJump();
         virtual bool isJump();
         virtual bool isLoad();
@@ -245,6 +246,10 @@ namespace EPAX {
         virtual bool isNop();
         virtual bool isOffsetFromPage();
         virtual bool isPredicated();
+
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable();
+        virtual bool isRelocatable();
 
         // -- Data type
         virtual bool isConversion();
@@ -296,12 +301,7 @@ namespace EPAX {
         // Instrumentation Functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
           newFunction) { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
 
-        // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() { ShouldNotArrive; }
-        virtual bool isRelocatable() { ShouldNotArrive; };
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
 
@@ -319,8 +319,7 @@ namespace EPAX {
         virtual uint32_t getGroupNames(std::vector<std::string>& cls)
           { ShouldNotArrive; }
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
-        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info)
-          { ShouldNotArrive; } // Should be called during construction
+        virtual bool hasImmediate() { ShouldNotArrive; }
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly

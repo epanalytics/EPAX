@@ -270,9 +270,10 @@ def interact(jsonFile):
                   insnDict, mnemonic)
 
         # Adjusting the element size to get the actual number of elements used
-        adjustSize = getYesNo("Does " + mnemonic + " use all the elements in "
-          + "the vector (if vector insn)? For example, converting even-numbered"
-          + " elements", jsonFile, insnDict, mnemonic)
+        adjustSize = getYesNo("Does " + mnemonic + " use something OTHER than "
+          + "all the elements in the vector (if vector insn)? For example, "
+          + "converting even-numbered elements. No if not vector insn",
+          jsonFile, insnDict, mnemonic)
         if (adjustSize):
             allowedSizes = [8, 16, 32, 64, 128]
             classification["adjustedelementsize"] = getInt("What should be the "

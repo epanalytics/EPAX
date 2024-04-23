@@ -76,7 +76,6 @@ namespace EPAX {
             uint64_t iaddr = insn[i].address;
             CapstoneInstructionV8* ins = new CapstoneInstructionV8(&(insn[i]),
               iaddr, &(buf[iaddr - addr]), func, handle);
-            ins->setUseDefRegs(handle, (epax_cs_insn*)&(insn[i]));
             EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null "
               "here");
             insns.push_back(ins);
@@ -304,6 +303,7 @@ namespace EPAX {
     {
         classification = &(InstructionClassificationTable[
           getEPAXInstruction()]);
+        setUseDefRegs(h, insn);
     }
 
     CapstoneInstructionV8::CapstoneInstructionV8(const uint64_t a, 
@@ -523,19 +523,6 @@ namespace EPAX {
         }
     }
 
-    // Return if this insn has an immediate
-    bool CapstoneInstructionV8::hasImmediate() {
-        // go through operands and check for an immediate
-        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
-            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
-            if (op->type == AArch64_OP_IMM)
-                return true;
-        }
-
-        // If we got this far, then there was no immediate
-        return false;
-    }
-
     // Return if the given operand is a SIMD (V) register
     bool CapstoneInstructionV8::isVRegister(cs_aarch64_op* operand) {
         // Has to be a register type
@@ -572,6 +559,53 @@ namespace EPAX {
         // Overwrite the old string with the new operand string
         strncpy(info->op_str, operandString.c_str(), operandString.length());
         info->op_str[operandString.length()] = '\0';
+    }
+
+    // Called during construction, since it uses cs_regs_access
+    void CapstoneInstructionV8::setUseDefRegs(csh csHandle, epax_cs_insn*
+      info) {
+        cs_regs regsRead, regsWrite;
+        uint8_t readCount, writeCount;
+        std::set<aarch64_reg> usedCSRegs;
+        std::set<aarch64_reg> defdCSRegs;
+
+        EPAXAssert(!useDefRegsSet, "Used/Defs registers were already set!");
+
+        // Set the bool so that we only set these once per insn
+        useDefRegsSet = true;
+        if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
+          &writeCount) == 0) {
+            for (auto i = 0; i < readCount; i++)
+                usedCSRegs.insert((aarch64_reg)regsRead[i]);
+            for (auto i = 0; i < writeCount; i++)
+                defdCSRegs.insert((aarch64_reg)regsWrite[i]);
+        }
+
+        // Function calls are a special case. They *could* indirectly use any
+        // register. So mark them all used
+        bool leavesFunction = true;
+        if (isBranch()) {
+            uint64_t target = getBranchTarget();
+            // If there is a target, then check if its within range
+            if (target != INVALID_ADDRESS) {
+                if (getFunction()->inRange(target))
+                    leavesFunction = false;
+            }
+        } else // not a branch
+            leavesFunction = false;
+        if (leavesFunction) {
+            for (auto i = 0; i <= 28; i ++) {
+                aarch64_reg r = (aarch64_reg)(AArch64_REG_X0 + i);
+                usedCSRegs.insert(r);
+            }
+            usedCSRegs.insert(AArch64_REG_FP); // x29
+            usedCSRegs.insert(AArch64_REG_LR); // x30
+        }
+
+        for (auto itr = usedCSRegs.begin(); itr != usedCSRegs.end(); itr++)
+            usedRegs.insert(getEPAXRegister(*itr));
+        for (auto itr = defdCSRegs.begin(); itr != defdCSRegs.end(); itr++)
+            defdRegs.insert(getEPAXRegister(*itr));
     }
 
     // getEPAXInstruction() -- auto-generated in CapstoneClassification
@@ -774,77 +808,6 @@ namespace EPAX {
         return newInsn;
     }
 
-    // See Section C6.3 of ARM reference manual -- STATIC-TODO
-    bool CapstoneInstructionV8::generatesPCRelativeOffset(){
-        unsigned int id = info->id;
-        switch (id){
-        case AArch64_INS_ADR:
-//        case AArch64_INS_ADRL:
-        case AArch64_INS_ADRP:
-        case AArch64_INS_CBNZ:
-        case AArch64_INS_CBZ:
-        case AArch64_INS_TBNZ:
-        case AArch64_INS_TBZ:
-            return true;
-            break;
-        case AArch64_INS_B:
-            if (getCondition() == PredCondition_AL ||
-              getCondition() == PredCondition_INVALID) {
-                  return false;
-            } else {
-                  return true;
-            }
-            break;
-        }
-        return false;
-    }
-
-    // there is a non sve instruction version of the ADR instruction
-    // that generates a PCRO, however the SVE version does not generate a 
-    // PCRO, in the case of this instruction, and any others that might crop up
-    // in the future, if the non sve version generates a PCRO but the SVE
-    // version does not, we put them in here as a return true, everything else
-    // is return false  -- STATIC-TODO
-    bool CapstoneInstructionV8::generatesPCRelativeOffsetEscape(){
-        unsigned int id = info->id;
-        switch (id){
-        case AArch64_INS_ADR:
-            return true;
-            break;
-        }
-        return false;
-    }
-
-    // Workaround for insns that are not in the assembler yet
-    // STATIC-TODO: This should maybe go to DetailedInstruction
-    bool CapstoneInstructionV8::isAssemblable() {
-        // STATIC-TODO: Used to return false for SVE instructions
-        if (info->id == AArch64_INS_LDADDAL || info->id == AArch64_INS_CASAL)
-            return false;
-
-        return true;
-    }
-
-
-    // Check if this instruction can be relocated
-    // STATIC-TODO: DetailedInstruction?
-    bool CapstoneInstructionV8::isRelocatable() {
-        // adr/l instructions cannot be relocated that load an immediate
-        // 0x425ec0: ...
-        // .
-        // .
-        // .
-        // 0x425ec4: put data ref in register x2 (via adr)
-        // 0x425ec8: load value from [x2 + index] (index unknown)
-        // 0x425ecc: x0 <-- 0x425ed8
-        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
-        // 0x425ed4: br x2
-        // 0x425ed8: nop
-        // ...
-        // return false if ADR/L instruction that has an immediate
-        return (info->id == AArch64_INS_ADR && hasImmediate()) ? false : true;
-    }
-
     // Returns if this instruction has any registers operands in the given
     // operand type
     bool CapstoneInstructionV8::doCheckForAnyRegister(EPAXOperands
@@ -954,50 +917,17 @@ namespace EPAX {
         return EPAXRegister_INVALID;
     }
 
-    // STATIC-TODO: Remove from Instruction?
-    void CapstoneInstructionV8::setUseDefRegs(csh csHandle, epax_cs_insn*
-      info) {
-        cs_regs regsRead, regsWrite;
-        uint8_t readCount, writeCount;
-        std::set<aarch64_reg> usedCSRegs;
-        std::set<aarch64_reg> defdCSRegs;
-
-        // Set the bool so that we only set these once per insn
-        useDefRegsSet = true;
-        if (cs_regs_access(csHandle, info, regsRead, &readCount, regsWrite,
-          &writeCount) == 0) {
-            for (auto i = 0; i < readCount; i++)
-                usedCSRegs.insert((aarch64_reg)regsRead[i]);
-            for (auto i = 0; i < writeCount; i++)
-                defdCSRegs.insert((aarch64_reg)regsWrite[i]);
+    // Return if this insn has an immediate
+    bool CapstoneInstructionV8::hasImmediate() {
+        // go through operands and check for an immediate
+        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
+            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
+            if (op->type == AArch64_OP_IMM)
+                return true;
         }
 
-        // Function calls are a special case. They *could* indirectly use any
-        // register. So mark them all used
-        bool leavesFunction = true;
-        if (isBranch()) {
-            uint64_t target = getBranchTarget();
-            // If there is a target, then check if its within range
-            if (target != INVALID_ADDRESS) {
-                if (getFunction()->inRange(target))
-                    leavesFunction = false;
-            }
-            
-        } else // not a branch
-            leavesFunction = false;
-        if (leavesFunction) {
-            for (auto i = 0; i <= 28; i ++) {
-                aarch64_reg r = (aarch64_reg)(AArch64_REG_X0 + i);
-                usedCSRegs.insert(r);
-            }
-            usedCSRegs.insert(AArch64_REG_FP); // x29
-            usedCSRegs.insert(AArch64_REG_LR); // x30
-        }
-
-        for (auto itr = usedCSRegs.begin(); itr != usedCSRegs.end(); itr++)
-            usedRegs.insert(getEPAXRegister(*itr));
-        for (auto itr = defdCSRegs.begin(); itr != defdCSRegs.end(); itr++)
-            defdRegs.insert(getEPAXRegister(*itr));
+        // If we got this far, then there was no immediate
+        return false;
     }
 
     // The passed address is the one you want to offset from

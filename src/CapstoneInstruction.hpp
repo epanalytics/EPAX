@@ -141,6 +141,10 @@ namespace EPAX {
         bool isVRegister(cs_aarch64_op* operand);
         void replaceImmediateInOpStr(cs_aarch64_op* opToReplace, uint64_t
           replacement);
+        // setUseDefRegs is very heavily dependant on capstone, however it only
+        // needs to be called once and then the rest of the dead reg stuff is
+        // good to go.
+        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
 
         /* CapstoneInstruction Implementations */
 
@@ -160,10 +164,6 @@ namespace EPAX {
         // Instrumentation Functions
         DetailedInstruction* createInstrumentedInstruction(
           Function* newFunction);
-        bool generatesPCRelativeOffset();
-        bool generatesPCRelativeOffsetEscape();
-        bool isAssemblable();
-        virtual bool isRelocatable();
 
         // Instruction Details
         bool doCheckForAnyRegister(EPAXOperands operandType);
@@ -173,10 +173,6 @@ namespace EPAX {
         int32_t getADRPImmediate();
         PredCondition getCondition();
         EPAXRegister getPredicateRegister();
-        // setUseDefRegs is very heavily dependant on capstone, however it only
-        // needs to be called once and then the rest of the dead reg stuff is 
-        // good to go.
-        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
