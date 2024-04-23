@@ -931,43 +931,26 @@ namespace EPAX {
         return CapstoneToPredCondition(info->detail->aarch64.cc);
     }
 
-    // STATIC-TODO: What to do with this function
-    uint16_t CapstoneInstructionV8::getControlPredicate() {
-        // isPredicated will only return true for instructions with one 
-        // predicate register, more than one and everything after the assert 
-        // will not be run.
-        EPAXAssert(this->isPredicated(), "Attempting to get control "
-          << "predicate register from an unpredicated instruction");
-
-        uint32_t op_cnt = info->detail->aarch64.op_count;
-        for (uint32_t opNum = 0; opNum < op_cnt; opNum++) {
-            cs_aarch64_op* currOp = getOperand(opNum);
-            if (currOp->type == AArch64_OP_REG && (
-              currOp->reg >= AArch64_REG_P0 && currOp->reg <= AArch64_REG_P15)) {
-                EPAXRegister pReg = getEPAXRegister(currOp->reg);
-                uint16_t pRegNum = GET_P_REG_NUM(pReg);
-                return pRegNum;
-            } // if the operand we are looking for
-        } // for operand in operands
-        // We should have found it by now, if not fail an assert
-        EPAXAssert(false, "failed to find control predicate register\n");
-    }
-
-    // grabs the appropriate capstone operand and converts it to an 
-    // EPAXRegister STATIC-TODO
+    // Grabs the appropriate capstone operand and converts it to an
+    // EPAXRegister. Returns invalid if the instruction is not predicated
     EPAXRegister CapstoneInstructionV8::getPredicateRegister() {
-        if (!isPredicated()) {
-            return EPAXRegister_INVALID;
+        // Get the operands to check
+        std::vector<cs_aarch64_op*> operandsToCheck;
+        getOperands(EPAXOperands_Predicate, operandsToCheck);
+
+        // There should be 1 or zero predicate operands
+        EPAXAssert(operandsToCheck.size() <= 1, "Found too many predicate "
+          "registers!");
+
+        // If there was a returned operand, verify that it is predicate like
+        if (operandsToCheck.size() == 1) {
+            cs_aarch64_op* operand = operandsToCheck[0];
+            if (operand->type == AArch64_OP_REG &&
+              V8_REG_IN_RANGE_P(operand->reg))
+                return getEPAXRegister(operand->reg);
         }
-        // FIXME make more robust -- see isPredicated
-        uint32_t opCnt = info->detail->aarch64.op_count;
-        for (int opNum = 0 ; opNum < opCnt; opNum++) {
-            cs_aarch64_op* currOp = getOperand(opNum);
-            EPAXRegister currReg = getEPAXRegister(currOp->reg);
-            if (currOp->type == AArch64_OP_REG && IS_P_REG(currReg)) {
-                return currReg;
-            }
-        }
+
+        // Otherwise, return invalid
         return EPAXRegister_INVALID;
     }
 

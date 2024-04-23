@@ -1442,11 +1442,6 @@ namespace EPAX {
     }
 
 
-    uint16_t INSN_getControlPredicate(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getControlPredicate();
-    }
-
 #ifdef HAVE_EPAX_TOOLS
     void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
         EPAXVerifyType(INSN, insn);
@@ -1458,6 +1453,11 @@ namespace EPAX {
         insn->instrumentWithSnippet(&snippet);
     }
 #endif
+
+    uint16_t INSN_getPredicateRegisterNumber(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return GET_P_REG_NUM(insn->getPredicateRegister());
+    }
 
     bool INSN_isConversion(INSN insn) {
         EPAXVerifyType(INSN, insn);

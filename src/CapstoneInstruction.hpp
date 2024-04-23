@@ -105,9 +105,6 @@ namespace EPAX {
         virtual bool isArmV8() = 0;
         virtual void printOperandTypes() = 0;
 
-        // STATIC-TODO: Where to place this
-        virtual uint16_t getControlPredicate() = 0;
-
         /* InstructionBase Implementations */
 
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
@@ -159,9 +156,6 @@ namespace EPAX {
         virtual void setBranchTarget(uint64_t t);
 
         /* DetailedInstruction Implementations */
-
-        // STATIC-TODO: Where to place this
-        uint16_t getControlPredicate();
         
         // Instrumentation Functions
         DetailedInstruction* createInstrumentedInstruction(

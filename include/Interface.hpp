@@ -1626,17 +1626,6 @@ namespace EPAX {
      */
     extern uint64_t INSN_callTarget(INSN insn);
 
-    /**
-     * Grab the controlling predicate register number
-     * only call on instructions that would return true if INSN_isPredicated was
-     * called on it
-     *
-     * @param insn a preidcated INSN to grab the controlling predicate register
-     * from
-     * @return the controlling predicate register number
-     */
-    extern uint16_t INSN_getControlPredicate(INSN insn);
-
     /** 
      * Store the predicate bytes into the thread specific location passing along
      * the predSeq number
@@ -1650,6 +1639,17 @@ namespace EPAX {
      */
     extern void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, 
       int predIDInBin);
+
+    /**
+     * Grab the controlling predicate register number
+     * only call on instructions that would return true if INSN_isPredicated was
+     * called on it
+     *
+     * @param insn a preidcated INSN to grab the controlling predicate register
+     * from
+     * @return the controlling predicate register number
+     */
+    extern uint16_t INSN_getPredicateRegisterNumber(INSN insn);
 
     /**** Data Type ****/
 
