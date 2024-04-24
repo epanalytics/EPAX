@@ -118,6 +118,9 @@ namespace EPAX {
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
     protected:
+        bool operandIndicesSet;
+        std::vector<int> dstOperandIndices;
+        std::vector<int> srcOperandIndices;
         cs_aarch64_op getMemoryOperand();
 
     public:
@@ -141,6 +144,7 @@ namespace EPAX {
         bool isVRegister(cs_aarch64_op* operand);
         void replaceImmediateInOpStr(cs_aarch64_op* opToReplace, uint64_t
           replacement);
+        void setOperandIndices();
         // setUseDefRegs is very heavily dependant on capstone, however it only
         // needs to be called once and then the rest of the dead reg stuff is
         // good to go.

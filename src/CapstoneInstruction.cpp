@@ -299,7 +299,8 @@ namespace EPAX {
 
     CapstoneInstructionV8::CapstoneInstructionV8(epax_cs_insn* insn, 
       const uint64_t a, const rawbyte_t* r, Function* func, size_t h)
-      : CapstoneInstruction(insn, a, r, func, h)
+      : CapstoneInstruction(insn, a, r, func, h),
+        operandIndicesSet(false)
     {
         classification = &(InstructionClassificationTable[
           getEPAXInstruction()]);
@@ -308,7 +309,8 @@ namespace EPAX {
 
     CapstoneInstructionV8::CapstoneInstructionV8(const uint64_t a, 
       const rawbyte_t* r, Function* func, size_t h)
-      : CapstoneInstruction(a, r, func, h)
+      : CapstoneInstruction(a, r, func, h),
+        operandIndicesSet(false)
     {
         classification = &(InstructionClassificationTable[
           EPAXInstruction_INVALID]);
@@ -426,61 +428,28 @@ namespace EPAX {
         return rgbits;
     }
 
-    // STATIC-TODO: Probably want to store these
     void CapstoneInstructionV8::getDestinationOperandIndices(std::vector<int>& 
       destIndices) {
+        if (!operandIndicesSet)
+            setOperandIndices();
+
         EPAXAssert(destIndices.empty(), "Must pass an empty vector to "
-          "getSourceOperandIndices");
-        uint32_t numOperands = getOperandCount();
-
-        // If this doesn't have operands, then there are no destination
-        // operands; just return
-        if (numOperands <= 0)
-            return;
-
-        // If this is a store, then the destination operands are those after
-        // the ones stored from
-        if (isStore()) {
-            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
-              "should have the number of operands stored from");
-            for (auto i = classification->numOperandsStoredFrom; i <
-              numOperands; i++)
-                destIndices.push_back(i);
-            return;
-        }
-
-        // If this isn't a store, then the destination operands are the
-        // first one, or the number of elements loaded to (if it is a load)
-        uint32_t numDestinations = isLoad() ?
-          classification->numOperandsLoadedTo : 1;
-        for (auto i = 0; i < numDestinations; i++)
-            destIndices.push_back(i);
-
+          "getDestinationOperandIndices");
+        // Insert the set destination operand indices into the passed vector
+        destIndices.insert(destIndices.begin(), dstOperandIndices.begin(),
+          dstOperandIndices.end());
     }
 
-    // STATIC-TODO: Probably want to store these
     void CapstoneInstructionV8::getSourceOperandIndices(std::vector<int>& 
       srcIndices) {
+        if (!operandIndicesSet)
+            setOperandIndices();
+
         EPAXAssert(srcIndices.empty(), "Must pass an empty vector to "
           "getSourceOperandIndices");
-        uint32_t numOperands = getOperandCount();
-
-        // If this is a store, then the source operands are the registers
-        // stored from
-        if (isStore()) {
-            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
-              "should have the number of operands stored from");
-            for (auto i = 0; i < classification->numOperandsStoredFrom; i++)
-                srcIndices.push_back(i);
-            return;
-        }
-
-        // If this isn't a store, then the source operands begin after the
-        // destination operand(s). For loads, this is the number of elements
-        // loaded to. For all others, it's 1
-        uint32_t firstSrc = isLoad() ? classification->numOperandsLoadedTo : 1;
-        for (auto i = firstSrc; i < numOperands; i++)
-            srcIndices.push_back(i);
+        // Insert the set source operand indices into the passed vector
+        srcIndices.insert(srcIndices.begin(), srcOperandIndices.begin(),
+          srcOperandIndices.end());
     }
 
     // Get operands described by operand type
@@ -559,6 +528,48 @@ namespace EPAX {
         // Overwrite the old string with the new operand string
         strncpy(info->op_str, operandString.c_str(), operandString.length());
         info->op_str[operandString.length()] = '\0';
+    }
+
+    // Operands are analyzed frequently, especially during static analysis
+    // Let's just store the indices for the destination and source operands
+    // to save some time
+    void CapstoneInstructionV8::setOperandIndices() {
+        // If we already set these, done
+        if (operandIndicesSet)
+            return;
+        // If we haven't, then we're about to set them so set the bool to true
+        operandIndicesSet = true;
+
+        uint32_t numOperands = getOperandCount();
+
+        // If this doesn't have operands, then there is nothing to set.
+        // Just return
+        if (numOperands <= 0)
+            return;
+
+        // If this is a store, then the destination operands are those after
+        // the ones stored from and the source operands are the registers
+        // stored from
+        if (isStore()) {
+            EPAXAssert(classification->numOperandsStoredFrom > 0, "Stores "
+              "should have the number of operands stored from");
+            for (auto i = 0; i < classification->numOperandsStoredFrom; i++)
+                srcOperandIndices.push_back(i);
+            for (auto i = classification->numOperandsStoredFrom; i <
+              numOperands; i++)
+                dstOperandIndices.push_back(i);
+            return;
+        }
+
+        // If this isn't a store, then the destination operands are the
+        // first one, or the number of elements loaded to (if it is a load)
+        // and the source operands begin after the destination operand(s).
+        uint32_t numDestinations = isLoad() ?
+          classification->numOperandsLoadedTo : 1;
+        for (auto i = 0; i < numDestinations; i++)
+            dstOperandIndices.push_back(i);
+        for (auto i = numDestinations; i < numOperands; i++)
+            srcOperandIndices.push_back(i);
     }
 
     // Called during construction, since it uses cs_regs_access
@@ -700,7 +711,6 @@ namespace EPAX {
                 printf("\t\toperands[%u].type: REG_MSR = (not implemented)\n",
                   n);
                 break;
-            // STATIC-TODO Missing cases
             default:
                 EPAXDie("Invalid ARM instruction type");
             }
@@ -1178,6 +1188,15 @@ namespace EPAX {
         // This returns the capstone operand that has the info we need to look
         // into
         cs_aarch64_op memOp = getMemoryOperand();
+
+        // Two new op types in Capstone. It doesn't seem like they get used,
+        // but going to put a couple assertions to make sure we update
+        // addressing modes if they appear
+        EPAXAssert(memOp.type != AArch64_OP_MEM_REG, "Found an instruction "
+          "that is of type OP_MEM_REG. What does this mean?");
+        EPAXAssert(memOp.type != AArch64_OP_MEM_IMM, "Found an instruction "
+          "that is of type OP_MEM_REG. What does this mean?");
+        
         // first case is very straight forward, if the type is immediate than
         // we are loading an immediate
         if (memOp.type == AArch64_OP_IMM) {
