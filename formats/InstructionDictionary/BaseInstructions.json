@@ -227,6 +227,14 @@
         "mnemonic": "NOP",
         "isnop": true
     },
+    "PTRUE": {
+        "mnemonic": "PTRUE",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        }
+    },
     "RET": {
         "mnemonic": "RET",
         "datatype": {

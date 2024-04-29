@@ -188,14 +188,6 @@ namespace EPAX {
         shape.numElements = EPAXNumElements_INVALID;
         shape.isVector = false;
 
-        // Have not implemented predicate data types yet
-        if (useResult && isResultPredicate()) {
-            ShouldNotArrive;  // STATIC-TODO: implement
-        }
-        if (!useResult && isInputPredicate()) {
-            ShouldNotArrive;  // STATIC-TODO: implement
-        }
-
         // Are we analyzing result (dest) or input (source)
         EPAXOperands operandType = EPAXOperands_SourceNoPredicate;
         if (useResult)
@@ -204,6 +196,8 @@ namespace EPAX {
         // Check for presence of vector registers
         bool hasVRegister = doCheckForVRegister(operandType);
         bool hasZRegister = doCheckForZRegister(operandType);
+        bool hasPredicateRegister = ((useResult && isResultPredicate()) ||
+          (!useResult && isInputPredicate()));
 
         // If it is a vector, get the element size
         if (hasVRegister) {
@@ -211,6 +205,9 @@ namespace EPAX {
             shape.isVector = true;
         } else if (hasZRegister) {
             shape.elementSize = getSVEElementSizeInBits(operandType);
+            shape.isVector = true;
+        } else if (hasPredicateRegister) {
+            shape.elementSize = 1;
             shape.isVector = true;
         // If not a vector, get register length
         } else
@@ -226,6 +223,9 @@ namespace EPAX {
                 shape.numElements = classification->activeNumElements;
             else
                 shape.numElements = getEPAXNumElements(shape.elementSize, true);
+        } else if (hasPredicateRegister) {
+            shape.numElements = getEPAXNumElements(getSVEElementSizeInBits(
+              operandType), true);
         } else if (shape.isVector) {
             EPAXAssert(hasVRegister, "Only SIMD registers should "
               "statically have multiple elements");

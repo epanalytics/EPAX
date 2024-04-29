@@ -1678,6 +1678,14 @@ namespace EPAX {
     extern bool INSN_isInputInt(INSN insn);
 
     /**
+     * Does instruction begin as predicate
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as predicate
+     */
+    extern bool INSN_isInputPredicate(INSN insn);
+
+    /**
      * Does instruction begins as vector
      *
      * @param insn an converting INSN object
@@ -1710,6 +1718,15 @@ namespace EPAX {
      *   there is a conversion)
      */
     extern bool INSN_isResultInt(INSN insn);
+
+    /**
+     * Does instruction operate on a predicate register
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on predicates (or ends as predicate if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultPredicate(INSN insn);
 
     /**
      * Is an INSN is a vector instruction

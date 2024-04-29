@@ -1474,6 +1474,11 @@ namespace EPAX {
         return insn->isInputInt();
     }
 
+    bool INSN_isInputPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputPredicate();
+    }
+
     bool INSN_isInputVector(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isInputVector();
@@ -1492,6 +1497,11 @@ namespace EPAX {
     bool INSN_isResultInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isResultInt();
+    }
+
+    bool INSN_isResultPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultPredicate();
     }
 
     bool INSN_isResultVector(INSN insn) {

@@ -223,7 +223,7 @@ def verifyJson(insnDict):
                 del datatype["type"]
 
             # There needs to be a type (resulttype)
-            allowedTypes = ["int", "fp"]
+            allowedTypes = ["int", "fp", "predicate"]
             if ("resulttype" not in datatype):
                 error_die(mnemonic + " does not name a datatype.")
             # Check that the type is one of our options

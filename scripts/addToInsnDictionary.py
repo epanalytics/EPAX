@@ -191,7 +191,7 @@ def interact(jsonFile):
         doesConvert = getYesNo("DATATYPE: Does " + mnemonic + " convert?",
           jsonFile, insnDict, mnemonic)
         datatype["canconvert"] = doesConvert
-        allowedTypes = ["int", "fp"]
+        allowedTypes = ["int", "fp", "predicate"]
         if (doesConvert):
             datatype["inputtype"] = getString("DATATYPE: What is the INPUT "
               + "type?", allowedTypes, jsonFile, insnDict, mnemonic)

@@ -1115,7 +1115,7 @@ namespace EPAX {
     }
 
     // Returns -1 if there is an error
-    // Should only be used on Z registers
+    // Should only be used on Z or P registers
     int32_t CapstoneInstructionV8::getSVEElementSizeInBits(EPAXOperands
       operandType) {
         // First, check that this is not function is not being used improperly
@@ -1131,16 +1131,16 @@ namespace EPAX {
         if (operands.empty())
             return -1;
 
-        // If still here, get the element size for all Z registers
-        // Check it against all other Z register operands to make sure that it
+        // If still here, get the element size for all Z or P registers
+        // Check it against all other Z/P register operands to make sure that it
         // is the correct size
         uint32_t elementSize = 0;
         bool sizeIsSet = false;
 
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_aarch64_op* operand = (*itr);
-            if (operand->type == AArch64_OP_REG && V8_REG_IN_RANGE_Z(
-              operand->reg)) {
+            if (operand->type == AArch64_OP_REG && (V8_REG_IN_RANGE_Z(
+              operand->reg) || V8_REG_IN_RANGE_P(operand->reg))) {
                 int32_t newSize = decodeVASSize(operand);
                 EPAXAssert(newSize > 0, "There was an error decoding a VAS");
                 if (sizeIsSet) {
