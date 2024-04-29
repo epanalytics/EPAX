@@ -228,7 +228,6 @@ namespace EPAX {
         // Instruction Classification
         // -- Instruction Categories
         virtual bool generatesPCRelativeOffset();
-        virtual bool generatesPCRelativeOffsetEscape();
         virtual bool isValid(); // STATIC-TODO delete this
         virtual bool isALUOp();
         virtual bool isBranch();  // Jumps + calls

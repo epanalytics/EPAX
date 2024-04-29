@@ -529,9 +529,16 @@ namespace EPAX {
         return linkTo;
     }
 
-    // See Section C6.3 of ARM reference manual
-    // STATIC-TODO Is this the best way to implement this
-    bool DetailedInstruction::generatesPCRelativeOffset(){
+    // See Use Of The PC in ARM reference manual
+    // The only instructions that can read the PC are those that generate
+    // PC relative address:
+    //   * ADR and ADRP
+    //   * The Load register (literal) instruction class
+    //   * Direct branches that use an immediate offset
+    //   * The unconditional branch with link instructions, BL and BLR,
+    //     that use the PC to create the return link address
+    // TODO: This function works as is for now, but it may not be complete
+    bool DetailedInstruction::generatesPCRelativeOffset() {
         switch (classification->mnemonic) {
           case EPAXInstruction_adr:
           case EPAXInstruction_adrp:
@@ -544,17 +551,6 @@ namespace EPAX {
             break;
         }
         return false;
-    }
-
-    // there is a non sve instruction version of the ADR instruction
-    // that generates a PCRO, however the SVE version does not generate a
-    // PCRO, in the case of this instruction, and any others that might crop up
-    // in the future, if the non sve version generates a PCRO but the SVE
-    // version does not, we put them in here as a return true, everything else
-    // is return false
-    // STATIC-TODO Is this the best way to implement this
-    bool DetailedInstruction::generatesPCRelativeOffsetEscape(){
-        return (classification->mnemonic != EPAXInstruction_adr);
     }
 
     // STATIC-TODO: Delete this
@@ -618,7 +614,7 @@ namespace EPAX {
         return (classification->mnemonic == EPAXInstruction_nop);
     }
 
-    // STATIC-TODO: Update this function
+    // Immediate is an offset from the beginning of the page
     bool DetailedInstruction::isOffsetFromPage() {
         return isADRP();
     }
@@ -941,12 +937,10 @@ namespace EPAX {
             uint64_t tempAddr = insn->getMemoryAddress();
             // Maybe check for relative loads and stores too?
             // if we need to generate PCRelativeOffset, copying the raw bytes
-            // wont work, generatesPCRelativeOffsetEscape is a work around of a
-            // non sve instruction that generates PCRO while the SVE instruction
-            // does not, so if this particular instruction comes up we can short
-            // cut this check
-            if (insn->generatesPCRelativeOffset() 
-              && !insn->generatesPCRelativeOffsetEscape()) {
+            // wont work
+            // Note: SVE version of ADR is okay. If we run into this, we
+            // can implement a workaround
+            if (insn->generatesPCRelativeOffset()) {
                 EPAXWarn("insn->addr: " << HEX(tempAddr))
                 EPAXWarn("Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "
