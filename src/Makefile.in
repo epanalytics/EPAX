@@ -27,7 +27,7 @@ BINTGT       = epax
 LIBTGT       = lib$(BINTGT).so
 LDLOCAL      = -L. -l$(BINTGT)
 
-FILS         = BaseClass BasicBlock Binary ControlFlow InstrumentationPoint InstrumentationCommand Instruction DarmInstruction CapstoneInstruction InstructionTable InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
+FILS         = BaseClass BasicBlock Binary ControlFlow InstrumentationPoint InstrumentationCommand Instruction CapstoneInstruction InstructionTable InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
 SRCS         = $(foreach var,$(FILS),$(var).cpp)
 HDRS         = $(foreach var,$(FILS),$(var).hpp)
 OBJS         = $(foreach var,$(FILS),$(var).o)
