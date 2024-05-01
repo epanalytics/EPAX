@@ -151,7 +151,7 @@ namespace EPAX {
             newDetail->regs_write = nullptr;
         }
 
-        //// then groups
+        // then groups
         newDetail->groups_count = insn->detail->groups_count;
         if (newDetail->groups_count > 0) {
             newDetail->groups = new uint8_t[newDetail->groups_count];
@@ -355,10 +355,12 @@ namespace EPAX {
         EPAXAssert(op->vas != AArch64Layout_Invalid, "op most have a vector "
           "arrangement specifier");
         // Vector Layout has format: (numElements << 8) | elementSize
+        // So, to get numElements, shift the layout 8 bits to the right
         return ((op->vas) >> 8);
     }
 
-#define __capstone_vas_size(__sz) if ((op->vas & __sz) == __sz) return __sz
+// if layout has element size __sz, then return __sz
+#define __capstone_vas_has_size(__sz) if ((op->vas & __sz) == __sz) return __sz
     // Only usable by SIMD and SVE registers
     int32_t CapstoneInstructionV8::decodeVASSize(cs_aarch64_op* op) {
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
@@ -366,11 +368,11 @@ namespace EPAX {
         EPAXAssert(op->vas != AArch64Layout_Invalid, "op most have a vector "
           "arrangement specifier");
         // Vector Layout has format: (numElements << 8) | elementSize
-        __capstone_vas_size(AArch64Layout_VL_B);
-        __capstone_vas_size(AArch64Layout_VL_H);
-        __capstone_vas_size(AArch64Layout_VL_S);
-        __capstone_vas_size(AArch64Layout_VL_D);
-        __capstone_vas_size(AArch64Layout_VL_Q);
+        __capstone_vas_has_size(AArch64Layout_VL_B);
+        __capstone_vas_has_size(AArch64Layout_VL_H);
+        __capstone_vas_has_size(AArch64Layout_VL_S);
+        __capstone_vas_has_size(AArch64Layout_VL_D);
+        __capstone_vas_has_size(AArch64Layout_VL_Q);
         return -1;
     }
 
@@ -493,12 +495,13 @@ namespace EPAX {
     }
 
     // Return if the given operand is a SIMD (V) register
+    // Note: Capstone stores these as Q registers
     bool CapstoneInstructionV8::isVRegister(cs_aarch64_op* operand) {
         // Has to be a register type
         if (operand->type != AArch64_OP_REG)
             return false;
         // Has to be the V register
-        if (!V8_REG_IN_RANGE_V(operand->reg))
+        if (!V8_REG_IN_RANGE_V(operand->reg)) // macro checks for "Q"
             return false;
         // Can't have an invalid VAS
         if (operand->vas != AArch64Layout_Invalid)
