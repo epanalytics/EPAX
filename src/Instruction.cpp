@@ -204,7 +204,10 @@ namespace EPAX {
             shape.elementSize = getSIMDElementSizeInBits(operandType);
             shape.isVector = true;
         } else if (hasZRegister) {
-            shape.elementSize = getSVEElementSizeInBits(operandType);
+            if (classification->fixedElementSize != -1)
+                shape.elementSize = classification->fixedElementSize;
+            else
+                shape.elementSize = getSVEElementSizeInBits(operandType);
             shape.isVector = true;
         } else if (hasPredicateRegister) {
             shape.elementSize = 1;
@@ -268,11 +271,11 @@ namespace EPAX {
     // Set the datatype
     // Analyze the instruction and fill out the datatype information
     // Heuristic:
-    //   1. If both dest and src can be analyze, we will analyze them separately
-    //      If this is not an insn that can convert, then the analyses must
-    //      match. If it can convert, then they can be different.
+    //   1. If both dest and src can be analyzed, we will analyze them
+    //      separately. If this is not an insn that can convert, then the
+    //      analyses must match. If it can convert, then they can be different.
     //   2. If the destination/src can be analyzed, but not the other, then
-    //      we will analyze the one we can, and set them both to. This only
+    //      we will analyze the one we can, and set them both to that. This only
     //      works if this insn does not convert. If it does convert, we may
     //      be missing information
     //   3. If neither can be analyzed, we may be missing information
@@ -537,10 +540,14 @@ namespace EPAX {
     //   * Direct branches that use an immediate offset
     //   * The unconditional branch with link instructions, BL and BLR,
     //     that use the PC to create the return link address
+    // NOTE: SVE version of ADR does not generate PC relative address
     // TODO: This function works as is for now, but it may not be complete
     bool DetailedInstruction::generatesPCRelativeOffset() {
         switch (classification->mnemonic) {
           case EPAXInstruction_adr:
+              // SVE version does not generate PC relative offset
+              return (!isResultNumberOfElementsScalable());
+              break;
           case EPAXInstruction_adrp:
           case EPAXInstruction_b_cond:
           case EPAXInstruction_cbnz:
@@ -938,8 +945,6 @@ namespace EPAX {
             // Maybe check for relative loads and stores too?
             // if we need to generate PCRelativeOffset, copying the raw bytes
             // wont work
-            // Note: SVE version of ADR is okay. If we run into this, we
-            // can implement a workaround
             if (insn->generatesPCRelativeOffset()) {
                 EPAXWarn("insn->addr: " << HEX(tempAddr))
                 EPAXWarn("Have an SVE instruction that needs to be "

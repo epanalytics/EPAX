@@ -249,6 +249,10 @@ def interact(jsonFile):
                     print("error: How can a store have < 1 operands? Try again")
                     mem["numstores"] = getInt("How many OPERANDS does it store "
                       + "from?", jsonFile, insnDict, mnemonic)
+            mem["esize"] = getInt("Is there a fixed element size (esize)? "
+              + "This is generally for SVE ops, where the esize does not "
+              + "change. Use -1 if this does not apply.", jsonFile, insnDict,
+              mnemonic)
             mem["msize"] = getInt("What is the memory element size (msize)? "
               + "This is generally for SVE ops. Use -1 if it is the same as "
               + "the register element size.", jsonFile, insnDict, mnemonic)
