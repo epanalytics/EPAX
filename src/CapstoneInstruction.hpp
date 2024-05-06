@@ -38,28 +38,14 @@ namespace EPAX {
 
     class DetailedInstruction;
 
-    typedef struct diet_cs_arm {
-        bool usermode;
-        int vector_size;
-        arm_vectordata_type vector_data;
-        arm_cpsmode_type cps_mode;
-        arm_cpsflag_type cps_flag;
-        arm_cc cc;
+    typedef struct diet_cs_aarch64 {
+        AArch64CC_CondCode cc;
         bool update_flags;
-        bool writeback;
-        arm_mem_barrier mem_barrier;
+        bool post_index;
+        bool is_doing_sme;
         uint8_t op_count;
-        cs_arm_op* operands;
-    } diet_cs_arm;
-
-    typedef struct diet_cs_arm64 {
-        arm64_cc cc;
-        bool update_flags;
-        bool writeback;
-        arm64_insn_group group;
-        uint8_t op_count;
-        cs_arm64_op* operands;
-    } diet_cs_arm64;
+        cs_aarch64_op* operands;
+    } diet_cs_aarch64;
 
     typedef struct diet_cs_detail {
         uint16_t* regs_read;
@@ -70,18 +56,20 @@ namespace EPAX {
         uint8_t groups_count;
 
         union {
-            diet_cs_arm64 arm64;
-            diet_cs_arm arm;
+            diet_cs_aarch64 aarch64;
         };
     } diet_cs_detail;
 
     typedef struct diet_cs_insn {
         unsigned int id;
+        uint64_t alias_id;
         uint64_t address;
         uint16_t size;
         uint8_t bytes[24];
         char mnemonic[CS_MNEMONIC_SIZE];
         char op_str[160];
+        bool is_alias;
+        bool usesAliasDetails;
         diet_cs_detail* detail;
     } diet_cs_insn;
 
@@ -90,7 +78,7 @@ namespace EPAX {
         diet_cs_insn* info;
         size_t handle;
 
-        cs_arm64_op* getOperand(uint32_t num);
+        cs_aarch64_op* getOperand(uint32_t num);
 
     public:
         CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
@@ -117,9 +105,6 @@ namespace EPAX {
         virtual bool isArmV8() = 0;
         virtual void printOperandTypes() = 0;
 
-        // DSTATIC-TODO: Where to place this
-        virtual uint16_t getControlPredicate() = 0;
-
         /* InstructionBase Implementations */
 
         void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
@@ -133,7 +118,10 @@ namespace EPAX {
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
     protected:
-        cs_arm64_op getMemoryOperand();
+        bool operandIndicesSet;
+        std::vector<int> dstOperandIndices;
+        std::vector<int> srcOperandIndices;
+        cs_aarch64_op getMemoryOperand();
 
     public:
         CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, 
@@ -143,21 +131,24 @@ namespace EPAX {
         virtual ~CapstoneInstructionV8() {};
 
         /* CapstoneInstructionV8 Functionality */
-        PredCondition CapstoneToPredCondition(arm64_cc ec);
-        int32_t decodeVASNumber(cs_arm64_op* op);
-        int32_t decodeVASSize(cs_arm64_op* op);
-        EPAXRegister getEPAXRegister(arm64_reg csRegister);
-        uint32_t getLengthOfRegister(cs_arm64_op* op);
+        PredCondition CapstoneToPredCondition(AArch64CC_CondCode ec);
+        int32_t decodeVASNumber(cs_aarch64_op* op);
+        int32_t decodeVASSize(cs_aarch64_op* op);
+        EPAXRegister getEPAXRegister(aarch64_reg csRegister);
+        uint32_t getLengthOfRegister(cs_aarch64_op* op);
         void getDestinationOperandIndices(std::vector<int>& destIndices);
         void getSourceOperandIndices(std::vector<int>& srcIndices);
-        void getOperands(EPAXOperands operandType, std::vector<cs_arm64_op*>&
+        void getOperands(EPAXOperands operandType, std::vector<cs_aarch64_op*>&
           operands);
         bool hasImmediate();
-        void replaceImmediateInOpStr(cs_arm64_op* opToReplace, uint64_t
+        bool isVRegister(cs_aarch64_op* operand);
+        void replaceImmediateInOpStr(cs_aarch64_op* opToReplace, uint64_t
           replacement);
-
-        // Instruction Classification
-        bool isSVELoopInsn();
+        void setOperandIndices();
+        // setUseDefRegs is very heavily dependant on capstone, however it only
+        // needs to be called once and then the rest of the dead reg stuff is
+        // good to go.
+        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
 
         /* CapstoneInstruction Implementations */
 
@@ -173,17 +164,10 @@ namespace EPAX {
         virtual void setBranchTarget(uint64_t t);
 
         /* DetailedInstruction Implementations */
-
-        // STATIC-TODO: Where to place this
-        uint16_t getControlPredicate();
         
         // Instrumentation Functions
         DetailedInstruction* createInstrumentedInstruction(
           Function* newFunction);
-        bool generatesPCRelativeOffset();
-        bool generatesPCRelativeOffsetEscape();
-        bool isAssemblable();
-        virtual bool isRelocatable();
 
         // Instruction Details
         bool doCheckForAnyRegister(EPAXOperands operandType);
@@ -193,10 +177,6 @@ namespace EPAX {
         int32_t getADRPImmediate();
         PredCondition getCondition();
         EPAXRegister getPredicateRegister();
-        // setUseDefRegs is very heavily dependant on capstone, however it only
-        // needs to be called once and then the rest of the dead reg stuff is 
-        // good to go.
-        void setUseDefRegs(csh csHandle, epax_cs_insn* info);
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly

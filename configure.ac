@@ -70,36 +70,24 @@ DISASM_SOURCE=""
 CAPSTONE_HOME=""
 BUILD_CAPSTONE=""
 
-# If user wants to use darm disassembler
-AC_ARG_WITH(darm, [AS_HELP_STRING([--with-darm=<path>],[path to darm header])], 
-  [darm=$withval AC_CHECK_HEADER([$darm/darm.h],[DISASM_INCLUDE=-I$darm
-  DISASM_LIBDIR=$darm DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
-  DISASM_SOURCE=DARM], [AC_MSG_ERROR($darm/darm.h not found)])],)
-
 # If user wants to set their own capstone
 AC_ARG_WITH(capstone, [AS_HELP_STRING([--with-capstone=<path>],
   [path to capstone installation])], [capstone=$withval],)
 
 # Check for disassembler. If none set, use default capstone
-if test "$darm" != ""; then
-    if test "$capstone" != ""; then
-        AC_MSG_ERROR(cannot use both --with-darm and --with-capstone)
-    fi
-else
-    if test "$capstone" == ""; then
-        capstone="$(pwd)/external/capstone"
-    fi
-
-    AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],
-      [DISASM_INCLUDE=-I$capstone/include/capstone DISASM_LIBDIR=$capstone
-      DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE
-      CAPSTONE_HOME=$capstone BUILD_CAPSTONE=yes],
-      [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])
-    AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
-      [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
-    AC_CHECK_HEADER([$capstone/include/capstone/arm64.h],,
-      [AC_MSG_ERROR($capstone/include/capstone/arm64.h not found)])
+if test "$capstone" == ""; then
+    capstone="$(pwd)/external/capstone"
 fi
+
+AC_CHECK_HEADER([$capstone/include/capstone/capstone.h],
+  [DISASM_INCLUDE=-I$capstone/include/capstone DISASM_LIBDIR=$capstone
+  DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE
+  CAPSTONE_HOME=$capstone BUILD_CAPSTONE=yes],
+  [AC_MSG_ERROR($capstone/include/capstone/capstone.h not found)])
+AC_CHECK_HEADER([$capstone/include/capstone/arm.h],,
+  [AC_MSG_ERROR($capstone/include/capstone/arm.h not found)])
+AC_CHECK_HEADER([$capstone/include/capstone/aarch64.h],,
+  [AC_MSG_ERROR($capstone/include/capstone/aarch64.h not found)])
 
 AC_SUBST(DISASM_INCLUDE)
 AC_SUBST(DISASM_LIBDIR)

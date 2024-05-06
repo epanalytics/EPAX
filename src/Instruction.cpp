@@ -188,14 +188,6 @@ namespace EPAX {
         shape.numElements = EPAXNumElements_INVALID;
         shape.isVector = false;
 
-        // Have not implemented predicate data types yet
-        if (useResult && isResultPredicate()) {
-            ShouldNotArrive;  // STATIC-TODO: implement
-        }
-        if (!useResult && isInputPredicate()) {
-            ShouldNotArrive;  // STATIC-TODO: implement
-        }
-
         // Are we analyzing result (dest) or input (source)
         EPAXOperands operandType = EPAXOperands_SourceNoPredicate;
         if (useResult)
@@ -204,13 +196,21 @@ namespace EPAX {
         // Check for presence of vector registers
         bool hasVRegister = doCheckForVRegister(operandType);
         bool hasZRegister = doCheckForZRegister(operandType);
+        bool hasPredicateRegister = ((useResult && isResultPredicate()) ||
+          (!useResult && isInputPredicate()));
 
         // If it is a vector, get the element size
         if (hasVRegister) {
             shape.elementSize = getSIMDElementSizeInBits(operandType);
             shape.isVector = true;
         } else if (hasZRegister) {
-            shape.elementSize = getSVEElementSizeInBits(operandType);
+            if (classification->fixedElementSize != -1)
+                shape.elementSize = classification->fixedElementSize;
+            else
+                shape.elementSize = getSVEElementSizeInBits(operandType);
+            shape.isVector = true;
+        } else if (hasPredicateRegister) {
+            shape.elementSize = 1;
             shape.isVector = true;
         // If not a vector, get register length
         } else
@@ -226,6 +226,9 @@ namespace EPAX {
                 shape.numElements = classification->activeNumElements;
             else
                 shape.numElements = getEPAXNumElements(shape.elementSize, true);
+        } else if (hasPredicateRegister) {
+            shape.numElements = getEPAXNumElements(getSVEElementSizeInBits(
+              operandType), true);
         } else if (shape.isVector) {
             EPAXAssert(hasVRegister, "Only SIMD registers should "
               "statically have multiple elements");
@@ -268,11 +271,11 @@ namespace EPAX {
     // Set the datatype
     // Analyze the instruction and fill out the datatype information
     // Heuristic:
-    //   1. If both dest and src can be analyze, we will analyze them separately
-    //      If this is not an insn that can convert, then the analyses must
-    //      match. If it can convert, then they can be different.
+    //   1. If both dest and src can be analyzed, we will analyze them
+    //      separately. If this is not an insn that can convert, then the
+    //      analyses must match. If it can convert, then they can be different.
     //   2. If the destination/src can be analyzed, but not the other, then
-    //      we will analyze the one we can, and set them both to. This only
+    //      we will analyze the one we can, and set them both to that. This only
     //      works if this insn does not convert. If it does convert, we may
     //      be missing information
     //   3. If neither can be analyzed, we may be missing information
@@ -529,6 +532,34 @@ namespace EPAX {
         return linkTo;
     }
 
+    // See Use Of The PC in ARM reference manual
+    // The only instructions that can read the PC are those that generate
+    // PC relative address:
+    //   * ADR and ADRP
+    //   * The Load register (literal) instruction class
+    //   * Direct branches that use an immediate offset
+    //   * The unconditional branch with link instructions, BL and BLR,
+    //     that use the PC to create the return link address
+    // NOTE: SVE version of ADR does not generate PC relative address
+    // TODO: This function works as is for now, but it may not be complete
+    bool DetailedInstruction::generatesPCRelativeOffset() {
+        switch (classification->mnemonic) {
+          case EPAXInstruction_adr:
+              // SVE version does not generate PC relative offset
+              return (!isResultNumberOfElementsScalable());
+              break;
+          case EPAXInstruction_adrp:
+          case EPAXInstruction_b_cond:
+          case EPAXInstruction_cbnz:
+          case EPAXInstruction_cbz:
+          case EPAXInstruction_tbnz:
+          case EPAXInstruction_tbz:
+            return true;
+            break;
+        }
+        return false;
+    }
+
     // STATIC-TODO: Delete this
     bool DetailedInstruction::isValid() {
         return (classification->mnemonic != EPAXInstruction_INVALID);
@@ -545,10 +576,6 @@ namespace EPAX {
 
     bool DetailedInstruction::isCall(){
         return classification->isCall;
-    }
-
-    bool DetailedInstruction::isCompare(){
-        return classification->isCompare;
     }
 
     bool DetailedInstruction::isConditionalJump() {
@@ -594,13 +621,43 @@ namespace EPAX {
         return (classification->mnemonic == EPAXInstruction_nop);
     }
 
-    // STATIC-TODO: Update this function
+    // Immediate is an offset from the beginning of the page
     bool DetailedInstruction::isOffsetFromPage() {
         return isADRP();
     }
 
     bool DetailedInstruction::isPredicated() {
         return getHasPredication();
+    }
+
+    // Workaround for insns that are not in the assembler yet
+    bool DetailedInstruction::isAssemblable() {
+        // STATIC-TODO: Used to return false for SVE instructions
+        // STATIC-TODO: Add these to classification table
+        //if (classification->mnemonic == EPAXInstruction_ldaddal ||
+        //  classification->mnemonic == EPAXInstruction_casal)
+        //    return false;
+        return true;
+    }
+
+
+    // Check if this instruction can be relocated
+    bool DetailedInstruction::isRelocatable() {
+        // adr/l instructions cannot be relocated that load an immediate
+        // 0x425ec0: ...
+        // .
+        // .
+        // .
+        // 0x425ec4: put data ref in register x2 (via adr)
+        // 0x425ec8: load value from [x2 + index] (index unknown)
+        // 0x425ecc: x0 <-- 0x425ed8
+        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
+        // 0x425ed4: br x2
+        // 0x425ed8: nop
+        // ...
+        // return false if ADR/L instruction that has an immediate
+        return (classification->mnemonic == EPAXInstruction_adr &&
+          hasImmediate()) ? false : true;
     }
 
     bool DetailedInstruction::isConversion() {
@@ -721,6 +778,20 @@ namespace EPAX {
             ShouldNotArrive;
         }
         return EPAXNumElements_INVALID;
+    }
+
+    uint32_t DetailedInstruction::getNumberOfOperandsLoadedTo() {
+        // If no operands, then 0
+        if (classification->numOperandsLoadedTo <= 0)
+            return 0;
+        return classification->numOperandsLoadedTo;
+    }
+
+    uint32_t DetailedInstruction::getNumberOfOperandsStoredFrom() {
+        // If no operands, then 0
+        if (classification->numOperandsStoredFrom <= 0)
+            return 0;
+        return classification->numOperandsStoredFrom;
     }
 
     EPAXNumElements DetailedInstruction::getInputNumberOfElements() {
@@ -873,12 +944,8 @@ namespace EPAX {
             uint64_t tempAddr = insn->getMemoryAddress();
             // Maybe check for relative loads and stores too?
             // if we need to generate PCRelativeOffset, copying the raw bytes
-            // wont work, generatesPCRelativeOffsetEscape is a work around of a
-            // non sve instruction that generates PCRO while the SVE instruction
-            // does not, so if this particular instruction comes up we can short
-            // cut this check
-            if (insn->generatesPCRelativeOffset() 
-              && !insn->generatesPCRelativeOffsetEscape()) {
+            // wont work
+            if (insn->generatesPCRelativeOffset()) {
                 EPAXWarn("insn->addr: " << HEX(tempAddr))
                 EPAXWarn("Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "

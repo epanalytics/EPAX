@@ -183,7 +183,7 @@ namespace EPAX {
     void BaseBinary::openCapstoneHandle() {
         EPAXAssert(this->is64Bit(), "Have not implemented Capstone for 32-bit");
         cs_mode csmode = CS_MODE_ARM;
-        cs_arch csarch = CS_ARCH_ARM64;
+        cs_arch csarch = CS_ARCH_AARCH64;
         if (cs_open(csarch, csmode, &capstoneHandle) != CS_ERR_OK) {
             EPAXDie("Cannot open capstone handle");
         }

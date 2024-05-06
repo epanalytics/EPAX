@@ -227,11 +227,11 @@ namespace EPAX {
 
         // Instruction Classification
         // -- Instruction Categories
+        virtual bool generatesPCRelativeOffset();
         virtual bool isValid(); // STATIC-TODO delete this
         virtual bool isALUOp();
         virtual bool isBranch();  // Jumps + calls
         virtual bool isCall();
-        virtual bool isCompare();
         virtual bool isConditionalJump();
         virtual bool isJump();
         virtual bool isLoad();
@@ -245,6 +245,10 @@ namespace EPAX {
         virtual bool isNop();
         virtual bool isOffsetFromPage();
         virtual bool isPredicated();
+
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable();
+        virtual bool isRelocatable();
 
         // -- Data type
         virtual bool isConversion();
@@ -268,6 +272,8 @@ namespace EPAX {
         //    (not total elements operated on in a particular instruction)
         virtual EPAXNumElements getEPAXNumElements(int64_t numElements, bool
           isSVE);
+        virtual uint32_t getNumberOfOperandsLoadedTo();
+        virtual uint32_t getNumberOfOperandsStoredFrom();
         virtual EPAXNumElements getInputNumberOfElements();
         virtual EPAXNumElements getResultNumberOfElements();
         virtual bool isInputNumberOfElementsScalable();
@@ -294,15 +300,7 @@ namespace EPAX {
         // Instrumentation Functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
           newFunction) { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
 
-        // STATIC-TODOL Where should this go
-        virtual uint16_t getControlPredicate() { ShouldNotArrive; }
-
-        // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() { ShouldNotArrive; }
-        virtual bool isRelocatable() { ShouldNotArrive; };
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
 
@@ -320,8 +318,7 @@ namespace EPAX {
         virtual uint32_t getGroupNames(std::vector<std::string>& cls)
           { ShouldNotArrive; }
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
-        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info)
-          { ShouldNotArrive; } // Should be called during construction
+        virtual bool hasImmediate() { ShouldNotArrive; }
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly

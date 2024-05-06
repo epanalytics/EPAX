@@ -53,6 +53,10 @@ extern "C" {
 
 namespace EPAX {
 
+    std::string EPAX_getVersion() {
+        return std::string(EPAXGetGitVersion());
+    }
+
     BIN BIN_create(std::string fileName){
         return new Binary(fileName, BinaryFormat_undefined);
     }
@@ -1438,11 +1442,6 @@ namespace EPAX {
     }
 
 
-    uint16_t INSN_getControlPredicate(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getControlPredicate();
-    }
-
 #ifdef HAVE_EPAX_TOOLS
     void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
         EPAXVerifyType(INSN, insn);
@@ -1454,6 +1453,11 @@ namespace EPAX {
         insn->instrumentWithSnippet(&snippet);
     }
 #endif
+
+    uint16_t INSN_getPredicateRegisterNumber(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return GET_P_REG_NUM(insn->getPredicateRegister());
+    }
 
     bool INSN_isConversion(INSN insn) {
         EPAXVerifyType(INSN, insn);
@@ -1468,6 +1472,11 @@ namespace EPAX {
     bool INSN_isInputInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isInputInt();
+    }
+
+    bool INSN_isInputPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputPredicate();
     }
 
     bool INSN_isInputVector(INSN insn) {
@@ -1488,6 +1497,11 @@ namespace EPAX {
     bool INSN_isResultInt(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isResultInt();
+    }
+
+    bool INSN_isResultPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultPredicate();
     }
 
     bool INSN_isResultVector(INSN insn) {
@@ -1575,6 +1589,16 @@ namespace EPAX {
     bool INSN_isStore(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isStore();
+    }
+
+    uint32_t INSN_numLoadOperands(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfOperandsLoadedTo();
+    }
+
+    uint32_t INSN_numStoreOperands(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getNumberOfOperandsStoredFrom();
     }
 
     uint32_t INSN_size(INSN insn){

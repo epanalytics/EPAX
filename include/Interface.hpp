@@ -59,6 +59,13 @@ namespace EPAX {
     typedef InstrumentationVariable*  VAR;
 
     /**
+     * Returns a string that represents the EPAX version
+     * 
+     * @return version of EPAX as a string
+     */
+    extern std::string EPAX_getVersion();
+
+    /**
      * Creates a BIN object
      * 
      * @param fileName The name of a binary file. Allowed formats are: ELF,
@@ -1619,17 +1626,6 @@ namespace EPAX {
      */
     extern uint64_t INSN_callTarget(INSN insn);
 
-    /**
-     * Grab the controlling predicate register number
-     * only call on instructions that would return true if INSN_isPredicated was
-     * called on it
-     *
-     * @param insn a preidcated INSN to grab the controlling predicate register
-     * from
-     * @return the controlling predicate register number
-     */
-    extern uint16_t INSN_getControlPredicate(INSN insn);
-
     /** 
      * Store the predicate bytes into the thread specific location passing along
      * the predSeq number
@@ -1643,6 +1639,17 @@ namespace EPAX {
      */
     extern void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, 
       int predIDInBin);
+
+    /**
+     * Grab the controlling predicate register number
+     * only call on instructions that would return true if INSN_isPredicated was
+     * called on it
+     *
+     * @param insn a preidcated INSN to grab the controlling predicate register
+     * from
+     * @return the controlling predicate register number
+     */
+    extern uint16_t INSN_getPredicateRegisterNumber(INSN insn);
 
     /**** Data Type ****/
 
@@ -1669,6 +1676,14 @@ namespace EPAX {
      * @return true iff insn begins as integer
      */
     extern bool INSN_isInputInt(INSN insn);
+
+    /**
+     * Does instruction begin as predicate
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as predicate
+     */
+    extern bool INSN_isInputPredicate(INSN insn);
 
     /**
      * Does instruction begins as vector
@@ -1703,6 +1718,15 @@ namespace EPAX {
      *   there is a conversion)
      */
     extern bool INSN_isResultInt(INSN insn);
+
+    /**
+     * Does instruction operate on a predicate register
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on predicates (or ends as predicate if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultPredicate(INSN insn);
 
     /**
      * Is an INSN is a vector instruction
@@ -1843,6 +1867,22 @@ namespace EPAX {
      * @return true iff the insn writes memory
      */
     extern bool INSN_isStore(INSN insn);
+
+    /**
+     * Get the number of load operands
+     *
+     * @param insn an INSN object
+     * @return the number of load operands
+     */
+    extern uint32_t INSN_numLoadOperands(INSN insn);
+
+    /**
+     * Get the number of store operands
+     *
+     * @param insn an INSN object
+     * @return the number of store operands
+     */
+    extern uint32_t INSN_numStoreOperands(INSN insn);
 
     /**
      * Get the size in of an INSN in bytes

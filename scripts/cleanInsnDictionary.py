@@ -223,7 +223,7 @@ def verifyJson(insnDict):
                 del datatype["type"]
 
             # There needs to be a type (resulttype)
-            allowedTypes = ["int", "fp"]
+            allowedTypes = ["int", "fp", "predicate"]
             if ("resulttype" not in datatype):
                 error_die(mnemonic + " does not name a datatype.")
             # Check that the type is one of our options
@@ -301,7 +301,7 @@ def verifyJson(insnDict):
             mem = classification["memory"]
             makeKeysLower(mem, mnemonic)
             memBoolKeys = ["isload", "isstore"]
-            memIntKeys = ["numloads", "numstores", "msize"]
+            memIntKeys = ["numloads", "numstores", "msize", "esize"]
             checkKeys(mem, mnemonic, memBoolKeys + memIntKeys)
 
             # Go through possible memops and turn them into bools
@@ -328,6 +328,9 @@ def verifyJson(insnDict):
                 if ("msize" not in mem):
                     mem["msize"] = -1
                 makeInt(mem, "msize", mnemonic)
+                if ("esize" not in mem):
+                    mem["esize"] = -1
+                makeInt(mem, "esize", mnemonic)
 
                 if (mem["numloads"] != 0 and not doesLoad):
                     print_die(mnemonic + " does not load but has a non-zero "

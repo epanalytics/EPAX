@@ -191,7 +191,7 @@ def interact(jsonFile):
         doesConvert = getYesNo("DATATYPE: Does " + mnemonic + " convert?",
           jsonFile, insnDict, mnemonic)
         datatype["canconvert"] = doesConvert
-        allowedTypes = ["int", "fp"]
+        allowedTypes = ["int", "fp", "predicate"]
         if (doesConvert):
             datatype["inputtype"] = getString("DATATYPE: What is the INPUT "
               + "type?", allowedTypes, jsonFile, insnDict, mnemonic)
@@ -249,6 +249,10 @@ def interact(jsonFile):
                     print("error: How can a store have < 1 operands? Try again")
                     mem["numstores"] = getInt("How many OPERANDS does it store "
                       + "from?", jsonFile, insnDict, mnemonic)
+            mem["esize"] = getInt("Is there a fixed element size (esize)? "
+              + "This is generally for SVE ops, where the esize does not "
+              + "change. Use -1 if this does not apply.", jsonFile, insnDict,
+              mnemonic)
             mem["msize"] = getInt("What is the memory element size (msize)? "
               + "This is generally for SVE ops. Use -1 if it is the same as "
               + "the register element size.", jsonFile, insnDict, mnemonic)
@@ -270,9 +274,10 @@ def interact(jsonFile):
                   insnDict, mnemonic)
 
         # Adjusting the element size to get the actual number of elements used
-        adjustSize = getYesNo("Does " + mnemonic + " use all the elements in "
-          + "the vector (if vector insn)? For example, converting even-numbered"
-          + " elements", jsonFile, insnDict, mnemonic)
+        adjustSize = getYesNo("Does " + mnemonic + " use something OTHER than "
+          + "all the elements in the vector (if vector insn)? For example, "
+          + "converting even-numbered elements. No if not vector insn",
+          jsonFile, insnDict, mnemonic)
         if (adjustSize):
             allowedSizes = [8, 16, 32, 64, 128]
             classification["adjustedelementsize"] = getInt("What should be the "

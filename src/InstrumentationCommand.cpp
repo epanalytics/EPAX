@@ -1338,10 +1338,10 @@ lowMemAddr  NZCV    sp
          * restore that pred back into itself
          * store predicate at R2
          */
-        uint16_t predRegNum = insn->getControlPredicate();
-        EPAXRegister eReg = EPAX_P_REG(predRegNum);
+        EPAXRegister predReg = insn->getPredicateRegister();
+        uint16_t predRegNum = GET_P_REG_NUM(predReg);
         pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x3);
-        pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x2);
+        pt->addStorePredicateRegAtRegCommand(predReg, EPAXRegister_x2);
     }
 #endif
 
