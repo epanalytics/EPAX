@@ -135,6 +135,7 @@ def printHeaderFile(outp, fileName, insnDict):
     outp.write("    bool isNop;\n")
     outp.write("\n")
     outp.write("    // Element size in bits\n")
+    outp.write("    signed int fixedElementSize; // esize for SVE memops (if fixed), -1 if N/A\n")
     outp.write("    signed int memoryElementSize; // msize for SVE memops, -1 if N/A\n")
     outp.write("\n")
     outp.write("    // Number Of Elements\n")
@@ -233,6 +234,7 @@ def printTableFile(outp, fileName, insnDict):
         outp.write("\n")
 
         # Memory Ops
+        esize = -1
         msize = -1
         loadOperands = 0
         storeOperands = 0
@@ -245,6 +247,8 @@ def printTableFile(outp, fileName, insnDict):
             storeOperands = mem["numstores"]
             if ("msize" in mem):
                 msize = mem["msize"]
+            if ("esize" in mem):
+                esize = mem["esize"]
 
             if (doesLoad):
                 outp.write("true, ")
@@ -265,7 +269,7 @@ def printTableFile(outp, fileName, insnDict):
 
         # Element size
         outp.write("          ")
-        outp.write(str(msize) + ",\n")
+        outp.write(str(esize) + ", " + str(msize) + ",\n")
 
         # Predication
         outp.write("          ")

@@ -200,7 +200,8 @@
             "isload": true,
             "numloads": 1,
             "isstore": false,
-            "numstores": 0
+            "numstores": 0,
+            "esize": -1
         },
         "predication": {
             "register": 1,
@@ -219,7 +220,8 @@
             "numloads": 1,
             "isstore": false,
             "numstores": 0,
-            "msize": -1
+            "msize": 8,
+            "esize": 8
         },
         "isnop": false
     },
@@ -260,7 +262,8 @@
             "isstore": true,
             "numstores": 1,
             "isload": false,
-            "numloads": 0
+            "numloads": 0,
+            "esize": -1
         },
         "predication": {
             "register": 1,
@@ -279,7 +282,8 @@
             "isstore": true,
             "numstores": 2,
             "isload": false,
-            "numloads": 0
+            "numloads": 0,
+            "esize": -1
         },
         "predication": {
             "register": 2,
