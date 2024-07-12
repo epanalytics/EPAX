@@ -101,6 +101,9 @@ namespace EPAX {
     //       assembly strings
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
+    //
+    // map the string to the CacheEntry
+    std::map<std::string, InstructionBase::CacheEntry> InstructionBase::cache;
     uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
       std::string insnString, uint64_t startAddr) {
 
@@ -113,6 +116,17 @@ namespace EPAX {
         ks_arch arch = KS_ARCH_ARM64;
         int mode = KS_MODE_LITTLE_ENDIAN;
 
+        // check whether the cache consists of a validated bytecode for the 
+        //  given string
+        CacheEntry& entry = cache[insnString];
+        if (entry.isBytecodeValidated) {
+            bytes = entry.bytecode;
+            //std::cout << "Serving from cache ... " << insnString << "  " << std::hex << startAddr << std::endl;
+            // found the validate bytecode; return it.
+            return bytes.size();
+        }
+
+        // could optimize this further by doing the call to ks_open only once.
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
         bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
@@ -124,6 +138,24 @@ namespace EPAX {
         }
         ks_free(encoding);
         ks_close(ks);
+
+        // caching
+        bool isNewStartAddress = entry.startAddresses.insert(startAddr).second;
+        bool isBytecodeEmpty = entry.bytecode.empty();
+        bool isBytecodeEqual = (entry.bytecode == bytes);
+
+        if (isNewStartAddress) {
+            if (isBytecodeEmpty) {
+                entry.bytecode = bytes;
+            } else if (isBytecodeEqual && entry.startAddresses.size() > 1) {
+                entry.isBytecodeValidated = true;
+            } else if (!isBytecodeEqual) {
+                entry.bytecode = bytes;
+                entry.isBytecodeValidated = false;
+            }
+        } else if (!isBytecodeEqual) {
+            entry.isBytecodeValidated = false;
+        }
         
         return bytes.size();
     }
