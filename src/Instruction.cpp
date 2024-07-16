@@ -102,8 +102,9 @@ namespace EPAX {
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
     //
-    // map the string to the CacheEntry
-    std::map<std::string, InstructionBase::CacheEntry> InstructionBase::cache;
+    // static "cache" that is declared in InstructionBase
+    std::map<std::string, InstructionBase::AssemblerCacheEntry>
+      InstructionBase::assemblerCache;
     uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
       std::string insnString, uint64_t startAddr) {
 
@@ -116,17 +117,16 @@ namespace EPAX {
         ks_arch arch = KS_ARCH_ARM64;
         int mode = KS_MODE_LITTLE_ENDIAN;
 
-        // check whether the cache consists of a validated bytecode for the 
-        //  given string
-        CacheEntry& entry = cache[insnString];
+        // Check whether our assembler cache has (validated) assembly for the
+        // given string. If it is validated, set the bytes and skip assembly
+        AssemblerCacheEntry& entry = assemblerCache[insnString];
         if (entry.isBytecodeValidated) {
             bytes = entry.bytecode;
-            //std::cout << "Serving from cache ... " << insnString << "  " << std::hex << startAddr << std::endl;
-            // found the validate bytecode; return it.
             return bytes.size();
         }
 
-        // could optimize this further by doing the call to ks_open only once.
+        // If we did not find a validated assembly, assemble with Keystone
+        // TODO: Keep a static Keystone Engine?
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
         bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
@@ -139,16 +139,23 @@ namespace EPAX {
         ks_free(encoding);
         ks_close(ks);
 
-        // caching
+        // Add this assembly to our cache
         bool isNewStartAddress = entry.startAddresses.insert(startAddr).second;
         bool isBytecodeEmpty = entry.bytecode.empty();
         bool isBytecodeEqual = (entry.bytecode == bytes);
 
+        // We can validate bytes for the string if:
+        //    - We have seen this string before
+        //    - We haven't seen this address before
+        //    - The assembly was the same
         if (isNewStartAddress) {
+            // If this is the first time seeing this string, set the bytes
             if (isBytecodeEmpty) {
                 entry.bytecode = bytes;
+            // If we have seen this string and assembly was the same, validate!
             } else if (isBytecodeEqual && entry.startAddresses.size() > 1) {
                 entry.isBytecodeValidated = true;
+            // If we've seen this string but assembly not the same, invalidate
             } else if (!isBytecodeEqual) {
                 entry.bytecode = bytes;
                 entry.isBytecodeValidated = false;
