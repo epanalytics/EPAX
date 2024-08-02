@@ -28,20 +28,56 @@
 
 namespace EPAX {
 
+    // setting the size of the buffer to 5 megabytes; this could be tuned.
+    const size_t BUFFER_SIZE = 1024*1024*5; 
     OutputFile::OutputFile(std::string fileName)
-        : NameBase(fileName)
+        : NameBase(fileName), currentOffset(0)
     {
         // Currently assume that we are overwriting file
         handle.open(getName().c_str(), std::ios::out | std::ios::binary 
           | std::ios::trunc);
 
         EPAXAssert(handle.is_open(), getName() << " is not a valid file.");
+        // reserve the buffer
+        buffer.reserve(BUFFER_SIZE);
     }
 
     OutputFile::~OutputFile() {
+        // flush the buffer
+        flushBufferToFile();
         makeExecutable();
+        // checking if the file is open before closing
         if (handle.is_open()) {
             handle.close();
+        }
+    }
+
+    // function to flush the buffer to the file
+    void OutputFile::flushBufferToFile() {
+        if (!buffer.empty()) {
+            handle.write(buffer.data(), buffer.size());
+            EPAXAssert(!handle.fail(), "Cannot write buffered data to " << getName());
+            buffer.clear();
+        }
+    }
+
+    void OutputFile::writeBytes(uint64_t offset, rawbyte_t* data, uint64_t size) {
+        // check if a buffer flush is required before writing the bytes to the buffer
+        //    1. check if the new offset is different from the current position
+        //    2. or the buffer can hold the new data
+        if (offset != currentOffset || buffer.size() + size > BUFFER_SIZE) {
+            flushBufferToFile();
+            handle.seekp(offset);
+            EPAXAssert(!handle.fail(), "Cannot seek to position " << offset << " in " << getName());
+            currentOffset = offset;
+        }
+        // add the data to the buffer
+        buffer.insert(buffer.end(), data, data + size);
+        currentOffset += size;
+        
+        // just another check; might not be necessary.
+        if (buffer.size() >= BUFFER_SIZE) {
+            flushBufferToFile();
         }
     }
 
@@ -61,39 +97,16 @@ namespace EPAX {
         }
     }
 
-    // Write to the output file
-    // Note: Be careful with the size! ofstream.write will write as much as
-    // possible from the buffer you give it, even if the buffer is smaller
-    // than the given size. Since we are using pointers, there is no way
-    // for us to double-check that the buffer being read from is big enough
-    // to accommodate the requested size
-    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t*
-      buffer) {
-        std::streampos pos(offset);
-        if (handle.tellp() != pos) {
-            handle.seekp(offset);
-        }
-        handle.write(buffer, size);
-        EPAXAssert(!handle.fail(), "Cannot write byte range [" << std::dec 
-          << offset << "," << (offset + size) << ") in " << getName() << ".");
+    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* data) {
+        writeBytes(offset, data, size);
     }
 
     void OutputFile::putInt32(uint64_t offset, int32_t data) {
-        std::streampos pos(offset);
-        if (handle.tellp() != pos) {
-            handle.seekp(offset);
-        }
-        handle.write(static_cast<char*>(static_cast<void*>(&data)),
-          sizeof(int32_t));
+        writeBytes(offset, static_cast<char*>(static_cast<void*>(&data)), sizeof(int32_t));
     }
 
     void OutputFile::putInt64(uint64_t offset, int64_t data) {
-        std::streampos pos(offset);
-        if (handle.tellp() != pos) {
-            handle.seekp(offset);
-        }
-        handle.write(static_cast<char*>(static_cast<void*>(&data)),
-          sizeof(int64_t));
+        writeBytes(offset, static_cast<char*>(static_cast<void*>(&data)), sizeof(int64_t));
     }
 
     void OutputFile::putZeros(uint64_t offset, uint64_t size) {

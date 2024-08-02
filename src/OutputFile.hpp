@@ -35,6 +35,10 @@ namespace EPAX {
          * The output file handle
          */
         std::ofstream handle;
+        void writeBytes(uint64_t offset, rawbyte_t* data, uint64_t size);
+        std::vector<rawbyte_t> buffer;
+        uint64_t currentOffset;
+        void flushBufferToFile();
 
     public:
         /**
