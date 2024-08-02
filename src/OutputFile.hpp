@@ -27,7 +27,7 @@
 
 namespace EPAX {
     /**
-     *  Represents a file for writing
+     *  Represents a file for buffered file writing
      */
     class OutputFile : public NameBase {
     private:
@@ -35,16 +35,23 @@ namespace EPAX {
          * The output file handle
          */
         std::ofstream handle;
-        void writeBytes(uint64_t offset, rawbyte_t* data, uint64_t size);
         std::vector<rawbyte_t> buffer;
         uint64_t currentOffset;
+        static const size_t BUFFER_SIZE;
+
+        /**
+        * \brief Flush the buffer to the `OutputFile`
+        *
+        * Write any buffered data to the output file and clear the buffer
+        *
+        */ 
         void flushBufferToFile();
 
     public:
         /**
          * \brief Create an `OutputFile` for writing
          *
-         * Opens file `fileName` for writing
+         * Opens file `fileName` for writing and initializes the buffer
          *
          * \param fileName  The name of the file
          */
@@ -66,6 +73,7 @@ namespace EPAX {
          *
          * Write `size` bytes from the `buffer` to the output file
          * starting at offset `offset`
+         * Uses buffering to optimize the I/O operations.
          *
          * \param offset  Where to start writing in the output file
          * \param size    The number of bytes to write

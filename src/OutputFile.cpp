@@ -29,7 +29,7 @@
 namespace EPAX {
 
     // setting the size of the buffer to 5 megabytes; this could be tuned.
-    const size_t BUFFER_SIZE = 1024*1024*5; 
+    const size_t OutputFile::BUFFER_SIZE = 1024*1024*5; 
     OutputFile::OutputFile(std::string fileName)
         : NameBase(fileName), currentOffset(0)
     {
@@ -56,19 +56,22 @@ namespace EPAX {
     void OutputFile::flushBufferToFile() {
         if (!buffer.empty()) {
             handle.write(buffer.data(), buffer.size());
-            EPAXAssert(!handle.fail(), "Cannot write buffered data to " << getName());
+            EPAXAssert(!handle.fail(), 
+              "Cannot write buffered data to " << getName());
             buffer.clear();
         }
     }
 
-    void OutputFile::writeBytes(uint64_t offset, rawbyte_t* data, uint64_t size) {
-        // check if a buffer flush is required before writing the bytes to the buffer
+    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* data) {
+        // check if a buffer flush is required before writing the bytes to the 
+        // buffer:
         //    1. check if the new offset is different from the current position
         //    2. or the buffer can hold the new data
         if (offset != currentOffset || buffer.size() + size > BUFFER_SIZE) {
             flushBufferToFile();
             handle.seekp(offset);
-            EPAXAssert(!handle.fail(), "Cannot seek to position " << offset << " in " << getName());
+            EPAXAssert(!handle.fail(), 
+              "Cannot seek to position " << offset << " in " << getName());
             currentOffset = offset;
         }
         // add the data to the buffer
@@ -97,27 +100,25 @@ namespace EPAX {
         }
     }
 
-    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* data) {
-        writeBytes(offset, data, size);
-    }
-
     void OutputFile::putInt32(uint64_t offset, int32_t data) {
-        writeBytes(offset, static_cast<char*>(static_cast<void*>(&data)), sizeof(int32_t));
+        putBytes(offset, sizeof(int32_t), 
+          static_cast<char*>(static_cast<void*>(&data)));
     }
 
     void OutputFile::putInt64(uint64_t offset, int64_t data) {
-        writeBytes(offset, static_cast<char*>(static_cast<void*>(&data)), sizeof(int64_t));
+        putBytes(offset, sizeof(int64_t), 
+          static_cast<char*>(static_cast<void*>(&data)));
     }
 
     void OutputFile::putZeros(uint64_t offset, uint64_t size) {
-        rawbyte_t buffer[64];
-        memset(buffer, 0, sizeof(rawbyte_t) * 64);
+        rawbyte_t tmp_buffer[64];
+        memset(tmp_buffer, 0, sizeof(rawbyte_t) * 64);
         uint64_t sizeDone = 0;
         for (sizeDone = 0; sizeDone + 64 < size; sizeDone += 64, offset += 64)
-            putBytes(offset, 64, buffer);
+            putBytes(offset, 64, tmp_buffer);
         uint64_t remainder = size - sizeDone;
         if (remainder > 0)
-            putBytes(offset, remainder, buffer);
+            putBytes(offset, remainder, tmp_buffer);
     }
 
     // Set file permissions to executable
