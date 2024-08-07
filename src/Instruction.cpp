@@ -95,6 +95,54 @@ namespace EPAX {
             delete linkTo;
     }
 
+
+    // this function checks for whether we are dealing with "b" or
+    //  "bl" instructions.
+    inline bool isBranchInstruction(const std::string& insnString) {
+        // try to return from this function as soon as possible.
+        const size_t len = insnString.length();
+        if (len < 2) return false;
+
+        // check the first character (in case insensitive manner)
+        if (std::tolower(insnString[0]) != 'b') return false;
+
+        // check the second character (for bl)
+        char secondChar = std::tolower(insnString[1]);
+        if (secondChar == ' ') return true;
+        if (secondChar == 'l' && len > 2 && insnString[2] == ' ') return true;
+
+        return false;
+    }
+
+    // Emmet's function for encoding the b and bl
+    inline uint32_t getBranchBytes(uint64_t start, uint64_t target, bool isLink) {
+        // space saving is used hence the >> 2
+        int32_t imm26 = (target - start) >> 2;
+        // if imm26 is negative, we need to set the MSB to 1 to indicate so
+        if (target < start) {
+            imm26 = imm26 | 0x2000000;
+        }
+        uint32_t retBytes;
+        if (isLink) {
+            retBytes = 0x94000000;
+        } else {
+            retBytes = 0x14000000;
+        }
+        retBytes = retBytes | imm26;
+        return retBytes;
+    }
+
+    // given "b/bl ADDR", extract ADDR
+    inline uint64_t parseTargetAddress(const std::string& insnString) {
+        size_t pos = insnString.find_last_of(" #");
+
+        if (pos == std::string::npos) return 0;
+
+        const char* start = insnString.c_str() + pos + 1;
+        if (*start == '0' && *(start + 1) == 'x') start += 2;
+        return strtoull(start, nullptr, 16);
+    }
+
     // Take the given insn(s) and turn them into a series of bytes. Returns
     // the number of bytes. Needs a starting address
     // NOTE: Please see docs/keystoneAssemblerNotes for a guide on creating
@@ -125,7 +173,31 @@ namespace EPAX {
             return bytes.size();
         }
 
-        // If we did not find a validated assembly, assemble with Keystone
+        // check for b/bl and generate encoding
+        if (isBranchInstruction(insnString)) {
+            uint64_t targetAddr = parseTargetAddress(insnString);
+            if (targetAddr == 0)
+            {
+                std::cout << "targetAddr is 0 for insnString " << std::endl;
+                return 0;
+            }
+
+            bool isLink = insnString[1] == 'l';
+            uint32_t encodedInsn = getBranchBytes(startAddr, targetAddr,
+              isLink);
+            bytes.resize(4);
+            
+            // assuming little endian
+            bytes[0] = static_cast<uint8_t>(encodedInsn & 0xFF);
+            bytes[1] = static_cast<uint8_t>((encodedInsn >> 8) & 0xFF);
+            bytes[2] = static_cast<uint8_t>((encodedInsn >> 16) & 0xFF);
+            bytes[3] = static_cast<uint8_t>((encodedInsn >> 24) & 0xFF);
+            
+            return bytes.size();
+        }
+
+        // If we did not find a validated assembly, and we are not dealing with
+        // b/bl instructions, assemble with Keystone
         // TODO: Keep a static Keystone Engine?
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
