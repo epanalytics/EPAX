@@ -122,6 +122,8 @@ namespace EPAX {
         if (target < start) {
             imm26 = imm26 | 0x2000000;
         }
+        // only want the lower 26 bits
+        imm26 = imm26 & 0x3ffffff;
         uint32_t retBytes;
         if (isLink) {
             retBytes = 0x94000000;
