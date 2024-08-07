@@ -276,6 +276,9 @@ namespace EPAX {
               InsnPosition pos, bool makeDynamic, uint64_t dynamicKey, bool
               isRelocatedFunction = false);
             bool isGlobalVariable(std::string varName);
+            void removeDynamicDataWIndex(DynamicInstrumentationPoint* pt,
+              std::unordered_map<DynamicInstrumentationData*,
+              size_t>& dataIndex);
             void removeDynamicData(DynamicInstrumentationPoint* pt);
             void setInstrumentedDataStartAddress(uint64_t addr);
             void setInstrumentedDataStartOffset(uint64_t o);
