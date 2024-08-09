@@ -683,14 +683,20 @@ namespace EPAX {
                 }
             }
 
+            // breaking up the loop so that we can use OpenMP parallelization
             for (std::vector<Function*>::const_iterator it = functions->begin();
               it != functions->end(); it++){
                 Function* f = (*it);
                 f->disassemble();
                 (void) f->checkIfRelocatable();
-                f->computeLiveness();
             }
 
+            #pragma omp parallel for
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
+                Function* f = (*it);
+                f->computeLiveness();
+            }
 
             Function* prev = INVALID_PTR;
             for (std::vector<Function*>::const_iterator it = functions->begin(); 
@@ -6326,39 +6332,53 @@ namespace EPAX {
         // Additionally, update the index
         void ElfBinary::updateLinks() {
             uint32_t linkIndex = 0;
-            for (std::vector<Function*>::const_iterator it = functions->begin();
-              it != functions->end(); it++){
-                Function* f = (*it);
-                std::vector<Link*> linksToKeep;
-                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
-                {
-                    Link* l = f->getLink(linkNum);
+            #pragma omp parallel
+            {
+            #pragma omp for schedule(dynamic)
+                for (std::vector<Function*>::const_iterator it =
+                  functions->begin(); it != functions->end(); it++) {
+                    Function* f = (*it);
+                    std::vector<Link*> linksToKeep;
 
-                    // Get the child address
-                    uint32_t linkingAddress = l->getLinkAddress();
-                    DetailedInstruction* linkingInsn = findInstruction(linkingAddress);
-                    // Ignore links to addresses that aren't insns
-                    if (!IS_VALID_PTR(linkingInsn)) {
-                        l->getParentInstruction()->resetLinkTo();
-                        delete l;
-                        continue;
+                    for (uint32_t linkNum = 0; linkNum < f->countLinks();
+                      linkNum++)
+                    {
+                        Link* l = f->getLink(linkNum);
+
+                        // Get the child address
+                        uint32_t linkingAddress = l->getLinkAddress();
+                        DetailedInstruction* linkingInsn =
+                          findInstruction(linkingAddress);
+                        // Ignore links to addresses that aren't insns
+                        if (!IS_VALID_PTR(linkingInsn)) {
+                            #pragma omp critical
+                            {
+                                l->getParentInstruction()->resetLinkTo();
+                                delete l;
+                            }
+                            continue;
+                        }
+                        EPAXAssert(IS_VALID_PTR(linkingInsn),
+                          "Could not find the linking insn for address "
+                          << std::hex << linkingAddress << " linked by insn at "
+                          << l->getParentAddress());
+                        linksToKeep.push_back(l);
+                        l->setChildInstruction(linkingInsn);
+                        #pragma omp critical
+                        {
+                            // Set the index
+                            l->setIndex(linkIndex);
+                            linkIndex++;
+                        }
                     }
-                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find the "
-                      "linking insn for address " << std::hex 
-                      << linkingAddress << " linked by insn at " << 
-                      l->getParentAddress());
-                    linksToKeep.push_back(l);
-                    l->setChildInstruction(linkingInsn);
-
-                    // Set the index
-                    l->setIndex(linkIndex);
-                    linkIndex++;
+                    #pragma omp critical
+                    {
+                        f->clearLinks();
+                        for (auto litr = linksToKeep.begin(); litr != linksToKeep.end();
+                          litr++)
+                            f->addLink(*litr);
+                    }
                 }
-
-                f->clearLinks();
-                for (auto litr = linksToKeep.begin(); litr != linksToKeep.end();
-                  litr++)
-                    f->addLink(*litr);
             }
         }
 
