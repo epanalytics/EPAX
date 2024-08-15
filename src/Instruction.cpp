@@ -98,6 +98,8 @@ namespace EPAX {
 
     // this function checks for whether we are dealing with "b" or
     //  "bl" instructions.
+    //  STATIC-TODO: Name works for now. When merging static code, should
+    //  rename or use all branch enums instead
     inline bool isBranchInstruction(const std::string& insnString) {
         // try to return from this function as soon as possible.
         const size_t len = insnString.length();
@@ -115,7 +117,9 @@ namespace EPAX {
     }
 
     // Emmet's function for encoding the b and bl
-    inline uint32_t getBranchBytes(uint64_t start, uint64_t target, bool isLink) {
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getBranchBytes(uint64_t start, uint64_t target, bool isLink)
+    {
         // space saving is used hence the >> 2
         int32_t imm26 = (target - start) >> 2;
         // if imm26 is negative, we need to set the MSB to 1 to indicate so
@@ -176,6 +180,8 @@ namespace EPAX {
         }
 
         // check for b/bl and generate encoding
+        // STATIC-TODO: when merging with static code, update this to maybe
+        // take an enum
         if (isBranchInstruction(insnString)) {
             uint64_t targetAddr = parseTargetAddress(insnString);
             if (targetAddr == 0)
