@@ -1314,14 +1314,7 @@ namespace EPAX {
 
         void InstrumentedElfBinary::addInstrumentationVariable(
           InstrumentationVariable* var) {
-            if (var->isDynamicData()) {
-                EPAXAssert(useDynamicInst && IS_VALID_PTR(dynamicData),
-                  "Trying to declare data for a dynamic instrumentation point, "
-                  "but the binary has not been set up for dynamic "
-                  "instrumentation.");
-                dynamicData->push_back((DynamicInstrumentationData*)var);
-            } else
-                instrumentationVars->push_back(var);
+            instrumentationVars->push_back(var);
         }
 
         void InstrumentedElfBinary::addRelocatedFunction(
@@ -2112,12 +2105,10 @@ namespace EPAX {
             }
  
             InstrumentationPoint* instPt;
-            if (makeDynamic) {
+            if (makeDynamic)
                 instPt = new DynamicInstrumentationPoint(this, insn, pos,
                   dynamicKey);
-                addInstrumentationVariable(((DynamicInstrumentationPoint*)
-                  instPt)->getDynamicData());
-            } else
+            else
                 instPt = new InstrumentationPoint(this, insn, pos);
 
             // Next set the instruction that the instrumentation point will
@@ -2152,45 +2143,6 @@ namespace EPAX {
                 }
             }
             return false;
-        }
-
-        void InstrumentedElfBinary::removeDynamicDataWIndex(
-          DynamicInstrumentationPoint* pt,
-          std::unordered_map<DynamicInstrumentationData*, 
-          size_t>& dataIndex) {
-            DynamicInstrumentationData* dataToRemove = pt->getDynamicData();
-
-            // Go through dynamicData and remove this points dynamic data 
-            auto it = dataIndex.find(dataToRemove);
-            if (it != dataIndex.end()) {
-                size_t index = it->second;
-                if (index != dynamicData->size() - 1) {
-                    (*dynamicData)[index] = dynamicData->back();
-                    dataIndex[dynamicData->back()] = index;
-                }
-                dynamicData->pop_back();
-                dataIndex.erase(it);
-                delete dataToRemove;
-            }
-        }
-
-        void InstrumentedElfBinary::removeDynamicData(
-          DynamicInstrumentationPoint* pt) {
-            // Go through dynamicData and remove this points dynamic data
-            DynamicInstrumentationData* dataToRemove = pt->getDynamicData();
-            bool foundData = false;
-            auto itr = dynamicData->begin();
-            for (itr = dynamicData->begin(); itr != dynamicData->end();
-              itr++) {
-                if (*itr == dataToRemove) {
-                    foundData = true;
-                    break;
-                }
-            }
-            EPAXAssert(foundData, "Trying to remove dynamic data that was "
-              "never added in the first place");
-            dynamicData->erase(itr);
-            delete dataToRemove;
         }
 
         void InstrumentedElfBinary::setInstrumentedDataStartAddress(
@@ -3115,6 +3067,11 @@ namespace EPAX {
             }
 
             // Find same dynamic inst points
+            // Note: We are going to inititialize the dynamicData vector
+            //       here. For every dynamic instrumentation point that we keep,
+            //       we add its associated dynamic data to the dynamicData
+            //       vector. We do this here rather than when the data was
+            //       initialized so that we don't have to "merge" the data too
             // Sort these by memory address AND key
             std::stable_sort(dynamicPoints.begin(), dynamicPoints.end(),
               compareMemoryKey);
@@ -3125,6 +3082,7 @@ namespace EPAX {
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
                 pointsToKeep.push_back(pointToKeep);
+                dynamicData->push_back(pointToKeep->getDynamicData());
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
                 uint64_t currentKey = pointToKeep->getDynamicKey();
                 auto nIdx = idx + 1;
@@ -3155,10 +3113,11 @@ namespace EPAX {
                         break;
 
                     // If the next point is inlined, don't merge
-                    if (nextPoint->isInlined() && useRelocation)
+                    if (nextPoint->isInlined() && useRelocation) {
                         pointsToKeep.push_back(nextPoint);
+                        dynamicData->push_back(nextPoint->getDynamicData());
                     // If the next point is not inlined, then merge
-                    else {
+                    } else {
                         pointsToDeleteDyn.push_back(nextPoint);
 
                         // If we are still in the loop, then we need to merge
@@ -3178,20 +3137,8 @@ namespace EPAX {
                 idx = nIdx;
             }
 
-
-            // index for O(1) lookup
-            std::unordered_map<DynamicInstrumentationData*, size_t> tempIndex;
-
-            // prepare the index
-            for (size_t i = 0; i < dynamicData->size(); ++i) {
-                tempIndex[(*dynamicData)[i]] = i;
-            }
-            // Merge Instrumentation data
-            for (size_t i = 0; i < pointsToDeleteDyn.size(); ++i) {
-               DynamicInstrumentationPoint* pt = pointsToDeleteDyn[i];
-               removeDynamicDataWIndex(pt, tempIndex);
-            }
-            
+            // Re initialize the instrumentation points with the merged
+            // instrumentation points
             instrumentationPoints->clear();
             instrumentationPoints->insert(instrumentationPoints->begin(), 
               pointsToKeep.begin(), pointsToKeep.end());
@@ -3201,15 +3148,16 @@ namespace EPAX {
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-
-            for (size_t i = 0; i < pointsToDeleteNonDyn.size(); ++i) {
-                pointsToDeleteNonDyn[i]->clear();
-                delete pointsToDeleteNonDyn[i];
+            // Delete the points we don't need anymore
+            for (auto itr = pointsToDeleteNonDyn.begin(); itr !=
+              pointsToDeleteNonDyn.end(); itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
-
-            for (size_t i = 0; i < pointsToDeleteDyn.size(); ++i) {
-                pointsToDeleteDyn[i]->clear();
-                delete pointsToDeleteDyn[i];
+            for (auto itr = pointsToDeleteDyn.begin(); itr !=
+              pointsToDeleteDyn.end(); itr++) {
+                (*itr)->clear();
+                delete (*itr);
             }
         }
 
