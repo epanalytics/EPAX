@@ -5284,10 +5284,6 @@ namespace EPAX {
                 delete instrumentationVars;
             }
             if (IS_VALID_PTR(dynamicData)) {
-                while (dynamicData->size()) {
-                    delete dynamicData->back();
-                    dynamicData->pop_back();
-                }
                 delete dynamicData;
             }
             if (IS_VALID_PTR(relocatedFunctions)) {
