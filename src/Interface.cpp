@@ -1927,23 +1927,23 @@ namespace EPAX {
 
     void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR threadDataVar,
       uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t bbID,
-      uint64_t dynamicKey) {
+      uint64_t dynamicKey, bool regWeight) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, threadDataVar);
         EPAXVerifyType(INSTFUNC, flush);
         EPAXVerifyType(VAR, imageID);
         CheckBufferForFlushSnippet checkSnippet = CheckBufferForFlushSnippet(
-          threadDataVar, numMemops, flush, imageID, bbID);
+          threadDataVar, numMemops, flush, imageID, bbID, regWeight);
         insn->instrumentWithSnippet(&checkSnippet, true, dynamicKey);
     }
 
     void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
-      uint64_t vectorLength, uint64_t dynamicKey) {
+      uint64_t vectorLength, uint64_t dynamicKey, bool regWeight) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, threadDataVar);
         FillBufferEntrySnippet fillSnippet = FillBufferEntrySnippet(
-          threadDataVar, memopIndex);
+          threadDataVar, memopIndex, regWeight);
         fillSnippet.setPrefetch(0);    // Does not handle SWPrefetch atm
         fillSnippet.setIsLoad((uint8_t)isLoad);
         fillSnippet.setImageID(imageID);

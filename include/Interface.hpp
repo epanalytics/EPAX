@@ -2040,17 +2040,19 @@ namespace EPAX {
      *
      * @param insn an INSN object, this should only be called on memops and
      *    should only be called once per block
-	   * @param threadDataVAR a pointer to a threadData table
-	   *    (see BIN_declareThreadDataTableVariable)
+     * @param threadDataVAR a pointer to a threadData table
+     *    (see BIN_declareThreadDataTableVariable)
      * @param numMemops  the number of memops in the BBL
      * @param flush  the function to flush with
      * @param imageID an epa-inst-libs image ID (see the repo for more info)
      * @param bbID the unique BB ID (index into Counters)
      * @param dynamicKey the key to give the instrumentation
+     * @param regWeight whether or not we are doing a regular vs light weight
+     *    run
      */
     extern void INSN_instrumentWithCheckBufferForFlush(INSN insn, VAR
       threadDataVar, uint64_t numMemops, IFUNC flush, VAR imageID, uint64_t
-      bbID, uint64_t dynamicKey);
+      bbID, uint64_t dynamicKey, bool regWeight);
 
     /**
      * Instrument an instruction with assembly to fill an epa-inst-libs
@@ -2072,7 +2074,7 @@ namespace EPAX {
      */
     extern void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
-      uint64_t vectorLength, uint64_t dynamicKey);
+      uint64_t vectorLength, uint64_t dynamicKey, bool regWeight);
 
     /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for
