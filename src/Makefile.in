@@ -7,7 +7,7 @@ FMTDIR       = ../formats
 CXX          = @CXX@
 INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ @EPA_INST_LIBS_INCLUDE@ @EPAX_TOOLS_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DEPAX_INST_TOOL -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
 CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) -fopenmp
-LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@
+LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@ -fopenmp
 PYC					 = @PYTHON_FULL_PATH@
 
 ## TODO: detect these with autoconf

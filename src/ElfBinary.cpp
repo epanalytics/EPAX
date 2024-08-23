@@ -683,7 +683,9 @@ namespace EPAX {
                 }
             }
 
-            // breaking up the loop so that we can use OpenMP parallelization
+            // These functions are (currently) not parallelizable since they
+            // have heavy dependences between iterations. Performance analysis
+            // does not show huge overhead from these functions anyway.
             for (std::vector<Function*>::const_iterator it = functions->begin();
               it != functions->end(); it++){
                 Function* f = (*it);
