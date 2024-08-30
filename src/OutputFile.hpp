@@ -32,12 +32,26 @@ namespace EPAX {
     class OutputFile : public NameBase {
     private:
         /**
+         * Buffer of bytes to write to the file
+         */
+        std::vector<rawbyte_t> buffer;
+
+        /**
+         * Size of the buffer (capacity)
+         */
+        static const size_t BUFFER_SIZE;
+
+        /**
+         * The next offset in the file to be written to
+         * Used for keeping track of non-sequential writes that cannot
+         * (currently) be handled by our buffer
+         */
+        uint64_t currentOffset;
+
+        /**
          * The output file handle
          */
         std::ofstream handle;
-        std::vector<rawbyte_t> buffer;
-        uint64_t currentOffset;
-        static const size_t BUFFER_SIZE;
 
         /**
         * \brief Flush the buffer to the `OutputFile`
@@ -59,6 +73,13 @@ namespace EPAX {
         virtual ~OutputFile();
 
         /**
+         * \brief Makes the `OutputFile` an executable
+         *
+         * Sets the permissions for the `OutputFile` to executable for the user
+         */
+        void makeExecutable();
+
+        /**
          * \brief Write a bool to the `OutputFile`
          *
          * Write a given boolean starting at offset `offset`
@@ -71,8 +92,7 @@ namespace EPAX {
         /**
          * \brief Write to the `OutputFile`
          *
-         * Write `size` bytes from the `buffer` to the output file
-         * starting at offset `offset`
+         * Write `size` bytes to the output file starting at offset `offset`
          * Uses buffering to optimize the I/O operations.
          *
          * \param offset  Where to start writing in the output file
@@ -110,13 +130,6 @@ namespace EPAX {
          * \param size  The amount of data to write
          */
         void putZeros(uint64_t offset, uint64_t size);
-
-        /**
-         * \brief Makes the `OutputFile` an executable
-         *
-         * Sets the permissions for the `OutputFile` to executable for the user
-         */
-        void makeExecutable();
 
     }; // class BinaryOutputFile
 
