@@ -28,18 +28,29 @@
 
 namespace EPAX {
 
-    // setting the size of the buffer to 5 megabytes; this could be tuned.
+    // Flush the buffer to the file
+    void OutputFile::flushBufferToFile() {
+        if (!buffer.empty()) {
+            handle.write(buffer.data(), buffer.size());
+            EPAXAssert(!handle.fail(),
+              "Cannot write buffered data to " << getName());
+            buffer.clear();
+        }
+    }
+
+    // Setting the size of the buffer to 5 megabytes; this could be tuned.
     const size_t OutputFile::BUFFER_SIZE = 1024*1024*5; 
     OutputFile::OutputFile(std::string fileName)
         : NameBase(fileName), currentOffset(0)
     {
+        // reserve the buffer
+        buffer.reserve(BUFFER_SIZE);
+
         // Currently assume that we are overwriting file
         handle.open(getName().c_str(), std::ios::out | std::ios::binary 
           | std::ios::trunc);
 
         EPAXAssert(handle.is_open(), getName() << " is not a valid file.");
-        // reserve the buffer
-        buffer.reserve(BUFFER_SIZE);
     }
 
     OutputFile::~OutputFile() {
@@ -52,36 +63,9 @@ namespace EPAX {
         }
     }
 
-    // function to flush the buffer to the file
-    void OutputFile::flushBufferToFile() {
-        if (!buffer.empty()) {
-            handle.write(buffer.data(), buffer.size());
-            EPAXAssert(!handle.fail(), 
-              "Cannot write buffered data to " << getName());
-            buffer.clear();
-        }
-    }
-
-    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* data) {
-        // check if a buffer flush is required before writing the bytes to the 
-        // buffer:
-        //    1. check if the new offset is different from the current position
-        //    2. or the buffer can hold the new data
-        if (offset != currentOffset || buffer.size() + size > BUFFER_SIZE) {
-            flushBufferToFile();
-            handle.seekp(offset);
-            EPAXAssert(!handle.fail(), 
-              "Cannot seek to position " << offset << " in " << getName());
-            currentOffset = offset;
-        }
-        // add the data to the buffer
-        buffer.insert(buffer.end(), data, data + size);
-        currentOffset += size;
-        
-        // just another check; might not be necessary.
-        if (buffer.size() >= BUFFER_SIZE) {
-            flushBufferToFile();
-        }
+    // Set file permissions to executable
+    void OutputFile::makeExecutable() {
+        chmod(getName().c_str(), 0740);
     }
 
     void OutputFile::putBool(uint64_t offset, bool data) {
@@ -100,6 +84,39 @@ namespace EPAX {
         }
     }
 
+    // Write to the OutputFile.
+    // We are using buffered file writing so:
+    //   1. Check if the given data is to be written directly after the previous
+    //      invocation of putBytes. If not, then we need to flush the buffer
+    //      and restart the buffer. Check this by comparing the given offset to
+    //      currentOffset
+    //   2. Check that there is room for the given data in our buffer. If not,
+    //      then we need to flush the buffer first
+    // Add the given data to the buffer, then update currentOffset
+    void OutputFile::putBytes(uint64_t offset, uint64_t size, rawbyte_t* data) {
+        // Check if a buffer flush is required (see above)
+        // Note: If the given offset is not 0 and this is the first invocation
+        //   of putButes (so currentOffset would be 0), then this if will
+        //   succeed even though there is nothing in the buffer.
+        //   flushBufferToFile currently double-checks that there is something
+        //   to flush before writing so this is okay
+        if (offset != currentOffset || buffer.size() + size > BUFFER_SIZE) {
+            flushBufferToFile();
+            handle.seekp(offset);
+            EPAXAssert(!handle.fail(),
+              "Cannot seek to position " << offset << " in " << getName());
+            currentOffset = offset;
+        }
+
+        // Add the data to the buffer
+        buffer.insert(buffer.end(), data, data + size);
+        currentOffset += size;
+        //// just another check; might not be necessary.
+        //if (buffer.size() >= BUFFER_SIZE) {
+        //    flushBufferToFile();
+        //}
+    }
+
     void OutputFile::putInt32(uint64_t offset, int32_t data) {
         putBytes(offset, sizeof(int32_t), 
           static_cast<char*>(static_cast<void*>(&data)));
@@ -110,6 +127,11 @@ namespace EPAX {
           static_cast<char*>(static_cast<void*>(&data)));
     }
 
+    // Write the given number of zeros to the file
+    // Note: In practice, the given size can be very large and can explode
+    //   memory usage. Rather than attempt to hold all that memory at once,
+    //   we use a temporary buffer (not the same as our OutputFile buffer!)
+    //   to write a smaller number of 0s at a time
     void OutputFile::putZeros(uint64_t offset, uint64_t size) {
         rawbyte_t tmp_buffer[64];
         memset(tmp_buffer, 0, sizeof(rawbyte_t) * 64);
@@ -119,11 +141,6 @@ namespace EPAX {
         uint64_t remainder = size - sizeDone;
         if (remainder > 0)
             putBytes(offset, remainder, tmp_buffer);
-    }
-
-    // Set file permissions to executable
-    void OutputFile::makeExecutable() {
-        chmod(getName().c_str(), 0740);
     }
 
 } // namespace EPAX
