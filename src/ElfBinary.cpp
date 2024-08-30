@@ -1314,14 +1314,7 @@ namespace EPAX {
 
         void InstrumentedElfBinary::addInstrumentationVariable(
           InstrumentationVariable* var) {
-            if (var->isDynamicData()) {
-                EPAXAssert(useDynamicInst && IS_VALID_PTR(dynamicData),
-                  "Trying to declare data for a dynamic instrumentation point, "
-                  "but the binary has not been set up for dynamic "
-                  "instrumentation.");
-                dynamicData->push_back((DynamicInstrumentationData*)var);
-            } else
-                instrumentationVars->push_back(var);
+            instrumentationVars->push_back(var);
         }
 
         void InstrumentedElfBinary::addRelocatedFunction(
@@ -2112,12 +2105,10 @@ namespace EPAX {
             }
  
             InstrumentationPoint* instPt;
-            if (makeDynamic) {
+            if (makeDynamic)
                 instPt = new DynamicInstrumentationPoint(this, insn, pos,
                   dynamicKey);
-                addInstrumentationVariable(((DynamicInstrumentationPoint*)
-                  instPt)->getDynamicData());
-            } else
+            else
                 instPt = new InstrumentationPoint(this, insn, pos);
 
             // Next set the instruction that the instrumentation point will
@@ -2152,25 +2143,6 @@ namespace EPAX {
                 }
             }
             return false;
-        }
-
-        void InstrumentedElfBinary::removeDynamicData(
-          DynamicInstrumentationPoint* pt) {
-            // Go through dynamicData and remove this points dynamic data
-            DynamicInstrumentationData* dataToRemove = pt->getDynamicData();
-            bool foundData = false;
-            auto itr = dynamicData->begin();
-            for (itr = dynamicData->begin(); itr != dynamicData->end();
-              itr++) {
-                if (*itr == dataToRemove) {
-                    foundData = true;
-                    break;
-                }
-            }
-            EPAXAssert(foundData, "Trying to remove dynamic data that was "
-              "never added in the first place");
-            dynamicData->erase(itr);
-            delete dataToRemove;
         }
 
         void InstrumentedElfBinary::setInstrumentedDataStartAddress(
@@ -3021,7 +2993,9 @@ namespace EPAX {
             std::vector<DynamicInstrumentationPoint*> dynamicPoints;
             std::vector<InstrumentationPoint*> nonDynamicPoints;
             std::vector<InstrumentationPoint*> pointsToKeep;
-            std::vector<InstrumentationPoint*> pointsToDelete;
+            std::vector<InstrumentationPoint*> pointsToDeleteNonDyn;
+            std::vector<DynamicInstrumentationPoint*> pointsToDeleteDyn;
+            
 
             bool useRelocation = true;
 #ifdef NO_RELOCATION
@@ -3073,7 +3047,7 @@ namespace EPAX {
                         pointsToKeep.push_back(nextPoint);
                     // If the next point is not inlined, then merge
                     else {
-                        pointsToDelete.push_back(nextPoint);
+                        pointsToDeleteNonDyn.push_back(nextPoint);
 
                         // If we are still in the loop, then we need to merge
                         // the next point into the point we are keeping.
@@ -3093,6 +3067,11 @@ namespace EPAX {
             }
 
             // Find same dynamic inst points
+            // Note: We are going to inititialize the dynamicData vector
+            //       here. For every dynamic instrumentation point that we keep,
+            //       we add its associated dynamic data to the dynamicData
+            //       vector. We do this here rather than when the data was
+            //       initialized so that we don't have to "merge" the data too
             // Sort these by memory address AND key
             std::stable_sort(dynamicPoints.begin(), dynamicPoints.end(),
               compareMemoryKey);
@@ -3103,6 +3082,7 @@ namespace EPAX {
                   "instrumentation points, but ran into one that doesn't "
                   "seem to exist");
                 pointsToKeep.push_back(pointToKeep);
+                dynamicData->push_back(pointToKeep->getDynamicData());
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
                 uint64_t currentKey = pointToKeep->getDynamicKey();
                 auto nIdx = idx + 1;
@@ -3133,11 +3113,12 @@ namespace EPAX {
                         break;
 
                     // If the next point is inlined, don't merge
-                    if (nextPoint->isInlined() && useRelocation)
+                    if (nextPoint->isInlined() && useRelocation) {
                         pointsToKeep.push_back(nextPoint);
+                        dynamicData->push_back(nextPoint->getDynamicData());
                     // If the next point is not inlined, then merge
-                    else {
-                        pointsToDelete.push_back(nextPoint);
+                    } else {
+                        pointsToDeleteDyn.push_back(nextPoint);
 
                         // If we are still in the loop, then we need to merge
                         // the next point into the point we are keeping.
@@ -3150,14 +3131,14 @@ namespace EPAX {
                         EPAXAssert(currTramp == nextTramp, "Merged "
                           "instrumentation points that had two different "
                           "trampoline back insns. ABORT.");
-                        // Merge Instrumentation Data
-                        removeDynamicData(nextPoint);
                     }
                     nIdx++;
                 }
                 idx = nIdx;
             }
 
+            // Re initialize the instrumentation points with the merged
+            // instrumentation points
             instrumentationPoints->clear();
             instrumentationPoints->insert(instrumentationPoints->begin(), 
               pointsToKeep.begin(), pointsToKeep.end());
@@ -3167,8 +3148,14 @@ namespace EPAX {
             std::stable_sort(instrumentationPoints->begin(), 
               instrumentationPoints->end(), compareMemory);
 
-            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
-              itr++) {
+            // Delete the points we don't need anymore
+            for (auto itr = pointsToDeleteNonDyn.begin(); itr !=
+              pointsToDeleteNonDyn.end(); itr++) {
+                (*itr)->clear();
+                delete (*itr);
+            }
+            for (auto itr = pointsToDeleteDyn.begin(); itr !=
+              pointsToDeleteDyn.end(); itr++) {
                 (*itr)->clear();
                 delete (*itr);
             }
@@ -5297,10 +5284,6 @@ namespace EPAX {
                 delete instrumentationVars;
             }
             if (IS_VALID_PTR(dynamicData)) {
-                while (dynamicData->size()) {
-                    delete dynamicData->back();
-                    dynamicData->pop_back();
-                }
                 delete dynamicData;
             }
             if (IS_VALID_PTR(relocatedFunctions)) {

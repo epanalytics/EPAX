@@ -131,7 +131,7 @@ namespace EPAX {
         DynamicInstrumentationPoint(BaseBinary* b, DetailedInstruction* insn,
           InsnPosition pos, uint64_t key);
 
-        virtual ~DynamicInstrumentationPoint() {}
+        virtual ~DynamicInstrumentationPoint();
         DynamicInstrumentationData* getDynamicData() { return dynamicData; }
         uint64_t getDynamicKey() { return dynamicKey; }
         uint32_t getDynamicSize() { return (uint32_t)dynamicSize; }
