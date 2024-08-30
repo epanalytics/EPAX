@@ -411,6 +411,11 @@ namespace EPAX {
           dynamicData = new DynamicInstrumentationData(b, this);
     }
 
+    DynamicInstrumentationPoint::~DynamicInstrumentationPoint() {
+        if (IS_VALID_PTR(dynamicData))
+            delete dynamicData;
+    }
+
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
       std::string varName, uint64_t elementSize, uint64_t numElements)
         : FileBase(b, 0, 0),
