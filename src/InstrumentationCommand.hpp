@@ -350,7 +350,6 @@ namespace EPAX {
         InstrumentationFunction* flushFunction;
         InstrumentationVariable* imageIDVar;
         uint64_t bbIndex;   // Block index -- used for incrementing count
-        bool regWeight; // Whether we instrument with light vs regular weight
 
         // Instrumentation Data
         bool saveRegs = true;
@@ -364,7 +363,7 @@ namespace EPAX {
     public:
         CheckBufferForFlushSnippet(InstrumentationVariable* threadVar, uint64_t
           numMemops, InstrumentationFunction* func, InstrumentationVariable*
-          imageID, uint64_t bbID, bool _regWeight);
+          imageID, uint64_t bbID);
         virtual ~CheckBufferForFlushSnippet() {}
 
         void insertInstructions(InstrumentationPoint* pt);
@@ -461,8 +460,6 @@ namespace EPAX {
     protected:
         InstrumentationVariable* threadDataVariable;
         int64_t memopNumberInBlock;   // 0-indexed
-        // Whether we do a light vs heavy weight fill buffer snippet
-        bool regWeight; 
 
         // BufferEntry Data
         uint8_t isSWPrefetch;
@@ -485,7 +482,7 @@ namespace EPAX {
         uint8_t predicateReg;
     public:
         FillBufferEntrySnippet(InstrumentationVariable* threadVar, int64_t
-          memopInBlock, bool _regWeight);
+          memopInBlock);
         virtual ~FillBufferEntrySnippet() {}
 
         // Setters
