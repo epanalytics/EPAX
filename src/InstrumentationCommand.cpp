@@ -1580,7 +1580,7 @@ lowMemAddr  NZCV    sp
         // size -> swprefetchflag
 #ifdef QUICKMEMTRACE
         setBufferEntryValue(pt, memInsn->getMemoryAddress(),
-          offsetof(BufferEntry, address), sizeof(uint64_t));
+          offsetof(BufferEntry, memseq), sizeof(uint64_t));
         // TODO Set size -- This should probably be done when setting the
         // address with the correct size....but I have no idea how 
         // DynamoRIO defines this. So. Hardcoding it to 64 for now
