@@ -1561,14 +1561,14 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         DetailedInstruction* memInsn = pt->getInstrumentedInsn();
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         if (!(memInsn->isSveOp()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
         // 5. Set isSWPrefetch
         setBufferEntryValue(pt, isSWPrefetch, offsetof(BufferEntry,
           swprefetchflag), sizeof(uint8_t));
-#endif
+//#endif
         // 6. Set isLoad
         setBufferEntryValue(pt, isLoad, offsetof(BufferEntry,
           loadstoreflag), sizeof(uint8_t));
@@ -2033,11 +2033,11 @@ lowMemAddr  NZCV    sp
         EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
           "registers or sp.");
 
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         // Fill the entry type with EPAX_VECTOR_ENTRY
         setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
           sizeof(EntryType));
-#endif
+//#endif
 
         // R2 is start of BufferEntry
         // NOTE: R2 should have been set to start of this BufferEntry by
@@ -2056,13 +2056,13 @@ lowMemAddr  NZCV    sp
         //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
         //    Store R1 at R3
         uint64_t sizeOfAccess = memSize * numElements;
-#ifdef QUICKMEMTRACE
-        // using swprefetchflag as it is uint8_t as size was in the 
-        // quick branch
-        setBufferEntryValue(pt, memSize * numElements, offsetof(BufferEntry,
-          swprefetchflag), sizeof(uint8_t));
-          //size), sizeof(uint8_t));
-#else
+//#ifdef QUICKMEMTRACE
+//        // using swprefetchflag as it is uint8_t as size was in the 
+//        // quick branch
+//        setBufferEntryValue(pt, memSize * numElements, offsetof(BufferEntry,
+//          swprefetchflag), sizeof(uint8_t));
+//          //size), sizeof(uint8_t));
+//#else
         // R1 = sizeOfAccess
         pt->addMoveValueIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
         // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
@@ -2121,7 +2121,7 @@ lowMemAddr  NZCV    sp
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
-#endif
+//#endif
     }
 
     // Fill buffer entry for scatter/gather memory accesses, or memory
@@ -2155,11 +2155,11 @@ lowMemAddr  NZCV    sp
         EPAXAssert(IS_X_OR_SP_REG(baseReg) || IS_Z_REG(baseReg), "Base "
           "registers should be an X or Z register or sp.");
 
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         // Fill out the entry type
         setBufferEntryValue(pt, EPAX_INDIRECT_ENTRY, offsetof(BufferEntry,
           type), sizeof(EntryType));
-#endif
+//#endif
 
         // Set some default variables for filling out the buffer entry
         // doesExtension: 0 if not, 1 if yes
@@ -2177,13 +2177,13 @@ lowMemAddr  NZCV    sp
         // NOTE: R2 should have been set to start of this BufferEntry by
         //   putStartOfBufferEntryInReg2
         // R3 = offsetof(BufferEntry, epaxIndirectAddress.baseAddress)
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxIndirectAddress.baseAddress));
-#else
-        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
-          address));
-#endif
+//#else
+//        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
+//          address));
+//#endif
         // R3 = BufferEntry.epaxIndirectAddress.baseAddress
         //   add R3, R3, R2
         std::stringstream command;
@@ -2191,7 +2191,7 @@ lowMemAddr  NZCV    sp
         command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
         pt->addSimpleCommand(command.str());
 
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         // Next, set the base address and reset the default variables (e.g. 
         // shiftAmount) based on the type of indirect access
         // if (memInsn is scalar plus vector) 
@@ -2380,7 +2380,7 @@ lowMemAddr  NZCV    sp
         pt->addRestoreZRegFromStackCommand(GET_Z_REG_NUM(ZRegToPass), reg1);
         // Store ZN at R3
         pt->addStoreZRegAtRegCommand(ZRegToPass, reg3);
-#endif
+//#endif
     }
 
     // Fill the memAddress for scalar + immediate memory accesses, or memory
@@ -2431,13 +2431,13 @@ lowMemAddr  NZCV    sp
         uint64_t immediate = offset * numElements * mBytes;
         pt->addAddRegImmCommand(reg1, baseReg, reg3, immediate);
         // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxVectorAddress.memAddress));
-#else
-        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
-          address));
-#endif
+//#else
+//        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
+//          address));
+//#endif
         // R3 = BufferEntry.epaxVectorAddress.memAddress
         //   add R3, R3, R2
         std::stringstream command;
@@ -2520,13 +2520,13 @@ lowMemAddr  NZCV    sp
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
-#ifndef QUICKMEMTRACE
+//#ifndef QUICKMEMTRACE
         pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
           epaxVectorAddress.memAddress));
-#else
-        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
-          address));
-#endif
+//#else
+//        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
+//          address));
+//#endif
         // R3 = BufferEntry.epaxVectorAddress.memAddress
         //   add R3, R3, R2
         command.str("");
