@@ -15,6 +15,10 @@ KEYSTONE_LIB = $(KEYSTONE_BUILD)/lib/libkeystone.so
 BUILD_EPAX_TOOLS = @BUILD_EPAX_TOOLS@
 EPAX_TOOLS_HOME = @EPAX_TOOLS_HOME@
 
+# Build will require that EPAX be sourced. Check for that here.
+ifndef EPAX_ROOT
+  $(error ERROR: $\EPAX_ROOT was not set; did you source EPAX?)
+endif
 
 # Check for other builds
 PREREQS = interface
