@@ -716,6 +716,7 @@ enable_pebil_libs
 enable_sve_insns
 enable_verbose
 enable_debug
+enable_memtrace
 enable_unittests
 '
       ac_precious_vars='build_alias
@@ -1348,6 +1349,7 @@ Optional Features:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
   --enable-debug          Turn on debug mode
+  --enable-memtrace       Switch to mem trace mode
   --disable-unittests     Do not configure unittests (in
                           external/epax-unittests)
 
@@ -4768,6 +4770,17 @@ fi
 
 if test "x$enable_debug" == "xyes"; then :
   CXXFLAGS="${CXXFLAGS} -DDEBUG"
+fi
+
+# Assume regular address stream
+# Check whether --enable-memtrace was given.
+if test "${enable_memtrace+set}" = set; then :
+  enableval=$enable_memtrace;
+fi
+
+
+if test "x$enable_memtrace" == "xyes"; then :
+  CXXFLAGS="${CXXFLAGS} -DQUICKMEMTRACE"
 fi
 
 # Configure unittests by default

@@ -210,6 +210,13 @@ AC_ARG_ENABLE(debug, [AS_HELP_STRING([--enable-debug],
 AS_IF([test "x$enable_debug" == "xyes"],
   [CXXFLAGS="${CXXFLAGS} -DDEBUG"])
 
+# Assume regular address stream
+AC_ARG_ENABLE(memtrace, [AS_HELP_STRING([--enable-memtrace],
+  [Switch to mem trace mode])])
+
+AS_IF([test "x$enable_memtrace" == "xyes"],
+  [CXXFLAGS="${CXXFLAGS} -DQUICKMEMTRACE"])
+
 # Configure unittests by default
 AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--disable-unittests], 
   [Do not configure unittests (in external/epax-unittests)])],
