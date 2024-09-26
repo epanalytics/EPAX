@@ -4780,7 +4780,7 @@ fi
 
 
 if test "x$enable_memtrace" == "xyes"; then :
-  CXXFLAGS="${CXXFLAGS} -DQUICKMEMTRACE"
+  CXXFLAGS="${CXXFLAGS} -DSLIMSTATS"
 fi
 
 # Configure unittests by default

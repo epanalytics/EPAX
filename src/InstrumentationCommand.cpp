@@ -996,7 +996,7 @@ lowMemAddr  NZCV    sp
 
         // 1. Get the Thread Data (an AddressStreamStats)
         putStartOfAddressStreamStatsInReg1(pt);
-#ifndef QUICKMEMTRACE
+#ifndef SLIMSTATS
         // 1.5 Increment the count for this bb:
         //   R2 <- address of Counters in AddressStreamStats
         //   R3 <- the start of the Counters array
@@ -1576,7 +1576,7 @@ lowMemAddr  NZCV    sp
 
         // insnAddress -> address
         // size -> swprefetchflag
-#ifdef QUICKMEMTRACE
+#ifndef SLIMSTATS
         setBufferEntryValue(pt, memInsn->getMemoryAddress(),
           offsetof(BufferEntry, memseq), sizeof(uint64_t));
         // TODO Set size -- This should probably be done when setting the

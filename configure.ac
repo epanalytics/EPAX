@@ -215,7 +215,7 @@ AC_ARG_ENABLE(memtrace, [AS_HELP_STRING([--enable-memtrace],
   [Switch to mem trace mode])])
 
 AS_IF([test "x$enable_memtrace" == "xyes"],
-  [CXXFLAGS="${CXXFLAGS} -DQUICKMEMTRACE"])
+  [CXXFLAGS="${CXXFLAGS} -DSLIMSTATS"])
 
 # Configure unittests by default
 AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--disable-unittests], 
