@@ -1576,7 +1576,7 @@ lowMemAddr  NZCV    sp
 
         // insnAddress -> address
         // size -> swprefetchflag
-#ifndef SLIMSTATS
+#ifdef SLIMSTATS
         setBufferEntryValue(pt, memInsn->getMemoryAddress(),
           offsetof(BufferEntry, memseq), sizeof(uint64_t));
         // TODO Set size -- This should probably be done when setting the
