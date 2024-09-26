@@ -1582,7 +1582,9 @@ lowMemAddr  NZCV    sp
         // TODO Set size -- This should probably be done when setting the
         // address with the correct size....but I have no idea how 
         // DynamoRIO defines this. So. Hardcoding it to 64 for now
-        setBufferEntryValue(pt, 64, offsetof(BufferEntry, swprefetchflag),
+        uint64_t suspectedSize = memInsn->getElementSize();
+        uint64_t elemSize = (suspectedSize == 0) ? 64 : suspectedSize;
+        setBufferEntryValue(pt, ((uint8_t)elemSize), offsetof(BufferEntry, swprefetchflag),
           sizeof(uint8_t));
 #else
         // 8. Set memseq
