@@ -211,11 +211,13 @@ AS_IF([test "x$enable_debug" == "xyes"],
   [CXXFLAGS="${CXXFLAGS} -DDEBUG"])
 
 # Assume regular address stream
+SLIM_STATS=""
 AC_ARG_ENABLE(memtrace, [AS_HELP_STRING([--enable-memtrace],
   [Switch to mem trace mode])])
 
 AS_IF([test "x$enable_memtrace" == "xyes"],
-  [CXXFLAGS="${CXXFLAGS} -DSLIMSTATS"])
+  [SLIM_STATS="-DSLIMSTATS"])
+AC_SUBST(SLIM_STATS)
 
 # Configure unittests by default
 AC_ARG_ENABLE(unittests, [AS_HELP_STRING([--disable-unittests], 
@@ -264,6 +266,7 @@ export ASM_SOURCE
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE
+export SLIM_STATS
 
 # Checks for typedefs, structures, and compiler characteristics.
 AC_HEADER_STDBOOL
