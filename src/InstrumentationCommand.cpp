@@ -1579,9 +1579,8 @@ lowMemAddr  NZCV    sp
 #ifdef SLIMSTATS
         setBufferEntryValue(pt, memInsn->getMemoryAddress(),
           offsetof(BufferEntry, memseq), sizeof(uint64_t));
-        // TODO Set size -- This should probably be done when setting the
-        // address with the correct size....but I have no idea how 
-        // DynamoRIO defines this. So. Hardcoding it to 64 for now
+        // STATIC-TODO: Update this to more accurate size when merging new 
+        // static analysis changes
         uint64_t suspectedSize = memInsn->getElementSize();
         uint64_t elemSize = (suspectedSize == 0) ? 64 : suspectedSize;
         setBufferEntryValue(pt, ((uint8_t)elemSize), offsetof(BufferEntry, swprefetchflag),
@@ -2112,7 +2111,6 @@ lowMemAddr  NZCV    sp
         }
         // Store PN at R3
         pt->addStorePredicateRegAtRegCommand(predReg, reg3);
-//#endif
     }
 
     // Fill buffer entry for scatter/gather memory accesses, or memory
