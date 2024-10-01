@@ -140,8 +140,6 @@ namespace EPAX {
 
         uint64_t getUniqueID();
 
-        void runBasic(int argc, char* argv[]);
-
         /**
          * Attempts to guess the format of an binary file
          *
@@ -208,6 +206,7 @@ namespace EPAX {
 
         bool isExecutable();
         bool isELF();
+        bool isSharedObject();
         bool sanityCheck();
 
         void printStaticFile(std::string& fname);

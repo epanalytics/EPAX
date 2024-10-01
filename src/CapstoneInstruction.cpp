@@ -1777,6 +1777,17 @@ namespace EPAX {
         return 0;
     }
 
+    void CapstoneInstructionV8::setADRPImmediate(int64_t imm) {
+        if (!(isADRPInsn())) {
+            return;
+        }
+        // Immediate is in operand 1
+        cs_arm64_op *op = getOperand(1);
+        if (op->type == ARM64_OP_IMM){
+            op->imm = imm;
+        }
+    }
+
     bool CapstoneInstructionV8::isADRPInsn() {
         uint32_t id = getId();
         if (id == ARM64_INS_ADRP) {

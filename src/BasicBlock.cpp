@@ -184,6 +184,33 @@ namespace EPAX {
         hash->update(getIndex());
     }
 
+    // Wedge the basic block by the given amount
+    void BasicBlock::wedge(int64_t wedgeSize) {
+        // Update this memory address
+        wedgeMemoryAddress(wedgeSize);
+
+        // Update each instruction
+        // STATIC-TODO: The static refactor changes the instruction class a lot
+        // To make merging easier, I'm putting the instruction wedge
+        // functionality here. After merging, we can move it to the proper
+        // place in the new Instruction classes
+        for (auto it = instructions.begin(); it != instructions.end(); it++) {
+            DetailedInstruction* insn = (*it);
+            // Wedge the internal Instruction object
+            insn->wedgeMemoryAddress(wedgeSize);
+            uint64_t branchTarget = INVALID_ADDRESS;
+            // If the instruction is a branch, update the address it branches to
+            if (insn->isBranch())
+                branchTarget = insn->getBranchTarget();
+            if (branchTarget != INVALID_ADDRESS)
+                insn->setBranchTarget(branchTarget + wedgeSize);
+            // If the instruction is an ADRP instruction, update the address
+            // it loads
+            if (insn->isADRPInsn())
+                insn->setADRPImmediate(insn->getADRPImmediate() + wedgeSize);
+        }
+    }
+
     uint32_t BasicBlock::countInstructions(){
         return instructions.size();
     }

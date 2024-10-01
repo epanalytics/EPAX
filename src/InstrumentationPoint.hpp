@@ -35,6 +35,23 @@ namespace EPAX {
     class InstructionBase;
     class InstrumentationCommand;
 
+    // Note: These point types are in order of priority given to output.
+    //       Initialization code will always come first; structures must
+    //       be initialized before we use them.
+    //       User code *should* be emitted in the order that it appears, but
+    //       that is impractical. Thus, we impose the following order:
+    //       Inlined code must come after non-dynamic code. This is because
+    //       of how the MPI_init wrappers are called by the epax-tools repo.
+    //       This can be modified if we improve upon user code priorities.
+    //       There is no good reason for dynamic code to come before
+    //       non-dynamic code. It's just a design decision
+    typedef enum {
+        InstrumentationPointType_initCode = 0, // should be dynamic
+        InstrumentationPointType_dynamicUserCode,
+        InstrumentationPointType_otherUserCode,
+        InstrumentationPointType_inlinedUserCode
+    } InstrumentationPointType;
+
     // Memory Base is going to be the instrumented insn address
     // Most of the detailed instructions here will probably be turned into
     // InstructionBase
@@ -52,8 +69,8 @@ namespace EPAX {
         InsnPosition insnPosition;
         bool trampolineCreated;
         uint64_t instrumentationAddr;
-        bool inlineCommands;
         int inlineLength;
+        InstrumentationPointType pointType;
         // State to save?
         
     public:
@@ -66,6 +83,7 @@ namespace EPAX {
           EPAXRegister temp, int64_t imm);
         void addCallCommand(InstrumentationFunction* instFunc);
         void addCommandsToBack(std::vector<InstrumentationCommand*>* commands);
+        void addCommandsToFront(std::vector<InstrumentationCommand*>* commands);
         std::vector<std::string> getAssemblyAt(uint32_t idx);
 
         void addBranchCommand(PredCondition compType, int32_t insnsToJump);
@@ -98,19 +116,25 @@ namespace EPAX {
           (insnPosition == InsnPosition_before); }
         std::vector<InstrumentationCommand*>* getCommands() 
           { return instCommands; }
+        void getCopyOfCommands(std::vector<InstrumentationCommand*>& copy);
         void getDeadGPRs(std::queue<EPAXRegister>& regNames, uint32_t numRegs);
         int getInlineLength() { return inlineLength; }
         InstructionBase* getInstructionAtIndex(uint32_t idx);
         uint32_t getInstructionIndex(InstructionBase* insn);
         DetailedInstruction* getInstrumentedInsn();
+        InstrumentationPointType getPointType() { return pointType; }
         uint64_t getStartAddr() { return instrumentationAddr; }
         DetailedInstruction* getTrampolineBackInsn();
         bool isBranch(uint64_t currAddr, uint32_t numOfInsnsNeeded);
         virtual bool isDynamic() { return false; }
         bool isFarLdSt(uint64_t currAddr, uint32_t numOfInsnsNeeded);
-        bool isInlined() { return inlineCommands; }
+        bool isInlined() { return (pointType ==
+          InstrumentationPointType_inlinedUserCode); }
+        bool isInitType() { return (pointType ==
+          InstrumentationPointType_initCode); }
+        bool isSameType(InstrumentationPoint& otherPt);
         void setInlineLength(int l) { inlineLength = l; }
-        void setToInline() { inlineCommands = true; }
+        void setToInline();
         void setStartAddr(uint64_t addr);
         void setTrampolineBackInsn(DetailedInstruction* insn);
         virtual void setDynamicSize(uint64_t size) { ShouldNotArrive; }
@@ -165,6 +189,7 @@ namespace EPAX {
         uint64_t getElementSize() { return elementSize; }
         virtual uint64_t getNumBytes() { return
           getVariableSize()/sizeof(uint8_t); }
+        void getPointerLocations(std::set<uint64_t>& ptrOffsets);
         uint64_t getStartAddr() { return startAddr; }
         uint64_t getVariableSize() { return elementSize * numElements; }
         void initialize(uint64_t offset, int64_t newValue, int64_t valueSize);
@@ -234,6 +259,9 @@ namespace EPAX {
 
     extern bool compareMemoryKey(DynamicInstrumentationPoint* p1,
       DynamicInstrumentationPoint* p2);
+
+    extern bool compareMemoryType(InstrumentationPoint* p1,
+      InstrumentationPoint* p2);
 
 } // namespace EPAX
 

@@ -304,6 +304,7 @@ namespace EPAX {
         uint32_t getSourceNumberOfElements();
 
         int32_t getADRPImmediate();
+        void setADRPImmediate(int64_t imm);
 
         // More specific insns
         bool isADRPInsn();
