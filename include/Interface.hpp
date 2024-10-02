@@ -69,40 +69,20 @@ namespace EPAX {
 
 	  /**
 	   * Sets up the BIN object to use dynamic instrumentation
-	   * Will set up call to tool_dynamic_init, so it needs the function for where
-	   * that will go
+	   * Creates (and passes back) variables necessary for dynamic
+	   * instrumentation that will be initialized by EPAX internals
+	   * (dynCount, dynStart, and threads)
 	   * @param bin the BIN that we will instrument
-	   * @param initFunction the FUNC we will instrument to call tool_dynamic_init
+	   * @param dynCount a reference to a VAR that will contain the number of 
+	   *        dynamic instrumentation points
+	   * @param dynStart a reference to a VAR that will contain a pointer to the
+	   *        DynInsts
+	   * @param threads a reference to a VAR that will contain if the Dynamic
+	   *        Instrumentation should be run in threaded mode
 	   * @param threaded whether or not this is a threaded binary
 	   */
-    extern void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction,
-      bool threaded);
-
-	  /**
-	   * Sets up the BIN object to call tool_image_fini
-	   * Will set up call to tool_image_fini, so it needs the function for where
-	   * that will go
-	   * @param bin the BIN that we will instrument
-	   * @param finiFunction the FUNC we will instrument to call tool_image_fini
-	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
-	   */
-    extern void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC
-      finiFunction, VAR imageID);
-
-	  /**
-	   * Sets up the BIN object to call tool_image_init
-	   * Will set up call to tool_image_init, so it needs the function for where
-	   * that will go
-	   * @param bin the BIN that we will instrument
-	   * @param initFunction the FUNC we will instrument to call tool_image_init
-	   * @param args a pointer to a data structure that the runtime tool will
-	   *    use
-	   * @param imageID a pointer to an image ID (see BIN_declareImageIDVariable)
-	   * @param threadData a pointer to a threadData table
-	   *    (see BIN_declareThreadDataTableVariable)
-	   */
-    extern void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC
-      initFunction, VAR args, VAR imageID, VAR threadData);
+    extern void BIN_setUpDynamicInstrumentation(BIN bin, VAR& dynCount, VAR&
+      dynStart, VAR& threads, bool threaded);
 
 	  /**
 	   * Returns the unique ID for the binary
@@ -273,16 +253,6 @@ namespace EPAX {
     extern void BIN_destroy(BIN bin);
 
     /**
-     * Runs a the program represented by BIN with arguments; does not return.
-     *
-     * @param bin a BIN object for which BIN_isExecutable returns true
-     * @param argc the number of program arguments
-     * @param argv the program arguments
-     * @return none
-     */
-    extern void BIN_run(BIN bin, int argc, char** argv);
-
-    /**
      * Gets the first function in a BIN object
      *
      * @param bin a BIN object
@@ -323,6 +293,14 @@ namespace EPAX {
      * @return true iff bin is an executable file
      */
     extern bool BIN_isExecutable(BIN bin);
+
+    /**
+     * Is the BIN instrumentable
+     *
+     * @param bin a BIN
+     * @return true iff bin is an instrumentable binary
+     */
+    extern bool BIN_isInstrumentable(BIN bin);
 
     /**
      * Find the file size of a BIN

@@ -337,6 +337,18 @@ namespace EPAX {
         hash->update(getIndex());
     }
 
+    // Wedge the function by the given amount
+    void Function::wedge(int64_t wedgeSize) {
+        // Update this function's address
+        wedgeMemoryAddress(wedgeSize);
+
+        // Update Basic Blocks -- This will update instructions
+        for (auto i = 0; i < countBasicBlocks(); i++) {
+            BasicBlock* bb = getBasicBlock(i);
+            bb->wedge(wedgeSize);
+        }
+    }
+
     InstrumentedFunction::InstrumentedFunction(BaseBinary* b, uint64_t o, 
       uint64_t s, uint64_t a, uint32_t i, Symbol* y, HashBase& h, bool isv8,
       Function* orig)

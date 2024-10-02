@@ -47,6 +47,12 @@ namespace EPAX {
             childInstruction->print(stream);
     }
 
+    // Refresh addresses from given instructions
+    void Link::refresh() {
+        childAddress = childInstruction->getMemoryAddress();
+        parentAddress = parentInstruction->getMemoryAddress();
+    }
+
     void Link::setChild(uint32_t cAddr, InstructionBase* cInsn) {
         setLinkAddress(cAddr);
         setChildInstruction(cInsn);

@@ -315,6 +315,7 @@ namespace EPAX {
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
 
         virtual int32_t getADRPImmediate() { ShouldNotArrive; }
+        virtual void setADRPImmediate(int64_t imm) { ShouldNotArrive; }
 
         // More specific insns
         virtual bool isADRPInsn() { ShouldNotArrive; }

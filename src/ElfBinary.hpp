@@ -125,6 +125,7 @@ namespace EPAX {
             bool is64Bit();
 
             bool isExecutable();
+            bool isSharedObject();
 
             ElfStringTable* findStringTable(uint32_t i);
             bool insideTextRange(uint64_t a);
@@ -262,6 +263,8 @@ namespace EPAX {
             void generateRegisterRestore(std::vector<std::string>& insnStrs);
             void generateRegisterSave(std::vector<std::string>& insnStrs);
             InstrumentationVariable* getGlobalVariable(std::string varName);
+            void getInitializationPoints(std::vector<InstrumentationPoint*>&
+              initInstPts);
             uint64_t getInstrumentedDataStartAddress();
             uint64_t getInstrumentedDataStartOffset();
             uint64_t getInstrumentedDataSize() { return instDataSize; }
@@ -301,6 +304,7 @@ namespace EPAX {
             void setUpInstrumentationPointsWithTrampolines();
             void setUpInstrumentationVariables();
             void updateSectionOffsets(SectionHeader* increasedSectionHeader);
+            void wedge(uint64_t wedgeSize);
 
         }; // class InstrumentedElfBinary
 
@@ -368,6 +372,7 @@ namespace EPAX {
             virtual void incrementSectionCount() = 0;
             virtual void incrementSegmentCount() = 0;
             virtual void setSecTableOffset(uint64_t) = 0;
+            virtual void setStartAddr(uint64_t) = 0;
 
         }; // class FileHeader
 
@@ -397,6 +402,7 @@ namespace EPAX {
             void incrementSectionCount();
             void incrementSegmentCount();
             void setSecTableOffset(uint64_t);
+            void setStartAddr(uint64_t);
 
         }; // class FileHeader32
 
@@ -425,6 +431,7 @@ namespace EPAX {
             void incrementSectionCount();
             void incrementSegmentCount();
             void setSecTableOffset(uint64_t);
+            void setStartAddr(uint64_t);
 
         }; // class FileHeader64
 
@@ -543,6 +550,7 @@ namespace EPAX {
             virtual uint64_t getInfo() = 0;
             virtual uint64_t getSymbolIndex() = 0;
             virtual uint64_t getRelType() = 0;
+            virtual uint64_t getAddend() = 0;
 
             ElfGlobalOffsetEntry* getEntry() { return gotEntry; }
             InstrumentationFunction* getInstrumentationFunction();
@@ -553,15 +561,19 @@ namespace EPAX {
             bool hasPLTFunction() { return withPLTFunction; }
 
             virtual bool isPLTRelocation() = 0;
+            virtual bool isRelativeRelocation() = 0;
 
             virtual void setAddress(uint64_t) = 0;
             virtual void setSymbolIndex(uint64_t) = 0;
             virtual void setRelType(uint64_t) = 0;
+            virtual void setAddend(uint64_t) = 0;
 
             void setEntry(ElfGlobalOffsetEntry* e) { gotEntry = e; }
             void setInstrumentationFunction(InstrumentationFunction* i);
             void setPLTFunction(Function* f);
             void setSymbol(ElfSymbol* sym) { symbol = sym; }
+
+            void wedge(uint64_t);
   
         }; // class ElfRelocation
 
@@ -574,12 +586,15 @@ namespace EPAX {
             uint64_t getInfo();
             uint64_t getSymbolIndex();
             uint64_t getRelType();
+            uint64_t getAddend();
 
             bool isPLTRelocation();
+            bool isRelativeRelocation();
   
             void setAddress(uint64_t);
             void setSymbolIndex(uint64_t);
             void setRelType(uint64_t);
+            void setAddend(uint64_t);
 
         }; // class ElfRelocation32
 
@@ -592,12 +607,15 @@ namespace EPAX {
             uint64_t getInfo();
             uint64_t getSymbolIndex();
             uint64_t getRelType();
+            uint64_t getAddend();
 
             bool isPLTRelocation();
+            bool isRelativeRelocation();
   
             void setAddress(uint64_t);
             void setSymbolIndex(uint64_t);
             void setRelType(uint64_t);
+            void setAddend(uint64_t);
 
         }; // class ElfRelocation64
 
@@ -871,8 +889,13 @@ namespace EPAX {
             virtual uint64_t getIntValue() = 0;
             virtual uint64_t getTag() = 0;
 
+            bool isAddressDynamic();
+            bool isFini();
+            bool isFiniArray();
             bool isGNUHash();
             bool isHash();
+            bool isInit();
+            bool isInitArray();
             bool isJmpRel();
             bool isPLTGOT();
             bool isPLTRelSz();

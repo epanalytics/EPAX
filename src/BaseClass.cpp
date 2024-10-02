@@ -114,6 +114,13 @@ namespace EPAX {
         return (a >= addr && a < addr + size);
     }
 
+    // Wedge an address: If the address exists, increase it by the given size
+    void MemoryBase::wedgeMemoryAddress(int64_t wedgeSize) {
+        if (!addr)
+            return;
+        addr += wedgeSize;
+    }
+
     bool NameBase::isName(std::string n) {
         if (n.compare(name) == 0) {
             return true;
