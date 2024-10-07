@@ -470,6 +470,7 @@ namespace EPAX {
     protected:
         InstrumentationVariable* threadDataVariable;
         int64_t memopNumberInBlock;   // 0-indexed
+
         // BufferEntry Data
         uint8_t isSWPrefetch;
         uint8_t isLoad;

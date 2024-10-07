@@ -1051,6 +1051,7 @@ lowMemAddr  NZCV    sp
       uint64_t bbID) : threadDataVariable(threadVar),
       numMemopsInBlock(numMemops), flushFunction(func), imageIDVar(imageID),
       bbIndex(bbID) {
+
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
@@ -1079,6 +1080,7 @@ lowMemAddr  NZCV    sp
 
         // 1. Get the Thread Data (an AddressStreamStats)
         putStartOfAddressStreamStatsInReg1(pt);
+#ifndef SLIMSTATS
         // 1.5 Increment the count for this bb:
         //   R2 <- address of Counters in AddressStreamStats
         //   R3 <- the start of the Counters array
@@ -1118,6 +1120,7 @@ lowMemAddr  NZCV    sp
         pt->addAddRegImmCommand(reg3, reg3, EPAXRegister_INVALID, 1);
         //   store R3 at R2
         pt->addStoreRegAtRegCommand(reg3, reg2);
+#endif
 
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
@@ -1654,9 +1657,23 @@ lowMemAddr  NZCV    sp
         // 7. Set imageID
         setBufferEntryValue(pt, imageID, offsetof(BufferEntry, imageid),
           sizeof(uint64_t));
+
+        // insnAddress -> address
+        // size -> swprefetchflag
+#ifdef SLIMSTATS
+        setBufferEntryValue(pt, memInsn->getMemoryAddress(),
+          offsetof(BufferEntry, memseq), sizeof(uint64_t));
+        // STATIC-TODO: Update this to more accurate size when merging new 
+        // static analysis changes
+        uint64_t suspectedSize = memInsn->getElementSize();
+        uint64_t elemSize = (suspectedSize == 0) ? 64 : suspectedSize;
+        setBufferEntryValue(pt, ((uint8_t)elemSize), offsetof(BufferEntry, swprefetchflag),
+          sizeof(uint8_t));
+#else
         // 8. Set memseq
         setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
           sizeof(uint64_t));
+#endif
 
         // 9. Set address based on addressing mode
         EPAXAddressingMode mode = memInsn->getAddressingMode();

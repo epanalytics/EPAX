@@ -2018,8 +2018,8 @@ namespace EPAX {
      *
      * @param insn an INSN object, this should only be called on memops and
      *    should only be called once per block
-	   * @param threadDataVAR a pointer to a threadData table
-	   *    (see BIN_declareThreadDataTableVariable)
+     * @param threadDataVAR a pointer to a threadData table
+     *    (see BIN_declareThreadDataTableVariable)
      * @param numMemops  the number of memops in the BBL
      * @param flush  the function to flush with
      * @param imageID an epa-inst-libs image ID (see the repo for more info)
