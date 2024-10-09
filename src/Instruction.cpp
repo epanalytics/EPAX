@@ -95,6 +95,36 @@ namespace EPAX {
             delete linkTo;
     }
 
+    // this function checks for whether we are dealing with "cbz" or 
+    // "cbnz" instructions
+    //  STATIC-TODO: Name works for now. When merging static code, should
+    //  rename or use all branch enums instead
+    inline bool isCondBranInsn(const std::string& insnString) {
+        // 2 first leters should be checked by this point
+        // double check min length reqs
+        int len = insnString.length();
+        if (len < 4) return false;
+
+        // check 3rd letter
+        bool isZ = std::tolower(insnString[2]) == 'z'; 
+        bool isN = std::tolower(insnString[2]) == 'n';
+        // we want cbz or cbnz
+        if (!isZ || !isN) return false;
+
+        char toCheck;
+        if (isZ) {
+            toCheck = std::tolower(insnString[3]);
+            if (toCheck == ' ') return true;
+        }
+        // isN is true at this point
+        // double check len assumptions
+        if (len < 5) return false;
+        toCheck = std::tolower(insnString[4]);
+        if (toCheck == ' ')
+            return true;
+        else
+            return false;
+    }
 
     // this function checks for whether we are dealing with "b" or
     //  "bl" instructions.
@@ -106,7 +136,17 @@ namespace EPAX {
         if (len < 2) return false;
 
         // check the first character (in case insensitive manner)
-        if (std::tolower(insnString[0]) != 'b') return false;
+        bool isB = std::tolower(insnString[0]) == 'b';
+        bool isC = std::tolower(insnString[0]) == 'c';
+        bool isCB = std::tolower(insnString[1]) == 'b';
+        isCB = isC && isCB;
+        // we want our string to start with either b or cb
+        if (!isB && !isCB) {
+            return false;
+        }
+
+        if (isCondBranInsn(insnString)) return true;
+        // else check if is bl
 
         // check the second character (for bl)
         char secondChar = std::tolower(insnString[1]);
@@ -138,7 +178,65 @@ namespace EPAX {
         return retBytes;
     }
 
-    // given "b/bl ADDR", extract ADDR
+    // function for encoding the insns cbz and cbnz
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getCondBranchBytes(uint64_t start, uint64_t target, 
+      std::string& insnString) {
+        // space saving is used hence the >> 2
+        int32_t imm19 = (target) >> 2;
+
+        // if imm199 is negative, we need to set the MSB to 1 to indicate so
+        if (target >= 0x80000000) {
+            imm19 = imm19 | 0x40000;
+        }
+        // only want the lower 19 bits
+        imm19 = imm19 & 0x7ffff;
+        // save 5 bits of space for register number 
+        uint32_t retBytes = 0x34000000 | (imm19 << 5);
+        //uint32_t retBytes = 0x3400,0000 | (imm19 << 4);
+        bool isNot = std::tolower(insnString[2]) == 'n';
+        if (isNot) {
+            retBytes = retBytes | 0x1000000;
+        }
+
+        //figure out what reg we are working with
+        int len = insnString.length();
+        int idx = 0;
+        while (idx < len) {
+            char curChar = std::tolower(insnString[idx]);
+            if (curChar == ' ') {
+                idx++;
+                break;
+            }
+            idx++;
+        }
+        bool isXReg = std::tolower(insnString[idx]) == 'x';
+        if (isXReg)
+            retBytes = retBytes | 0x80000000;
+            //retBytes = retBytes | 0x8000,0000;
+        // registers are numbered 0-31, so two digits at max
+        idx++; // now pointing at first digit
+        // working with 1 digit logic
+        uint8_t regNum;
+        if ( std::tolower(insnString[idx+1]) == ',') {
+            // char '0' (zero) is 48 so we convert to its true value from 
+            // its ascii value
+            regNum = ((uint8_t)insnString[idx]) - 48; 
+        // working with 2 digits logic
+        } else {
+            uint8_t temp = ((uint8_t)insnString[idx]) - 48;
+            temp = temp * 10;
+            regNum = ((uint8_t)insnString[idx+1]) - 48; 
+            regNum += temp;
+        }
+        EPAXAssert(regNum <= 31, "Somehow got invalid register number of 0x"
+          << std::hex << regNum << std::endl);
+
+        retBytes = retBytes | regNum;
+        return retBytes;
+    }
+
+    // given "b[l] <ADDR>" or "cb[n]z <reg>, <ADDR>, extract ADDR
     inline uint64_t parseTargetAddress(const std::string& insnString) {
         size_t pos = insnString.find_last_of(" #");
 
@@ -191,8 +289,15 @@ namespace EPAX {
             }
 
             bool isLink = insnString[1] == 'l';
-            uint32_t encodedInsn = getBranchBytes(startAddr, targetAddr,
-              isLink);
+            bool isCond = std::tolower(insnString[0]) == 'c';
+            uint32_t encodedInsn;
+            if (isCond) {
+                encodedInsn = getCondBranchBytes(startAddr, targetAddr,
+                  insnString);
+            } else {
+                encodedInsn = getBranchBytes(startAddr, targetAddr,
+                  isLink);
+            }
             bytes.resize(4);
             
             // assuming little endian
