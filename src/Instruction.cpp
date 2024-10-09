@@ -127,7 +127,7 @@ namespace EPAX {
     }
 
     // this function checks for whether we are dealing with "b" or
-    //  "bl" instructions.
+    //  "bl" instructions or "cbz" or "cbnz".
     //  STATIC-TODO: Name works for now. When merging static code, should
     //  rename or use all branch enums instead
     inline bool isBranchInstruction(const std::string& insnString) {
@@ -156,6 +156,18 @@ namespace EPAX {
         return false;
     }
 
+    // this function checks for whether the string "adrp <rest of string>" has
+    // been passed
+    inline bool isADRPInstruction(const std::string& insnString) {
+        if (std::tolower(insnString[0]) != 'a') return false;
+        if (std::tolower(insnString[1]) != 'd') return false;
+        if (std::tolower(insnString[2]) != 'r') return false;
+        if (std::tolower(insnString[3]) != 'p') return false;
+        if (std::tolower(insnString[4]) != ' ') return false;
+
+        return true;
+    }
+
     // Emmet's function for encoding the b and bl
     // TODO: Consider moving encoding to string creation rather than assembly
     inline uint32_t getBranchBytes(uint64_t start, uint64_t target, bool isLink)
@@ -176,6 +188,29 @@ namespace EPAX {
         }
         retBytes = retBytes | imm26;
         return retBytes;
+    }
+
+    // idx should already be pointing to the first numerical digit of the reg
+    // num string. String should look like <...> x5, <...> where idx points at
+    // '5'
+    inline uint8_t convertRegNumber(int idx, std::string& insnString) {
+        // registers are numbered 0-31, so two digits at max
+        // working with 1 digit logic
+        uint8_t regNum;
+        if ( std::tolower(insnString[idx+1]) == ',') {
+            // char '0' (zero) is 48 so we convert to its true value from 
+            // its ascii value
+            regNum = ((uint8_t)insnString[idx]) - 48; 
+        // working with 2 digits logic
+        } else {
+            uint8_t temp = ((uint8_t)insnString[idx]) - 48;
+            temp = temp * 10;
+            regNum = ((uint8_t)insnString[idx+1]) - 48; 
+            regNum += temp;
+        }
+        EPAXAssert(regNum <= 31, "Somehow got invalid register number of 0x"
+          << std::hex << regNum << std::endl);
+        return regNum;
     }
 
     // function for encoding the insns cbz and cbnz
@@ -214,23 +249,29 @@ namespace EPAX {
         if (isXReg)
             retBytes = retBytes | 0x80000000;
             //retBytes = retBytes | 0x8000,0000;
-        // registers are numbered 0-31, so two digits at max
         idx++; // now pointing at first digit
-        // working with 1 digit logic
-        uint8_t regNum;
-        if ( std::tolower(insnString[idx+1]) == ',') {
-            // char '0' (zero) is 48 so we convert to its true value from 
-            // its ascii value
-            regNum = ((uint8_t)insnString[idx]) - 48; 
-        // working with 2 digits logic
-        } else {
-            uint8_t temp = ((uint8_t)insnString[idx]) - 48;
-            temp = temp * 10;
-            regNum = ((uint8_t)insnString[idx+1]) - 48; 
-            regNum += temp;
-        }
-        EPAXAssert(regNum <= 31, "Somehow got invalid register number of 0x"
-          << std::hex << regNum << std::endl);
+        uint8_t regNum = convertRegNumber(idx, insnString);
+        retBytes = retBytes | regNum;
+        return retBytes;
+    }
+
+    // function for encoding the adrp insn
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getADRPBytes(uint64_t start, uint64_t target,
+      std::string& insnString) {
+        // target is is increments of 4096 so we shift right by 12
+        uint32_t imm = target >> 12;
+        //fprintf(stderr, "EEO\t imm: %#lx\n", imm);
+        // lower two bytes
+        uint32_t immLo = target && 0x3;
+        // upper 19 bytes
+        uint32_t immHi = target && 0x3ffffc;
+
+        uint32_t retBytes = 0x90000000 | (immLo << 29) | (immHi << 5);
+        // string should be exactly 'adrp x<num>, <const>' which means the first
+        // digit will always be at index 6 with the comma either at index 7 or 8
+        // depending on the register number.
+        uint8_t regNum = convertRegNumber(6, insnString);
 
         retBytes = retBytes | regNum;
         return retBytes;
@@ -307,6 +348,16 @@ namespace EPAX {
             bytes[3] = static_cast<uint8_t>((encodedInsn >> 24) & 0xFF);
             
             return bytes.size();
+        } else if (isADRPInstruction(insnString)) {
+            uint64_t targetAddr = parseTargetAddress(insnString);
+            if (targetAddr == 0)
+            {
+                std::cout << "targetAddr is 0 for insnString " << std::endl;
+                return 0;
+            }
+            uint32_t encodedInsn = getADRPBytes(startAddr, targetAddr,
+              insnString);
+
         }
 
         // If we did not find a validated assembly, and we are not dealing with
