@@ -473,6 +473,15 @@ namespace EPAX {
             uint32_t encodedInsn = getADRPBytes(startAddr, targetAddr,
               insnString);
 
+            bytes.resize(4);
+            
+            // assuming little endian
+            bytes[0] = static_cast<uint8_t>(encodedInsn & 0xFF);
+            bytes[1] = static_cast<uint8_t>((encodedInsn >> 8) & 0xFF);
+            bytes[2] = static_cast<uint8_t>((encodedInsn >> 16) & 0xFF);
+            bytes[3] = static_cast<uint8_t>((encodedInsn >> 24) & 0xFF);
+            
+            return bytes.size();
         }
 
         // If we did not find a validated assembly, and we are not dealing with
