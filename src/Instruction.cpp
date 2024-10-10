@@ -140,10 +140,14 @@ namespace EPAX {
         bool isC = std::tolower(insnString[0]) == 'c';
         bool isCB = std::tolower(insnString[1]) == 'b';
         isCB = isC && isCB;
+        bool isDot = insnString[1] == '.';
         // we want our string to start with either b or cb
-        if (!isB && !isCB) {
+        //if (!isB && !isCB) {
+        if (!(isB || isCB || isDot)) {
             return false;
         }
+
+        if (isB && isDot) return true;
 
         if (isCondBranInsn(insnString)) return true;
         // else check if is bl
@@ -215,12 +219,12 @@ namespace EPAX {
 
     // function for encoding the insns cbz and cbnz
     // TODO: Consider moving encoding to string creation rather than assembly
-    inline uint32_t getCondBranchBytes(uint64_t start, uint64_t target, 
+    inline uint32_t getCondZeroBranchBytes(uint64_t start, uint64_t target, 
       std::string& insnString) {
         // space saving is used hence the >> 2
         int32_t imm19 = (target) >> 2;
 
-        // if imm199 is negative, we need to set the MSB to 1 to indicate so
+        // if imm19 is negative, we need to set the MSB to 1 to indicate so
         if (target >= 0x80000000) {
             imm19 = imm19 | 0x40000;
         }
@@ -261,7 +265,6 @@ namespace EPAX {
       std::string& insnString) {
         // target is is increments of 4096 so we shift right by 12
         uint32_t imm = target >> 12;
-        //fprintf(stderr, "EEO\t imm: %#lx\n", imm);
         // lower two bytes
         uint32_t immLo = target && 0x3;
         // upper 19 bytes
@@ -274,6 +277,72 @@ namespace EPAX {
         uint8_t regNum = convertRegNumber(6, insnString);
 
         retBytes = retBytes | regNum;
+        return retBytes;
+    }
+
+    // function for encoding the insns cbz and cbnz
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getCondBranchBytes(uint64_t start, uint64_t target, 
+      std::string& insnString) {
+
+        // space saving is used hence the >> 2
+        uint32_t imm19 = target >> 2;
+
+        // if imm19 is negative, we need to set the MSB to 1 to indicate so
+        if (target >= 0x80000000) {
+            imm19 = imm19 | 0x40000;
+        }
+        // only want the lower 19 bits
+        imm19 = imm19 & 0x7ffff;
+        // save 4 bits of space for cond type
+        uint32_t retBytes = 0x54000000 | (imm19 << 5);
+
+        char cond1 = std::tolower(insnString[2]);
+        char cond2 = std::tolower(insnString[3]);
+        uint32_t condBytes = 0;
+
+        // UGLY UGLY not sure how to make better...
+        bool checkFlag = true;
+        if (cond1 == 'e' && cond2 == 'q')
+            condBytes = 0x0;
+        else if (cond1 == 'n' && cond2 == 'e')
+            condBytes = 0x1;
+        else if (cond1 == 'c' && cond2 == 's')
+            condBytes = 0x2;
+        else if (cond1 == 'c' && cond2 == 'c')
+            condBytes = 0x3;
+        else if (cond1 == 'm' && cond2 == 'i')
+            condBytes = 0x4;
+        else if (cond1 == 'p' && cond2 == 'l')
+            condBytes = 0x5;
+        else if (cond1 == 'v' && cond2 == 's')
+            condBytes = 0x6;
+        else if (cond1 == 'v' && cond2 == 'c')
+            condBytes = 0x7;
+        else if (cond1 == 'h' && cond2 == 'i')
+            condBytes = 0x8;
+        else if (cond1 == 'l' && cond2 == 's')
+            condBytes = 0x9;
+        else if (cond1 == 'g' && cond2 == 'e')
+            condBytes = 0xa;
+        else if (cond1 == 'l' && cond2 == 't')
+            condBytes = 0xb;
+        else if (cond1 == 'g' && cond2 == 't')
+            condBytes = 0xc;
+        else if (cond1 == 'l' && cond2 == 'e')
+            condBytes = 0xd;
+        else if (cond1 == 'a' && cond2 == 'l')
+            condBytes = 0xe;
+        else if (cond1 == 'n' && cond2 == 'v')
+            condBytes = 0xf;
+        else {
+            fprintf(stderr, "EEO\t something went wrong at address: %#llx\n",
+              start);
+            fprintf(stderr, "\t string: %s\n", insnString.c_str());
+            EPAXAssert(false, "Assert failing\n");
+        }
+        retBytes = retBytes | condBytes;           
+
         return retBytes;
     }
 
@@ -330,9 +399,13 @@ namespace EPAX {
             }
 
             bool isLink = insnString[1] == 'l';
-            bool isCond = std::tolower(insnString[0]) == 'c';
+            bool isCondZero = std::tolower(insnString[0]) == 'c';
+            bool isCond = insnString[1] == '.';
             uint32_t encodedInsn;
-            if (isCond) {
+            if (isCondZero) {
+                encodedInsn = getCondZeroBranchBytes(startAddr, targetAddr,
+                  insnString);
+            } else if (isCond) {
                 encodedInsn = getCondBranchBytes(startAddr, targetAddr,
                   insnString);
             } else {
