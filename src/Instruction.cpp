@@ -95,6 +95,48 @@ namespace EPAX {
             delete linkTo;
     }
 
+    // this function checks that b.<cond> is one of the appropriate 16 cond
+    inline bool checkValidCondition(const std::string& insnString) {
+        char cond1 = std::tolower(insnString[2]);
+        char cond2 = std::tolower(insnString[3]);
+        if (cond1 == 'e' && cond2 == 'q')
+            return true;
+        else if (cond1 == 'n' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'c' && cond2 == 's')
+            return true;
+        else if (cond1 == 'c' && cond2 == 'c')
+            return true;
+        else if (cond1 == 'm' && cond2 == 'i')
+            return true;
+        else if (cond1 == 'p' && cond2 == 'l')
+            return true;
+        else if (cond1 == 'v' && cond2 == 's')
+            return true;
+        else if (cond1 == 'v' && cond2 == 'c')
+            return true;
+        else if (cond1 == 'h' && cond2 == 'i')
+            return true;
+        else if (cond1 == 'l' && cond2 == 's')
+            return true;
+        else if (cond1 == 'g' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'l' && cond2 == 't')
+            return true;
+        else if (cond1 == 'g' && cond2 == 't')
+            return true;
+        else if (cond1 == 'l' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'a' && cond2 == 'l')
+            return true;
+        else if (cond1 == 'n' && cond2 == 'v')
+            return true;
+        else {
+            return false;
+        }
+
+    }
+
     // this function checks for whether we are dealing with "cbz" or 
     // "cbnz" instructions
     //  STATIC-TODO: Name works for now. When merging static code, should
@@ -147,7 +189,7 @@ namespace EPAX {
             return false;
         }
 
-        if (isB && isDot) return true;
+        if (isB && isDot) return checkValidCondition(insnString);
 
         if (isCondBranInsn(insnString)) return true;
         // else check if is bl
