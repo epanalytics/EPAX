@@ -176,6 +176,7 @@ namespace EPAX {
         // try to return from this function as soon as possible.
         const size_t len = insnString.length();
         if (len < 2) return false;
+        if (insnString.find('\n') != std::string::npos) return false;
 
         // check the first character (in case insensitive manner)
         bool isB = std::tolower(insnString[0]) == 'b';
@@ -205,11 +206,16 @@ namespace EPAX {
     // this function checks for whether the string "adrp <rest of string>" has
     // been passed
     inline bool isADRPInstruction(const std::string& insnString) {
+        // If the passed string is formatted correctly, there is no way for 
+        // there to be a buffer overflow here. If the passed string is not 
+        // formatted correctly (e.g., it just contains the mnemonic adrp and 
+        // nothing else), then it will be easier to debug if it seg faults here.
         if (std::tolower(insnString[0]) != 'a') return false;
         if (std::tolower(insnString[1]) != 'd') return false;
         if (std::tolower(insnString[2]) != 'r') return false;
         if (std::tolower(insnString[3]) != 'p') return false;
         if (std::tolower(insnString[4]) != ' ') return false;
+        if (insnString.find('\n') != std::string::npos) return false;
 
         return true;
     }
@@ -307,10 +313,12 @@ namespace EPAX {
       std::string& insnString) {
         // target is is increments of 4096 so we shift right by 12
         uint32_t imm = target >> 12;
-        // lower two bytes
-        uint32_t immLo = target && 0x3;
+        // lower two bits
+        uint32_t immLo = imm & 0x3;
         // upper 19 bytes
-        uint32_t immHi = target && 0x3ffffc;
+        uint32_t immHi = imm & 0x1ffffc;
+        if (target > 0x80000000) immHi | 0x100000;
+        immHi = immHi >> 2;
 
         uint32_t retBytes = 0x90000000 | (immLo << 29) | (immHi << 5);
         // string should be exactly 'adrp x<num>, <const>' which means the first
