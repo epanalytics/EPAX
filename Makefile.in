@@ -57,7 +57,7 @@ local-install: bin lib
 interface:
 	$(MAKE) -C src/ interface
 
-examples:
+examples: lib
 	$(MAKE) -C examples/
 
 docs:

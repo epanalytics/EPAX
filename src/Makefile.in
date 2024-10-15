@@ -22,9 +22,8 @@ BINTGT       = epax
 LIBTGT       = lib$(BINTGT).so
 LDLOCAL      = -L. -l$(BINTGT)
 
-FILS         = BaseClass BasicBlock Binary ControlFlow InstrumentationPoint InstrumentationCommand Instruction DarmInstruction CapstoneInstruction InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
+FILS         = BaseClass BasicBlock Binary CapstoneClassification ControlFlow EPAXCommonInternal InstrumentationPoint InstrumentationCommand Instruction DarmInstruction CapstoneInstruction InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
 SRCS         = $(foreach var,$(FILS),$(var).cpp)
-HDRS         = $(foreach var,$(FILS),$(var).hpp)
 OBJS         = $(foreach var,$(FILS),$(var).o)
 
 CLASSIFIER   = $(FMTDIR)/ARMv8_Instruction_Classification.csv
@@ -39,6 +38,7 @@ all: lib bin local-install
 CapstoneClassification.o: CapstoneClassification.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
+classification: CapstoneClassication.cpp
 CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
 	$(PYC) ./c_classification.py $< $@
 
@@ -52,17 +52,17 @@ lib: $(LIBTGT)
 
 bin: $(BINTGT)
 
-$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
+$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
-$(LIBTGT): interface $(OBJS) CapstoneClassification.o EPAXCommonInternal.o
-	$(CXX) -o $@ $(OBJS) CapstoneClassification.o EPAXCommonInternal.o $(SHARED) $(LDFLAGS)
+$(LIBTGT): interface $(OBJS)
+	$(CXX) -o $@ $(OBJS) $(SHARED) $(LDFLAGS)
 
 local-install: $(BINTGT) $(LIBTGT)
 	$(CP) $(LIBTGT) $(LIBDIR)
 	$(CP) $(BINTGT) $(BINDIR)
 
-depend: interface
+depend: interface classification
 	g++ -E -MM $(INCLUDE) $(SRCS) CapstoneClassification.cpp > .EPAX_DEPENDS
 
 interface: $(INCDIR)/Interface.h
