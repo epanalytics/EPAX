@@ -249,6 +249,35 @@ namespace EPAX {
         // registers are numbered 0-31, so two digits at max
         // working with 1 digit logic
         uint8_t regNum;
+        // lr is register 30
+        if (std::tolower(insnString[idx]) == 'r') {
+            if (std::tolower(insnString[idx-1]) == 'l') {
+                return 30;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+        // fp is register 29
+        if (std::tolower(insnString[idx]) == 'p') {
+            if (std::tolower(insnString[idx-1]) == 'f') {
+                return 29;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+        // xzr is register 31, though I don't expect this to ever be hit.
+        if (std::tolower(insnString[idx]) == 'z') {
+            if (std::tolower(insnString[idx-1]) == 'x' &&
+                std::tolower(insnString[idx+1]) == 'r') {
+                return 31;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+
         if ( std::tolower(insnString[idx+1]) == ',') {
             // char '0' (zero) is 48 so we convert to its true value from 
             // its ascii value
@@ -260,8 +289,8 @@ namespace EPAX {
             regNum = ((uint8_t)insnString[idx+1]) - 48; 
             regNum += temp;
         }
-        EPAXAssert(regNum <= 31, "Somehow got invalid register number of 0x"
-          << std::hex << regNum << std::endl);
+        EPAXAssert(regNum <= 31, "Somehow got invalid register number of "
+          << std::dec << regNum << std::endl);
         return regNum;
     }
 
