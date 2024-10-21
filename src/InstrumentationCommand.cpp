@@ -2013,10 +2013,19 @@ lowMemAddr  NZCV    sp
         }
 
         // R1 = base + (index [mod imm])
-        //    add R1, R1, R3
+        //    add R1, R1, base
         command.str("");
-        command << "add " << reg1Str << ", " << reg1Str << ", " <<
-          EPAXRegisterString[baseReg];
+        // sp is not allowed to be the last register
+        // TODO: Update Inst Pts with add command so that we can do this if
+        //       everywhere
+        EPAXAssert(!(baseReg == EPAXRegister_sp && reg1 == EPAXRegister_sp),
+          "Cannot add sp, sp, sp")
+        if (baseReg == EPAXRegister_sp && reg1 != EPAXRegister_sp)
+            command << "add " << reg1Str << ", " << EPAXRegisterString[baseReg]
+              << ", " << reg1Str;
+        else
+            command << "add " << reg1Str << ", " << reg1Str << ", " <<
+              EPAXRegisterString[baseReg];
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, address)
