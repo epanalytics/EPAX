@@ -140,12 +140,357 @@ namespace EPAX {
         memcpy(instructionBytes, insnBuf, size);
     }
 
+    // this function checks that b.<cond> is one of the appropriate 16 cond
+    inline bool checkValidCondition(const std::string& insnString) {
+        char cond1 = std::tolower(insnString[2]);
+        char cond2 = std::tolower(insnString[3]);
+        if (cond1 == 'e' && cond2 == 'q')
+            return true;
+        else if (cond1 == 'n' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'c' && cond2 == 's')
+            return true;
+        else if (cond1 == 'c' && cond2 == 'c')
+            return true;
+        else if (cond1 == 'm' && cond2 == 'i')
+            return true;
+        else if (cond1 == 'p' && cond2 == 'l')
+            return true;
+        else if (cond1 == 'v' && cond2 == 's')
+            return true;
+        else if (cond1 == 'v' && cond2 == 'c')
+            return true;
+        else if (cond1 == 'h' && cond2 == 'i')
+            return true;
+        else if (cond1 == 'l' && cond2 == 's')
+            return true;
+        else if (cond1 == 'g' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'l' && cond2 == 't')
+            return true;
+        else if (cond1 == 'g' && cond2 == 't')
+            return true;
+        else if (cond1 == 'l' && cond2 == 'e')
+            return true;
+        else if (cond1 == 'a' && cond2 == 'l')
+            return true;
+        else if (cond1 == 'n' && cond2 == 'v')
+            return true;
+        else {
+            return false;
+        }
+
+    }
+
+    // this function checks for whether we are dealing with "cbz" or 
+    // "cbnz" instructions
+    //  STATIC-TODO: Name works for now. When merging static code, should
+    //  rename or use all branch enums instead
+    inline bool isCondBranInsn(const std::string& insnString) {
+        // 2 first leters should be checked by this point
+        // double check min length reqs
+        int len = insnString.length();
+        if (len < 4) return false;
+
+        // check 3rd letter
+        bool isZ = std::tolower(insnString[2]) == 'z'; 
+        bool isN = std::tolower(insnString[2]) == 'n';
+        // we want cbz or cbnz
+        if (!isZ || !isN) return false;
+
+        char toCheck;
+        if (isZ) {
+            toCheck = std::tolower(insnString[3]);
+            if (toCheck == ' ') return true;
+        }
+        // isN is true at this point
+        // double check len assumptions
+        if (len < 5) return false;
+        toCheck = std::tolower(insnString[4]);
+        if (toCheck == ' ')
+            return true;
+        else
+            return false;
+    }
+
+    // this function checks for whether we are dealing with "b" or
+    //  "bl" instructions or "cbz" or "cbnz".
+    //  STATIC-TODO: Name works for now. When merging static code, should
+    //  rename or use all branch enums instead
+    inline bool isBranchInstruction(const std::string& insnString) {
+        // try to return from this function as soon as possible.
+        const size_t len = insnString.length();
+        if (len < 2) return false;
+        if (insnString.find('\n') != std::string::npos) return false;
+
+        // check the first character (in case insensitive manner)
+        bool isB = std::tolower(insnString[0]) == 'b';
+        bool isC = std::tolower(insnString[0]) == 'c';
+        bool isCB = std::tolower(insnString[1]) == 'b';
+        isCB = isC && isCB;
+        bool isDot = insnString[1] == '.';
+        // we want our string to start with either b or cb
+        //if (!isB && !isCB) {
+        if (!(isB || isCB || isDot)) {
+            return false;
+        }
+
+        if (isB && isDot) return checkValidCondition(insnString);
+
+        if (isCondBranInsn(insnString)) return true;
+        // else check if is bl
+
+        // check the second character (for bl)
+        char secondChar = std::tolower(insnString[1]);
+        if (secondChar == ' ') return true;
+        if (secondChar == 'l' && len > 2 && insnString[2] == ' ') return true;
+
+        return false;
+    }
+
+    // this function checks for whether the string "adrp <rest of string>" has
+    // been passed
+    inline bool isADRPInstruction(const std::string& insnString) {
+        // If the passed string is formatted correctly, there is no way for 
+        // there to be a buffer overflow here. If the passed string is not 
+        // formatted correctly (e.g., it just contains the mnemonic adrp and 
+        // nothing else), then it will be easier to debug if it seg faults here.
+        if (std::tolower(insnString[0]) != 'a') return false;
+        if (std::tolower(insnString[1]) != 'd') return false;
+        if (std::tolower(insnString[2]) != 'r') return false;
+        if (std::tolower(insnString[3]) != 'p') return false;
+        if (std::tolower(insnString[4]) != ' ') return false;
+        if (insnString.find('\n') != std::string::npos) return false;
+
+        return true;
+    }
+
+    // Emmet's function for encoding the b and bl
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getBranchBytes(uint64_t start, uint64_t target, bool isLink)
+    {
+        // space saving is used hence the >> 2
+        int32_t imm26 = (target - start) >> 2;
+        // if imm26 is negative, we need to set the MSB to 1 to indicate so
+        if (target < start) {
+            imm26 = imm26 | 0x2000000;
+        }
+        // only want the lower 26 bits
+        imm26 = imm26 & 0x3ffffff;
+        uint32_t retBytes;
+        if (isLink) {
+            retBytes = 0x94000000;
+        } else {
+            retBytes = 0x14000000;
+        }
+        retBytes = retBytes | imm26;
+        return retBytes;
+    }
+
+    // idx should already be pointing to the first numerical digit of the reg
+    // num string. String should look like <...> x5, <...> where idx points at
+    // '5'
+    inline uint8_t convertRegNumber(int idx, std::string& insnString) {
+        // registers are numbered 0-31, so two digits at max
+        // working with 1 digit logic
+        uint8_t regNum;
+        // lr is register 30
+        if (std::tolower(insnString[idx]) == 'r') {
+            if (std::tolower(insnString[idx-1]) == 'l') {
+                return 30;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+        // fp is register 29
+        if (std::tolower(insnString[idx]) == 'p') {
+            if (std::tolower(insnString[idx-1]) == 'f') {
+                return 29;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+        // xzr is register 31, though I don't expect this to ever be hit.
+        if (std::tolower(insnString[idx]) == 'z') {
+            if (std::tolower(insnString[idx-1]) == 'x' &&
+                std::tolower(insnString[idx+1]) == 'r') {
+                return 31;
+            } else {
+                EPAXAssert(false, "Invalid String of " << insnString 
+                  << std::endl);
+            }
+        }
+
+        if ( std::tolower(insnString[idx+1]) == ',') {
+            // char '0' (zero) is 48 so we convert to its true value from 
+            // its ascii value
+            regNum = ((uint8_t)insnString[idx]) - 48; 
+        // working with 2 digits logic
+        } else {
+            uint8_t temp = ((uint8_t)insnString[idx]) - 48;
+            temp = temp * 10;
+            regNum = ((uint8_t)insnString[idx+1]) - 48; 
+            regNum += temp;
+        }
+        EPAXAssert(regNum <= 31, "Somehow got invalid register number of "
+          << std::dec << regNum << std::endl);
+        return regNum;
+    }
+
+    // function for encoding the insns cbz and cbnz
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getCondZeroBranchBytes(uint64_t start, uint64_t target, 
+      std::string& insnString) {
+        // space saving is used hence the >> 2
+        int32_t imm19 = (target) >> 2;
+
+        // if imm19 is negative, we need to set the MSB to 1 to indicate so
+        if (target >= 0x80000000) {
+            imm19 = imm19 | 0x40000;
+        }
+        // only want the lower 19 bits
+        imm19 = imm19 & 0x7ffff;
+        // save 5 bits of space for register number 
+        uint32_t retBytes = 0x34000000 | (imm19 << 5);
+        //uint32_t retBytes = 0x3400,0000 | (imm19 << 4);
+        bool isNot = std::tolower(insnString[2]) == 'n';
+        if (isNot) {
+            retBytes = retBytes | 0x1000000;
+        }
+
+        //figure out what reg we are working with
+        int len = insnString.length();
+        int idx = 0;
+        while (idx < len) {
+            char curChar = std::tolower(insnString[idx]);
+            if (curChar == ' ') {
+                idx++;
+                break;
+            }
+            idx++;
+        }
+        bool isXReg = std::tolower(insnString[idx]) == 'x';
+        if (isXReg)
+            retBytes = retBytes | 0x80000000;
+            //retBytes = retBytes | 0x8000,0000;
+        idx++; // now pointing at first digit
+        uint8_t regNum = convertRegNumber(idx, insnString);
+        retBytes = retBytes | regNum;
+        return retBytes;
+    }
+
+    // function for encoding the adrp insn
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getADRPBytes(uint64_t start, uint64_t target,
+      std::string& insnString) {
+        // target is is increments of 4096 so we shift right by 12
+        uint32_t imm = target >> 12;
+        // lower two bits
+        uint32_t immLo = imm & 0x3;
+        // upper 19 bytes
+        uint32_t immHi = imm & 0x1ffffc;
+        if (target > 0x80000000) immHi | 0x100000;
+        immHi = immHi >> 2;
+
+        uint32_t retBytes = 0x90000000 | (immLo << 29) | (immHi << 5);
+        // string should be exactly 'adrp x<num>, <const>' which means the first
+        // digit will always be at index 6 with the comma either at index 7 or 8
+        // depending on the register number.
+        uint8_t regNum = convertRegNumber(6, insnString);
+
+        retBytes = retBytes | regNum;
+        return retBytes;
+    }
+
+    // function for encoding the insns cbz and cbnz
+    // TODO: Consider moving encoding to string creation rather than assembly
+    inline uint32_t getCondBranchBytes(uint64_t start, uint64_t target, 
+      std::string& insnString) {
+
+        // space saving is used hence the >> 2
+        uint32_t imm19 = target >> 2;
+
+        // if imm19 is negative, we need to set the MSB to 1 to indicate so
+        if (target >= 0x80000000) {
+            imm19 = imm19 | 0x40000;
+        }
+        // only want the lower 19 bits
+        imm19 = imm19 & 0x7ffff;
+        // save 4 bits of space for cond type
+        uint32_t retBytes = 0x54000000 | (imm19 << 5);
+
+        char cond1 = std::tolower(insnString[2]);
+        char cond2 = std::tolower(insnString[3]);
+        uint32_t condBytes = 0;
+
+        // UGLY UGLY not sure how to make better...
+        bool checkFlag = true;
+        if (cond1 == 'e' && cond2 == 'q')
+            condBytes = 0x0;
+        else if (cond1 == 'n' && cond2 == 'e')
+            condBytes = 0x1;
+        else if (cond1 == 'c' && cond2 == 's')
+            condBytes = 0x2;
+        else if (cond1 == 'c' && cond2 == 'c')
+            condBytes = 0x3;
+        else if (cond1 == 'm' && cond2 == 'i')
+            condBytes = 0x4;
+        else if (cond1 == 'p' && cond2 == 'l')
+            condBytes = 0x5;
+        else if (cond1 == 'v' && cond2 == 's')
+            condBytes = 0x6;
+        else if (cond1 == 'v' && cond2 == 'c')
+            condBytes = 0x7;
+        else if (cond1 == 'h' && cond2 == 'i')
+            condBytes = 0x8;
+        else if (cond1 == 'l' && cond2 == 's')
+            condBytes = 0x9;
+        else if (cond1 == 'g' && cond2 == 'e')
+            condBytes = 0xa;
+        else if (cond1 == 'l' && cond2 == 't')
+            condBytes = 0xb;
+        else if (cond1 == 'g' && cond2 == 't')
+            condBytes = 0xc;
+        else if (cond1 == 'l' && cond2 == 'e')
+            condBytes = 0xd;
+        else if (cond1 == 'a' && cond2 == 'l')
+            condBytes = 0xe;
+        else if (cond1 == 'n' && cond2 == 'v')
+            condBytes = 0xf;
+        else {
+            fprintf(stderr, "EEO\t something went wrong at address: %#llx\n",
+              start);
+            fprintf(stderr, "\t string: %s\n", insnString.c_str());
+            EPAXAssert(false, "Assert failing\n");
+        }
+        retBytes = retBytes | condBytes;           
+
+        return retBytes;
+    }
+
+    // given "b[l] <ADDR>" or "cb[n]z <reg>, <ADDR>, extract ADDR
+    inline uint64_t parseTargetAddress(const std::string& insnString) {
+        size_t pos = insnString.find_last_of(" #");
+
+        if (pos == std::string::npos) return 0;
+
+        const char* start = insnString.c_str() + pos + 1;
+        if (*start == '0' && *(start + 1) == 'x') start += 2;
+        return strtoull(start, nullptr, 16);
+    }
+
     // Take the given insn(s) and turn them into a series of bytes. Returns
     // the number of bytes. Needs a starting address
     // NOTE: Please see docs/keystoneAssemblerNotes for a guide on creating
     //       assembly strings
     // NOTE: Unconditional jumps need to be an offset, not an address in 
     //       the instruction string
+    //
+    // static "cache" that is declared in InstructionBase
+    std::map<std::string, InstructionBase::AssemblerCacheEntry>
+      InstructionBase::assemblerCache;
     uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
       std::string insnString, uint64_t startAddr) {
 
@@ -158,6 +503,72 @@ namespace EPAX {
         ks_arch arch = KS_ARCH_ARM64;
         int mode = KS_MODE_LITTLE_ENDIAN;
 
+        // Check whether our assembler cache has (validated) assembly for the
+        // given string. If it is validated, set the bytes and skip assembly
+        AssemblerCacheEntry& entry = assemblerCache[insnString];
+        if (entry.isBytecodeValidated) {
+            bytes = entry.bytecode;
+            return bytes.size();
+        }
+
+        // check for b/bl and generate encoding
+        // STATIC-TODO: when merging with static code, update this to maybe
+        // take an enum
+        if (isBranchInstruction(insnString)) {
+            uint64_t targetAddr = parseTargetAddress(insnString);
+            if (targetAddr == 0)
+            {
+                std::cout << "targetAddr is 0 for insnString " << std::endl;
+                return 0;
+            }
+
+            bool isLink = insnString[1] == 'l';
+            bool isCondZero = std::tolower(insnString[0]) == 'c';
+            bool isCond = insnString[1] == '.';
+            uint32_t encodedInsn;
+            if (isCondZero) {
+                encodedInsn = getCondZeroBranchBytes(startAddr, targetAddr,
+                  insnString);
+            } else if (isCond) {
+                encodedInsn = getCondBranchBytes(startAddr, targetAddr,
+                  insnString);
+            } else {
+                encodedInsn = getBranchBytes(startAddr, targetAddr,
+                  isLink);
+            }
+            bytes.resize(4);
+            
+            // assuming little endian
+            bytes[0] = static_cast<uint8_t>(encodedInsn & 0xFF);
+            bytes[1] = static_cast<uint8_t>((encodedInsn >> 8) & 0xFF);
+            bytes[2] = static_cast<uint8_t>((encodedInsn >> 16) & 0xFF);
+            bytes[3] = static_cast<uint8_t>((encodedInsn >> 24) & 0xFF);
+            
+            return bytes.size();
+        } else if (isADRPInstruction(insnString)) {
+            uint64_t targetAddr = parseTargetAddress(insnString);
+            if (targetAddr == 0)
+            {
+                std::cout << "targetAddr is 0 for insnString " << std::endl;
+                return 0;
+            }
+            uint32_t encodedInsn = getADRPBytes(startAddr, targetAddr,
+              insnString);
+
+            bytes.resize(4);
+            
+            // assuming little endian
+            bytes[0] = static_cast<uint8_t>(encodedInsn & 0xFF);
+            bytes[1] = static_cast<uint8_t>((encodedInsn >> 8) & 0xFF);
+            bytes[2] = static_cast<uint8_t>((encodedInsn >> 16) & 0xFF);
+            bytes[3] = static_cast<uint8_t>((encodedInsn >> 24) & 0xFF);
+            
+            return bytes.size();
+        }
+
+        // If we did not find a validated assembly, and we are not dealing with
+        // b/bl instructions, assemble with Keystone
+        // TODO: Keep a static Keystone Engine?
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");
         bool passed = !(ks_asm(ks, insnString.c_str(), startAddr, &encoding, 
@@ -169,6 +580,31 @@ namespace EPAX {
         }
         ks_free(encoding);
         ks_close(ks);
+
+        // Add this assembly to our cache
+        bool isNewStartAddress = entry.startAddresses.insert(startAddr).second;
+        bool isBytecodeEmpty = entry.bytecode.empty();
+        bool isBytecodeEqual = (entry.bytecode == bytes);
+
+        // We can validate bytes for the string if:
+        //    - We have seen this string before
+        //    - We haven't seen this address before
+        //    - The assembly was the same
+        if (isNewStartAddress) {
+            // If this is the first time seeing this string, set the bytes
+            if (isBytecodeEmpty) {
+                entry.bytecode = bytes;
+            // If we have seen this string and assembly was the same, validate!
+            } else if (isBytecodeEqual && entry.startAddresses.size() > 1) {
+                entry.isBytecodeValidated = true;
+            // If we've seen this string but assembly not the same, invalidate
+            } else if (!isBytecodeEqual) {
+                entry.bytecode = bytes;
+                entry.isBytecodeValidated = false;
+            }
+        } else if (!isBytecodeEqual) {
+            entry.isBytecodeValidated = false;
+        }
         
         return bytes.size();
     }

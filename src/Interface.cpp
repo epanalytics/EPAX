@@ -61,68 +61,19 @@ namespace EPAX {
         return new Binary(fileName, BinaryFormat_undefined);
     }
 
-    void BIN_setUpDynamicInstrumentation(BIN bin, FUNC initFunction, bool
-      threaded) {
+    void BIN_setUpDynamicInstrumentation(BIN bin, VAR& dynCount, VAR&
+      dynStart, VAR& threads, bool threaded) {
         EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(FUNC, initFunction);
-
-        // Add tool_dynamic_init as a library function
-        IFUNC dynFunction = BIN_declareLibraryFunction(bin,
-          "tool_dynamic_init");
         // Declare variables that will be passed to tool_dynamic_init
         // Note: FinalizeInstrumentation will initialize these variables
-        VAR dynCount = BIN_declareVariable(bin, "_internal_EPAX_dynamicCount",
+        dynCount = BIN_declareVariable(bin, "_internal_EPAX_dynamicCount",
           sizeof(uint64_t), 1);
-        VAR dynStart = BIN_declareVariable(bin, "_internal_EPAX_dynamicArray",
+        dynStart = BIN_declareVariable(bin, "_internal_EPAX_dynamicArray",
           sizeof(DynamicInst**), 1);
-        VAR threads = BIN_declareVariableWithInt(bin,
+        threads = BIN_declareVariableWithInt(bin,
           "_internal_EPAX_dynamicThreads", sizeof(bool), threaded);
-        // Make the call
-        FUNC_assignArgumentWithVariableAddress(initFunction, 1, dynCount);
-        FUNC_assignArgumentWithVariableAddress(initFunction, 2, dynStart);
-        FUNC_assignArgumentWithVariableAddress(initFunction, 3, threads);
-        FUNC_callLibraryFunction(initFunction, dynFunction);
         // Let the binary know that we should expect dynamic inst points
         bin->setUpForDynamicInstrumentation();
-    }
-
-    void BIN_setUpImageFinalizationInstrumentation(BIN bin, FUNC finiFunction,
-      VAR imageID) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(FUNC, finiFunction);
-        EPAXVerifyType(VAR, imageID);
-
-        // Add tool_image_fini as a library function
-        IFUNC imageFini = BIN_declareLibraryFunction(bin, "tool_image_fini");
-
-        // Make the call
-        FUNC_assignArgumentWithVariableAddress(finiFunction, 1, imageID);
-        FUNC_callLibraryFunction(finiFunction, imageFini);
-    }
-
-    void BIN_setUpImageInitializationInstrumentation(BIN bin, FUNC initFunction,
-      VAR args, VAR imageID, VAR threadData) {
-        EPAXVerifyType(BIN, bin);
-        EPAXVerifyType(FUNC, initFunction);
-        EPAXVerifyType(VAR, args);
-        EPAXVerifyType(VAR, imageID);
-        EPAXVerifyType(VAR, threadData);
-
-        // Add tool_image_init as a library function
-        IFUNC imageInit = BIN_declareLibraryFunction(bin, "tool_image_init");
-
-        // Get the image ID for dynamic instrumentation key
-        uint64_t imageNum = BIN_getImageID(bin);
-
-        // Make the call
-        FUNC_assignArgumentWithVariableAddress(initFunction, 1, args, true,
-          GENERATE_KEY(imageNum, PointType_inits));
-        FUNC_assignArgumentWithVariableAddress(initFunction, 2, imageID, true,
-          GENERATE_KEY(imageNum, PointType_inits));
-        FUNC_assignArgumentWithVariableAddress(initFunction, 3, threadData,
-          true, GENERATE_KEY(imageNum, PointType_inits));
-        FUNC_callLibraryFunction(initFunction, imageInit, true,
-          GENERATE_KEY(imageNum, PointType_inits));
     }
 
     uint64_t BIN_getImageID(BIN bin) {
@@ -243,17 +194,6 @@ namespace EPAX {
         bin = NULL;
     }
 
-    // does not return
-    void BIN_run(BIN bin, int argc, char* argv[]){
-        EPAXVerifyType(BIN, bin);
-
-        EPAXAssert(BIN_isExecutable(bin), "This function only operates on "
-          "executable binaries");
-          bin->runBasic(argc, argv);
-
-        ShouldNotArrive;
-    }
-
     FUNC BIN_firstFunc(BIN bin){
         EPAXVerifyType(BIN, bin);
 
@@ -284,9 +224,14 @@ namespace EPAX {
         return bin->countFunctions();
     }
 
-    bool BIN_isExecutable(BIN bin){
+    bool BIN_isExecutable(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->isExecutable();
+    }
+
+    bool BIN_isInstrumentable(BIN bin) {
+        EPAXVerifyType(BIN, bin);
+        return (bin->isExecutable() || bin->isSharedObject());
     }
 
     uint32_t BIN_fileSize(BIN bin){
@@ -1777,10 +1722,6 @@ extern "C" {
 
     void EPAX_bin_destroy(EPAX_bin bin){
         EPAX::BIN_destroy((EPAX::BIN)bin);
-    }
-
-    void EPAX_bin_run(EPAX_bin bin, int argc, char** argv){
-        EPAX::BIN_run((EPAX::BIN)bin, argc, argv);
     }
 
     EPAX_func EPAX_bin_firstFunc(EPAX_bin bin){

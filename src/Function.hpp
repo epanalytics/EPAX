@@ -108,6 +108,7 @@ namespace EPAX {
         void disassemble();
 
         void updateHash();
+        void wedge(int64_t wedgeSize);
     }; // class Function
 
     class InstrumentedFunction : public Function {

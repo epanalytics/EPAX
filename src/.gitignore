@@ -9,6 +9,7 @@ EPAXDefs.hpp
 CapstoneClassification.cpp
 InstructionTable.hpp
 InstructionTable.cpp
+classification.stamp
 
 # Ignore .o files
 *.o

@@ -27,25 +27,57 @@
 
 namespace EPAX {
     /**
-     *  Represents a file for writing
+     *  Represents a file for buffered file writing
      */
     class OutputFile : public NameBase {
     private:
+        /**
+         * Buffer of bytes to write to the file
+         */
+        std::vector<rawbyte_t> buffer;
+
+        /**
+         * Size of the buffer (capacity)
+         */
+        static const size_t BUFFER_SIZE;
+
+        /**
+         * The next offset in the file to be written to
+         * Used for keeping track of non-sequential writes that cannot
+         * (currently) be handled by our buffer
+         */
+        uint64_t currentOffset;
+
         /**
          * The output file handle
          */
         std::ofstream handle;
 
+        /**
+        * \brief Flush the buffer to the `OutputFile`
+        *
+        * Write any buffered data to the output file and clear the buffer
+        *
+        */ 
+        void flushBufferToFile();
+
     public:
         /**
          * \brief Create an `OutputFile` for writing
          *
-         * Opens file `fileName` for writing
+         * Opens file `fileName` for writing and initializes the buffer
          *
          * \param fileName  The name of the file
          */
         OutputFile(std::string fileName);
         virtual ~OutputFile();
+
+        /**
+         * \brief Makes the `OutputFile` an executable
+         *
+         * Sets the permissions for the `OutputFile` to executable for the user
+         */
+        void makeExecutable();
 
         /**
          * \brief Write a bool to the `OutputFile`
@@ -60,8 +92,8 @@ namespace EPAX {
         /**
          * \brief Write to the `OutputFile`
          *
-         * Write `size` bytes from the `buffer` to the output file
-         * starting at offset `offset`
+         * Write `size` bytes to the output file starting at offset `offset`
+         * Uses buffering to optimize the I/O operations.
          *
          * \param offset  Where to start writing in the output file
          * \param size    The number of bytes to write
@@ -98,13 +130,6 @@ namespace EPAX {
          * \param size  The amount of data to write
          */
         void putZeros(uint64_t offset, uint64_t size);
-
-        /**
-         * \brief Makes the `OutputFile` an executable
-         *
-         * Sets the permissions for the `OutputFile` to executable for the user
-         */
-        void makeExecutable();
 
     }; // class BinaryOutputFile
 

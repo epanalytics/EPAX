@@ -50,6 +50,7 @@ namespace EPAX {
           startAddr);
     public:
         InstrumentationCommand(InstrumentationPoint* pt);
+        InstrumentationCommand(InstrumentationCommand& c);
         virtual ~InstrumentationCommand();
    
         InstrumentationInstruction* createInstrumentationInstruction(
@@ -57,6 +58,7 @@ namespace EPAX {
         // Submits the instructions -- Users should use this one to submit
         // and it can only be performed once. Returns the next address
         uint64_t generateCommandInstructions(uint64_t addr);
+        virtual InstrumentationCommand* makeCopy() { ShouldNotArrive; }
         void setInstrumentationPoint(InstrumentationPoint* newPt) 
           { instPoint = newPt; }
  
@@ -72,8 +74,10 @@ namespace EPAX {
     public:
         SimpleInstrumentationCommand(InstrumentationPoint* pt, 
           std::string insnAssembly);
+        SimpleInstrumentationCommand(SimpleInstrumentationCommand& c);
         virtual ~SimpleInstrumentationCommand() {}
 
+        virtual InstrumentationCommand* makeCopy();
         void print();
 
 
@@ -130,13 +134,17 @@ namespace EPAX {
         uint64_t sizeOfValue;
         virtual uint64_t getValue();
         uint64_t submitInstructions(uint64_t startAddr);
+        uint64_t submitInstructionsForHugeValue(uint64_t startAddr);
         uint64_t submitInstructionsForSmallValue(uint64_t startAddr);
+        bool valueIsHuge();
         bool valueIsSmall();
     public: 
         MoveValueIntoRegCommand(InstrumentationPoint* pt, EPAXRegister reg,
           uint64_t val, uint64_t valSize = sizeof(uint64_t));
+        MoveValueIntoRegCommand(MoveValueIntoRegCommand& c);
         virtual ~MoveValueIntoRegCommand() {}
 
+        virtual InstrumentationCommand* makeCopy();
         void print();
     }; // class MoveValueIntoRegCommand
 
@@ -151,8 +159,10 @@ namespace EPAX {
           EPAXRegister reg, InstrumentationVariable* variable, int64_t offset);
         LoadAddressIntoRegCommand(InstrumentationPoint* pt,
           EPAXRegister reg, std::string varName);
+        LoadAddressIntoRegCommand(LoadAddressIntoRegCommand& c);
         virtual ~LoadAddressIntoRegCommand() {}
 
+        virtual InstrumentationCommand* makeCopy();
         void print();
     }; // class LoadAddressIntoRegCommand
 
@@ -460,6 +470,7 @@ namespace EPAX {
     protected:
         InstrumentationVariable* threadDataVariable;
         int64_t memopNumberInBlock;   // 0-indexed
+
         // BufferEntry Data
         uint8_t isSWPrefetch;
         uint8_t isLoad;

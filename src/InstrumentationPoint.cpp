@@ -51,6 +51,23 @@ namespace EPAX {
         return compareMemory(p1, p2);
     }
 
+    bool compareMemoryType(InstrumentationPoint* p1, InstrumentationPoint* p2) {
+        // If the addresses are the same, then separate by type/key
+        if (p1->getMemoryAddress() == p2->getMemoryAddress()) {
+            // If points are both dynamic, then compare the keys
+            if (p1->getPointType() == InstrumentationPointType_dynamicUserCode
+              &&
+              p2->getPointType() == InstrumentationPointType_dynamicUserCode) {
+                return (((DynamicInstrumentationPoint*)p1)->getDynamicKey() <
+                  ((DynamicInstrumentationPoint*)p2)->getDynamicKey());
+            // If the points are different types, then compare the types
+            } else {
+                return (p1->getPointType() < p2->getPointType());
+            }
+        }
+        return compareMemory(p1, p2);
+    }
+
     InstrumentationPoint::InstrumentationPoint(BaseBinary* b, 
       DetailedInstruction* insn, InsnPosition pos)
         : FileBase(b, 0, 0),
@@ -64,8 +81,8 @@ namespace EPAX {
           insnPosition(pos),
           trampolineCreated(false),
           instrumentationAddr(0),
-          inlineCommands(false),
-          inlineLength(0)
+          inlineLength(0),
+          pointType(InstrumentationPointType_otherUserCode)
     {
         if (insn != INVALID_PTR)
             setMemoryAddress(insn->getMemoryAddress());
@@ -112,6 +129,18 @@ namespace EPAX {
               newCommand->setInstrumentationPoint(this);
               instCommands->push_back(newCommand);
         }
+    }
+
+    void InstrumentationPoint::addCommandsToFront(
+      std::vector<InstrumentationCommand*>* commands) {
+        for (std::vector<InstrumentationCommand*>::const_iterator it =
+          commands->begin(); it != commands->end(); it++) {
+              InstrumentationCommand* newCommand = (*it);
+              // Need to reset command's inst point
+              newCommand->setInstrumentationPoint(this);
+        }
+        instCommands->insert(instCommands->begin(), commands->begin(),
+          commands->end());
     }
 
     void InstrumentationPoint::addBranchCommand(PredCondition compType, 
@@ -277,6 +306,16 @@ namespace EPAX {
         }
     }
 
+    void InstrumentationPoint::getCopyOfCommands(
+      std::vector<InstrumentationCommand*>& copy) {
+        for (auto cItr = instCommands->begin(); cItr != instCommands->end();
+          cItr++) {
+            InstrumentationCommand* oldCommand = *cItr;
+            InstrumentationCommand* newCommand = oldCommand->makeCopy();
+            copy.push_back(newCommand);
+        }
+    }
+
     void InstrumentationPoint::getDeadGPRs(std::queue<EPAXRegister>& regNames,
       uint32_t numRegs) {
         getInstrumentedInsn()->getDeadGPRs(regNames, !executeInsnBefore(),
@@ -373,6 +412,20 @@ namespace EPAX {
         return false;
     }
 
+    bool InstrumentationPoint::isSameType(InstrumentationPoint& otherPt) {
+        return (pointType == otherPt.pointType);
+    }
+
+    void InstrumentationPoint::setToInline() {
+        EPAXAssert(pointType == InstrumentationPointType_otherUserCode,
+          "Currently you cannot inline a dynamic instrumentation point. "
+          "You also cannot inline initialization code since it will make "
+          "a function call. Or maybe you are setting this to be inlined "
+          "and it already is? Seems inefficient.");
+
+          pointType = InstrumentationPointType_inlinedUserCode;
+    }
+
     void InstrumentationPoint::setStartAddr(uint64_t addr) {
         instrumentationAddr = addr;
     }
@@ -406,9 +459,20 @@ namespace EPAX {
         : InstrumentationPoint(b, insn, pos),
           dynamicKey(key),
           dynamicSize(0) {
+
           EPAXAssert(dynamicKey > 0, "Trying to create a dynamic "
           "instrumentation point, but no key was given.");
+          if (GET_TYPE(dynamicKey) == PointType_inits)
+              pointType = InstrumentationPointType_initCode;
+          else
+              pointType = InstrumentationPointType_dynamicUserCode;
+
           dynamicData = new DynamicInstrumentationData(b, this);
+    }
+
+    DynamicInstrumentationPoint::~DynamicInstrumentationPoint() {
+        if (IS_VALID_PTR(dynamicData))
+            delete dynamicData;
     }
 
     InstrumentationVariable::InstrumentationVariable(BaseBinary* b,
@@ -447,12 +511,11 @@ namespace EPAX {
             getOutputFile()->putBytes(currentOffset, getVariableSize(), value);
     }
 
-    void InstrumentationVariable::initializeWithPointer(uint64_t offset,
-      InstrumentationVariable* ptr) {
-        // For now, add to a data structure since we don't have the address yet
-        // will initialize fully during emit
-        // Note: No error checking at this point in time
-        addressesToEmit[offset] = ptr;
+    void InstrumentationVariable::getPointerLocations(std::set<uint64_t>&
+      ptrOffsets) {
+        for (auto itr = addressesToEmit.begin(); itr != addressesToEmit.end();
+          itr++)
+            ptrOffsets.insert(itr->first);
     }
 
     void InstrumentationVariable::initialize(uint64_t offset, int64_t newValue,
@@ -468,6 +531,14 @@ namespace EPAX {
 
     void InstrumentationVariable::initialize(uint64_t offset, int64_t newValue){
         initialize(offset, newValue, getElementSize());
+    }
+
+    void InstrumentationVariable::initializeWithPointer(uint64_t offset,
+      InstrumentationVariable* ptr) {
+        // For now, add to a data structure since we don't have the address yet
+        // will initialize fully during emit
+        // Note: No error checking at this point in time
+        addressesToEmit[offset] = ptr;
     }
 
     void InstrumentationVariable::setStartAddr(uint64_t addr) {
@@ -527,6 +598,8 @@ namespace EPAX {
         //    bool IsEnabled;
 
         // Virtual address is where the inst pt is
+        // Note: This is a pointer and may need to be initialized at runtime
+        // for PIE binaries. This is handled in setUpInstrumentationVariables
         uint64_t currentOffset = getFileOffset();
         EPAXAssert(correspondingInstPoint != NULL, "Attempting to emit dynamic "
           "data but there is not corresponding instrumentation point");

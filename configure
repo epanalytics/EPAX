@@ -625,6 +625,7 @@ ac_includes_default="\
 enable_option_checking=no
 ac_subst_vars='LTLIBOBJS
 LIBOBJS
+SLIM_STATS
 EPA_INST_LIBS_INCLUDE
 EPA_INST_LIBS_PATH
 EPA_PEBIL_TOOLS_PATH
@@ -715,6 +716,7 @@ enable_pebil_libs
 enable_sve_insns
 enable_verbose
 enable_debug
+enable_memtrace
 enable_unittests
 '
       ac_precious_vars='build_alias
@@ -1347,6 +1349,7 @@ Optional Features:
                           assumes sve insns!)
   --disable-verbose       Turn off verbose mode
   --enable-debug          Turn on debug mode
+  --enable-memtrace       Switch to mem trace mode
   --disable-unittests     Do not configure unittests (in
                           external/epax-unittests)
 
@@ -4744,6 +4747,19 @@ if test "x$enable_debug" == "xyes"; then :
   CXXFLAGS="${CXXFLAGS} -DDEBUG"
 fi
 
+# Assume regular address stream
+SLIM_STATS=""
+# Check whether --enable-memtrace was given.
+if test "${enable_memtrace+set}" = set; then :
+  enableval=$enable_memtrace;
+fi
+
+
+if test "x$enable_memtrace" == "xyes"; then :
+  SLIM_STATS="-DSLIMSTATS"
+fi
+
+
 # Configure unittests by default
 # Check whether --enable-unittests was given.
 if test "${enable_unittests+set}" = set; then :
@@ -4888,6 +4904,7 @@ export ASM_SOURCE
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE
+export SLIM_STATS
 
 # Checks for typedefs, structures, and compiler characteristics.
 { $as_echo "$as_me:${as_lineno-$LINENO}: checking for stdbool.h that conforms to C99" >&5

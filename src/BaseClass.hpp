@@ -114,6 +114,7 @@ namespace EPAX {
         void setMemorySize(uint64_t s) { size = s; }
 
         bool inRange(uint64_t a);
+        void wedgeMemoryAddress(int64_t wedgeSize);
     }; // class MemoryBase
 
 
@@ -196,6 +197,7 @@ namespace EPAX {
         virtual bool is32Bit() = 0;
         virtual bool is64Bit() = 0;
         virtual bool isExecutable() = 0;
+        virtual bool isSharedObject() = 0;
 
         virtual uint64_t functionEndAddress(Function* f, Function* nextf) = 0;
 

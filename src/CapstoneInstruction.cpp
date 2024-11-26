@@ -782,7 +782,6 @@ namespace EPAX {
         }
     }
 
-
     DetailedInstruction* CapstoneInstructionV8::createInstrumentedInstruction(
       Function* newFunction) {
 

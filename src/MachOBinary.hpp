@@ -53,6 +53,7 @@ namespace EPAX {
             bool is32Bit();
             bool is64Bit();
             bool isExecutable();
+            bool isSharedObject() { ShouldNotArrive; }
 
             void findFunctions();
             void findSymbols();

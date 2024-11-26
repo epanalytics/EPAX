@@ -56,6 +56,11 @@ namespace EPAX {
     {
     }
 
+    InstrumentationCommand::InstrumentationCommand(InstrumentationCommand& c)
+      : IndexBase(c.getIndex()),
+        instPoint(INVALID_PTR),
+        instructionsSubmitted(false) {}
+
     InstrumentationCommand::~InstrumentationCommand() {
     }
 
@@ -87,6 +92,15 @@ namespace EPAX {
       : InstrumentationCommand(pt),
         insnString(insnAssembly)
     {
+    }
+
+    SimpleInstrumentationCommand::SimpleInstrumentationCommand(
+      SimpleInstrumentationCommand& c)
+      : InstrumentationCommand(c),
+        insnString(c.insnString) {}
+
+    InstrumentationCommand* SimpleInstrumentationCommand::makeCopy() {
+        return (new SimpleInstrumentationCommand(*this));
     }
 
     void SimpleInstrumentationCommand::print() {
@@ -283,8 +297,19 @@ namespace EPAX {
         }
     }
 
+    MoveValueIntoRegCommand::MoveValueIntoRegCommand(
+      MoveValueIntoRegCommand& c)
+      : InstrumentationCommand(c),
+        loadRegister(c.loadRegister),
+        value(c.value),
+        sizeOfValue(c.sizeOfValue) {}
+
     uint64_t MoveValueIntoRegCommand::getValue() {
         return value;
+    }
+
+    InstrumentationCommand* MoveValueIntoRegCommand::makeCopy() {
+        return (new MoveValueIntoRegCommand(*this));
     }
 
     void MoveValueIntoRegCommand::print() {
@@ -296,6 +321,10 @@ namespace EPAX {
         // If the value is small enough, we can do a regular move
         if (valueIsSmall())
            return submitInstructionsForSmallValue(startAddr);
+
+        // If value is too big, can't use adrp
+        if (valueIsHuge())
+           return submitInstructionsForHugeValue(startAddr);
 
         // Otherwise, use adrp + add
         uint64_t varAddress = this->getValue();
@@ -323,6 +352,42 @@ namespace EPAX {
         return submitInstructionFromString(stream.str(), startAddr);
     }
 
+    // Add instructions for a huge value
+    // Does NOT check to see that the value is huge. Do this before using
+    // this function with valueIsHuge
+    uint64_t MoveValueIntoRegCommand::submitInstructionsForHugeValue(
+      uint64_t startAddr) {
+        // The register was set during construction
+        // This is a huge value (greater 32 bits). Break the value up into
+        // 4 16-bit chunks, and use movz/movk with shifts to create the final
+        // 64-bit value
+        uint16_t top = value >> 48;
+        uint16_t midTop = (value >> 32) & 0xffff;
+        uint16_t midBottom = (value >> 16) & 0xffff;
+        uint16_t bottom = value & 0xffff;
+
+        std::stringstream movStream;
+        movStream.str("");
+        movStream << "movz " << EPAXRegisterString[loadRegister] << ", "
+          << HEX(top) << ", LSL #48";
+        startAddr = submitInstructionFromString(movStream.str(), startAddr);
+
+        movStream.str("");
+        movStream << "movk " << EPAXRegisterString[loadRegister] << ", "
+          << HEX(midTop) << ", LSL #32";
+        startAddr = submitInstructionFromString(movStream.str(), startAddr);
+
+        movStream.str("");
+        movStream << "movk " << EPAXRegisterString[loadRegister] << ", "
+          << HEX(midBottom) << ", LSL #16";
+        startAddr = submitInstructionFromString(movStream.str(), startAddr);
+
+        movStream.str("");
+        movStream << "movk " << EPAXRegisterString[loadRegister] << ", "
+          << HEX(bottom);
+        return submitInstructionFromString(movStream.str(), startAddr);
+    }
+
     // Add instructions for a small value
     // Does NOT check to see that the value is small. Do this before using
     // this function with valueIsSmall
@@ -335,6 +400,15 @@ namespace EPAX {
         movStream << "mov " << EPAXRegisterString[loadRegister] << ", "
           << HEX(value);
         return submitInstructionFromString(movStream.str(), startAddr);
+    }
+
+    // ADRP is the ideal method for moving, but it is limited to 4 GB
+    bool MoveValueIntoRegCommand::valueIsHuge() {
+        // The value can't be > than 4 GB for adrp
+        uint64_t fourGB = 0x100000000;
+        if (getValue() >= fourGB)
+            return true;
+        return false;
     }
 
     // 16-bit values can be moved directly and so are special cases
@@ -364,6 +438,12 @@ namespace EPAX {
         variable = instPoint->getBinary()->getGlobalVariable(varName);
     }
 
+    LoadAddressIntoRegCommand::LoadAddressIntoRegCommand(
+      LoadAddressIntoRegCommand& c)
+      : MoveValueIntoRegCommand(c),
+        loadOffset(c.loadOffset),
+        variable(c.variable) {}
+
     uint64_t LoadAddressIntoRegCommand::getValue() {
         // To load this address, we need the variable address:
         uint64_t varAddress = variable->getStartAddr();
@@ -373,6 +453,10 @@ namespace EPAX {
         varAddress += loadOffset;
 
         return varAddress;
+    }
+
+    InstrumentationCommand* LoadAddressIntoRegCommand::makeCopy() {
+        return (new LoadAddressIntoRegCommand(*this));
     }
 
     void LoadAddressIntoRegCommand::print() {
@@ -967,6 +1051,7 @@ lowMemAddr  NZCV    sp
       uint64_t bbID) : threadDataVariable(threadVar),
       numMemopsInBlock(numMemops), flushFunction(func), imageIDVar(imageID),
       bbIndex(bbID) {
+
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
         reg3 = EPAXRegister_x3;
@@ -995,6 +1080,7 @@ lowMemAddr  NZCV    sp
 
         // 1. Get the Thread Data (an AddressStreamStats)
         putStartOfAddressStreamStatsInReg1(pt);
+#ifndef SLIMSTATS
         // 1.5 Increment the count for this bb:
         //   R2 <- address of Counters in AddressStreamStats
         //   R3 <- the start of the Counters array
@@ -1034,6 +1120,7 @@ lowMemAddr  NZCV    sp
         pt->addAddRegImmCommand(reg3, reg3, EPAXRegister_INVALID, 1);
         //   store R3 at R2
         pt->addStoreRegAtRegCommand(reg3, reg2);
+#endif
 
         // 2. Get the start of the buffer and put it in R2
         putStartOfBufferInReg2(pt);
@@ -1570,9 +1657,23 @@ lowMemAddr  NZCV    sp
         // 7. Set imageID
         setBufferEntryValue(pt, imageID, offsetof(BufferEntry, imageid),
           sizeof(uint64_t));
+
+        // insnAddress -> address
+        // size -> swprefetchflag
+#ifdef SLIMSTATS
+        setBufferEntryValue(pt, memInsn->getMemoryAddress(),
+          offsetof(BufferEntry, memseq), sizeof(uint64_t));
+        // STATIC-TODO: Update this to more accurate size when merging new 
+        // static analysis changes
+        uint64_t suspectedSize = memInsn->getElementSize();
+        uint64_t elemSize = (suspectedSize == 0) ? 64 : suspectedSize;
+        setBufferEntryValue(pt, ((uint8_t)elemSize), offsetof(BufferEntry, swprefetchflag),
+          sizeof(uint8_t));
+#else
         // 8. Set memseq
         setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
           sizeof(uint64_t));
+#endif
 
         // 9. Set address based on addressing mode
         EPAXAddressingMode mode = memInsn->getAddressingMode();
@@ -1912,10 +2013,19 @@ lowMemAddr  NZCV    sp
         }
 
         // R1 = base + (index [mod imm])
-        //    add R1, R1, R3
+        //    add R1, R1, base
         command.str("");
-        command << "add " << reg1Str << ", " << reg1Str << ", " <<
-          EPAXRegisterString[baseReg];
+        // sp is not allowed to be the last register
+        // TODO: Update Inst Pts with add command so that we can do this if
+        //       everywhere
+        EPAXAssert(!(baseReg == EPAXRegister_sp && reg1 == EPAXRegister_sp),
+          "Cannot add sp, sp, sp")
+        if (baseReg == EPAXRegister_sp && reg1 != EPAXRegister_sp)
+            command << "add " << reg1Str << ", " << EPAXRegisterString[baseReg]
+              << ", " << reg1Str;
+        else
+            command << "add " << reg1Str << ", " << reg1Str << ", " <<
+              EPAXRegisterString[baseReg];
         pt->addSimpleCommand(command.str());
 
         // R3 = offsetof(BufferEntry, address)

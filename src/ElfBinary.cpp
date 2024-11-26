@@ -39,6 +39,7 @@
 #include "OutputFile.hpp"
 #include "Binary.hpp"
 #include "ElfBinary.hpp"
+#include "InstrumentationCommand.hpp"
 
 #include "Metasim.hpp"
 
@@ -683,14 +684,22 @@ namespace EPAX {
                 }
             }
 
+            // These functions are (currently) not parallelizable since they
+            // have heavy dependences between iterations. Performance analysis
+            // does not show huge overhead from these functions anyway.
             for (std::vector<Function*>::const_iterator it = functions->begin();
               it != functions->end(); it++){
                 Function* f = (*it);
                 f->disassemble();
                 (void) f->checkIfRelocatable();
-                f->computeLiveness();
             }
 
+            #pragma omp parallel for
+            for (std::vector<Function*>::const_iterator it = functions->begin();
+              it != functions->end(); it++){
+                Function* f = (*it);
+                f->computeLiveness();
+            }
 
             Function* prev = INVALID_PTR;
             for (std::vector<Function*>::const_iterator it = functions->begin(); 
@@ -1314,14 +1323,7 @@ namespace EPAX {
 
         void InstrumentedElfBinary::addInstrumentationVariable(
           InstrumentationVariable* var) {
-            if (var->isDynamicData()) {
-                EPAXAssert(useDynamicInst && IS_VALID_PTR(dynamicData),
-                  "Trying to declare data for a dynamic instrumentation point, "
-                  "but the binary has not been set up for dynamic "
-                  "instrumentation.");
-                dynamicData->push_back((DynamicInstrumentationData*)var);
-            } else
-                instrumentationVars->push_back(var);
+            instrumentationVars->push_back(var);
         }
 
         void InstrumentedElfBinary::addRelocatedFunction(
@@ -1974,6 +1976,15 @@ namespace EPAX {
             return INVALID_PTR;
         }
 
+        void InstrumentedElfBinary::getInitializationPoints(
+          std::vector<InstrumentationPoint*>& initInstPts) {
+            for (auto itr = instrumentationPoints->begin(); itr !=
+              instrumentationPoints->end(); itr++) {
+                if ((*itr)->isInitType())
+                    initInstPts.push_back(*itr);
+            }
+        }
+
         uint64_t InstrumentedElfBinary::getInstrumentedDataStartAddress() {
             return instDataStartAddr;
         }
@@ -2051,8 +2062,8 @@ namespace EPAX {
         // different data structure. Since this should *really* only be used
         // by ElfBinary, this is set as false by default.
         InstrumentationPoint* InstrumentedElfBinary::instrumentInstruction(
-          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic, uint64_t
-          dynamicKey, bool isRelocatedFunction) {
+          DetailedInstruction* insn, InsnPosition pos, bool makeDynamic,
+          uint64_t dynamicKey, bool isRelocatedFunction) {
 
             EPAXAssert(IS_VALID_PTR(insn), "Can't instrument a NULL "
               "instruction.");
@@ -2112,12 +2123,10 @@ namespace EPAX {
             }
  
             InstrumentationPoint* instPt;
-            if (makeDynamic) {
+            if (makeDynamic)
                 instPt = new DynamicInstrumentationPoint(this, insn, pos,
                   dynamicKey);
-                addInstrumentationVariable(((DynamicInstrumentationPoint*)
-                  instPt)->getDynamicData());
-            } else
+            else
                 instPt = new InstrumentationPoint(this, insn, pos);
 
             // Next set the instruction that the instrumentation point will
@@ -2152,25 +2161,6 @@ namespace EPAX {
                 }
             }
             return false;
-        }
-
-        void InstrumentedElfBinary::removeDynamicData(
-          DynamicInstrumentationPoint* pt) {
-            // Go through dynamicData and remove this points dynamic data
-            DynamicInstrumentationData* dataToRemove = pt->getDynamicData();
-            bool foundData = false;
-            auto itr = dynamicData->begin();
-            for (itr = dynamicData->begin(); itr != dynamicData->end();
-              itr++) {
-                if (*itr == dataToRemove) {
-                    foundData = true;
-                    break;
-                }
-            }
-            EPAXAssert(foundData, "Trying to remove dynamic data that was "
-              "never added in the first place");
-            dynamicData->erase(itr);
-            delete dataToRemove;
         }
 
         void InstrumentedElfBinary::setInstrumentedDataStartAddress(
@@ -2382,17 +2372,23 @@ namespace EPAX {
         void InstrumentedElfBinary::extendTextSegment() {
             EPAXOut("Extending Text Segment");
 
-            // The way getNextAlignedAddress will give an address higher than
-            // th one given. Thus, we need to give it an address that is low 
-            // enough to account for all the new data
-            uint64_t beginAddress = 0x300000;
-
-            // Figure out the new address for our text segment
+            // Is there enough room for our changes?
             ProgramHeader* textSegment = getFirstTextSegment();
             EPAXAssert(IS_VALID_PTR(textSegment), "Could not find text segment."
               " Unable to extend text segment");
             EPAXAssert(textSegment->verify(), "Text segment could not be "
               "verified. Can't extend it.");
+
+            #define AMOUNT_TO_EXTEND 0x100000
+            // Given how much we want to extend the text segment by, check to
+            // see if we have room to do so. If we don't, insert a wedge.
+            // Pass the address that the next segment must start at to have
+            // enough room to extend
+            if (textSegment->getVaddr() <= AMOUNT_TO_EXTEND)
+                wedge(AMOUNT_TO_EXTEND + 1);
+
+            // Figure out the new address for our text segment
+            uint64_t beginAddress = textSegment->getVaddr() - AMOUNT_TO_EXTEND;
             uint64_t newTextSegmentAddress = beginAddress;  
             newTextSegmentAddress = this->getNextAlignedAddress(beginAddress, 
               textSegment->getAlignment());
@@ -2402,6 +2398,8 @@ namespace EPAX {
             // to calculate the correct offsets and addresses before the first
             // text section
             uint64_t oldTextSegmentAddress = textSegment->getVaddr();
+            EPAXAssert(oldTextSegmentAddress > newTextSegmentAddress, "Did not "
+              "find an address to extend text segment to");
             uint64_t addressDifference = oldTextSegmentAddress - 
               newTextSegmentAddress;
             uint64_t oldTextSegmentSize = textSegment->getFSize();
@@ -2425,14 +2423,18 @@ namespace EPAX {
             // Recall that we are going to add another program header entry.
             // Let's make room for it now. To do this, we need to increase the
             // size of the PHDR segment by the size of a Program Header
-            // The PHDR segment should be the first one:
+            // The PHDR segment should be the first one, unless this is a
+            // shared library. Then it may not have a PHDR segment.
             ProgramHeader* phdrSegment = segments->front();
-            EPAXAssert(phdrSegment->isPHDRSegment(), "program header segment "
-              "is not the first segment...?");
-            phdrSegment->setFSize(phdrSegment->getFSize() + 
-              fileheader->getPhdrSize());
-            phdrSegment->setMSize(phdrSegment->getMSize() + 
-              fileheader->getPhdrSize());
+            if (phdrSegment->isPHDRSegment()) {
+                phdrSegment->setFSize(phdrSegment->getFSize() +
+                  fileheader->getPhdrSize());
+                phdrSegment->setMSize(phdrSegment->getMSize() +
+                  fileheader->getPhdrSize());
+            } else {
+                EPAXAssert(isSharedObject(), "We should have found a PHDR "
+                  "segment if this is not a shared object");
+            }
             extraHeaderSpace += fileheader->getPhdrSize();
 
             // Next, we need to fix the segments. We are not moving sections
@@ -3016,148 +3018,89 @@ namespace EPAX {
 
             // Use stable_sort to preserve order defined by user
             std::stable_sort(instrumentationPoints->begin(), 
-              instrumentationPoints->end(), compareMemory);
+              instrumentationPoints->end(), compareMemoryType);
 
-            std::vector<DynamicInstrumentationPoint*> dynamicPoints;
-            std::vector<InstrumentationPoint*> nonDynamicPoints;
             std::vector<InstrumentationPoint*> pointsToKeep;
             std::vector<InstrumentationPoint*> pointsToDelete;
 
-            bool useRelocation = true;
-#ifdef NO_RELOCATION
-            useRelocation = false;
-#endif
-
-            // Go through and separate dynamic and non-dynamic points
-            for (auto itr = instrumentationPoints->begin(); itr !=
-              instrumentationPoints->end(); itr++) {
-                InstrumentationPoint* pt = (*itr);
-                EPAXAssert(IS_VALID_PTR(pt), "Trying to merge instrumentation "
-                  "points, but ran into one that doesn't seem to exist");
-                if (pt->isDynamic())
-                    dynamicPoints.push_back((DynamicInstrumentationPoint*)pt);
-                else
-                    nonDynamicPoints.push_back(pt);
-            }
-
-            // Find same non-dynamic inst points
-            for (uint64_t idx = 0; idx < nonDynamicPoints.size(); ) {
-                // Add check just in case the for loop gets optimized poorly
-                InstrumentationPoint* pointToKeep = nonDynamicPoints[idx];
-                EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
-                  "instrumentation points, but ran into one that doesn't "
-                  "seem to exist");
+            // Note: We are going to inititialize the dynamicData vector
+            //       here. For every dynamic instrumentation point that we keep,
+            //       we add its associated dynamic data to the dynamicData
+            //       vector. We do this here rather than when the data was
+            //       initialized so that we don't have to "merge" the data too
+            //
+            // This should be sorted by address, then by type, then by key
+            for (uint64_t idx = 0; idx < instrumentationPoints->size(); ) {
+                InstrumentationPoint* pointToKeep = instrumentationPoints->
+                  at(idx);
+                DynamicInstrumentationPoint* keepDynamicPt = INVALID_PTR;
                 pointsToKeep.push_back(pointToKeep);
                 uint64_t currentAddress = pointToKeep->getMemoryAddress();
-                auto nIdx = idx + 1;
-
-                while (nIdx < nonDynamicPoints.size()) {
-                    if (nIdx >= nonDynamicPoints.size()) {
-                        break;
-                    }
-                    // Don't merge other points into an inlined inst point
-                    if (pointToKeep->isInlined() && useRelocation)
-                        break;
-                    InstrumentationPoint* nextPoint = nonDynamicPoints[nIdx];
-                    EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
-                      "instrumentation points, but ran into one that doesn't "
-                      "seem to exist");
-        
-                    // If the next point isn't the same address, we are
-                    // done merging for the current point
-                    if (nextPoint->getMemoryAddress() != currentAddress) {
-                        break;
-                    }
-                    // If the next point is inlined, don't merge
-                    if (nextPoint->isInlined() && useRelocation)
-                        pointsToKeep.push_back(nextPoint);
-                    // If the next point is not inlined, then merge
-                    else {
-                        pointsToDelete.push_back(nextPoint);
-
-                        // If we are still in the loop, then we need to merge
-                        // the next point into the point we are keeping.
-                        pointToKeep->addCommandsToBack(nextPoint->
-                          getCommands());
-                        DetailedInstruction* currTramp = pointToKeep->
-                          getTrampolineBackInsn();
-                        DetailedInstruction* nextTramp = nextPoint->
-                          getTrampolineBackInsn();
-                        EPAXAssert(currTramp == nextTramp, "Merged "
-                          "instrumentation points that had two different "
-                          "trampoline back insns. ABORT.");
-                    }
-                    nIdx++;
+                uint64_t currentKey = 0;
+                bool isDynamic = pointToKeep->isDynamic();
+                if (isDynamic) {
+                    keepDynamicPt = (DynamicInstrumentationPoint*)pointToKeep;
+                    dynamicData->push_back(keepDynamicPt->getDynamicData());
+                    currentKey = keepDynamicPt->getDynamicKey();
                 }
-                idx = nIdx;
-            }
-
-            // Find same dynamic inst points
-            // Sort these by memory address AND key
-            std::stable_sort(dynamicPoints.begin(), dynamicPoints.end(),
-              compareMemoryKey);
-            for (uint64_t idx = 0; idx < dynamicPoints.size(); ) {
-                // Add check just in case the for loop gets optimized poorly
-                DynamicInstrumentationPoint* pointToKeep = dynamicPoints[idx];
-                EPAXAssert(IS_VALID_PTR(pointToKeep), "Trying to merge "
-                  "instrumentation points, but ran into one that doesn't "
-                  "seem to exist");
-                pointsToKeep.push_back(pointToKeep);
-                uint64_t currentAddress = pointToKeep->getMemoryAddress();
-                uint64_t currentKey = pointToKeep->getDynamicKey();
+                // Cannot merge inlined instrumentation points safely
+                if (pointToKeep->isInlined()) {
+                    idx++;
+                    continue;
+                }
                 auto nIdx = idx + 1;
+                // Merge all instrumentation points of the same address, type,
+                // and key (if applicable)
+                while (nIdx < instrumentationPoints->size()) {
+                    if (nIdx >= instrumentationPoints->size())
+                        break;
 
-                while (nIdx < dynamicPoints.size()) {
-                    if (nIdx >= dynamicPoints.size()) {
-                        break;
-                    }
-                    // Don't merge other points into an inlined inst point
-                    // TODO unsure how to handle inlined just yet
-                    if (pointToKeep->isInlined() && useRelocation)
-                        break;
-                    DynamicInstrumentationPoint* nextPoint =
-                      dynamicPoints[nIdx];
+                    InstrumentationPoint* nextPoint = instrumentationPoints->
+                      at(nIdx);
                     EPAXAssert(IS_VALID_PTR(nextPoint), "Trying to merge "
                       "instrumentation points, but ran into one that doesn't "
                       "seem to exist");
- 
+
                     // If the next point isn't the same address, we are
                     // done merging for the current point
                     if (nextPoint->getMemoryAddress() != currentAddress) {
                         break;
                     }
+
+                    // Next type, then done merging
+                    if (!pointToKeep->isSameType(*nextPoint))
+                        break;
 
                     // If the next point isn't the same key, we are done
                     // merging for the current point
-                    if (nextPoint->getDynamicKey() != currentKey)
+                    if (isDynamic) {
+                        if (((DynamicInstrumentationPoint*)nextPoint)->
+                          getDynamicKey() != currentKey)
                         break;
-
-                    // If the next point is inlined, don't merge
-                    if (nextPoint->isInlined() && useRelocation)
-                        pointsToKeep.push_back(nextPoint);
-                    // If the next point is not inlined, then merge
-                    else {
-                        pointsToDelete.push_back(nextPoint);
-
-                        // If we are still in the loop, then we need to merge
-                        // the next point into the point we are keeping.
-                        pointToKeep->addCommandsToBack(nextPoint->
-                          getCommands());
-                        DetailedInstruction* currTramp = pointToKeep->
-                          getTrampolineBackInsn();
-                        DetailedInstruction* nextTramp = nextPoint->
-                          getTrampolineBackInsn();
-                        EPAXAssert(currTramp == nextTramp, "Merged "
-                          "instrumentation points that had two different "
-                          "trampoline back insns. ABORT.");
-                        // Merge Instrumentation Data
-                        removeDynamicData(nextPoint);
                     }
-                    nIdx++;
-                }
-                idx = nIdx;
-            }
 
+                    // Mergable
+                    // If we are still in the loop, then we need to merge
+                    // the next point into the point we are keeping.
+                    pointToKeep->addCommandsToBack(nextPoint->
+                      getCommands());
+                    // TODO If nextPoint gets deleted then so will its commands?
+                    pointsToDelete.push_back(nextPoint);
+                    DetailedInstruction* currTramp = pointToKeep->
+                      getTrampolineBackInsn();
+                    DetailedInstruction* nextTramp = nextPoint->
+                      getTrampolineBackInsn();
+                    EPAXAssert(currTramp == nextTramp, "Merged "
+                      "instrumentation points that had two different "
+                      "trampoline back insns. ABORT.");
+
+                    nIdx++;
+                } // while there are still instrumentation points
+                idx = nIdx;
+            } // for each instrumentation point
+
+            // Re initialize the instrumentation points with the merged
+            // instrumentation points
             instrumentationPoints->clear();
             instrumentationPoints->insert(instrumentationPoints->begin(), 
               pointsToKeep.begin(), pointsToKeep.end());
@@ -3165,10 +3108,11 @@ namespace EPAX {
             // Resort since the instrumentation points are not necessarily
             // sorted anymore
             std::stable_sort(instrumentationPoints->begin(), 
-              instrumentationPoints->end(), compareMemory);
+              instrumentationPoints->end(), compareMemoryType);
 
-            for (auto itr = pointsToDelete.begin(); itr != pointsToDelete.end();
-              itr++) {
+            // Delete the points we don't need anymore
+            for (auto itr = pointsToDelete.begin(); itr !=
+              pointsToDelete.end(); itr++) {
                 (*itr)->clear();
                 delete (*itr);
             }
@@ -4879,6 +4823,11 @@ namespace EPAX {
             uint64_t currInstOffset = getInstrumentedDataStartOffset() +
               getInstrumentedDataOffsetSize();
 
+            // Create a dummy instrumentation point for keeping instrumentation
+            // for initializing variables at runtime
+            InstrumentationPoint dummyPt = InstrumentationPoint(this,
+              INVALID_PTR, InsnPosition_INVLD);
+
             // Allocate each variable
             InstrumentationVariable* dynCountVar = INVALID_PTR;
             InstrumentationVariable* dynArrayVar = INVALID_PTR;
@@ -4916,6 +4865,23 @@ namespace EPAX {
                   "instrumentation variable that describes the dynamics "
                   "array.");
                 dynArrayVar->initialize(0, currInstAddr);
+                std::stringstream dummyStream;
+
+                // Adjust DynInst** (if offset is required, ptr will be wrong)
+                dummyPt.addMoveValueIntoRegCommand(EPAXRegister_x1,
+                  currInstAddr);
+                dummyPt.addLoadAddrCommand(EPAXRegister_x2, dynArrayVar, 0);
+                dummyStream.str("");
+                dummyStream << "ldr x3, [x2]";
+                dummyPt.addSimpleCommand(dummyStream.str());
+                dummyStream.str("");
+                dummyStream << "str x1, [x2]";
+                dummyPt.addSimpleCommand(dummyStream.str());
+
+                // Calculate offset
+                dummyStream.str("");
+                dummyStream << "sub x3, x1, x3";
+                dummyPt.addSimpleCommand(dummyStream.str());
 
                 // Allocate the dynamics
                 for (uint64_t idx = 0; idx < dynamicData->size(); idx++) {
@@ -4927,6 +4893,19 @@ namespace EPAX {
                     instVar->setStartAddr(currInstAddr);
                     instVar->setFileOffset(currInstOffset);
 
+                    // Adjust the dynamic pointers using the calculated offset
+                    // (stored in x3 -- only necessary for pie binaries)
+                    dummyPt.addLoadAddrCommand(EPAXRegister_x2, instVar, 0);
+                    dummyStream.str("");
+                    dummyStream << "ldr x1, [x2]";
+                    dummyPt.addSimpleCommand(dummyStream.str());
+                    dummyStream.str("");
+                    dummyStream << "add x1, x1, x3";
+                    dummyPt.addSimpleCommand(dummyStream.str());
+                    dummyStream.str("");
+                    dummyStream << "str x1, [x2]";
+                    dummyPt.addSimpleCommand(dummyStream.str());
+
                     // Find next address based off of size of variable
                     currInstAddr = getNextAlignedAddress(instVar->getStartAddr()
                       + instVar->getVariableSize(), sizeof(uint64_t));
@@ -4934,7 +4913,61 @@ namespace EPAX {
                       instVar->getFileOffset() + instVar->getVariableSize(),
                       sizeof(uint64_t));
                 }
+
+                // Adjust all other pointers with offset stored in x3
+                std::set<uint64_t> ptrOffsets;
+                for (uint64_t idx = 0; idx < instrumentationVars->size();
+                  idx++) {
+                    InstrumentationVariable* instVar =
+                      instrumentationVars->at(idx);
+                    EPAXAssert(IS_VALID_PTR(instVar), "Could not find "
+                      "instrumentation variable.");
+                    ptrOffsets.clear();
+                    instVar->getPointerLocations(ptrOffsets);
+                    for (auto oItr = ptrOffsets.begin(); oItr !=
+                      ptrOffsets.end(); oItr++) {
+                        dummyPt.addLoadAddrCommand(EPAXRegister_x2, instVar,
+                          (*oItr));
+                        dummyStream.str("");
+                        dummyStream << "ldr x1, [x2]";
+                        dummyPt.addSimpleCommand(dummyStream.str());
+                        dummyStream.str("");
+                        dummyStream << "add x1, x1, x3";
+                        dummyPt.addSimpleCommand(dummyStream.str());
+                        dummyStream.str("");
+                        dummyStream << "str x1, [x2]";
+                        dummyPt.addSimpleCommand(dummyStream.str());
+                    }
+                }
+            } // if dynamic inst pts
+
+            // Update initialization inst points (initPtItr) with the pointer
+            // adjustment code (newCommands) by adding the code to the front
+            // of the initialization inst point. The commands can only be added
+            // to a single inst pt. If there is more than one (e.g. in a
+            // shared library with no clear start), then we need to create a
+            // copy of the code before adding them.
+            std::vector<InstrumentationPoint*> initPts;
+            getInitializationPoints(initPts);
+            std::vector<InstrumentationCommand*>* newCommands =
+              dummyPt.getCommands();
+            // Only do runtime initialization if this is position-independent
+            // code. Otherwise, it is a waste of time/space to re-initialize
+            if (isSharedObject()) {
+                auto initPtItr = initPts.begin();
+                (*initPtItr)->addCommandsToFront(newCommands);
+                initPtItr++;
+                std::vector<InstrumentationCommand*> copyOfCommands;
+                // If there is more than one initialization point, then make
+                // copies of the commands and add those
+                while(initPtItr != initPts.end()) {
+                    copyOfCommands.clear();
+                    dummyPt.getCopyOfCommands(copyOfCommands);
+                    (*initPtItr)->addCommandsToFront(&copyOfCommands);
+                    initPtItr++;
+                }
             }
+            newCommands->clear();
   
             // Set size of data section
             setInstrumentedDataSize(currInstAddr - 
@@ -5035,6 +5068,146 @@ namespace EPAX {
                     SectionHeader* currHeader = (*itr);
                     currHeader->setFileOffset(nextOffset);
                     nextOffset += fileheader->getShdrSize();
+                }
+            }
+        }
+
+        // If there is not enough room to extend the text segment, we need
+        // to insert a wedge. This involves shifting all virtual addresses up
+        // by the given amount (but the offsets do not change)
+        // To do this, we need to update the addresses that are used by the
+        // ELF structures:
+        //   1. The entry point
+        //   2. The addresses in the program header table
+        //   3. The addresses in the section header table
+        //   4. The symbols
+        //   5. The dynamics referencing addresses
+        //   6. The entries in the global offset table
+        // We also need to update addresses in our internal EPAX objects:
+        //   1. Relocation Tables and relocations
+        //   2. Symbol Tables and symbols
+        //   3. The global offset table and its entries
+        //   4. String tables
+        //   5. Functions, Basic Blocks, and Instructions
+        //   6. Links
+        void InstrumentedElfBinary::wedge(uint64_t wedgeSize) {
+            ProgramHeader* textSegment = getFirstTextSegment();
+
+            // Figure out the new address for our text segment
+            uint64_t newTextSegmentAddress = getNextAlignedAddress(wedgeSize +
+              textSegment->getVaddr(), textSegment->getAlignment());
+            uint64_t oldTextSegmentAddress = textSegment->getVaddr();
+            EPAXAssert(newTextSegmentAddress > oldTextSegmentAddress, "Did not "
+              "find an address to wedge text segment to");
+            uint64_t addressDifference = newTextSegmentAddress -
+              oldTextSegmentAddress;
+            EPAXAssert(addressDifference > 0, "Something went wrong calculating"
+              " the new address for the text segment");
+
+            // 1. Update the entry point
+            fileheader->setStartAddr(fileheader->getStartAddr() +
+              addressDifference);
+
+            // 2. Update the address for each segment in the program header
+            // table
+            for (auto it = segments->begin(); it != segments->end(); it++) {
+                ProgramHeader* phdr = (ProgramHeader*)(*it);
+                // If this segment does not have a size, just ignore it
+                if (phdr->getMSize() == 0)
+                    continue;
+
+                // Update the addresses for each segment
+                phdr->setVaddr(phdr->getVaddr() + addressDifference);
+                phdr->setPaddr(phdr->getPaddr() + addressDifference);
+            }
+
+            // 3. Update address for each section in the section header table
+            for (auto it = sections->begin(); it != sections->end(); it++) {
+                SectionHeader* shdr = (SectionHeader*)(*it);
+                // If the section is at address 0, don't move it
+                if (shdr->getVirtAddr() == 0)
+                    continue;
+
+                // Update the address of the section entry
+                shdr->setVirtAddr(shdr->getVirtAddr() + addressDifference);
+            }
+
+            // 4. Update the symbols
+            // Note: Update the class internals here (2)
+            for (auto it = symtabs->begin(); it != symtabs->end(); it++) {
+                ElfSymbolTable* symTab = (ElfSymbolTable*)(*it);
+                EPAXAssert(IS_VALID_PTR(symTab), "Could not find symbol table");
+                symTab->wedgeMemoryAddress(addressDifference);
+
+                for (uint32_t symIdx = 0; symIdx < symTab->countSymbols();
+                  symIdx++) {
+                    ElfSymbol* sym = (ElfSymbol*)symTab->getSymbol(symIdx);
+                    sym->wedgeMemoryAddress(addressDifference);
+                    // If this symbol is an address (i.e. not 0) then update it
+                    if (sym->getValue())
+                        sym->setValue(sym->getValue() + addressDifference);
+                }
+            }
+
+            EPAXAssert(IS_VALID_PTR(dynamicTable), "Is there a dynamic table?");
+            // 5. The dynamic table has links to some section and needs to be
+            // updated
+            for (auto dynIdx = 0; dynIdx < dynamicTable->countDynamics();
+              dynIdx++) {
+                ElfDynamic* dyn = (ElfDynamic*)dynamicTable->getDynamic(dynIdx);
+                // Update dynamics that hold address values
+                if (dyn->isAddressDynamic() && (dyn->getAddrValue() != 0))
+                    dyn->setAddrValue(dyn->getAddrValue() + addressDifference);
+            }
+
+            // 6. Update the global offset table entries
+            // Note: Update the class internals here (3)
+            for (auto i = 0; i < gotPLT->countEntries(); i++) {
+                ElfGlobalOffsetEntry* gotEntry = gotPLT->getEntry(i);
+                gotEntry->wedgeMemoryAddress(addressDifference);
+                if (gotEntry->getValue() > 0)
+                    gotEntry->setValue(gotEntry->getValue() +
+                      addressDifference);
+            }
+
+            // Next: Update internal objects
+
+            // 1. Update RelocationTables and the relocations
+            for (auto it = reltabs->begin(); it != reltabs->end(); it++) {
+                RelocationTable* relTab = (*it);
+                relTab->wedgeMemoryAddress(addressDifference);
+                for (auto i = 0; i < relTab->countRelocations(); i++) {
+                    ElfRelocation* r = (ElfRelocation*)relTab->getRelocation(i);
+                    r->wedge(addressDifference);
+                }
+            }
+
+            // 2. Update Symbol Tables and the symbols (this was done earlier)
+
+            // 3. Update the GOT and its entries
+            // Note: Entries were updated earlier
+            gotPLT->wedgeMemoryAddress(addressDifference);
+
+            // 4. Update StringTables
+            for (auto it = strtabs->begin(); it != strtabs->end(); it++) {
+                StringTable* strTab = (*it);
+                strTab->wedgeMemoryAddress(addressDifference);
+            }
+
+            // 5. Update Functions -- Will update blocks and insns
+            pltStubFunction->wedge(addressDifference);
+            for (auto it = functions->begin(); it != functions->end(); it++) {
+                Function* func = (Function*)(*it);
+                func->wedge(addressDifference);
+            }
+
+            // 6. Update Links -- This must be done after all instructions are
+            // updated
+            for (auto it = functions->begin(); it != functions->end(); it++) {
+                Function* func = (Function*)(*it);
+                for (auto i = 0; i < func->countLinks(); i++) {
+                    Link* l = func->getLink(i);
+                    l->refresh();
                 }
             }
         }
@@ -5296,10 +5469,6 @@ namespace EPAX {
                 delete instrumentationVars;
             }
             if (IS_VALID_PTR(dynamicData)) {
-                while (dynamicData->size()) {
-                    delete dynamicData->back();
-                    dynamicData->pop_back();
-                }
                 delete dynamicData;
             }
             if (IS_VALID_PTR(relocatedFunctions)) {
@@ -5419,6 +5588,14 @@ namespace EPAX {
             EHDR64_ENTRY->e_shoff = offset;
         }
 
+        void FileHeader32::setStartAddr(uint64_t addr){
+            EHDR32_ENTRY->e_entry = addr;
+        }
+
+        void FileHeader64::setStartAddr(uint64_t addr){
+            EHDR64_ENTRY->e_entry = addr;
+        }
+
         FileHeader32::FileHeader32(BaseBinary* b, uint64_t o)
             : FileHeader(b, o, sizeof(Elf32_Ehdr))
         {
@@ -5508,6 +5685,10 @@ namespace EPAX {
 
         bool ElfBinary::isExecutable(){
             return (fileheader->getFileType() == ET_EXEC);
+        }
+
+        bool ElfBinary::isSharedObject() {
+            return (fileheader->getFileType() == ET_DYN);
         }
 
         void FileHeader::describe(){
@@ -5921,6 +6102,14 @@ namespace EPAX {
             pltFunction = f;
         }
 
+        void ElfRelocation::wedge(uint64_t wedgeSize) {
+            wedgeMemoryAddress(wedgeSize);
+            if (getAddress() > 0)
+                setAddress(getAddress() + wedgeSize);
+            if (isRelativeRelocation() && getAddend() > 0)
+                setAddend(getAddend() + wedgeSize);
+        }
+
         ElfRelocation32::ElfRelocation32(BaseBinary* b, uint64_t o, uint32_t i)
             : ElfRelocation(b, o, sizeof(Elf32_Rela), i)
         {
@@ -5967,6 +6156,14 @@ namespace EPAX {
             return ELF64_R_TYPE(RELA64_ENTRY->r_info);
         }
 
+        uint64_t ElfRelocation32::getAddend() {
+            return RELA32_ENTRY->r_addend;
+        }
+
+        uint64_t ElfRelocation64::getAddend() {
+            return RELA64_ENTRY->r_addend;
+        }
+
         bool ElfRelocation32::isPLTRelocation() {
             // TODO Not sure this is right so break for now
             ShouldNotArrive;
@@ -5978,6 +6175,18 @@ namespace EPAX {
 
         bool ElfRelocation64::isPLTRelocation() {
             if (getRelType() == R_AARCH64_JUMP_SLOT) {
+                return true;
+            }
+            return false;
+        }
+
+        bool ElfRelocation32::isRelativeRelocation() {
+            ShouldNotArrive;
+            return false;
+        }
+
+        bool ElfRelocation64::isRelativeRelocation() {
+            if (getRelType() == R_AARCH64_RELATIVE) {
                 return true;
             }
             return false;
@@ -6005,6 +6214,14 @@ namespace EPAX {
 
         void ElfRelocation64::setRelType(uint64_t t) {
             RELA64_ENTRY->r_info = ELF64_R_INFO(getSymbolIndex(), t);
+        }
+
+        void ElfRelocation32::setAddend(uint64_t a) {
+            RELA32_ENTRY->r_addend = a;
+        }
+
+        void ElfRelocation64::setAddend(uint64_t a) {
+            RELA64_ENTRY->r_addend = a;
         }
 
         ElfStringTable::ElfStringTable(BaseBinary* b, uint64_t o, uint64_t fs, uint64_t ma, uint64_t ms, uint32_t i, std::string n)
@@ -6325,39 +6542,53 @@ namespace EPAX {
         // Additionally, update the index
         void ElfBinary::updateLinks() {
             uint32_t linkIndex = 0;
-            for (std::vector<Function*>::const_iterator it = functions->begin();
-              it != functions->end(); it++){
-                Function* f = (*it);
-                std::vector<Link*> linksToKeep;
-                for (uint32_t linkNum = 0; linkNum < f->countLinks(); linkNum++)
-                {
-                    Link* l = f->getLink(linkNum);
+            #pragma omp parallel
+            {
+            #pragma omp for schedule(dynamic)
+                for (std::vector<Function*>::const_iterator it =
+                  functions->begin(); it != functions->end(); it++) {
+                    Function* f = (*it);
+                    std::vector<Link*> linksToKeep;
 
-                    // Get the child address
-                    uint32_t linkingAddress = l->getLinkAddress();
-                    DetailedInstruction* linkingInsn = findInstruction(linkingAddress);
-                    // Ignore links to addresses that aren't insns
-                    if (!IS_VALID_PTR(linkingInsn)) {
-                        l->getParentInstruction()->resetLinkTo();
-                        delete l;
-                        continue;
+                    for (uint32_t linkNum = 0; linkNum < f->countLinks();
+                      linkNum++)
+                    {
+                        Link* l = f->getLink(linkNum);
+
+                        // Get the child address
+                        uint32_t linkingAddress = l->getLinkAddress();
+                        DetailedInstruction* linkingInsn =
+                          findInstruction(linkingAddress);
+                        // Ignore links to addresses that aren't insns
+                        if (!IS_VALID_PTR(linkingInsn)) {
+                            #pragma omp critical
+                            {
+                                l->getParentInstruction()->resetLinkTo();
+                                delete l;
+                            }
+                            continue;
+                        }
+                        EPAXAssert(IS_VALID_PTR(linkingInsn),
+                          "Could not find the linking insn for address "
+                          << std::hex << linkingAddress << " linked by insn at "
+                          << l->getParentAddress());
+                        linksToKeep.push_back(l);
+                        l->setChildInstruction(linkingInsn);
+                        #pragma omp critical
+                        {
+                            // Set the index
+                            l->setIndex(linkIndex);
+                            linkIndex++;
+                        }
                     }
-                    EPAXAssert(IS_VALID_PTR(linkingInsn), "Could not find the "
-                      "linking insn for address " << std::hex 
-                      << linkingAddress << " linked by insn at " << 
-                      l->getParentAddress());
-                    linksToKeep.push_back(l);
-                    l->setChildInstruction(linkingInsn);
-
-                    // Set the index
-                    l->setIndex(linkIndex);
-                    linkIndex++;
+                    #pragma omp critical
+                    {
+                        f->clearLinks();
+                        for (auto litr = linksToKeep.begin(); litr != linksToKeep.end();
+                          litr++)
+                            f->addLink(*litr);
+                    }
                 }
-
-                f->clearLinks();
-                for (auto litr = linksToKeep.begin(); litr != linksToKeep.end();
-                  litr++)
-                    f->addLink(*litr);
             }
         }
 
@@ -6956,48 +7187,76 @@ namespace EPAX {
             getOutputFile()->putBytes(getFileOffset(), getFileSize(), entry);
         }
 
+        // Returns whether this dynamic has an address value
+        bool ElfDynamic::isAddressDynamic() {
+            if (isFini() || isFiniArray() ||
+                isGNUHash() || isHash() ||
+                isInit() || isInitArray() ||
+                isJmpRel() || isRel() || isRela() ||
+                isStrTab() || isSymTab() ||
+                isVerNeed() || isVerSym())
+                return true;
+            return false;
+        }
+
+        bool ElfDynamic::isFini(){
+            return (getTag() == DT_FINI);
+        }
+
+        bool ElfDynamic::isFiniArray(){
+            return (getTag() == DT_FINI_ARRAY);
+        }
+
         bool ElfDynamic::isGNUHash(){
-            return(getTag() == DT_GNU_HASH);
+            return (getTag() == DT_GNU_HASH);
         }
 
         bool ElfDynamic::isHash(){
-            return(getTag() == DT_HASH);
+            return (getTag() == DT_HASH);
+        }
+
+        bool ElfDynamic::isInit(){
+            return (getTag() == DT_INIT);
+        }
+
+        bool ElfDynamic::isInitArray(){
+            return (getTag() == DT_INIT_ARRAY);
         }
 
         bool ElfDynamic::isJmpRel(){
-            return(getTag() == DT_JMPREL);
+            return (getTag() == DT_JMPREL);
         }
 
         bool ElfDynamic::isPLTGOT() {
-            return(getTag() == DT_PLTGOT);
+            return (getTag() == DT_PLTGOT);
         }
 
         bool ElfDynamic::isPLTRelSz() {
-            return(getTag() == DT_PLTRELSZ);
+            return (getTag() == DT_PLTRELSZ);
         }
 
         bool ElfDynamic::isRel(){
-            return(getTag() == DT_REL);
+            return (getTag() == DT_REL);
         }
 
         bool ElfDynamic::isRela(){
-            return(getTag() == DT_RELA);
+            return (getTag() == DT_RELA);
         }
 
         bool ElfDynamic::isStrTab(){
-            return(getTag() == DT_STRTAB);
+            return (getTag() == DT_STRTAB);
         }
 
         bool ElfDynamic::isSymTab(){
-            return(getTag() == DT_SYMTAB);
+            return (getTag() == DT_SYMTAB);
         }
 
         bool ElfDynamic::isVerNeed(){
-            return(getTag() == DT_VERNEED);
+            return (getTag() == DT_VERNEED);
         }
 
         bool ElfDynamic::isVerSym(){
-            return(getTag() == DT_VERSYM);
+            return (getTag() == DT_VERSYM);
         }
 
         uint64_t ElfDynamic32::getAddrValue(){

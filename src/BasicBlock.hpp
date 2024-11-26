@@ -91,6 +91,7 @@ namespace EPAX {
         void print(std::ostream& stream = std::cout);
 
         void updateHash();
+        void wedge(int64_t wedgeSize);
 
     }; // class BasicBlock
 
