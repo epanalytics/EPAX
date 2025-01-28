@@ -122,7 +122,7 @@ def printHeaderFile(outp, fileName, insnDict):
     outp.write("    // Insn Category\n")
     outp.write("    // -- ALU\n")
     outp.write("    bool isALU;\n")
-    outp.write("    bool isCompare; // Often ALU; Loop analysis\n")
+    outp.write("    bool isOnlyBitwise;\n")
     outp.write("    // -- Branching -- Note: can only be one branch type\n")
     outp.write("    bool isConditionalJump;\n")
     outp.write("    bool isUnconditionalJump;\n")
@@ -133,6 +133,8 @@ def printHeaderFile(outp, fileName, insnDict):
     outp.write("    bool isStore;\n")
     outp.write("    // -- Other\n")
     outp.write("    bool isNop;\n")
+    outp.write("    bool isSynchronization;\n")
+    outp.write("    bool isSpecial; // Undocumented; research later\n")
     outp.write("\n")
     outp.write("    // Element size in bits\n")
     outp.write("    signed int fixedElementSize; // esize for SVE memops (if fixed), -1 if N/A\n")
@@ -145,7 +147,8 @@ def printHeaderFile(outp, fileName, insnDict):
     outp.write("    // length of the register\n")
     outp.write("    // Example: if even-numbered 8-bit elements are used, then active num\n")
     outp.write("    // elements is EPAXNumElements_VL_BY_16 (num elements = VL/16, not VL/8)\n")
-    outp.write("    EPAXNumElements activeNumElements; // INVALID if N/A\n")
+    outp.write("    EPAXNumElements activeEndingNumElements; // INVALID if N/A\n")
+    outp.write("    EPAXNumElements activeStartingNumElements; // INVALID if N/A\n")
     outp.write("    // For Memory operations -- 0 if doesn't load/store\n")
     outp.write("    unsigned int numOperandsLoadedTo;  // e.g., LDP -- 2\n")
     outp.write("    unsigned int numOperandsStoredFrom;  // e.g., STP -- 2\n")
@@ -211,7 +214,7 @@ def printTableFile(outp, fileName, insnDict):
         if ("alu" in classification):
             outp.write("true, ")
             alu = classification["alu"]
-            if ("iscompare" in alu and alu["iscompare"]):
+            if ("onlybitwise" in alu and alu["onlybitwise"]):
                 outp.write("true, ")
             else:
                 outp.write("false, ")
@@ -243,8 +246,14 @@ def printTableFile(outp, fileName, insnDict):
             mem = classification["memory"]
             doesLoad = mem["isload"]
             doesStore = mem["isstore"]
-            loadOperands = mem["numloads"]
-            storeOperands = mem["numstores"]
+            if (doesLoad):
+                loadOperands = mem["numloads"]
+            else:
+                loadOperands = 0
+            if (doesStore):
+                storeOperands = mem["numstores"]
+            else:
+                storeOperands = 0
             if ("msize" in mem):
                 msize = mem["msize"]
             if ("esize" in mem):
@@ -263,6 +272,14 @@ def printTableFile(outp, fileName, insnDict):
 
         # Other Ops
         if ("isnop" in classification and classification["isnop"]):
+            outp.write("true, ")
+        else:
+            outp.write("false, ")
+        if ("issync" in classification and classification["issync"]):
+            outp.write("true, ")
+        else:
+            outp.write("false, ")
+        if ("isspecial" in classification and classification["isspecial"]):
             outp.write("true, \n")
         else:
             outp.write("false, \n")
@@ -287,14 +304,40 @@ def printTableFile(outp, fileName, insnDict):
             outp.write("EPAX_PredicatedInstruction_never, -1, ")
 
         # Adjustments to number of elements
-        if ("adjustedelementsize" in classification):
-            newSize = classification["adjustedelementsize"]
-            if (newSize == -1):
-                outp.write("EPAXNumElements_INVALID,\n")
+        if ("adjustedelementnumber" in classification):
+            elementNumDict = classification["adjustedelementnumber"]
+            if ("ending" in elementNumDict):
+                newNum = elementNumDict["ending"]
+                if (newNum == "-1"):
+                    outp.write("EPAXNumElements_INVALID, ")
+                elif (newNum[0] == "v"): # if "vl/8" --> VL_BY_8
+                    outp.write("EPAXNumElements_VL_BY_" + newNum.split("/")[1]
+                      + ", ")
+                elif (newNum[0] == "b"): # if "biggest" --> BY_BIGGEST
+                    outp.write("EPAXNumElements_BY_BIGGEST, ")
+                elif (newNum[0] == "h"): # if "half" --> BY_HALF
+                    outp.write("EPAXNumElements_BY_HALF, ")
+                else:
+                    outp.write("EPAXNumElements_" + newNum + ", ")
             else:
-                outp.write("EPAXNumElements_VL_BY_" + str(newSize) + ",\n")
+                outp.write("EPAXNumElements_INVALID, ")
+            if ("starting" in elementNumDict):
+                newNum = elementNumDict["starting"]
+                if (newNum == "-1"):
+                    outp.write("EPAXNumElements_INVALID,\n")
+                elif (newNum[0] == "v"): # if "vl/8" --> VL_BY_8
+                    outp.write("EPAXNumElements_VL_BY_" + newNum.split("/")[1]
+                      + ",\n")
+                elif (newNum[0] == "b"): # if "biggest" --> BY_BIGGEST
+                    outp.write("EPAXNumElements_BY_BIGGEST,\n")
+                elif (newNum[0] == "h"): # if "half" --> BY_HALF
+                    outp.write("EPAXNumElements_BY_HALF, ")
+                else:
+                    outp.write("EPAXNumElements_" + newNum + ",\n")
+            else:
+                outp.write("EPAXNumElements_INVALID,\n")
         else:
-            outp.write("EPAXNumElements_INVALID,\n")
+            outp.write("EPAXNumElements_INVALID, EPAXNumElements_INVALID,\n")
 
         # More memory operand stuff
         outp.write("          ")
@@ -337,6 +380,117 @@ def printCapstoneConversion(outp, fileName, insnDict):
         # b.cond is not in capstone
         if (mnemonic.upper() == "B.COND"):
             continue;
+        # and.pred is our name for and (predicates)
+        if (mnemonic.upper() == "AND.PRED"):
+            continue;
+        # ands.pred is our name for ands (predicates)
+        if (mnemonic.upper() == "ANDS.PRED"):
+            continue;
+        # bic.pred is our name for bic (predicates)
+        if (mnemonic.upper() == "BIC.PRED"):
+            continue;
+        # bics.pred is our name for bics (predicates)
+        if (mnemonic.upper() == "BICS.PRED"):
+            continue;
+        # eor.pred is our name for eor (predicates)
+        if (mnemonic.upper() == "EOR.PRED"):
+            continue;
+        # facge.pred is our name for facge (sve)
+        if (mnemonic.upper() == "FACGE.PRED"):
+            continue;
+        # facgt.pred is our name for facgt (sve)
+        if (mnemonic.upper() == "FACGT.PRED"):
+            continue;
+        # faddp.scalar is our name for faddp (scalar)
+        if (mnemonic.upper() == "FADDP.SCALAR"):
+            continue;
+        # fcmeq.pred is our name for fcmeq (sve)
+        if (mnemonic.upper() == "FCMEQ.PRED"):
+            continue;
+        # fcmge.pred is our name for fcmge (sve)
+        if (mnemonic.upper() == "FCMGE.PRED"):
+            continue;
+        # fcmgt.pred is our name for fcmgt (sve)
+        if (mnemonic.upper() == "FCMGT.PRED"):
+            continue;
+        # fcmle.pred is our name for fcmle (sve)
+        if (mnemonic.upper() == "FCMLE.PRED"):
+            continue;
+        # fcmlt.pred is our name for fcmlt (sve)
+        if (mnemonic.upper() == "FCMLT.PRED"):
+            continue;
+        # fmov.ftoi is our name for fmov (general, fp to int)
+        if (mnemonic.upper() == "FMOV.FTOI"):
+            continue;
+        # fmov.itof is our name for fmov (general, int to fp)
+        if (mnemonic.upper() == "FMOV.ITOF"):
+            continue;
+        # ld1.2ops is our name for ld1 with 2 load operands
+        if (mnemonic.upper() == "LD1.2OPS"):
+            continue;
+        # ld1.3ops is our name for ld1 with 3 load operands
+        if (mnemonic.upper() == "LD1.3OPS"):
+            continue;
+        # ld1.4ops is our name for ld1 with 4 load operands
+        if (mnemonic.upper() == "LD1.4OPS"):
+            continue;
+        # ldr.pred is our name for ldr (predicate)
+        if (mnemonic.upper() == "LDR.PRED"):
+            continue;
+        # ldr.vector is our name for ldr (vector)
+        if (mnemonic.upper() == "LDR.VECTOR"):
+            continue;
+        # mov.pred is our name for mov (predicates)
+        if (mnemonic.upper() == "MOV.PRED"):
+            continue;
+        # not.pred is our name for not (predicates)
+        if (mnemonic.upper() == "NOT.PRED"):
+            continue;
+        # orn.pred is our name for orn (predicates)
+        if (mnemonic.upper() == "ORN.PRED"):
+            continue;
+        # orr.pred is our name for orr (predicates)
+        if (mnemonic.upper() == "ORR.PRED"):
+            continue;
+        # rev.pred is our name for rev (predicate)
+        if (mnemonic.upper() == "REV.PRED"):
+            continue;
+        # sel.pred is our name for sel (predicates)
+        if (mnemonic.upper() == "SEL.PRED"):
+            continue;
+        # st1.2ops is our name for st1 with 2 load operands
+        if (mnemonic.upper() == "ST1.2OPS"):
+            continue;
+        # st1.3ops is our name for st1 with 3 load operands
+        if (mnemonic.upper() == "ST1.3OPS"):
+            continue;
+        # st1.4ops is our name for st1 with 4 load operands
+        if (mnemonic.upper() == "ST1.4OPS"):
+            continue;
+        # str.pred is our name for str (predicate)
+        if (mnemonic.upper() == "STR.PRED"):
+            continue;
+        # str.vector is our name for str (vector)
+        if (mnemonic.upper() == "STR.VECTOR"):
+            continue;
+        # trn1.pred is our name for trn1 (predicate)
+        if (mnemonic.upper() == "TRN1.PRED"):
+            continue;
+        # trn2.pred is our name for trn2 (predicate)
+        if (mnemonic.upper() == "TRN2.PRED"):
+            continue;
+        # uzp1.pred is our name for uzp1 (predicate)
+        if (mnemonic.upper() == "UZP1.PRED"):
+            continue;
+        # uzp2.pred is our name for uzp2 (predicate)
+        if (mnemonic.upper() == "UZP2.PRED"):
+            continue;
+        # zip1.pred is our name for zip1 (predicate)
+        if (mnemonic.upper() == "ZIP1.PRED"):
+            continue;
+        # zip2.pred is our name for zip2 (predicate)
+        if (mnemonic.upper() == "ZIP2.PRED"):
+            continue;
 
         # Write out the capstone enum, which usually looks like
         # AArch64_INS_MNEMONIC
@@ -344,8 +498,94 @@ def printCapstoneConversion(outp, fileName, insnDict):
         # But some are aliases
         if (mnemonic.upper() == "NOP"):
             capEnum = "AArch64_INS_HINT"
+        if (mnemonic.upper() == "AT"):
+            capEnum = "AArch64_INS_SYS"
+        if (mnemonic.upper() == "BC.COND"):
+            capEnum = "AArch64_INS_BC"
         # STATIC-TODO: Is this really how we want to handle this?
+        if (mnemonic.upper() == "AUTIA1716"):
+            continue
+        if (mnemonic.upper() == "AUTIASP"):
+            continue
+        if (mnemonic.upper() == "AUTIAZ"):
+            continue
+        if (mnemonic.upper() == "AUTIB1716"):
+            continue
+        if (mnemonic.upper() == "AUTIBSP"):
+            continue
+        if (mnemonic.upper() == "AUTIBZ"):
+            continue
+        if (mnemonic.upper() == "BFC"):
+            continue
+        if (mnemonic.upper() == "BFI"):
+            continue
+        if (mnemonic.upper() == "BFXIL"):
+            continue
+        if (mnemonic.upper() == "BTI"):
+            continue
+        if (mnemonic.upper() == "CFP"):
+            continue
+        if (mnemonic.upper() == "CINC"):
+            continue
+        if (mnemonic.upper() == "CINV"):
+            continue
+        if (mnemonic.upper() == "CLRBHB"):
+            continue
+        if (mnemonic.upper() == "CMN"):
+            continue
         if (mnemonic.upper() == "CMP"):
+            continue
+        if (mnemonic.upper() == "CNEG"):
+            continue
+        if (mnemonic.upper() == "COSP"):
+            continue
+        if (mnemonic.upper() == "CPP"):
+            continue
+        if (mnemonic.upper() == "CSDB"):
+            continue
+        if (mnemonic.upper() == "CSET"):
+            continue
+        if (mnemonic.upper() == "CSETM"):
+            continue
+        if (mnemonic.upper() == "DC"):
+            continue
+        if (mnemonic.upper() == "DGH"):
+            continue
+        if (mnemonic.upper() == "DVP"):
+            continue
+        # FEAT_CPA instructions not in Capstone yet (May 2024)
+        if (mnemonic.upper() == "ADDPT"):
+            continue
+        # Insns not in Capstone (May 2024)
+        if (mnemonic.upper() == "ASRV"):
+            continue
+        if (mnemonic.upper() == "AUTIA171615"):
+            continue
+        if (mnemonic.upper() == "AUTIASPPC"):
+            continue
+        if (mnemonic.upper() == "AUTIB171615"):
+            continue
+        if (mnemonic.upper() == "AUTIBSPPC"):
+            continue
+        if (mnemonic.upper() == "BF1CVT"):
+            continue
+        if (mnemonic.upper() == "BF1CVTL"):
+            continue
+        if (mnemonic.upper() == "BF1CVTL2"):
+            continue
+        if (mnemonic.upper() == "BF1CVTLT"):
+            continue
+        if (mnemonic.upper() == "BF2CVT"):
+            continue
+        if (mnemonic.upper() == "BF2CVTL"):
+            continue
+        if (mnemonic.upper() == "BF2CVTL2"):
+            continue
+        if (mnemonic.upper() == "BF2CVTLT"):
+            continue
+        if (mnemonic.upper() == "CHKFEAT"):
+            continue
+        if (mnemonic.upper() == "CMPP"):
             continue
  
         outp.write("        case " + capEnum + ":\n")
@@ -361,8 +601,231 @@ def printCapstoneConversion(outp, fileName, insnDict):
             outp.write("                return EPAXInstruction_b;\n")
             outp.write("            return EPAXInstruction_b_cond;\n")
             outp.write("        }\n")
+        # distinguish predicate versions of and and ands
+        elif (mnemonic.upper() == "AND"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_and_pred;\n")
+            outp.write("            return EPAXInstruction_and;\n")
+            outp.write("        }\n")
+        elif (mnemonic.upper() == "ANDS"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_ands_pred;\n")
+            outp.write("            return EPAXInstruction_ands;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of bic and bics
+        elif (mnemonic.upper() == "BIC"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_bic_pred;\n")
+            outp.write("            return EPAXInstruction_bic;\n")
+            outp.write("        }\n")
+        elif (mnemonic.upper() == "BICS"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_bics_pred;\n")
+            outp.write("            return EPAXInstruction_bics;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of eor
+        elif (mnemonic.upper() == "EOR"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_eor_pred;\n")
+            outp.write("            return EPAXInstruction_eor;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of facge
+        elif (mnemonic.upper() == "FACGE"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_facge_pred;\n")
+            outp.write("            return EPAXInstruction_facge;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of facgt
+        elif (mnemonic.upper() == "FACGT"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_facgt_pred;\n")
+            outp.write("            return EPAXInstruction_facgt;\n")
+            outp.write("        }\n")
+        # distinguish scalar v vector versions of faddp
+        elif (mnemonic.upper() == "FADDP"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandVRegister() || \n")
+            outp.write("               isFirstOperandZRegister())\n")
+            outp.write("                return EPAXInstruction_faddp;\n")
+            outp.write("            return EPAXInstruction_faddp_scalar;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of fcmeq
+        elif (mnemonic.upper() == "FCMEQ"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_fcmeq_pred;\n")
+            outp.write("            return EPAXInstruction_fcmeq;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of fcmge
+        elif (mnemonic.upper() == "FCMGE"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_fcmge_pred;\n")
+            outp.write("            return EPAXInstruction_fcmge;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of fcmgt
+        elif (mnemonic.upper() == "FCMGT"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_fcmgt_pred;\n")
+            outp.write("            return EPAXInstruction_fcmgt;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of fcmle
+        elif (mnemonic.upper() == "FCMLE"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_fcmle_pred;\n")
+            outp.write("            return EPAXInstruction_fcmle;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of fcmlt
+        elif (mnemonic.upper() == "FCMLT"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_fcmlt_pred;\n")
+            outp.write("            return EPAXInstruction_fcmlt;\n")
+            outp.write("        }\n")
+        # distinguish versions of fmov
+        elif (mnemonic.upper() == "FMOV"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandIntRegister())\n")
+            outp.write("                return EPAXInstruction_fmov_ftoi;\n")
+            outp.write("            if(isSecondOperandIntRegister())\n")
+            outp.write("                return EPAXInstruction_fmov_itof;\n")
+            outp.write("            return EPAXInstruction_fmov;\n")
+            outp.write("        }\n")
+        # distinguish versions of ld1
+        elif (mnemonic.upper() == "LD1"):
+            outp.write("        {\n")
+            outp.write("            if(isFourthOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_ld1_4ops;\n")
+            outp.write("            if(isThirdOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_ld1_3ops;\n")
+            outp.write("            if(isSecondOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_ld1_2ops;\n")
+            outp.write("            return EPAXInstruction_ld1;\n")
+            outp.write("        }\n")
+        # distinguish versions of ldr
+        elif (mnemonic.upper() == "LDR"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_ldr_pred;\n")
+            outp.write("            if(isFirstOperandZRegister())\n")
+            outp.write("                return EPAXInstruction_ldr_vector;\n")
+            outp.write("            return EPAXInstruction_ldr;\n")
+            outp.write("        }\n")
+        # distinguish predicate versions of mov
+        elif (mnemonic.upper() == "MOV"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_mov_pred;\n")
+            outp.write("            return EPAXInstruction_mov;\n")
+            outp.write("        }\n")
+        # distinguish versions of not
+        elif (mnemonic.upper() == "NOT"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_not_pred;\n")
+            outp.write("            return EPAXInstruction_not;\n")
+            outp.write("        }\n")
+        # distinguish versions of orn
+        elif (mnemonic.upper() == "ORN"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_orn_pred;\n")
+            outp.write("            return EPAXInstruction_orn;\n")
+            outp.write("        }\n")
+        # distinguish versions of orr
+        elif (mnemonic.upper() == "ORR"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_orr_pred;\n")
+            outp.write("            return EPAXInstruction_orr;\n")
+            outp.write("        }\n")
+        # distinguish versions of rev
+        elif (mnemonic.upper() == "REV"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_rev_pred;\n")
+            outp.write("            return EPAXInstruction_rev;\n")
+            outp.write("        }\n")
+        # distinguish versions of sel
+        elif (mnemonic.upper() == "SEL"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_sel_pred;\n")
+            outp.write("            return EPAXInstruction_sel;\n")
+            outp.write("        }\n")
+        # distinguish versions of st1
+        elif (mnemonic.upper() == "ST1"):
+            outp.write("        {\n")
+            outp.write("            if(isFourthOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_st1_4ops;\n")
+            outp.write("            if(isThirdOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_st1_3ops;\n")
+            outp.write("            if(isSecondOperandVRegister())\n")
+            outp.write("                return EPAXInstruction_st1_2ops;\n")
+            outp.write("            return EPAXInstruction_st1;\n")
+            outp.write("        }\n")
+        # distinguish versions of str
+        elif (mnemonic.upper() == "STR"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_str_pred;\n")
+            outp.write("            if(isFirstOperandZRegister())\n")
+            outp.write("                return EPAXInstruction_str_vector;\n")
+            outp.write("            return EPAXInstruction_str;\n")
+            outp.write("        }\n")
+        # distinguish versions of trn1
+        elif (mnemonic.upper() == "TRN1"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_trn1_pred;\n")
+            outp.write("            return EPAXInstruction_trn1;\n")
+            outp.write("        }\n")
+        # distinguish versions of trn2
+        elif (mnemonic.upper() == "TRN2"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_trn2_pred;\n")
+            outp.write("            return EPAXInstruction_trn2;\n")
+            outp.write("        }\n")
+        # distinguish versions of uzp1
+        elif (mnemonic.upper() == "UZP1"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_uzp1_pred;\n")
+            outp.write("            return EPAXInstruction_uzp1;\n")
+            outp.write("        }\n")
+        # distinguish versions of uzp2
+        elif (mnemonic.upper() == "UZP2"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_uzp2_pred;\n")
+            outp.write("            return EPAXInstruction_uzp2;\n")
+            outp.write("        }\n")
+        # distinguish versions of zip1
+        elif (mnemonic.upper() == "ZIP1"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_zip1_pred;\n")
+            outp.write("            return EPAXInstruction_zip1;\n")
+            outp.write("        }\n")
+        # distinguish versions of zip2
+        elif (mnemonic.upper() == "ZIP2"):
+            outp.write("        {\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_zip2_pred;\n")
+            outp.write("            return EPAXInstruction_zip2;\n")
+            outp.write("        }\n")
         else:
-            epaxEnum = "EPAXInstruction_" + mnemonic.lower()
+            epaxEnum = "EPAXInstruction_" + (mnemonic.lower()).replace(".", "_")
             outp.write("            return " + epaxEnum + ";\n")
 
     # Close the case

@@ -1783,6 +1783,14 @@ namespace EPAX {
      */
     extern bool INSN_isALU(INSN insn);
 
+    /**
+     * Is an INSN a bitwise operation
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a arithmetic op that only does bitwise ops
+     */
+    extern bool INSN_isBitALU(INSN insn);
+
     /**** BRANCH OPS ****/
 
     /**
@@ -1833,6 +1841,13 @@ namespace EPAX {
     extern bool INSN_isMemop(INSN insn);
 
     /**
+     * Is an INSN a conditional store op
+     * @param insn an INSN object
+     * @return true iff the insn conditionally writes memory
+     */
+    extern bool INSN_isConditionalStore(INSN insn);
+
+    /**
      * Is an INSN a load op
      * @param insn an INSN object
      * @return true iff the insn reads memory
@@ -1840,11 +1855,36 @@ namespace EPAX {
     extern bool INSN_isLoad(INSN insn);
 
     /**
-     * Is an INSN a store op
+     * Is an INSN a nop instruction
+     *
      * @param insn an INSN object
-     * @return true iff the insn writes memory
+     * @return true iff the insn is "nop"
+     */
+    extern bool INSN_isNop(INSN insn);
+
+    /**
+     * Is an INSN an unconditional store op
+     * @param insn an INSN object
+     * @return true iff the insn always writes memory
      */
     extern bool INSN_isStore(INSN insn);
+
+    /**
+     * Is an INSN a special instruction (i.e. one that has little documentation
+     * and may require more research/benchmarking before we can classify it)
+     *
+     * @param insn an INSN object
+     * @return true iff the insn is "special"
+     */
+    extern bool INSN_isSpecial(INSN insn);
+
+    /**
+     * Is an INSN a synchronziation instruction
+     *
+     * @param insn an INSN object
+     * @return true iff the insn synchronizes
+     */
+    extern bool INSN_isSynchronization(INSN insn);
 
     /**
      * Get the number of load operands

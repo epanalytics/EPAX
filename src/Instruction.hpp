@@ -246,14 +246,17 @@ namespace EPAX {
         virtual bool generatesPCRelativeOffset();
         virtual bool isValid(); // STATIC-TODO delete this
         virtual bool isALUOp();
+        virtual bool isBitALUOp();
         virtual bool isBranch();  // Jumps + calls
         virtual bool isCall();
         virtual bool isConditionalJump();
+        virtual bool isConditionalStore();
         virtual bool isJump();
-        virtual bool isLoad();
+        virtual bool isLoad();    // Unconditional load
         virtual bool isMemop();
         virtual bool isReturn();
-        virtual bool isStore();
+        virtual bool isStore();  // Unconditional store
+        virtual bool isSynchronization();    // Is a synchronization insn
         virtual bool isUnconditionalBranch();
         virtual bool isUnconditionalJump();
 
@@ -261,6 +264,8 @@ namespace EPAX {
         virtual bool isNop();
         virtual bool isOffsetFromPage();
         virtual bool isPredicated();
+        virtual bool isSpecial();
+        virtual bool isUnpredicatedMovprfx();
 
         // Workaround for insns that are not in the assembler yet
         virtual bool isAssemblable();
@@ -280,9 +285,12 @@ namespace EPAX {
         virtual bool isResultVector();
 
         // -- Data size
+        virtual int64_t getFixedElementSize(); // For memory operations only
         virtual int64_t getInputElementSize();
         virtual int64_t getResultElementSize();
         virtual int64_t getMemoryElementSize(); // For memory operations only
+        virtual bool hasFixedElementSize();
+        virtual bool hasMemoryElementSize();
 
         // -- Number of Elements in the source/destination register
         //    (not total elements operated on in a particular instruction)
@@ -320,8 +328,12 @@ namespace EPAX {
         virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
           bool makeDynamic = false, uint64_t dynamicKey = 0);
 
+        virtual void wedge(int64_t wedgeSize) { ShouldNotArrive; }
+
         // Instruction Details
         virtual bool doCheckForAnyRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual bool doCheckForImmediate(EPAXOperands operandType)
           { ShouldNotArrive; }
         virtual bool doCheckForPredicateRegister(EPAXOperands operandType)
           { ShouldNotArrive; }
@@ -329,17 +341,14 @@ namespace EPAX {
           { ShouldNotArrive; }
         virtual bool doCheckForZRegister(EPAXOperands operandType)
           { ShouldNotArrive; }
-        virtual int32_t getADRPImmediate() { ShouldNotArrive; }
         virtual PredCondition getCondition() { ShouldNotArrive; }
         virtual uint32_t getGroupNames(std::vector<std::string>& cls)
           { ShouldNotArrive; }
+        virtual int32_t getImmediate() { ShouldNotArrive; }
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
         virtual bool hasImmediate() { ShouldNotArrive; }
-        // STATIC-TODO: clean up setADRP and isADPR
-        virtual void setADRPImmediate(int64_t imm) { ShouldNotArrive; }
 
         // More specific insns
-        virtual bool isADRPInsn() { ShouldNotArrive; }
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
@@ -355,6 +364,9 @@ namespace EPAX {
         virtual int32_t getSIMDElementSizeInBits(EPAXOperands operandType)
           { ShouldNotArrive; }
         virtual int32_t getSVEElementSizeInBits(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        // V or Z register is indexed (and not a vector)
+        virtual bool registersAreIndexed(EPAXOperands operandType)
           { ShouldNotArrive; }
 
         // Memory Instruction Details

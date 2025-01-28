@@ -1,4 +1,47 @@
 {
+    "ABS": {
+        "mnemonic": "ABS",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ADC": {
+        "mnemonic": "ADC",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADCS": {
+        "mnemonic": "ADCS",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
     "ADD": {
         "mnemonic": "ADD",
         "datatype": {
@@ -11,10 +54,185 @@
         },
         "alu": {
             "isalu": true,
-            "isadd": true,
-            "iscompare": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "ADDG": {
+        "mnemonic": "ADDG",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDHN": {
+        "mnemonic": "ADDHN",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDHN2": {
+        "mnemonic": "ADDHN2",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDHNB": {
+        "mnemonic": "ADDHNB",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDHNT": {
+        "mnemonic": "ADDHNT",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDP": {
+        "mnemonic": "ADDP",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ADDPL": {
+        "mnemonic": "ADDPL",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDPT": {
+        "mnemonic": "ADDPT",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ADDQV": {
+        "mnemonic": "ADDQV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ADDS": {
+        "mnemonic": "ADDS",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDV": {
+        "mnemonic": "ADDV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "ADDVL": {
+        "mnemonic": "ADDVL",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
     },
     "ADR": {
         "mnemonic": "ADR",
@@ -25,9 +243,9 @@
         },
         "alu": {
             "isalu": true,
-            "isadd": true,
-            "iscompare": false
-        }
+            "onlybitwise": false
+        },
+        "isspecial": false
     },
     "ADRP": {
         "mnemonic": "ADRP",
@@ -37,10 +255,325 @@
         },
         "alu": {
             "isalu": true,
-            "isadd": false,
-            "iscompare": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "AESD": {
+        "mnemonic": "AESD",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "AESE": {
+        "mnemonic": "AESE",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "AESIMC": {
+        "mnemonic": "AESIMC",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "AESMC": {
+        "mnemonic": "AESMC",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
+    "AND": {
+        "mnemonic": "AND",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "AND.PRED": {
+        "mnemonic": "AND",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ANDQV": {
+        "mnemonic": "ANDQV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ANDS": {
+        "mnemonic": "ANDS",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ANDS.PRED": {
+        "mnemonic": "ANDS",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ANDV": {
+        "mnemonic": "ANDV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ASR": {
+        "mnemonic": "ASR",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ASRD": {
+        "mnemonic": "ASRD",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ASRR": {
+        "mnemonic": "ASRR",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "ASRV": {
+        "mnemonic": "ASRV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "isspecial": false
+    },
+    "AT": {
+        "mnemonic": "AT",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTDA": {
+        "mnemonic": "AUTDA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTDB": {
+        "mnemonic": "AUTDB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTDZA": {
+        "mnemonic": "AUTDZA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTDZB": {
+        "mnemonic": "AUTDZB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIA": {
+        "mnemonic": "AUTIA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIA1716": {
+        "mnemonic": "AUTIA1716",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIA171615": {
+        "mnemonic": "AUTIA171615",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIASP": {
+        "mnemonic": "AUTIASP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIASPPC": {
+        "mnemonic": "AUTIASPPC",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIAZ": {
+        "mnemonic": "AUTIAZ",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIB": {
+        "mnemonic": "AUTIB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIB1716": {
+        "mnemonic": "AUTIB1716",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIB171615": {
+        "mnemonic": "AUTIB171615",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIBSP": {
+        "mnemonic": "AUTIBSP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIBSPPC": {
+        "mnemonic": "AUTIBSPPC",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIBZ": {
+        "mnemonic": "AUTIBZ",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIZA": {
+        "mnemonic": "AUTIZA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "AUTIZB": {
+        "mnemonic": "AUTIZB",
+        "isnop": false,
+        "isspecial": true
     },
     "B": {
         "mnemonic": "B",
@@ -54,7 +587,8 @@
             "iscall": false,
             "isreturn": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
     },
     "B.COND": {
         "mnemonic": "B.COND",
@@ -68,7 +602,637 @@
             "iscall": false,
             "isreturn": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "BC.COND": {
+        "mnemonic": "BC.COND",
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "branch": {
+            "isconditionaljump": true,
+            "isunconditionaljump": false,
+            "iscall": false,
+            "isreturn": false
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "BCAX": {
+        "mnemonic": "BCAX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BDEP": {
+        "mnemonic": "BDEP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "BEXT": {
+        "mnemonic": "BEXT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "BF1CVT": {
+        "mnemonic": "BF1CVT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF1CVTL": {
+        "mnemonic": "BF1CVTL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF1CVTL2": {
+        "mnemonic": "BF1CVTL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF1CVTLT": {
+        "mnemonic": "BF1CVTLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF2CVT": {
+        "mnemonic": "BF2CVT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF2CVTL": {
+        "mnemonic": "BF2CVTL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF2CVTL2": {
+        "mnemonic": "BF2CVTL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BF2CVTLT": {
+        "mnemonic": "BF2CVTLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "BFADD": {
+        "mnemonic": "BFADD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BFC": {
+        "mnemonic": "BFC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BFCLAMP": {
+        "mnemonic": "BFCLAMP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "BFCVT": {
+        "mnemonic": "BFCVT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFCVTN": {
+        "mnemonic": "BFCVTN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        }
+    },
+    "BFCVTNT": {
+        "mnemonic": "BFCVTNT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFDOT": {
+        "mnemonic": "BFDOT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFI": {
+        "mnemonic": "BFI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BFM": {
+        "mnemonic": "BFM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BFMAX": {
+        "mnemonic": "BFMAX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BFMAXNM": {
+        "mnemonic": "BFMAXNM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BFMIN": {
+        "mnemonic": "BFMIN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BFMINNM": {
+        "mnemonic": "BFMINNM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BFMLA": {
+        "mnemonic": "BFMLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BFMLALB": {
+        "mnemonic": "BFMLALB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFMLALT": {
+        "mnemonic": "BFMLALT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFMLS": {
+        "mnemonic": "BFMLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BFMLSLB": {
+        "mnemonic": "BFMLSLB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFMLSLT": {
+        "mnemonic": "BFMLSLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/32",
+            "starting": "vl/32"
+        }
+    },
+    "BFMMLA": {
+        "mnemonic": "BFMMLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "BFMUL": {
+        "mnemonic": "BFMUL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BFSUB": {
+        "mnemonic": "BFSUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BFXIL": {
+        "mnemonic": "BFXIL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BGRP": {
+        "mnemonic": "BGRP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BIC": {
+        "mnemonic": "BIC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "BIC.PRED": {
+        "mnemonic": "BIC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BICS": {
+        "mnemonic": "BICS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BICS.PRED": {
+        "mnemonic": "BICS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BIF": {
+        "mnemonic": "BIF",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BIT": {
+        "mnemonic": "BIT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
     },
     "BL": {
         "mnemonic": "BL",
@@ -76,13 +1240,18 @@
             "canconvert": false,
             "resulttype": "int"
         },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
         "branch": {
             "isconditionaljump": false,
             "isunconditionaljump": false,
             "iscall": true,
             "isreturn": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
     },
     "BLR": {
         "mnemonic": "BLR",
@@ -90,13 +1259,38 @@
             "canconvert": false,
             "resulttype": "int"
         },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
         "branch": {
             "isconditionaljump": false,
             "isunconditionaljump": false,
             "iscall": true,
             "isreturn": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "BLRAA": {
+        "mnemonic": "BLRAA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BLRAAZ": {
+        "mnemonic": "BLRAAZ",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BLRAB": {
+        "mnemonic": "BLRAB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BLRABZ": {
+        "mnemonic": "BLRABZ",
+        "isnop": false,
+        "isspecial": true
     },
     "BR": {
         "mnemonic": "BR",
@@ -110,7 +1304,611 @@
             "iscall": false,
             "isreturn": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "BRAA": {
+        "mnemonic": "BRAA",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BRAAZ": {
+        "mnemonic": "BRAAZ",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BRAB": {
+        "mnemonic": "BRAB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BRABZ": {
+        "mnemonic": "BRABZ",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BRB": {
+        "mnemonic": "BRB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "BRK": {
+        "mnemonic": "BRK",
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "branch": {
+            "isconditionaljump": false,
+            "isunconditionaljump": false,
+            "iscall": true,
+            "isreturn": false
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "BRKA": {
+        "mnemonic": "BRKA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKAS": {
+        "mnemonic": "BRKAS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKB": {
+        "mnemonic": "BRKB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKBS": {
+        "mnemonic": "BRKBS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKN": {
+        "mnemonic": "BRKN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKNS": {
+        "mnemonic": "BRKNS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKPA": {
+        "mnemonic": "BRKPA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKPAS": {
+        "mnemonic": "BRKPAS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKPB": {
+        "mnemonic": "BRKPB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BRKPBS": {
+        "mnemonic": "BRKPBS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "BSL": {
+        "mnemonic": "BSL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BSL1N": {
+        "mnemonic": "BSL1N",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BSL2N": {
+        "mnemonic": "BSL2N",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "BTI": {
+        "mnemonic": "BTI",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CADD": {
+        "mnemonic": "CADD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CAS": {
+        "mnemonic": "CAS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASA": {
+        "mnemonic": "CASA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASAB": {
+        "mnemonic": "CASAB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 8,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASAH": {
+        "mnemonic": "CASAH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 16,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASAL": {
+        "mnemonic": "CASAL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASALB": {
+        "mnemonic": "CASALB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 8,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASALH": {
+        "mnemonic": "CASALH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 16,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASB": {
+        "mnemonic": "CASB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 8,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASH": {
+        "mnemonic": "CASH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 16,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASL": {
+        "mnemonic": "CASL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASLB": {
+        "mnemonic": "CASLB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 8,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASLH": {
+        "mnemonic": "CASLH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 16,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASP": {
+        "mnemonic": "CASP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASPA": {
+        "mnemonic": "CASPA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASPAL": {
+        "mnemonic": "CASPAL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "CASPL": {
+        "mnemonic": "CASPL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
     },
     "CBNZ": {
         "mnemonic": "CBNZ",
@@ -126,10 +1924,10 @@
         },
         "alu": {
             "isalu": true,
-            "iscompare": true,
-            "isadd": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
     },
     "CBZ": {
         "mnemonic": "CBZ",
@@ -145,10 +1943,283 @@
         },
         "alu": {
             "isalu": true,
-            "iscompare": true,
-            "isadd": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "CCMN": {
+        "mnemonic": "CCMN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CCMP": {
+        "mnemonic": "CCMP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CDOT": {
+        "mnemonic": "CDOT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CFP": {
+        "mnemonic": "CFP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CHKFEAT": {
+        "mnemonic": "CHKFEAT",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CINC": {
+        "mnemonic": "CINC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CINV": {
+        "mnemonic": "CINV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CLASTA": {
+        "mnemonic": "CLASTA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "1",
+            "starting": "1"
+        }
+    },
+    "CLASTB": {
+        "mnemonic": "CLASTB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "1",
+            "starting": "1"
+        }
+    },
+    "CLRBHB": {
+        "mnemonic": "CLRBHB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CLREX": {
+        "mnemonic": "CLREX",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CLS": {
+        "mnemonic": "CLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "CLZ": {
+        "mnemonic": "CLZ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "CMEQ": {
+        "mnemonic": "CMEQ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMGE": {
+        "mnemonic": "CMGE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMGT": {
+        "mnemonic": "CMGT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMHI": {
+        "mnemonic": "CMHI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMHS": {
+        "mnemonic": "CMHS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMLA": {
+        "mnemonic": "CMLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMLE": {
+        "mnemonic": "CMLE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMLT": {
+        "mnemonic": "CMLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMN": {
+        "mnemonic": "CMN",
+        "isnop": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
     },
     "CMP": {
         "mnemonic": "CMP",
@@ -158,10 +2229,872 @@
         },
         "alu": {
             "isalu": true,
-            "iscompare": true,
-            "isadd": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "CMPEQ": {
+        "mnemonic": "CMPEQ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPGE": {
+        "mnemonic": "CMPGE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPGT": {
+        "mnemonic": "CMPGT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPHI": {
+        "mnemonic": "CMPHI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPHS": {
+        "mnemonic": "CMPHS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPLE": {
+        "mnemonic": "CMPLE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPLO": {
+        "mnemonic": "CMPLO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPLS": {
+        "mnemonic": "CMPLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPLT": {
+        "mnemonic": "CMPLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPNE": {
+        "mnemonic": "CMPNE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CMPP": {
+        "mnemonic": "CMPP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CMTST": {
+        "mnemonic": "CMTST",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CNEG": {
+        "mnemonic": "CNEG",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CNOT": {
+        "mnemonic": "CNOT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CNT": {
+        "mnemonic": "CNT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "CNTB": {
+        "mnemonic": "CNTB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CNTD": {
+        "mnemonic": "CNTD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CNTH": {
+        "mnemonic": "CNTH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CNTP": {
+        "mnemonic": "CNTP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CNTW": {
+        "mnemonic": "CNTW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "COMPACT": {
+        "mnemonic": "COMPACT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "COSP": {
+        "mnemonic": "COSP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CPP": {
+        "mnemonic": "CPP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CPY": {
+        "mnemonic": "CPY",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "CRC32B": {
+        "mnemonic": "CRC32B",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32CB": {
+        "mnemonic": "CRC32CB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32CH": {
+        "mnemonic": "CRC32CH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32CW": {
+        "mnemonic": "CRC32CW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32CX": {
+        "mnemonic": "CRC32CX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32H": {
+        "mnemonic": "CRC32H",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32W": {
+        "mnemonic": "CRC32W",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CRC32X": {
+        "mnemonic": "CRC32X",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CSDB": {
+        "mnemonic": "CSDB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "CSEL": {
+        "mnemonic": "CSEL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CSET": {
+        "mnemonic": "CSET",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CSETM": {
+        "mnemonic": "CSETM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CSINC": {
+        "mnemonic": "CSINC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CSINV": {
+        "mnemonic": "CSINV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CSNEG": {
+        "mnemonic": "CSNEG",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "CTERMEQ": {
+        "mnemonic": "CTERMEQ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CTERMNE": {
+        "mnemonic": "CTERMNE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "CTZ": {
+        "mnemonic": "CTZ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DC": {
+        "mnemonic": "DC",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DCPS1": {
+        "mnemonic": "DCPS1",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DCPS2": {
+        "mnemonic": "DCPS2",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DCPS3": {
+        "mnemonic": "DCPS3",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DECB": {
+        "mnemonic": "DECB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DECD": {
+        "mnemonic": "DECD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DECH": {
+        "mnemonic": "DECH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DECP": {
+        "mnemonic": "DECP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DECW": {
+        "mnemonic": "DECW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "DGH": {
+        "mnemonic": "DGH",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DMB": {
+        "mnemonic": "DMB",
+        "isnop": true,
+        "isspecial": false,
+        "issync": true
+    },
+    "DRPS": {
+        "mnemonic": "DRPS",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DSB": {
+        "mnemonic": "DSB",
+        "isnop": false,
+        "isspecial": true
+    },
+    "DUP": {
+        "mnemonic": "DUP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        }
+    },
+    "DVP": {
+        "mnemonic": "DVP",
+        "isnop": false,
+        "isspecial": true
+    },
+    "EOR": {
+        "mnemonic": "EOR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "EOR.PRED": {
+        "mnemonic": "EOR.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "EXT": {
+        "mnemonic": "EXT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "EXTR": {
+        "mnemonic": "EXTR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "FABD": {
+        "mnemonic": "FABD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FABS": {
+        "mnemonic": "FABS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FACGE": {
+        "mnemonic": "FACGE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FACGE.PRED": {
+        "mnemonic": "FACGE.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FACGT": {
+        "mnemonic": "FACGT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FACGT.PRED": {
+        "mnemonic": "FACGT.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
     },
     "FADD": {
         "mnemonic": "FADD",
@@ -175,10 +3108,386 @@
         },
         "alu": {
             "isalu": true,
-            "isadd": false,
-            "iscompare": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "FADDA": {
+        "mnemonic": "FADDA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FADDP": {
+        "mnemonic": "FADDP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FADDP.SCALAR": {
+        "mnemonic": "FADDP.SCALAR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FADDV": {
+        "mnemonic": "FADDV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCADD": {
+        "mnemonic": "FCADD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FCCMP": {
+        "mnemonic": "FCCMP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCCMPE": {
+        "mnemonic": "FCCMPE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMEQ": {
+        "mnemonic": "FCMEQ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMEQ.PRED": {
+        "mnemonic": "FCMEQ.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMGE": {
+        "mnemonic": "FCMGE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMGE.PRED": {
+        "mnemonic": "FCMGE.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMGT": {
+        "mnemonic": "FCMGT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMGT.PRED": {
+        "mnemonic": "FCMGT.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMLE": {
+        "mnemonic": "FCMLE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMLE.PRED": {
+        "mnemonic": "FCMLE.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMLT": {
+        "mnemonic": "FCMLT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMLT.PRED": {
+        "mnemonic": "FCMLT.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMNE": {
+        "mnemonic": "FCMNE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCMP": {
+        "mnemonic": "FCMP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMPE": {
+        "mnemonic": "FCMPE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FCMUO": {
+        "mnemonic": "FCMUO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCPY": {
+        "mnemonic": "FCPY",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FCSEL": {
+        "mnemonic": "FCSEL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "FCVT": {
+        "mnemonic": "FCVT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
     },
     "FCVTAS": {
         "mnemonic": "FCVTAS",
@@ -187,10 +3496,922 @@
             "resulttype": "int",
             "inputtype": "fp"
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "FCVTMS": {
+        "mnemonic": "FCVTMS",
+        "datatype": {
+            "canconvert": true,
+            "resulttype": "int",
+            "inputtype": "fp"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "FCVTPS": {
+        "mnemonic": "FCVTPS",
+        "datatype": {
+            "canconvert": true,
+            "resulttype": "int",
+            "inputtype": "fp"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "FCVTPU": {
+        "mnemonic": "FCVTPU",
+        "datatype": {
+            "canconvert": true,
+            "resulttype": "int",
+            "inputtype": "fp"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "FCVTZS": {
+        "mnemonic": "FCVTZS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "FCVTZU": {
+        "mnemonic": "FCVTZU",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "FDIV": {
+        "mnemonic": "FDIV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FDIVR": {
+        "mnemonic": "FDIVR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FDUP": {
+        "mnemonic": "FDUP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        }
+    },
+    "FEXPA": {
+        "mnemonic": "FEXPA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FMAD": {
+        "mnemonic": "FMAD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FMAX": {
+        "mnemonic": "FMAX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMAXNM": {
+        "mnemonic": "FMAXNM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMAXNMV": {
+        "mnemonic": "FMAXNMV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMAXV": {
+        "mnemonic": "FMAXV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMIN": {
+        "mnemonic": "FMIN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMINNM": {
+        "mnemonic": "FMINNM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMINNMV": {
+        "mnemonic": "FMINNMV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMINV": {
+        "mnemonic": "FMINV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMLA": {
+        "mnemonic": "FMLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMLS": {
+        "mnemonic": "FMLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMOV": {
+        "mnemonic": "FMOV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FMOV.FTOI": {
+        "mnemonic": "FMOV.FTOI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "fp",
+            "resulttype": "int"
+        }
+    },
+    "FMOV.ITOF": {
+        "mnemonic": "FMOV.ITOF",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "fp"
+        }
+    },
+    "FMSB": {
+        "mnemonic": "FMSB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FMSUB": {
+        "mnemonic": "FMSUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FMUL": {
+        "mnemonic": "FMUL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FNEG": {
+        "mnemonic": "FNEG",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FNMAD": {
+        "mnemonic": "FNMAD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FNMADD": {
+        "mnemonic": "FNMADD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FNMLA": {
+        "mnemonic": "FNMLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FNMLS": {
+        "mnemonic": "FNMLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FNMSB": {
+        "mnemonic": "FNMSB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FNMSUB": {
+        "mnemonic": "FNMSUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FNMUL": {
+        "mnemonic": "FNMUL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FRECPE": {
+        "mnemonic": "FRECPE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FRINTA": {
+        "mnemonic": "FRINTA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FRINTM": {
+        "mnemonic": "FRINTM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FRINTP": {
+        "mnemonic": "FRINTP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FRINTZ": {
+        "mnemonic": "FRINTZ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FRSQRTE": {
+        "mnemonic": "FRSQRTE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FSQRT": {
+        "mnemonic": "FSQRT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FSUB": {
+        "mnemonic": "FSUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "FSUBR": {
+        "mnemonic": "FSUBR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "FTMAD": {
+        "mnemonic": "FTMAD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FTSMUL": {
+        "mnemonic": "FTSMUL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "FTSSEL": {
+        "mnemonic": "FTSSEL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "fp"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "INCB": {
+        "mnemonic": "INCB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INCD": {
+        "mnemonic": "INCD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INCH": {
+        "mnemonic": "INCH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INCP": {
+        "mnemonic": "INCP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INCW": {
+        "mnemonic": "INCW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INDEX": {
+        "mnemonic": "INDEX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "INS": {
+        "mnemonic": "INS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "INSR": {
+        "mnemonic": "INSR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        }
+    },
+    "LASTB": {
+        "mnemonic": "LASTB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "1",
+            "starting": "1"
+        }
+    },
+    "LD1": {
+        "mnemonic": "LD1",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "LD1.2OPS": {
+        "mnemonic": "LD1.2OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "LD1.3OPS": {
+        "mnemonic": "LD1.3OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 3,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "LD1.4OPS": {
+        "mnemonic": "LD1.4OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 4,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        }
+    },
+    "LD1B": {
+        "mnemonic": "LD1B",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 8,
+            "numstores": 0
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
     },
     "LD1D": {
         "mnemonic": "LD1D",
+        "isnop": false,
+        "isspecial": false,
         "datatype": {
             "resulttype": "int",
             "canconvert": false
@@ -205,9 +4426,423 @@
         },
         "predication": {
             "register": 1,
-            "ispredicated": "maybe"
+            "ispredicated": "always"
+        }
+    },
+    "LD1R": {
+        "mnemonic": "LD1R",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
         },
-        "isnop": false
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1,
+            "numstores": 0
+        },
+        "adjustedelementnumber": {
+            "starting": "1"
+        }
+    },
+    "LD1RD": {
+        "mnemonic": "LD1RD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 64,
+            "msize": 64
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/64",
+            "starting": "1"
+        }
+    },
+    "LD1RW": {
+        "mnemonic": "LD1RW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "1"
+        }
+    },
+    "LD1SB": {
+        "mnemonic": "LD1SB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 8
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "biggest"
+        }
+    },
+    "LD1SH": {
+        "mnemonic": "LD1SH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 16
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "biggest"
+        }
+    },
+    "LD1SW": {
+        "mnemonic": "LD1SW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 64,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/64",
+            "starting": "vl/64"
+        }
+    },
+    "LD1W": {
+        "mnemonic": "LD1W",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "biggest"
+        }
+    },
+    "LD2": {
+        "mnemonic": "LD2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LD2D": {
+        "mnemonic": "LD2D",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": 64,
+            "msize": 64
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 2
+        }
+    },
+    "LD2W": {
+        "mnemonic": "LD2W",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": 32,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 2
+        }
+    },
+    "LD3": {
+        "mnemonic": "LD3",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 3,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LD3D": {
+        "mnemonic": "LD3D",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 3,
+            "isstore": false,
+            "esize": 64,
+            "msize": 64
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 3
+        }
+    },
+    "LD3W": {
+        "mnemonic": "LD3W",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 3,
+            "isstore": false,
+            "esize": 32,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 3
+        }
+    },
+    "LD4D": {
+        "mnemonic": "LD4D",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 4,
+            "isstore": false,
+            "esize": 64,
+            "msize": 64
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 4
+        }
+    },
+    "LDADD": {
+        "mnemonic": "LDADD",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDADDAL": {
+        "mnemonic": "LDADDAL",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDAR": {
+        "mnemonic": "LDAR",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDARB": {
+        "mnemonic": "LDARB",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 32,
+            "msize": 8
+        }
+    },
+    "LDP": {
+        "mnemonic": "LDP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDPSW": {
+        "mnemonic": "LDPSW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 2,
+            "isstore": false,
+            "esize": 64,
+            "msize": 32
+        }
     },
     "LDR": {
         "mnemonic": "LDR",
@@ -220,14 +4855,725 @@
             "numloads": 1,
             "isstore": false,
             "numstores": 0,
-            "msize": 8,
-            "esize": 8
+            "msize": -1,
+            "esize": -1
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "LDR.PRED": {
+        "mnemonic": "LDR.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 1,
+            "msize": 8
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/8",
+            "starting": "vl/64"
+        }
+    },
+    "LDR.VECTOR": {
+        "mnemonic": "LDR.VECTOR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 8,
+            "msize": 8
+        }
+    },
+    "LDRB": {
+        "mnemonic": "LDRB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 8
+        }
+    },
+    "LDRH": {
+        "mnemonic": "LDRH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 16
+        }
+    },
+    "LDRSB": {
+        "mnemonic": "LDRSB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 8
+        }
+    },
+    "LDRSH": {
+        "mnemonic": "LDRSH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 16
+        }
+    },
+    "LDRSW": {
+        "mnemonic": "LDRSW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 64,
+            "msize": 32
+        }
+    },
+    "LDSMAX": {
+        "mnemonic": "LDSMAX",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDSMIN": {
+        "mnemonic": "LDSMIN",
+        "isnop": false,
+        "isspecial": false,
+        "issync": true,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDUR": {
+        "mnemonic": "LDUR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "LDURB": {
+        "mnemonic": "LDURB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 8
+        }
+    },
+    "LDURH": {
+        "mnemonic": "LDURH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": -1,
+            "msize": 16
+        }
+    },
+    "LDURSW": {
+        "mnemonic": "LDURSW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 64,
+            "msize": 32
+        }
+    },
+    "LSL": {
+        "mnemonic": "LSL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "LSLR": {
+        "mnemonic": "LSLR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "LSR": {
+        "mnemonic": "LSR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MAD": {
+        "mnemonic": "MAD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "MADD": {
+        "mnemonic": "MADD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "MLA": {
+        "mnemonic": "MLA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MLS": {
+        "mnemonic": "MLS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MOV": {
+        "mnemonic": "MOV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MOV.PRED": {
+        "mnemonic": "MOV.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MOVI": {
+        "mnemonic": "MOVI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "MOVK": {
+        "mnemonic": "MOVK",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "MOVN": {
+        "mnemonic": "MOVN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "MOVPRFX": {
+        "mnemonic": "MOVPRFX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MOVZ": {
+        "mnemonic": "MOVZ",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "MRS": {
+        "mnemonic": "MRS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "MSB": {
+        "mnemonic": "MSB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "MSR": {
+        "mnemonic": "MSR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "MSUB": {
+        "mnemonic": "MSUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "MUL": {
+        "mnemonic": "MUL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "MVNI": {
+        "mnemonic": "MVNI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "NEG": {
+        "mnemonic": "NEG",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
     },
     "NOP": {
         "mnemonic": "NOP",
-        "isnop": true
+        "isnop": true,
+        "isspecial": false
+    },
+    "NOR": {
+        "mnemonic": "NOR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "NOT": {
+        "mnemonic": "NOT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "NOT.PRED": {
+        "mnemonic": "NOT.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "ORN": {
+        "mnemonic": "ORN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "ORN.PRED": {
+        "mnemonic": "ORN.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "ORR": {
+        "mnemonic": "ORR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "ORR.PRED": {
+        "mnemonic": "ORR.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "ORV": {
+        "mnemonic": "ORV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "PFALSE": {
+        "mnemonic": "PFALSE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        }
+    },
+    "PNEXT": {
+        "mnemonic": "PNEXT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "PRFM": {
+        "mnemonic": "PRFM",
+        "isnop": true,
+        "isspecial": false
+    },
+    "PRFUM": {
+        "mnemonic": "PRFUM",
+        "isnop": true,
+        "isspecial": false
+    },
+    "PTEST": {
+        "mnemonic": "PTEST",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 0
+        }
     },
     "PTRUE": {
         "mnemonic": "PTRUE",
@@ -235,6 +5581,59 @@
         "datatype": {
             "canconvert": false,
             "resulttype": "predicate"
+        },
+        "isspecial": false
+    },
+    "PUNPKHI": {
+        "mnemonic": "PUNPKHI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "PUNPKLO": {
+        "mnemonic": "PUNPKLO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/16",
+            "starting": "vl/16"
+        }
+    },
+    "RBIT": {
+        "mnemonic": "RBIT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "RDVL": {
+        "mnemonic": "RDVL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
         }
     },
     "RET": {
@@ -249,7 +5648,543 @@
             "iscall": false,
             "isreturn": true
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "REV": {
+        "mnemonic": "REV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "REV.PRED": {
+        "mnemonic": "REV.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        }
+    },
+    "REV16": {
+        "mnemonic": "REV16",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "REV64": {
+        "mnemonic": "REV64",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "ROR": {
+        "mnemonic": "ROR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "SABD": {
+        "mnemonic": "SABD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SADDW": {
+        "mnemonic": "SADDW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SADDW2": {
+        "mnemonic": "SADDW2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SBC": {
+        "mnemonic": "SBC",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SBFM": {
+        "mnemonic": "SBFM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "SCVTF": {
+        "mnemonic": "SCVTF",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SDIV": {
+        "mnemonic": "SDIV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SDIVR": {
+        "mnemonic": "SDIVR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "SEL": {
+        "mnemonic": "SEL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "SEL.PRED": {
+        "mnemonic": "SEL.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "SHL": {
+        "mnemonic": "SHL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "SMADDL": {
+        "mnemonic": "SMADDL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SMAX": {
+        "mnemonic": "SMAX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SMAXV": {
+        "mnemonic": "SMAXV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SMIN": {
+        "mnemonic": "SMIN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SMINV": {
+        "mnemonic": "SMINV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SMSUBL": {
+        "mnemonic": "SMSUBL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SMULH": {
+        "mnemonic": "SMULH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SMULL": {
+        "mnemonic": "SMULL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SMULL2": {
+        "mnemonic": "SMULL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SPLICE": {
+        "mnemonic": "SPLICE",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        }
+    },
+    "SSHL": {
+        "mnemonic": "SSHL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "SSHLL": {
+        "mnemonic": "SSHLL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SSHLL2": {
+        "mnemonic": "SSHLL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SSHR": {
+        "mnemonic": "SSHR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "SSRA": {
+        "mnemonic": "SSRA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "ST1": {
+        "mnemonic": "ST1",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "ST1.2OPS": {
+        "mnemonic": "ST1.2OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 2,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "ST1.3OPS": {
+        "mnemonic": "ST1.3OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 3,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "ST1.4OPS": {
+        "mnemonic": "ST1.4OPS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 4,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "ST1B": {
+        "mnemonic": "ST1B",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 8
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "-1"
+        }
     },
     "ST1D": {
         "mnemonic": "ST1D",
@@ -269,10 +6204,77 @@
             "register": 1,
             "ispredicated": "maybe"
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "ST1H": {
+        "mnemonic": "ST1H",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 16
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "-1"
+        }
+    },
+    "ST1W": {
+        "mnemonic": "ST1W",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 32
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "-1"
+        }
+    },
+    "ST2": {
+        "mnemonic": "ST2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 2,
+            "esize": -1,
+            "msize": -1
+        }
     },
     "ST2D": {
-        "mnemonic": "S21D",
+        "mnemonic": "ST2D",
         "datatype": {
             "resulttype": "int",
             "canconvert": false
@@ -287,9 +6289,358 @@
         },
         "predication": {
             "register": 2,
-            "ispredicated": "maybe"
+            "ispredicated": "always"
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "ST2W": {
+        "mnemonic": "ST2W",
+        "datatype": {
+            "resulttype": "int",
+            "canconvert": false
+        },
+        "memory": {
+            "msize": 32,
+            "isstore": true,
+            "numstores": 2,
+            "isload": false,
+            "numloads": 0,
+            "esize": -1
+        },
+        "predication": {
+            "register": 2,
+            "ispredicated": "always"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "ST3D": {
+        "mnemonic": "ST3D",
+        "datatype": {
+            "resulttype": "int",
+            "canconvert": false
+        },
+        "memory": {
+            "msize": 64,
+            "isstore": true,
+            "numstores": 3,
+            "isload": false,
+            "numloads": 0,
+            "esize": -1
+        },
+        "predication": {
+            "register": 3,
+            "ispredicated": "always"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "ST3W": {
+        "mnemonic": "ST3W",
+        "datatype": {
+            "resulttype": "int",
+            "canconvert": false
+        },
+        "memory": {
+            "msize": 32,
+            "isstore": true,
+            "numstores": 3,
+            "isload": false,
+            "numloads": 0,
+            "esize": -1
+        },
+        "predication": {
+            "register": 3,
+            "ispredicated": "always"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "ST4D": {
+        "mnemonic": "ST4D",
+        "datatype": {
+            "resulttype": "int",
+            "canconvert": false
+        },
+        "memory": {
+            "msize": 64,
+            "isstore": true,
+            "numstores": 4,
+            "isload": false,
+            "numloads": 0,
+            "esize": -1
+        },
+        "predication": {
+            "register": 4,
+            "ispredicated": "always"
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "STP": {
+        "mnemonic": "STP",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 2,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "STR": {
+        "mnemonic": "STR",
+        "datatype": {
+            "resulttype": "int",
+            "canconvert": false
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "msize": -1,
+            "esize": -1
+        },
+        "isnop": false,
+        "isspecial": false
+    },
+    "STR.PRED": {
+        "mnemonic": "STR.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": 1,
+            "msize": 8
+        },
+        "adjustedelementnumber": {
+            "starting": "vl/8",
+            "ending": "vl/64"
+        }
+    },
+    "STR.VECTOR": {
+        "mnemonic": "STR.VECTOR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": 8,
+            "msize": 8
+        }
+    },
+    "STRB": {
+        "mnemonic": "STRB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 8
+        }
+    },
+    "STRH": {
+        "mnemonic": "STRH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 16
+        }
+    },
+    "STUR": {
+        "mnemonic": "STUR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": -1
+        }
+    },
+    "STURB": {
+        "mnemonic": "STURB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 8
+        }
+    },
+    "STURH": {
+        "mnemonic": "STURH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "numloads": 0,
+            "isstore": true,
+            "numstores": 1,
+            "esize": -1,
+            "msize": 16
+        }
+    },
+    "SUB": {
+        "mnemonic": "SUB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "SUBS": {
+        "mnemonic": "SUBS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "SUNPKHI": {
+        "mnemonic": "SUNPKHI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SUNPKLO": {
+        "mnemonic": "SUNPKLO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SXTB": {
+        "mnemonic": "SXTB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SXTH": {
+        "mnemonic": "SXTH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "TBL": {
+        "mnemonic": "TBL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
     },
     "TBNZ": {
         "mnemonic": "TBNZ",
@@ -305,10 +6656,10 @@
         },
         "alu": {
             "isalu": true,
-            "iscompare": true,
-            "isadd": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
     },
     "TBZ": {
         "mnemonic": "TBZ",
@@ -324,9 +6675,613 @@
         },
         "alu": {
             "isalu": true,
-            "iscompare": true,
-            "isadd": false
+            "onlybitwise": false
         },
-        "isnop": false
+        "isnop": false,
+        "isspecial": false
+    },
+    "TRN1": {
+        "mnemonic": "TRN1",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "TRN1.PRED": {
+        "mnemonic": "TRN1.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        }
+    },
+    "TRN2": {
+        "mnemonic": "TRN2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        }
+    },
+    "TRN2.PRED": {
+        "mnemonic": "TRN2.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        }
+    },
+    "UADDV": {
+        "mnemonic": "UADDV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "isspecial": false
+    },
+    "UBFM": {
+        "mnemonic": "UBFM",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "UCVTF": {
+        "mnemonic": "UCVTF",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "fp"
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UDF": {
+        "mnemonic": "UDF",
+        "isnop": true,
+        "isspecial": false
+    },
+    "UDIV": {
+        "mnemonic": "UDIV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "UMADDL": {
+        "mnemonic": "UMADDL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UMAX": {
+        "mnemonic": "UMAX",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "UMAXV": {
+        "mnemonic": "UMAXV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "UMOV": {
+        "mnemonic": "UMOV",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        }
+    },
+    "UMSUBL": {
+        "mnemonic": "UMSUBL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UMULH": {
+        "mnemonic": "UMULH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "predication": {
+            "ispredicated": "maybe",
+            "register": 1
+        }
+    },
+    "UMULL": {
+        "mnemonic": "UMULL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UMULL2": {
+        "mnemonic": "UMULL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UQDECB": {
+        "mnemonic": "UQDECB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UQDECD": {
+        "mnemonic": "UQDECD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UQDECH": {
+        "mnemonic": "UQDECH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UQDECW": {
+        "mnemonic": "UQDECW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "USHL": {
+        "mnemonic": "USHL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        }
+    },
+    "USHLL": {
+        "mnemonic": "USHLL",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "USHLL2": {
+        "mnemonic": "USHLL2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "USHR": {
+        "mnemonic": "USHR",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "USRA": {
+        "mnemonic": "USRA",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "UUNPKHI": {
+        "mnemonic": "UUNPKHI",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UUNPKLO": {
+        "mnemonic": "UUNPKLO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UXTB": {
+        "mnemonic": "UXTB",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UXTW": {
+        "mnemonic": "UXTW",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "UZP1": {
+        "mnemonic": "UZP1",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "UZP1.PRED": {
+        "mnemonic": "UZP1.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "UZP2": {
+        "mnemonic": "UZP2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "UZP2.PRED": {
+        "mnemonic": "UZP2.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "WHILELO": {
+        "mnemonic": "WHILELO",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "WHILELS": {
+        "mnemonic": "WHILELS",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "WHILELT": {
+        "mnemonic": "WHILELT",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        }
+    },
+    "XTN": {
+        "mnemonic": "XTN",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "XTN2": {
+        "mnemonic": "XTN2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "ZIP1": {
+        "mnemonic": "ZIP1",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "ZIP1.PRED": {
+        "mnemonic": "ZIP1.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "ZIP2": {
+        "mnemonic": "ZIP2",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
+    },
+    "ZIP2.PRED": {
+        "mnemonic": "ZIP2.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "predicate",
+            "resulttype": "predicate"
+        },
+        "adjustedelementnumber": {
+            "ending": "-1",
+            "starting": "half"
+        }
     }
 }

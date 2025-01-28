@@ -845,7 +845,7 @@ namespace EPAX {
                 EPAXAssert(currInsn->isADRP(), "Couldn't find an adrp "
                   "insn for the bb while parsing the plt section.");
                 uint32_t reloAddr = 0;
-                reloAddr = currInsn->getADRPImmediate();
+                reloAddr = currInsn->getImmediate();
                 EPAXAssert(reloAddr > 0, "Failed to get an address for a bb "
                   "while parsing the plt section.");
                 currInsnIndex++;

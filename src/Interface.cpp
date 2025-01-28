@@ -1495,6 +1495,11 @@ namespace EPAX {
         return insn->isALUOp();
     }
 
+    bool INSN_isBitALU(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isBitALUOp();
+    }
+
     // Branches
     bool INSN_isBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
@@ -1526,14 +1531,34 @@ namespace EPAX {
         return insn->isMemop();
     }
 
+    bool INSN_isConditionalStore(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isConditionalStore();
+    }
+
     bool INSN_isLoad(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isLoad();
     }
 
+    bool INSN_isNop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isNop();
+    }
+
     bool INSN_isStore(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isStore();
+    }
+
+    bool INSN_isSpecial(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isSpecial();
+    }
+
+    bool INSN_isSynchronization(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isSynchronization();
     }
 
     uint32_t INSN_numLoadOperands(INSN insn) {

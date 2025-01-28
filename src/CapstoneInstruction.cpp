@@ -47,8 +47,6 @@ namespace EPAX {
 // Pass aarch64_reg == operand->reg
 #define V8_REG_IN_RANGE(__rg, __typ, __min, __max) (__rg >= CAT(AArch64_REG_, CAT(__typ, __min)) && __rg <= CAT(AArch64_REG_, CAT(__typ, __max)))
 #define V8_REG_IN_RANGE_P(__rg) V8_REG_IN_RANGE(__rg, P, 0, 15)
-// V registers are labeled as Q in Capstone
-#define V8_REG_IN_RANGE_V(__rg) V8_REG_IN_RANGE(__rg, Q, 0, 31)
 #define V8_REG_IN_RANGE_Z(__rg) V8_REG_IN_RANGE(__rg, Z, 0, 31)
 
     /**********************************************************************
@@ -78,6 +76,11 @@ namespace EPAX {
               iaddr, &(buf[iaddr - addr]), func, handle);
             EPAXAssert(IS_VALID_PTR(ins), "Instruction should not be null "
               "here");
+            // If we hit an undefined instruction, stop disassembly
+            if (ins->isUndefined()) {
+                delete ins;
+                break;
+            }
             insns.push_back(ins);
             insn_map[insn[i].address] = insns.size()-1;
         }
@@ -354,6 +357,8 @@ namespace EPAX {
         EPAXAssert(op->type == AArch64_OP_REG, "op must be a register operand");
         EPAXAssert(op->vas != AArch64Layout_Invalid, "op most have a vector "
           "arrangement specifier");
+        if (isIndexedRegister(op))
+            return 1;
         // Vector Layout has format: (numElements << 8) | elementSize
         // So, to get numElements, shift the layout 8 bits to the right
         return ((op->vas) >> 8);
@@ -392,8 +397,8 @@ namespace EPAX {
             return EPAX_P_REG(csRegister - AArch64_REG_P0);
         if (V8_REG_IN_RANGE_Z(csRegister))
             return EPAX_Z_REG(csRegister - AArch64_REG_Z0);
-        EPAXAssert(csRegister != AArch64_REG_WSP, "Trying to convert Capstone "
-          "WSP reg to EPAX; EPAX doesn't have that register yet.");
+        if (csRegister == AArch64_REG_WSP)
+            return EPAXRegister_wsp;
         return EPAXRegister_INVALID;
     }
 
@@ -417,7 +422,7 @@ namespace EPAX {
             rgbits = 64;
         } else if (V8_REG_IN_RANGE(rg, X, 29, 30)) {
             rgbits = 64;
-        } else if (V8_REG_IN_RANGE_V(rg)) {  // Includes Q regs
+        } else if (V8_REG_IN_RANGE(rg, Q, 0, 31)) {
             rgbits = 128;
         } else if (rg == AArch64_REG_SP || rg == AArch64_REG_XZR ||
           rg == AArch64_REG_NZCV) {
@@ -440,6 +445,23 @@ namespace EPAX {
         // Insert the set destination operand indices into the passed vector
         destIndices.insert(destIndices.begin(), dstOperandIndices.begin(),
           dstOperandIndices.end());
+    }
+
+    // Should not be used if there is no immediate
+    int32_t CapstoneInstructionV8::getImmediate() {
+        EPAXAssert(hasImmediate(), "Tried to get the immediate when there "
+          "isn't one");
+
+        // Return the first immediate
+        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
+            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
+            if (op->type == AArch64_OP_IMM) {
+                return op->imm;
+            }
+        }
+
+        ShouldNotArrive;
+        return 0;
     }
 
     void CapstoneInstructionV8::getSourceOperandIndices(std::vector<int>& 
@@ -477,6 +499,9 @@ namespace EPAX {
         } else if (operandType == EPAXOperands_Destination ||
                    operandType == EPAXOperands_DestinationNoPredicate) {
             getDestinationOperandIndices(operandIndices);
+        } else if (operandType == EPAXOperands_All) {
+            for (auto i = 0; i < getOperandCount(); i++)
+                operandIndices.push_back(i);
         } else {
             ShouldNotArrive;
         }
@@ -494,17 +519,237 @@ namespace EPAX {
         }
     }
 
+    // Return if this insn has an immediate
+    bool CapstoneInstructionV8::hasImmediate() {
+        // go through operands and check for an immediate
+        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
+            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
+            if (op->type == AArch64_OP_IMM)
+                return true;
+        }
+
+        // If we got this far, then there was no immediate
+        return false;
+    }
+
+    // Return if this insn has a floating point register in the first operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFirstOperandFPRegister() {
+        // If there are no operands, then nope
+        if (getOperandCount() < 1)
+            return false;
+
+        // The first operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
+
+        return isFPRegister(op);
+    }
+
+    // Return if this insn has an integer register in the first operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFirstOperandIntRegister() {
+        // If there are no operands, then nope
+        if (getOperandCount() < 1)
+            return false;
+
+        // The first operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
+
+        return isIntRegister(op);
+    }
+
+    // Return if this insn has a predicate register in the first operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFirstOperandPredicateRegister() {
+        // If there are no operands, then nope
+        if (getOperandCount() < 1)
+            return false;
+
+        // The first operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
+
+        // If the first operand is a register and it is a P register
+        if (op->type == AArch64_OP_REG && V8_REG_IN_RANGE_P(op->reg))
+            return true;
+        // Else
+        return false;
+    }
+
+    // Return if this insn has a V register in the first operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFirstOperandVRegister() {
+        // If there are no operands, then nope
+        if (getOperandCount() < 1)
+            return false;
+
+        // The first operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
+
+        return isVRegister(op);
+    }
+
+    // Return if this insn has a Z register in the first operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFirstOperandZRegister() {
+        // If there are no operands, then nope
+        if (getOperandCount() < 1)
+            return false;
+
+        // The first operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
+
+        // If the first operand is a register and it is a P register
+        if (op->type == AArch64_OP_REG && V8_REG_IN_RANGE_Z(op->reg))
+            return true;
+        // Else
+        return false;
+    }
+
+    // Return if this insn has a V register in the fourth operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isFourthOperandVRegister() {
+        // If there aren't 4 operands, then nope
+        if (getOperandCount() < 4)
+            return false;
+
+        // The fourth operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[3]);
+
+        return isVRegister(op);
+    }
+
+    // Return if the given operand is a floating point register (b, h, s, d, q)
+    // Note: Capstone stores V register as B/H/S/D/Q registers
+    bool CapstoneInstructionV8::isFPRegister(cs_aarch64_op* operand) {
+        // Has to be a register type
+        if (operand->type != AArch64_OP_REG)
+            return false;
+        // Must have an invalid VAS
+        if (operand->vas != AArch64Layout_Invalid)
+            return false;
+        // Check for B/H/S/D/Q registers
+        if (V8_REG_IN_RANGE(operand->reg, Q, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, D, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, S, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, H, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, B, 0, 31))
+            return true;
+        return false;
+    }
+
+    // Does the given operand have a vector index?
+    bool CapstoneInstructionV8::isIndexedRegister(cs_aarch64_op* op) {
+        // Capstone sets unindexed registers to -1
+        return (op->vector_index != -1);
+    }
+
+    // Return if the given operand is a general purpose int register (w, x)
+    bool CapstoneInstructionV8::isIntRegister(cs_aarch64_op* operand) {
+        // Has to be a register type
+        if (operand->type != AArch64_OP_REG)
+            return false;
+        // Must have an invalid VAS
+        if (operand->vas != AArch64Layout_Invalid)
+            return false;
+        // Check for W/X registers
+        if (V8_REG_IN_RANGE(operand->reg, W, 0, 30))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, X, 0, 28))
+            return true;
+        switch (operand->reg) {
+            case AArch64_REG_SP:
+            case AArch64_REG_XZR:
+            case AArch64_REG_NZCV:
+            case AArch64_REG_WSP:
+            case AArch64_REG_WZR:
+            case AArch64_REG_FP:
+            case AArch64_REG_LR:
+                return true;
+                break;
+        }
+        return false;
+    }
+
+    // Return if this insn has a floating point register in the 2nd operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isSecondOperandFPRegister() {
+        // If there aren't at least 2 operands, then nope
+        if (getOperandCount() < 2)
+            return false;
+
+        // The second operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[1]);
+
+        return isFPRegister(op);
+    }
+
+    // Return if this insn has an integer register in the 2nd operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isSecondOperandIntRegister() {
+        // If there aren't at least 2 operands, then nope
+        if (getOperandCount() < 2)
+            return false;
+
+        // The second operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[1]);
+
+        return isIntRegister(op);
+    }
+
+    // Return if this insn has a V register in the second operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isSecondOperandVRegister() {
+        // If there aren't 2 operands, then nope
+        if (getOperandCount() < 2)
+            return false;
+
+        // The second operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[1]);
+
+        return isVRegister(op);
+    }
+
+    // Return if this insn has a V register in the third operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isThirdOperandVRegister() {
+        // If there aren't 3 operands, then nope
+        if (getOperandCount() < 3)
+            return false;
+
+        // The third operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[2]);
+
+        return isVRegister(op);
+    }
+
+    // Is this a defined instruction?
+    bool CapstoneInstructionV8::isUndefined() {
+        return (info->id == AArch64_INS_UDF);
+    }
+
     // Return if the given operand is a SIMD (V) register
-    // Note: Capstone stores these as Q registers
+    // Note: Capstone stores these as B/H/S/D/Q registers
     bool CapstoneInstructionV8::isVRegister(cs_aarch64_op* operand) {
         // Has to be a register type
         if (operand->type != AArch64_OP_REG)
             return false;
-        // Has to be the V register
-        if (!V8_REG_IN_RANGE_V(operand->reg)) // macro checks for "Q"
-            return false;
         // Can't have an invalid VAS
-        if (operand->vas != AArch64Layout_Invalid)
+        if (operand->vas == AArch64Layout_Invalid)
+            return false;
+        // Check for B/H/S/D/Q registers
+        if (V8_REG_IN_RANGE(operand->reg, Q, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, D, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, S, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, H, 0, 31))
+            return true;
+        if (V8_REG_IN_RANGE(operand->reg, B, 0, 31))
             return true;
         return false;
     }
@@ -531,6 +776,23 @@ namespace EPAX {
         // Overwrite the old string with the new operand string
         strncpy(info->op_str, operandString.c_str(), operandString.length());
         info->op_str[operandString.length()] = '\0';
+    }
+
+    // Should not be used if there is no immediate
+    void CapstoneInstructionV8::setImmediate(int32_t imm) {
+        EPAXAssert(hasImmediate(), "Tried to get the immediate when there "
+          "isn't one");
+
+        // Replace the first immediate
+        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
+            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
+            if (op->type == AArch64_OP_IMM) {
+                op->imm = imm;
+                return;
+            }
+        }
+
+        ShouldNotArrive;
     }
 
     // Operands are analyzed frequently, especially during static analysis
@@ -820,6 +1082,23 @@ namespace EPAX {
         return newInsn;
     }
 
+    // Wedge the instruction by the given amount
+    void CapstoneInstructionV8::wedge(int64_t wedgeSize) {
+        // Wedge the internal Instruction object
+        wedgeMemoryAddress(wedgeSize);
+
+        // If the instruction is a branch, update the address it branches to
+        if (isBranch()) {
+            if (getBranchTarget() != INVALID_ADDRESS)
+                setBranchTarget(getBranchTarget() + wedgeSize);
+        }
+
+        // If the instruction is an ADRP instruction, update the address it
+        // loads
+        if (isADRP())
+            setImmediate(getImmediate() + wedgeSize);
+    }
+
     // Returns if this instruction has any registers operands in the given
     // operand type
     bool CapstoneInstructionV8::doCheckForAnyRegister(EPAXOperands
@@ -832,7 +1111,28 @@ namespace EPAX {
         for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
           itr++) {
             cs_aarch64_op* operand = (*itr);
+            // Registers after memory operands are for memory indexing
+            // Ignore them
+            if (operand->type == AArch64_OP_MEM)
+                return false;
             if (operand->type == AArch64_OP_REG)
+                return true;
+        }
+        return false;
+    }
+
+    // Returns if this instruction has any immediate operands in the given
+    // operand type
+    bool CapstoneInstructionV8::doCheckForImmediate(EPAXOperands operandType) {
+        // Get the operands to check
+        std::vector<cs_aarch64_op*> operandsToCheck;
+        getOperands(operandType, operandsToCheck);
+
+        // Go through each operand. Check for immediate
+        for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
+          itr++) {
+            cs_aarch64_op* operand = (*itr);
+            if (operand->type == AArch64_OP_IMM)
                 return true;
         }
         return false;
@@ -889,19 +1189,6 @@ namespace EPAX {
         return false;
     }
 
-    // Returns 0 
-    int32_t CapstoneInstructionV8::getADRPImmediate() {
-        if (!(isADRP())) {
-            return 0;
-        }
-        // Immediate is in operand 1
-        cs_aarch64_op *op = getOperand(1);
-        if (op->type == AArch64_OP_IMM){
-            return op->imm;
-        }
-        return 0;
-    }
-
     PredCondition CapstoneInstructionV8::getCondition() {
         return CapstoneToPredCondition(info->detail->aarch64.cc);
     }
@@ -927,19 +1214,6 @@ namespace EPAX {
 
         // Otherwise, return invalid
         return EPAXRegister_INVALID;
-    }
-
-    // Return if this insn has an immediate
-    bool CapstoneInstructionV8::hasImmediate() {
-        // go through operands and check for an immediate
-        for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
-            cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
-            if (op->type == AArch64_OP_IMM)
-                return true;
-        }
-
-        // If we got this far, then there was no immediate
-        return false;
     }
 
     // The passed address is the one you want to offset from
@@ -1057,9 +1331,18 @@ namespace EPAX {
                 int32_t decoded = decodeVASNumber(operand);
                 EPAXAssert(decoded > 0, "There was an error decoding a VAS");
                 EPAXNumElements newNum = getEPAXNumElements(decoded, false);
+                // Most instructions should have the same number of elements
+                // through all the same operand type
+                // An exception to this rule are ones that access a vector
+                // index, in which case the non-indexed # should be the number
+                // of SIMD elements
                 if (numIsSet) {
-                    EPAXAssert(newNum == numElements, "Found an operand "
-                      "with different number of SIMD elements");
+                    // Different element nums are sometimes okay (e.g., SADDW2)
+                    if (!isIndexedRegister(operand) && (newNum != numElements))
+                        EPAXWarn("Found an operands with different number of "
+                          << "SIMD elements, " << DEC(newNum) << " and " <<
+                          DEC(numElements) << ". Defaulting to " <<
+                          DEC(numElements) << ".");
                 } else {
                     numElements = newNum;
                     numIsSet = true;
@@ -1102,8 +1385,11 @@ namespace EPAX {
                 int32_t newSize = decodeVASSize(operand);
                 EPAXAssert(newSize > 0, "There was an error decoding a VAS");
                 if (sizeIsSet) {
-                    EPAXAssert(newSize == elementSize, "Found an operand "
-                      "with different SIMD sizes");
+                    // Different element sizes are sometimes okay (e.g., SADDW)
+                    if (newSize != elementSize)
+                        EPAXWarn("Found operands with different SIMD sizes, "
+                          << DEC(newSize) << " and " << elementSize << ". "
+                          "Defaulting to " << elementSize << ".");
                 } else {
                     elementSize = newSize;
                     sizeIsSet = true;
@@ -1143,11 +1429,25 @@ namespace EPAX {
             cs_aarch64_op* operand = (*itr);
             if (operand->type == AArch64_OP_REG && (V8_REG_IN_RANGE_Z(
               operand->reg) || V8_REG_IN_RANGE_P(operand->reg))) {
-                int32_t newSize = decodeVASSize(operand);
+                int32_t newSize = 0;
+                // Decode the VAS
+                if (operand->vas != AArch64Layout_Invalid)
+                    newSize = decodeVASSize(operand);
+                // If the VAS is invalid, see if there is other information to
+                // help determine operand size (STATIC-TODO: Is this the right
+                // place for this code?)
+                else {
+                    if (isLoad() && hasFixedElementSize())
+                        newSize = getFixedElementSize();
+                    else if (isStore() && hasMemoryElementSize())
+                        newSize = getMemoryElementSize();
+                }
                 EPAXAssert(newSize > 0, "There was an error decoding a VAS");
                 if (sizeIsSet) {
-                    EPAXAssert(newSize == elementSize, "Found an operand "
-                      "with different SVE sizes");
+                    if (newSize != elementSize)
+                        EPAXWarn("Found operands with different SVE sizes, " << 
+                          DEC(newSize) << " and " << elementSize << ". "
+                          "Defaulting to " << elementSize << ".");
                 } else {
                     elementSize = newSize;
                     sizeIsSet = true;
@@ -1158,6 +1458,46 @@ namespace EPAX {
         EPAXAssert(sizeIsSet, "SVE size never set!");
         EPAXAssert(elementSize > 0, "SVE size was set to 0");
         return elementSize;
+    }
+
+    // Returns true iff there are Z or V registers AND they are indexed
+    bool CapstoneInstructionV8::registersAreIndexed(EPAXOperands
+      operandType) {
+        // First, check that this is not function is not being used improperly
+        if (operandType == EPAXOperands_Predicate) {
+            return false;
+        }
+
+        // Get the operands based on the type
+        std::vector<cs_aarch64_op*> operands;
+        getOperands(operandType, operands);
+
+        // If there are no operands
+        if (operands.empty())
+            return false;
+
+        // If still here, check for V and Z registers
+        // If there are any that are not indexed, return false
+        bool foundVectorRegister = false;
+        for (auto itr = operands.begin(); itr != operands.end(); itr++) {
+            cs_aarch64_op* operand = (*itr);
+            // If this is a Z or V register
+            if (operand->type == AArch64_OP_REG && (V8_REG_IN_RANGE_Z(
+              operand->reg) || isVRegister(operand))) {
+                foundVectorRegister = true;
+                if (!isIndexedRegister(operand))
+                    return false;
+            }
+        }
+
+        // If we encountered V or Z registers and made it here, then they
+        // must have been indexed
+        if (foundVectorRegister)
+            return true;
+
+        // If we are still in this function, we must not have found a V or Z
+        // register, so there are no indexed registers.
+        return false;
     }
 
     // Check if the memory operand for the current instruction does an extension

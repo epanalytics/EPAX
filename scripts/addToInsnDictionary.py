@@ -174,16 +174,25 @@ def interact(jsonFile):
         # Add the mnemonic:
         classification["mnemonic"] = mnemonic
 
-        # Nop?
-        isNop = getYesNo("NOP?: Is " + mnemonic + " a nop?", jsonFile, insnDict,
-          mnemonic)
-        if (isNop):
-            classification["isnop"] = True
+        # Nop/special?
+        isNopOrSpecial = getYesNo("Is " + mnemonic + " a nop or special "
+          + "(undocumented) instruction?", jsonFile, insnDict, mnemonic)
+        if (isNopOrSpecial):
+            isNop = getYesNo("Is " + mnemonic + " a nop?", jsonFile, insnDict,
+              mnemonic)
+            if (isNop):
+                classification["isnop"] = True
+                classification["isspecial"] = False
+            else:
+                classification["isnop"] = False
+                classification["isspecial"] = True
+
             print("Added new entry:")
             print(json.dumps(insnDict[mnemonic], indent = 4))
             continue
         else:
             classification["isnop"] = False
+            classification["isspecial"] = False
 
         # Set datatype
         classification["datatype"] = {}
@@ -206,10 +215,9 @@ def interact(jsonFile):
             classification["alu"] = {}
             alu = classification["alu"]
             alu["isalu"] = True
-            alu["isadd"] = getYesNo("Does " + mnemonic + " do an add?",
-              jsonFile, insnDict, mnemonic)
-            alu["iscompare"] = getYesNo("Does " + mnemonic + " do a compare?",
-              jsonFile, insnDict, mnemonic)
+            doesOnlyBitwise = getYesNo("Does " + mnemonic + " only do bitwise "
+              "operations?", jsonFile, insnDict, mnemonic)
+            alu["onlybitwise"] = doesOnlyBitwise
         # Branch
         doesBranch = getYesNo("Does " + mnemonic + " do a branch?", jsonFile,
           insnDict, mnemonic)
@@ -273,24 +281,33 @@ def interact(jsonFile):
                   + "predication register (0 is the first operand)?", jsonFile,
                   insnDict, mnemonic)
 
-        # Adjusting the element size to get the actual number of elements used
-        adjustSize = getYesNo("Does " + mnemonic + " use something OTHER than "
+        # Adjusting the number of elements
+        adjustNum = getYesNo("Does " + mnemonic + " use something OTHER than "
           + "all the elements in the vector (if vector insn)? For example, "
           + "converting even-numbered elements. No if not vector insn",
           jsonFile, insnDict, mnemonic)
-        if (adjustSize):
-            allowedSizes = [8, 16, 32, 64, 128]
-            classification["adjustedelementsize"] = getInt("What should be the "
-              + "adjusted element size? For example, converting even-numbered "
-              + "32-bit elements would mean an adjust element size of 64, "
-              + "since the number of elements would be VL/64. Options: "
-              + str(allowedSizes), jsonFile, insnDict, mnemonic)
-            if (classification["adjustedelementsize"] not in allowedSizes):
-                print("error: The element size must be one of " +
-                  str(allowedSizes) + ". Try again.")
-                classification["adjustedelementsize"] = getInt("What should be "
-                  + "the adjusted element size? Options: " + str(allowedSizes),
-                  jsonFile, insnDict, mnemonic)
+        if (adjustNum):
+            classification["adjustedelementnumber"] = {}
+            adjustDict = classification["adjustedelementnumber"]
+            allowedNums = ["vl/8", "vl/16", "vl/32", "vl/64", "vl/128", "1", 
+              "2", "4", "8", "16", "32", "64", "biggest", "half", "-1"]
+            adjustDict["ending"] = getString("What should "
+              + "the adjusted number of elements be for the END of the "
+              + "instruction? For example, converting "
+              + "even-numbered 32-bit elements would mean an adjusted element "
+              + "number of vl/64, since the number of elements would be the "
+              + "SVE vector length divided by 64. -1 for none for the end. "
+              + "Options: ", allowedNums, jsonFile, insnDict, mnemonic)
+            adjustDict["starting"] = getString("What should "
+              + "the adjusted number of elements be for the START of the "
+              + "instruction? For example, converting "
+              + "even-numbered 32-bit elements would mean an adjusted element "
+              + "number of vl/64, since the number of elements would be the "
+              + "SVE vector length divided by 64. -1 for none for the end. "
+              + "Options: ", allowedNums, jsonFile, insnDict, mnemonic)
+            if (adjustDict["ending"] == "-1" and
+              adjustDict["starting"] == "-1"):
+                error_die("Either the ending or starting number of elements must be valid.", jsonFile, insnDict, mnemonic)
 
         # Show added entry
         print("Added new entry:")

@@ -137,13 +137,29 @@ namespace EPAX {
         EPAXRegister getEPAXRegister(aarch64_reg csRegister);
         uint32_t getLengthOfRegister(cs_aarch64_op* op);
         void getDestinationOperandIndices(std::vector<int>& destIndices);
+        int32_t getImmediate();
         void getSourceOperandIndices(std::vector<int>& srcIndices);
         void getOperands(EPAXOperands operandType, std::vector<cs_aarch64_op*>&
           operands);
         bool hasImmediate();
+        bool isFirstOperandFPRegister();
+        bool isFirstOperandIntRegister();
+        bool isFirstOperandPredicateRegister();
+        bool isFirstOperandVRegister();
+        bool isFirstOperandZRegister();
+        bool isFourthOperandVRegister();
+        bool isFPRegister(cs_aarch64_op* operand);
+        bool isIndexedRegister(cs_aarch64_op* op);
+        bool isIntRegister(cs_aarch64_op* operand);
+        bool isSecondOperandFPRegister();
+        bool isSecondOperandIntRegister();
+        bool isSecondOperandVRegister();
+        bool isThirdOperandVRegister();
+        bool isUndefined();
         bool isVRegister(cs_aarch64_op* operand);
         void replaceImmediateInOpStr(cs_aarch64_op* opToReplace, uint64_t
           replacement);
+        void setImmediate(int32_t imm);
         void setOperandIndices();
         // setUseDefRegs is very heavily dependant on capstone, however it only
         // needs to be called once and then the rest of the dead reg stuff is
@@ -168,13 +184,14 @@ namespace EPAX {
         // Instrumentation Functions
         DetailedInstruction* createInstrumentedInstruction(
           Function* newFunction);
+        void wedge(int64_t wedgeSize);
 
         // Instruction Details
         bool doCheckForAnyRegister(EPAXOperands operandType);
+        bool doCheckForImmediate(EPAXOperands operandType);
         bool doCheckForPredicateRegister(EPAXOperands operandType);
         bool doCheckForVRegister(EPAXOperands operandType);
         bool doCheckForZRegister(EPAXOperands operandType);
-        int32_t getADRPImmediate();
         PredCondition getCondition();
         EPAXRegister getPredicateRegister();
         // Assembly may require an offset instead of an address
@@ -188,6 +205,8 @@ namespace EPAX {
         int32_t getRegisterLengthInBits(EPAXOperands operandType);
         int32_t getSIMDElementSizeInBits(EPAXOperands operandType);
         int32_t getSVEElementSizeInBits(EPAXOperands operandType);
+        // V or Z register is indexed (and not a vector)
+        bool registersAreIndexed(EPAXOperands operandType);
 
         // Memory Instruction Details
         bool doesMemOperandExtend();

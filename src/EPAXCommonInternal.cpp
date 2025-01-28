@@ -27,11 +27,11 @@
 namespace EPAX {
 
     const char* EPAXNumElementsString[EPAXNumElements_total] {
-        "B",
-        "H",
-        "W",
-        "D",
         "Q",
+        "D",
+        "S",
+        "H",
+        "B",
         "1",
         "2",
         "4",
@@ -39,6 +39,8 @@ namespace EPAX {
         "16",
         "32",
         "64",
+        "BY_BIGGEST",
+        "BY_HALF",
         "INVALID"
     };
 

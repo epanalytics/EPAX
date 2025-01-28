@@ -619,6 +619,9 @@ namespace EPAX {
     // instruction and set the given shape
     void DetailedInstruction::analyzeDataShape(DataShape& shape, bool
       useResult) {
+        // Double-check that we have set the classification!
+        EPAXAssert(IS_VALID_PTR(classification), "Classification not set yet.");
+
         // Clear the shape
         shape.elementSize = -1;
         shape.numElements = EPAXNumElements_INVALID;
@@ -626,45 +629,70 @@ namespace EPAX {
 
         // Are we analyzing result (dest) or input (source)
         EPAXOperands operandType = EPAXOperands_SourceNoPredicate;
-        if (useResult)
+        EPAXNumElements activeNumElements =
+          classification->activeStartingNumElements;
+        if (useResult) {
             operandType = EPAXOperands_DestinationNoPredicate;
+            activeNumElements = classification->activeEndingNumElements;
+        }
 
         // Check for presence of vector registers
-        bool hasVRegister = doCheckForVRegister(operandType);
-        bool hasZRegister = doCheckForZRegister(operandType);
-        bool hasPredicateRegister = ((useResult && isResultPredicate()) ||
-          (!useResult && isInputPredicate()));
+        bool hasARegister = doCheckForAnyRegister(operandType);
+        bool hasVRegister = hasARegister && doCheckForVRegister(operandType);
+        bool hasZRegister = hasARegister && doCheckForZRegister(operandType);
+        // To check for predicate registers, just check for the predicate
+        // type. If this is not a conversion, use the result type. If it is
+        // a conversion, use useResult to determine which type to check
+        bool hasPredicateRegister = hasARegister && isResultPredicate();
+        if (classification->isConversion && hasARegister)
+            hasPredicateRegister = ((useResult && isResultPredicate()) ||
+              (!useResult && isInputPredicate()));
 
         // If it is a vector, get the element size
         if (hasVRegister) {
             shape.elementSize = getSIMDElementSizeInBits(operandType);
             shape.isVector = true;
         } else if (hasZRegister) {
-            if (classification->fixedElementSize != -1)
-                shape.elementSize = classification->fixedElementSize;
+            if (hasFixedElementSize())
+                shape.elementSize = getFixedElementSize();
             else
                 shape.elementSize = getSVEElementSizeInBits(operandType);
             shape.isVector = true;
         } else if (hasPredicateRegister) {
             shape.elementSize = 1;
             shape.isVector = true;
-        // If not a vector, get register length
-        } else
+        // If not a vector but still a register, get register length
+        } else if (hasARegister) {
             shape.elementSize = getRegisterLengthInBits(operandType);
+        // If just an immediate, call the size 64 bits
+        } else
+            shape.elementSize = 64;
 
         EPAXAssert(shape.elementSize != -1, "Something went wrong "
           "calculating element size");
 
+        // If vector operands are indexed, then this isn't actually a vector
+        bool operandsAreIndexed = false;
+        if ((hasVRegister || hasZRegister) && registersAreIndexed(operandType))
+            shape.isVector = false;
+
         // If the number of elements is scalable, use the given EPAXNumElements
         // in classification, or use the element size to create the enum
         if (hasZRegister) {
-            if (classification->activeNumElements != EPAXNumElements_INVALID)
-                shape.numElements = classification->activeNumElements;
+            if ((activeNumElements != EPAXNumElements_INVALID)
+              && (activeNumElements != EPAXNumElements_BY_BIGGEST)
+              && (activeNumElements != EPAXNumElements_BY_HALF))
+                shape.numElements = activeNumElements;
             else
                 shape.numElements = getEPAXNumElements(shape.elementSize, true);
         } else if (hasPredicateRegister) {
-            shape.numElements = getEPAXNumElements(getSVEElementSizeInBits(
-              operandType), true);
+            if ((activeNumElements != EPAXNumElements_INVALID)
+              && (activeNumElements != EPAXNumElements_BY_BIGGEST)
+              && (activeNumElements != EPAXNumElements_BY_HALF))
+                shape.numElements = activeNumElements;
+            else
+                shape.numElements = getEPAXNumElements(getSVEElementSizeInBits(
+                  operandType), true);
         } else if (shape.isVector) {
             EPAXAssert(hasVRegister, "Only SIMD registers should "
               "statically have multiple elements");
@@ -672,6 +700,15 @@ namespace EPAX {
         // If this is not a vector then there is only one element
         } else
             shape.numElements = EPAXNumElements_1;
+
+        // If it should be half, then subtract 1 from the numElements. This should
+        // bring it to the EPAXNumElements enum valued at half the original
+        if (activeNumElements == EPAXNumElements_BY_HALF)
+            shape.numElements = (EPAXNumElements)((int)(shape.numElements) - 1);
+
+        // If there is only one element, this is not a vector
+        if (shape.numElements == EPAXNumElements_1)
+            shape.isVector = false;
 
         EPAXAssert(shape.numElements != EPAXNumElements_INVALID,
           "Something went wrong calculating num elements");
@@ -723,30 +760,46 @@ namespace EPAX {
 
         // First, check to see which if either the input (src) or the result
         // (dst) have registers we can analyze
-        bool canAnalyzeResult = doCheckForAnyRegister(
-          EPAXOperands_DestinationNoPredicate);
-        bool canAnalyzeInput = doCheckForAnyRegister(
+        bool canAnalyzeResult =
+          doCheckForAnyRegister(EPAXOperands_DestinationNoPredicate) ||
+          doCheckForImmediate(EPAXOperands_DestinationNoPredicate);
+        bool inputIsRegister = doCheckForAnyRegister(
           EPAXOperands_SourceNoPredicate);
+        bool canAnalyzeInput = inputIsRegister ||
+          doCheckForImmediate(EPAXOperands_SourceNoPredicate);
 
         // Check some things
-        // Loads will have input from memory operands. They should not be
-        // analyzable?
-        EPAXAssert(!(isLoad() && canAnalyzeInput), "Found a load with "
-          "analyzable input. Is this really right?");
         // Stores will result in memory operands. They should not be
-        // analyzable?
-        EPAXAssert(!(isStore() && canAnalyzeResult), "Found a store with "
-          "analyzable result. Is this really right?");
+        // analyzable? Some load/store combos have analyzable results
+        EPAXAssert(!(isStore() && canAnalyzeResult && !isLoad()),
+          "Found a store with analyzable result. Is this really right?");
         // Neither can be analyzed? What do we do?
         if (!canAnalyzeResult && !canAnalyzeInput) {
-            // Branches okay. Maybe we can set something in classification
-            if (isBranch())
-                return;
             if (isNop())
                 return;
         }
-        EPAXAssert(canAnalyzeResult || canAnalyzeInput, "Found an instruction "
-          "where nothing is analyzable. Need more information.");
+
+        // HACK: The unpredicated movprfx instruction is an exception to SVE
+        // instruction formats in that it doesn't have a VAS. Rather than
+        // try to find a workaround in the classification table for this one
+        // version of one instruction, we are just going to hardcode that it
+        // has the shape Dx64 (not right but not really wrong either).
+        if (isUnpredicatedMovprfx()) {
+            DataShape hackShape{64, EPAXNumElements_VL_BY_64, true};
+            inputDataShape = hackShape;
+            resultDataShape = hackShape;
+            return;
+        }
+
+        if (isReturn()) {
+            DataShape hackShape{64, EPAXNumElements_1, false};
+            inputDataShape = hackShape;
+            resultDataShape = hackShape;
+            return;
+        }
+
+        EPAXAssert(canAnalyzeResult || canAnalyzeInput, "Found an instruction @ "
+          << HEX(getMemoryAddress()) << " where nothing is analyzable. Need more information.");
 
         // We'll set the values here and make checks before setting the class
         // members
@@ -761,37 +814,87 @@ namespace EPAX {
         if (canAnalyzeInput)
             analyzeDataShape(tempInput, false);
 
+        // If the analysis of the input came from an immediate, then
+        // update the size of the immediate to match the size of the result
+        // or the memory element size if there is one
+        if (!inputIsRegister && canAnalyzeResult) {
+            tempInput.elementSize = (isLoad() && hasMemoryElementSize()) ?
+              getMemoryElementSize() : tempResult.elementSize;
+        }
+
         // If could analyze both, let's check to see if they were the same
         if (canAnalyzeInput && canAnalyzeResult) {
-            if (tempInput.elementSize != tempResult.elementSize)
-                EPAXAssert(isConversion(), "Found a non-conversion instruction "
-                  "with different element sizes in input and result");
-            if (tempInput.numElements != tempResult.numElements)
-                EPAXAssert(isConversion(), "Found a non-conversion instruction "
-                  "with different # elements in input and result");
+            // Differing element sizes is okay in certain situations
+            // (e.g. mov v3.b[0], w4 -- w4 is a 32-bit register but the data
+            // acted upon is only 8 bits)
+            if ((tempInput.elementSize != tempResult.elementSize) &&
+              !classification->isConversion)
+                EPAXWarn("Found a non-conversion instruction with different "
+                  << "element sizes in input and result");
+            // If only input is an immediate, it does not need to convert
+            // Differing # elements is okay in certain situations (e.g., tbl)
+            if ((tempInput.numElements != tempResult.numElements) &&
+              !classification->isConversion && inputIsRegister)
+                EPAXWarn("Found a non-conversion instruction with different # "
+                  << "elements in input and result");
             if (tempInput.isVector != tempResult.isVector)
-                EPAXAssert(isConversion(), "Found a non-conversion instruction "
+                // If only input is an immediate, it does not need to convert
+                EPAXAssert(classification->isConversion || !inputIsRegister,
+                  "Found a non-conversion instruction "
                   "with different vector analysis in input and result");
-        // If could only analyze input, set the datatypes to be the same
+        // If could only analyze result, set the datatypes to be the same
         // Also check that the datatype matches the memory element size?
-        } else if (canAnalyzeInput) {
-            if (isLoad() && !isConversion()) {
-                EPAXAssert(tempInput.elementSize == getMemoryElementSize(),
-                  "What to do with a non-converting load but differing "
-                  "element sizes?");
-            } else if (isLoad() && isConversion()) {
-                EPAXAssert(false, "What to do with converting loads?");
-            }
-            tempResult = tempInput;
         } else if (canAnalyzeResult) {
-            if (isStore() && !isConversion()) {
-                EPAXAssert(tempResult.elementSize == getMemoryElementSize(),
-                  "What to do with a non-converting store but differing "
-                  "element sizes?");
-            } else if (isStore() && isConversion()) {
-                EPAXAssert(false, "What to do with converting stores?");
-            }
             tempInput = tempResult;
+            // If this was a load that has a set number of elements but only
+            // the result was analyzable, then the active number of elements
+            // would not have been set during analyzeDataShape. Set it here.
+            if (isLoad() && classification->activeStartingNumElements <
+              EPAXNumElements_BY_BIGGEST) {
+                tempInput.numElements =
+                  classification->activeStartingNumElements;
+                // If there is only one element, make sure this isn't a vector
+                if (tempInput.numElements == EPAXNumElements_1)
+                    tempInput.isVector = false;
+             }
+            // For converting loads that have a memory element size set, then
+            // set the input element size to that
+            if (isLoad() && classification->isConversion &&
+              hasMemoryElementSize())
+                tempInput.elementSize = getMemoryElementSize();
+        // If the input is analyzable but the result isn't, then this is either
+        // a store or an uncommon instruction type (e.g., msr)
+        } else if (canAnalyzeInput) {
+            tempResult = tempInput;
+            // If this was a store that has a set number of elements but only
+            // the input was analyzable, then the active number of elements
+            // would not have been set during analyzeDataShape. Set it here.
+            if (isStore() && classification->activeEndingNumElements <
+              EPAXNumElements_BY_BIGGEST) {
+                tempResult.numElements =
+                  classification->activeEndingNumElements;
+                // If there is only one element, make sure this isn't a vector
+                if (tempResult.numElements == EPAXNumElements_1)
+                    tempResult.isVector = false;
+             }
+            // For converting stores that have a memory element size set, then
+            // set the result element size to that
+            if (isStore() && classification->isConversion &&
+              hasMemoryElementSize())
+                tempResult.elementSize = getMemoryElementSize();
+        }
+
+        // If numElements is dependent on the input/result
+        if (canAnalyzeInput && canAnalyzeResult) {
+            // If need to pick the number of elements based on element size
+            if ((classification->activeStartingNumElements ==
+              EPAXNumElements_BY_BIGGEST) || (EPAXNumElements_BY_BIGGEST ==
+              classification->activeEndingNumElements)) {
+                tempInput.numElements = (tempInput.elementSize >=
+                  tempResult.elementSize) ? tempInput.numElements :
+                  tempResult.numElements;
+                tempResult.numElements = tempInput.numElements;
+            }
         }
 
         // Okay! Set the datatypes!
@@ -1005,6 +1108,10 @@ namespace EPAX {
         return classification->isALU;
     }
 
+    bool DetailedInstruction::isBitALUOp() {
+        return classification->isOnlyBitwise;
+    }
+
     // Any branch (jump, call, return)
     bool DetailedInstruction::isBranch() {
         return (isConditionalJump() || isUnconditionalBranch()); 
@@ -1016,6 +1123,33 @@ namespace EPAX {
 
     bool DetailedInstruction::isConditionalJump() {
         return classification->isConditionalJump;
+    }
+
+    bool DetailedInstruction::isConditionalStore() {
+        // For now, there are not enough conditional stores to
+        // warrant adding them to the classification table. Just
+        // check the mnemonic here:
+        switch (classification->mnemonic) {
+          case EPAXInstruction_cas:
+          case EPAXInstruction_casa:
+          case EPAXInstruction_casal:
+          case EPAXInstruction_casl:
+          case EPAXInstruction_casb:
+          case EPAXInstruction_casab:
+          case EPAXInstruction_casalb:
+          case EPAXInstruction_caslb:
+          case EPAXInstruction_cash:
+          case EPAXInstruction_casah:
+          case EPAXInstruction_casalh:
+          case EPAXInstruction_caslh:
+          case EPAXInstruction_casp:
+          case EPAXInstruction_caspa:
+          case EPAXInstruction_caspal:
+          case EPAXInstruction_caspl:
+            return true;
+            break;
+        }
+        return false;
     }
 
     // Only jumps (no calls or returns)
@@ -1040,6 +1174,10 @@ namespace EPAX {
         return classification->isStore;
     }
 
+    bool DetailedInstruction::isSynchronization() {
+        return classification->isSynchronization;
+    }
+
     bool DetailedInstruction::isUnconditionalBranch() {
         return (classification->isUnconditionalJump || classification->isCall
           || classification->isReturn);
@@ -1054,7 +1192,7 @@ namespace EPAX {
     }
 
     bool DetailedInstruction::isNop() {
-        return (classification->mnemonic == EPAXInstruction_nop);
+        return (classification->isNop);
     }
 
     // Immediate is an offset from the beginning of the page
@@ -1064,6 +1202,15 @@ namespace EPAX {
 
     bool DetailedInstruction::isPredicated() {
         return getHasPredication();
+    }
+
+    bool DetailedInstruction::isSpecial() {
+        return classification->isSpecial;
+    }
+
+    bool DetailedInstruction::isUnpredicatedMovprfx() {
+        return ((classification->mnemonic == EPAXInstruction_movprfx) &&
+          !isPredicated());
     }
 
     // Workaround for insns that are not in the assembler yet
@@ -1097,7 +1244,21 @@ namespace EPAX {
     }
 
     bool DetailedInstruction::isConversion() {
-        return classification->isConversion;
+        // If cannot convert, return false
+        if (!classification->isConversion)
+            return false;
+        // If can convert, check if input is different from result
+        if (classification->startingType != classification->endingType)
+            return true;
+        if (isInputVector() != isResultVector())
+            return true;
+        if (getInputElementSize() != getResultElementSize())
+            return true;
+        if (getInputNumberOfElements() != getResultNumberOfElements())
+            return true;
+
+        // If still here, then it must not convert
+        return false;
     }
 
     bool DetailedInstruction::isInputFP() {
@@ -1138,7 +1299,7 @@ namespace EPAX {
     }
 
     bool DetailedInstruction::isResultPolynomial() {
-        return (classification->endingType == EPAXDataType_predicate);
+        return (classification->endingType == EPAXDataType_polynomial);
     }
 
     bool DetailedInstruction::isResultPredicate() {
@@ -1150,6 +1311,13 @@ namespace EPAX {
             setDatatype();
 
         return resultDataShape.isVector;
+    }
+
+    // Get esize -- size of the element being loaded/stored (in the register)
+    int64_t DetailedInstruction::getFixedElementSize() {
+        EPAXAssert(hasFixedElementSize(), "Fixed element size was not set by "
+          "classification.");
+        return classification->fixedElementSize;
     }
 
     // Get the size of the elements in the source operands
@@ -1168,11 +1336,19 @@ namespace EPAX {
         return resultDataShape.elementSize;
     }
 
-    // Get msize -- size of the element being loaded/stored
+    // Get msize -- size of the element being loaded/stored (in memory)
     int64_t DetailedInstruction::getMemoryElementSize() {
-        EPAXAssert(classification->memoryElementSize > 0, "Memory element "
-          "size was not set by classification.");
+        EPAXAssert(hasMemoryElementSize(), "Memory element size was not set by "
+          "classification.");
         return classification->memoryElementSize;
+    }
+
+    bool DetailedInstruction::hasFixedElementSize() {
+        return (classification->fixedElementSize > 0);
+    }
+
+    bool DetailedInstruction::hasMemoryElementSize() {
+        return (classification->memoryElementSize > 0);
     }
 
     // Convert an int into the EPAXNumElements enum
@@ -1180,6 +1356,7 @@ namespace EPAX {
       numElements, bool isSVE) {
         if (isSVE) {
             switch (numElements) {
+              case 1:   // 1 is for predicates
               case 8:
                 return EPAXNumElements_VL_BY_8;
               case 16:

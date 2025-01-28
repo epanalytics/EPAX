@@ -184,19 +184,31 @@ def verifyJson(insnDict):
         # For each section, make sure everything is lowercase
         makeKeysLower(classification, mnemonic)
         # Check that we understand all the given keys
-        checkKeys(classification, mnemonic, ["mnemonic", "isnop", "datatype",
-          "alu", "branch", "memory", "predication", "adjustedelementsize"])
+        checkKeys(classification, mnemonic, ["mnemonic", "isnop", "isspecial",
+          "issync", "datatype", "alu", "branch", "memory", "predication",
+          "adjustedelementnumber"])
 
-        # Start with isnop since this is the most basic instruction and only
-        # requires one key
+        # Start with isnop and isspecial since they are the most basic
+        # instruction and only requires one key
         if ("isnop" not in classification):
             classification["isnop"] = False
         makeBool(classification, "isnop", mnemonic)
         isNop = classification["isnop"]
+        if ("isspecial" not in classification):
+            classification["isspecial"] = False
+        makeBool(classification, "isspecial", mnemonic)
+        isSpecial = classification["isspecial"]
+
+        # If this is not a sync, then remove it
+        if ("issync" not in classification):
+            classification["issync"] = False
+        makeBool(classification, "issync", mnemonic)
+        if (not classification["issync"]):
+            del classification["issync"]
         
         # Pretty much everything should have a datatype. Currently, only
-        # nops can not have one
-        if ("datatype" not in classification and not isNop):
+        # nops or special insns can not have one
+        if ("datatype" not in classification and not (isNop or isSpecial)):
             error_die(mnemonic + " does not have a datatype defined")
         if ("datatype" in classification):
             datatype = classification["datatype"]
@@ -247,23 +259,19 @@ def verifyJson(insnDict):
         if ("alu" in classification):
             alu = classification["alu"]
             makeKeysLower(alu, mnemonic)
-            aluKeys = ["isalu", "isadd", "iscompare"]
+            aluKeys = ["isalu", "isadd", "iscompare", "onlybitwise"]
             checkKeys(alu, mnemonic, aluKeys)
 
-            # Go through the possible keys and turn them into bools
-            # Default to false if not there (check is alu at end)
-            hasAluOps = False
-            for k in aluKeys:
-                if (k not in alu):
-                    alu[k] = False
-                makeBool(alu, k, mnemonic)
+            # Remove "isadd" and "iscompare" -- We aren't using these anymore
+            if ("isadd" in alu):
+                del alu["isadd"]
+            if ("iscompare" in alu):
+                del alu["iscompare"]
 
-                hasAluOps = (hasAluOps or alu[k])
-
-            # If there was an alu op, make sure "isalu" is true
-            if (hasAluOps and not alu["isalu"]):
-                error_die(mnemonic + " has isalu set to false but there are "
-                  + "alu ops. What to do?")
+            # Check if onlybitwise is there; add it if it isn't
+            if ("onlybitwise" not in alu):
+                alu["onlybitwise"] = False
+            makeBool(alu, "onlybitwise", mnemonic)
 
             # If there is no alu op, then just remove alu from classification
             if (not alu["isalu"]):
@@ -333,16 +341,16 @@ def verifyJson(insnDict):
                 makeInt(mem, "esize", mnemonic)
 
                 if (mem["numloads"] != 0 and not doesLoad):
-                    print_die(mnemonic + " does not load but has a non-zero "
+                    error_die(mnemonic + " does not load but has a non-zero "
                       + "value for numloads")
                 if (mem["numloads"] == 0 and doesLoad):
-                    print_die(mnemonic + " does a load but has a zero "
+                    error_die(mnemonic + " does a load but has a zero "
                       + "value for numloads")
                 if (mem["numstores"] != 0 and not doesStore):
-                    print_die(mnemonic + " does not load but has a non-zero "
+                    error_die(mnemonic + " does not load but has a non-zero "
                       + "value for numstores")
                 if (mem["numstores"] == 0 and doesStore):
-                    print_die(mnemonic + " does a load but has a zero "
+                    error_die(mnemonic + " does a load but has a zero "
                       + "value for numstores")
 
         # Predication
@@ -362,28 +370,70 @@ def verifyJson(insnDict):
             else:
                 # Error if no register is defined
                 if ("register" not in predication):
-                    print_die(mnemonic + " can be predicated but no register "
+                    error_die(mnemonic + " can be predicated but no register "
                       + "is given")
                 else:
                     makeInt(predication, "register", mnemonic)
                     if (predication["register"] < 0):
-                        print_die(mnemonic + " has invalide register position")
+                        error_die(mnemonic + " has invalide register position")
 
         # Some SVE insns do not use all elements in the vector. Use an
-        # adjusted element size to get the actual number of elements used
-        if ("adjustedelementsize" in classification):
-            # Should be an int, -1 if N/A
-            makeInt(classification, "adjustedelementsize", mnemonic)
-            activeSize = classification["adjustedelementsize"]
-            # Just delete it from classification if it is not N/A
-            if (activeSize == -1):
-                del classification["adjustedelementsize"]
-            # Should be one of these values: 8, 16, 32, 64, or 128
+        # adjusted element number to get the actual number of elements used
+        if ("adjustedelementnumber" in classification):
+            activeDict = classification["adjustedelementnumber"]
+            allowedNums = ["vl/8", "vl/16", "vl/32", "vl/64", "vl/128",
+              "1", "2", "4", "8", "16", "32", "64", "biggest", "half", "-1"]
+            # Update this if it this has the old format (just a string). Assume
+            # that the adjustedelementnumber is the same for both the start and
+            # end of the instruction
+            if not isinstance(activeDict, dict):
+                # Just delete it from classification if it is not N/A (-1)
+                if (activeDict == "-1"):
+                    del classification["adjustedelementnumber"]
+                else:
+                    # Should be one of these values:
+                    if (activeDict not in allowedNums):
+                        error_die(mnemonic + " has an invalid adjusted element "
+                          + "number")
+                    classification["adjustedelementnumber"] = {
+                        "ending" : str(activeDict),
+                        "starting" : str(activeDict)
+                    }
+            # If this is the new format (a dictionary), make sure it is
+            # formatted correctly. There can be two keys (ending and starting).
+            # They should be the allowed nums
             else:
-                allowedSizes = [8, 16, 32, 64, 128]
-                if (activeSize not in allowedSizes):
-                    print_die(mnemonic + " has an invalid adjusted element "
-                      + "size")
+                makeKeysLower(activeDict, mnemonic)
+                activeKeys = ["ending", "starting"]
+                checkKeys(activeDict, mnemonic, activeKeys)
+
+                # Get the reported starting and ending elements
+                hasEndNum = False
+                hasStartNum = False
+                if ("ending" in activeDict):
+                    endNum = activeDict["ending"]
+                    if (endNum not in allowedNums):
+                        error_die(mnemonic + " has an invalid adjusted element "
+                          + "number for the end")
+                    # Just delete it if it is -1
+                    if (endNum == "-1"):
+                        del activeDict["ending"]
+                    else:
+                        hasEndNum = True
+                if ("starting" in activeDict):
+                    startNum = activeDict["starting"]
+                    if (startNum not in allowedNums):
+                        error_die(mnemonic + " has an invalid adjusted element "
+                          + "number for the start")
+                    # Just delete it if it is -1
+                    if (startNum == "-1"):
+                        del activeDict["starting"]
+                    else:
+                        hasStartNum = True
+
+                # If we didn't find a start or end number, then delete it
+                if ( not hasEndNum and not hasStartNum):
+                    del classification["adjustedelementnumber"]
 
 
 if __name__ == '__main__':
