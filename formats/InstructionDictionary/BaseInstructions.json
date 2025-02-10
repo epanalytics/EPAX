@@ -4429,6 +4429,31 @@
             "ispredicated": "always"
         }
     },
+    "LD1RQD": {
+        "mnemonic": "LD1RQD",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 1,
+            "isstore": false,
+            "esize": 64,
+            "msize": 64
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "vl/64",
+            "starting": "2"
+        }
+    },
     "LD1R": {
         "mnemonic": "LD1R",
         "isnop": false,
@@ -6617,6 +6642,24 @@
     },
     "SXTH": {
         "mnemonic": "SXTH",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "predication": {
+            "ispredicated": "always",
+            "register": 1
+        },
+        "adjustedelementnumber": {
+            "ending": "biggest",
+            "starting": "biggest"
+        }
+    },
+    "SXTW": {
+        "mnemonic": "SXTW",
         "isnop": false,
         "isspecial": false,
         "datatype": {

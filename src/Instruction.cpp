@@ -547,11 +547,6 @@ namespace EPAX {
             return bytes.size();
         } else if (isADRPInstruction(insnString)) {
             uint64_t targetAddr = parseTargetAddress(insnString);
-            if (targetAddr == 0)
-            {
-                std::cout << "targetAddr is 0 for insnString " << std::endl;
-                return 0;
-            }
             uint32_t encodedInsn = getADRPBytes(startAddr, targetAddr,
               insnString);
 
