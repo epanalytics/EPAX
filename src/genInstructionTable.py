@@ -493,15 +493,15 @@ def printCapstoneConversion(outp, fileName, insnDict):
             continue;
 
         # Write out the capstone enum, which usually looks like
-        # AArch64_INS_MNEMONIC
-        capEnum = "AArch64_INS_" + mnemonic.upper()
+        # AARCH64_INS_MNEMONIC
+        capEnum = "AARCH64_INS_" + mnemonic.upper()
         # But some are aliases
         if (mnemonic.upper() == "NOP"):
-            capEnum = "AArch64_INS_HINT"
+            capEnum = "AARCH64_INS_HINT"
         if (mnemonic.upper() == "AT"):
-            capEnum = "AArch64_INS_SYS"
+            capEnum = "AARCH64_INS_SYS"
         if (mnemonic.upper() == "BC.COND"):
-            capEnum = "AArch64_INS_BC"
+            capEnum = "AARCH64_INS_BC"
         # STATIC-TODO: Is this really how we want to handle this?
         if (mnemonic.upper() == "AUTIA1716"):
             continue

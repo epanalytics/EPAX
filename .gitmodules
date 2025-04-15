@@ -1,7 +1,7 @@
 [submodule "external/capstone"]
 	path = external/capstone
 	url = git@bitbucket.org:epanalyticsrepos/capstone.git
-	branch = feature/newStaticReport
+	branch = v6
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
