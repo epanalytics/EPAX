@@ -45,7 +45,7 @@ namespace EPAX {
 #define CAT_I(a,b) a##b
 #define CAT(a,b) CAT_I(a,b)
 // Pass aarch64_reg == operand->reg
-#define V8_REG_IN_RANGE(__rg, __typ, __min, __max) (__rg >= CAT(AArch64_REG_, CAT(__typ, __min)) && __rg <= CAT(AArch64_REG_, CAT(__typ, __max)))
+#define V8_REG_IN_RANGE(__rg, __typ, __min, __max) (__rg >= CAT(AARCH64_REG_, CAT(__typ, __min)) && __rg <= CAT(AARCH64_REG_, CAT(__typ, __max)))
 #define V8_REG_IN_RANGE_P(__rg) V8_REG_IN_RANGE(__rg, P, 0, 15)
 #define V8_REG_IN_RANGE_Z(__rg) V8_REG_IN_RANGE(__rg, Z, 0, 31)
 
@@ -267,7 +267,7 @@ namespace EPAX {
     // Protected Functions
 
     // Get the operand that would represent the memory operand
-    // This is not necessarily AArch64_OP_MEM -- can be of type IMM
+    // This is not necessarily AARCH64_OP_MEM -- can be of type IMM
     cs_aarch64_op CapstoneInstructionV8::getMemoryOperand() {
         cs_aarch64_op immOp;
         bool foundImmOperand = false;
@@ -277,11 +277,11 @@ namespace EPAX {
         for (uint32_t opNum = 0; opNum < opCnt; opNum++) {
             cs_aarch64_op* currOp = getOperand(opNum);
             // If this operand is of type mem then return it
-            if (currOp->type == AArch64_OP_MEM)
+            if (currOp->type == AARCH64_OP_MEM)
                 return *currOp;
 
             // If this operand is of type imm, save it in case we need it
-            if (currOp->type == AArch64_OP_IMM) {
+            if (currOp->type == AARCH64_OP_IMM) {
                 foundImmOperand = true;
                 immOp = *currOp;
             }
@@ -354,8 +354,8 @@ namespace EPAX {
     // Only usable by SIMD registers
     int32_t CapstoneInstructionV8::decodeVASNumber(cs_aarch64_op* op) {
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
-        EPAXAssert(op->type == AArch64_OP_REG, "op must be a register operand");
-        EPAXAssert(op->vas != AArch64Layout_Invalid, "op most have a vector "
+        EPAXAssert(op->type == AARCH64_OP_REG, "op must be a register operand");
+        EPAXAssert(op->vas != AARCH64LAYOUT_INVALID, "op most have a vector "
           "arrangement specifier");
         if (isIndexedRegister(op))
             return 1;
@@ -369,35 +369,36 @@ namespace EPAX {
     // Only usable by SIMD and SVE registers
     int32_t CapstoneInstructionV8::decodeVASSize(cs_aarch64_op* op) {
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
-        EPAXAssert(op->type == AArch64_OP_REG, "op must be a register operand");
-        EPAXAssert(op->vas != AArch64Layout_Invalid, "op most have a vector "
+        EPAXAssert(op->type == AARCH64_OP_REG || op->type == AARCH64_OP_PRED,
+          "op must be a register operand");
+        EPAXAssert(op->vas != AARCH64LAYOUT_INVALID, "op most have a vector "
           "arrangement specifier");
         // Vector Layout has format: (numElements << 8) | elementSize
-        __capstone_vas_has_size(AArch64Layout_VL_B);
-        __capstone_vas_has_size(AArch64Layout_VL_H);
-        __capstone_vas_has_size(AArch64Layout_VL_S);
-        __capstone_vas_has_size(AArch64Layout_VL_D);
-        __capstone_vas_has_size(AArch64Layout_VL_Q);
+        __capstone_vas_has_size(AARCH64LAYOUT_VL_B);
+        __capstone_vas_has_size(AARCH64LAYOUT_VL_H);
+        __capstone_vas_has_size(AARCH64LAYOUT_VL_S);
+        __capstone_vas_has_size(AARCH64LAYOUT_VL_D);
+        __capstone_vas_has_size(AARCH64LAYOUT_VL_Q);
         return -1;
     }
 
     // Turn a Capstone Register into an EPAX Register
     EPAXRegister CapstoneInstructionV8::getEPAXRegister(aarch64_reg csRegister){
-        if (csRegister >= AArch64_REG_X0 && csRegister <= AArch64_REG_X28)
-            return EPAX_X_REG(csRegister - AArch64_REG_X0);
-        if (csRegister == AArch64_REG_FP)
+        if (csRegister >= AARCH64_REG_X0 && csRegister <= AARCH64_REG_X28)
+            return EPAX_X_REG(csRegister - AARCH64_REG_X0);
+        if (csRegister == AARCH64_REG_FP)
             return EPAXRegister_x29;
-        if (csRegister == AArch64_REG_LR)
+        if (csRegister == AARCH64_REG_LR)
             return EPAXRegister_x30;
-        if (csRegister == AArch64_REG_SP)
+        if (csRegister == AARCH64_REG_SP)
             return EPAXRegister_sp;
-        if (csRegister >= AArch64_REG_W0 && csRegister <= AArch64_REG_W30)
-            return EPAX_W_REG(csRegister - AArch64_REG_W0);
+        if (csRegister >= AARCH64_REG_W0 && csRegister <= AARCH64_REG_W30)
+            return EPAX_W_REG(csRegister - AARCH64_REG_W0);
         if (V8_REG_IN_RANGE_P(csRegister))
-            return EPAX_P_REG(csRegister - AArch64_REG_P0);
+            return EPAX_P_REG(csRegister - AARCH64_REG_P0);
         if (V8_REG_IN_RANGE_Z(csRegister))
-            return EPAX_Z_REG(csRegister - AArch64_REG_Z0);
-        if (csRegister == AArch64_REG_WSP)
+            return EPAX_Z_REG(csRegister - AARCH64_REG_Z0);
+        if (csRegister == AARCH64_REG_WSP)
             return EPAXRegister_wsp;
         return EPAXRegister_INVALID;
     }
@@ -405,7 +406,8 @@ namespace EPAX {
     // May not be called on SVE (Z) or predicate (P) registers
     uint32_t CapstoneInstructionV8::getLengthOfRegister(cs_aarch64_op* op) {
         EPAXAssert(IS_VALID_PTR(op), "op must be valid");
-        EPAXAssert(op->type == AArch64_OP_REG, "op must be a register operand");
+        EPAXAssert(op->type == AARCH64_OP_REG || op->type == AARCH64_OP_PRED,
+          "op must be a register operand");
         uint32_t rg = op->reg;
         uint32_t rgbits = 0;
         if (V8_REG_IN_RANGE(rg, B, 0, 31)) {
@@ -424,10 +426,10 @@ namespace EPAX {
             rgbits = 64;
         } else if (V8_REG_IN_RANGE(rg, Q, 0, 31)) {
             rgbits = 128;
-        } else if (rg == AArch64_REG_SP || rg == AArch64_REG_XZR ||
-          rg == AArch64_REG_NZCV) {
+        } else if (rg == AARCH64_REG_SP || rg == AARCH64_REG_XZR ||
+          rg == AARCH64_REG_NZCV) {
             rgbits = 64;
-        } else if (rg == AArch64_REG_WSP || rg == AArch64_REG_WZR) {
+        } else if (rg == AARCH64_REG_WSP || rg == AARCH64_REG_WZR) {
             rgbits = 32;
         } else {
             EPAXDie("Unexpected register found" << rg);
@@ -455,7 +457,7 @@ namespace EPAX {
         // Return the first immediate
         for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
             cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
-            if (op->type == AArch64_OP_IMM) {
+            if (op->type == AARCH64_OP_IMM) {
                 return op->imm;
             }
         }
@@ -524,7 +526,7 @@ namespace EPAX {
         // go through operands and check for an immediate
         for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
             cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
-            if (op->type == AArch64_OP_IMM)
+            if (op->type == AARCH64_OP_IMM)
                 return true;
         }
 
@@ -568,9 +570,10 @@ namespace EPAX {
         // The first operand
         cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
 
-        // If the first operand is a register and it is a P register
-        if (op->type == AArch64_OP_REG && V8_REG_IN_RANGE_P(op->reg))
+        // If the first operand is a predicate operand
+        if (op->type == AARCH64_OP_PRED)
             return true;
+
         // Else
         return false;
     }
@@ -598,8 +601,8 @@ namespace EPAX {
         // The first operand
         cs_aarch64_op *op = &(info->detail->aarch64.operands[0]);
 
-        // If the first operand is a register and it is a P register
-        if (op->type == AArch64_OP_REG && V8_REG_IN_RANGE_Z(op->reg))
+        // If the first operand is a register and it is a Z register
+        if (op->type == AARCH64_OP_REG && V8_REG_IN_RANGE_Z(op->reg))
             return true;
         // Else
         return false;
@@ -622,10 +625,10 @@ namespace EPAX {
     // Note: Capstone stores V register as B/H/S/D/Q registers
     bool CapstoneInstructionV8::isFPRegister(cs_aarch64_op* operand) {
         // Has to be a register type
-        if (operand->type != AArch64_OP_REG)
+        if (operand->type != AARCH64_OP_REG)
             return false;
         // Must have an invalid VAS
-        if (operand->vas != AArch64Layout_Invalid)
+        if (operand->vas != AARCH64LAYOUT_INVALID)
             return false;
         // Check for B/H/S/D/Q registers
         if (V8_REG_IN_RANGE(operand->reg, Q, 0, 31))
@@ -650,10 +653,10 @@ namespace EPAX {
     // Return if the given operand is a general purpose int register (w, x)
     bool CapstoneInstructionV8::isIntRegister(cs_aarch64_op* operand) {
         // Has to be a register type
-        if (operand->type != AArch64_OP_REG)
+        if (operand->type != AARCH64_OP_REG)
             return false;
         // Must have an invalid VAS
-        if (operand->vas != AArch64Layout_Invalid)
+        if (operand->vas != AARCH64LAYOUT_INVALID)
             return false;
         // Check for W/X registers
         if (V8_REG_IN_RANGE(operand->reg, W, 0, 30))
@@ -661,13 +664,13 @@ namespace EPAX {
         if (V8_REG_IN_RANGE(operand->reg, X, 0, 28))
             return true;
         switch (operand->reg) {
-            case AArch64_REG_SP:
-            case AArch64_REG_XZR:
-            case AArch64_REG_NZCV:
-            case AArch64_REG_WSP:
-            case AArch64_REG_WZR:
-            case AArch64_REG_FP:
-            case AArch64_REG_LR:
+            case AARCH64_REG_SP:
+            case AARCH64_REG_XZR:
+            case AARCH64_REG_NZCV:
+            case AARCH64_REG_WSP:
+            case AARCH64_REG_WZR:
+            case AARCH64_REG_FP:
+            case AARCH64_REG_LR:
                 return true;
                 break;
         }
@@ -728,17 +731,17 @@ namespace EPAX {
 
     // Is this a defined instruction?
     bool CapstoneInstructionV8::isUndefined() {
-        return (info->id == AArch64_INS_UDF);
+        return (info->id == AARCH64_INS_UDF);
     }
 
     // Return if the given operand is a SIMD (V) register
     // Note: Capstone stores these as B/H/S/D/Q registers
     bool CapstoneInstructionV8::isVRegister(cs_aarch64_op* operand) {
         // Has to be a register type
-        if (operand->type != AArch64_OP_REG)
+        if (operand->type != AARCH64_OP_REG)
             return false;
         // Can't have an invalid VAS
-        if (operand->vas == AArch64Layout_Invalid)
+        if (operand->vas == AARCH64LAYOUT_INVALID)
             return false;
         // Check for B/H/S/D/Q registers
         if (V8_REG_IN_RANGE(operand->reg, Q, 0, 31))
@@ -757,7 +760,7 @@ namespace EPAX {
     // Replace the operand in op_str with the given immediate
     void CapstoneInstructionV8::replaceImmediateInOpStr(cs_aarch64_op*
       opToReplace, uint64_t replacement) {
-        EPAXAssert(opToReplace->type == AArch64_OP_IMM,
+        EPAXAssert(opToReplace->type == AARCH64_OP_IMM,
           "replaceImmediateInOpStr only replaces immediates");
         // Create a string from op_str
         std::string operandString(info->op_str);
@@ -786,7 +789,7 @@ namespace EPAX {
         // Replace the first immediate
         for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
             cs_aarch64_op *op = &(info->detail->aarch64.operands[opIdx]);
-            if (op->type == AArch64_OP_IMM) {
+            if (op->type == AARCH64_OP_IMM) {
                 op->imm = imm;
                 return;
             }
@@ -871,11 +874,11 @@ namespace EPAX {
             leavesFunction = false;
         if (leavesFunction) {
             for (auto i = 0; i <= 28; i ++) {
-                aarch64_reg r = (aarch64_reg)(AArch64_REG_X0 + i);
+                aarch64_reg r = (aarch64_reg)(AARCH64_REG_X0 + i);
                 usedCSRegs.insert(r);
             }
-            usedCSRegs.insert(AArch64_REG_FP); // x29
-            usedCSRegs.insert(AArch64_REG_LR); // x30
+            usedCSRegs.insert(AARCH64_REG_FP); // x29
+            usedCSRegs.insert(AARCH64_REG_LR); // x30
         }
 
         for (auto itr = usedCSRegs.begin(); itr != usedCSRegs.end(); itr++)
@@ -894,7 +897,7 @@ namespace EPAX {
         EPAXOut("    Op Immediates: ");
         for (uint32_t opIdx = 0; opIdx < getOperandCount(); opIdx++) {
             if (info->detail->aarch64.operands[opIdx].type ==
-              AArch64_OP_IMM) {
+              AARCH64_OP_IMM) {
                 EPAXOut("    "  << info->detail->aarch64.operands[opIdx].imm);
             }
         }
@@ -941,38 +944,38 @@ namespace EPAX {
         for (n = 0; n < getOperandCount(); n++) {
             cs_aarch64_op *op = getOperand(n);
             switch(op->type) {
-            case AArch64_OP_INVALID:
+            case AARCH64_OP_INVALID:
                 EPAXDie("Invalid ARM instruction type");
-            case AArch64_OP_REG:
+            case AARCH64_OP_REG:
                 printf("\t\toperands[%u].type: REG = %s\n", n, 
                   cs_reg_name(handle, op->reg));
                 break;
-            case AArch64_OP_IMM:
+            case AARCH64_OP_IMM:
                 printf("\t\toperands[%u].type: IMM = 0x%lx\n", n, op->imm);
                 break;
-            case AArch64_OP_MEM:
+            case AARCH64_OP_MEM:
                 printf("\t\toperands[%u].type: MEM\n", n);
-                if (op->mem.base != AArch64_REG_INVALID)
+                if (op->mem.base != AARCH64_REG_INVALID)
                     printf("\t\t\toperands[%u].mem.base: REG = %s\n", n, 
                       cs_reg_name(handle, op->mem.base));
-                if (op->mem.index != AArch64_REG_INVALID)
+                if (op->mem.index != AARCH64_REG_INVALID)
                     printf("\t\t\toperands[%u].mem.index: REG = %s\n", n, 
                       cs_reg_name(handle, op->mem.index));
                 if (op->mem.disp != 0)
                     printf("\t\t\toperands[%u].mem.disp: 0x%x\n", n,
                       op->mem.disp);
                 break;
-            case AArch64_OP_FP:
+            case AARCH64_OP_FP:
                 printf("\t\toperands[%u].type: FP = %f\n", n, op->fp);
                 break;
-            case AArch64_OP_CIMM:
+            case AARCH64_OP_CIMM:
                 printf("\t\toperands[%u].type: C-IMM = %ld\n", n, op->imm);
                 break;
-            case AArch64_OP_REG_MRS:
+            case AARCH64_OP_REG_MRS:
                 printf("\t\toperands[%u].type: REG_MRS = (not implemented)\n",
                   n);
                 break;
-            case AArch64_OP_REG_MSR:
+            case AARCH64_OP_REG_MSR:
                 printf("\t\toperands[%u].type: REG_MSR = (not implemented)\n",
                   n);
                 break;
@@ -983,7 +986,7 @@ namespace EPAX {
             if (op->vector_index != -1) {
                 printf("\t\t\tVECT vector_index %d\n", op->vector_index);
             }
-            if (op->vas != AArch64Layout_Invalid) {
+            if (op->vas != AARCH64LAYOUT_INVALID) {
                 printf("\t\t\tVECT vas %d\n", op->vas);
             }
         }
@@ -1007,7 +1010,7 @@ namespace EPAX {
   
             cs_aarch64_op* op = getOperand(op_cnt - 1);
             switch (op->type) {
-            case AArch64_OP_IMM:
+            case AARCH64_OP_IMM:
                 return op->imm;
             default:
                 return INVALID_ADDRESS;
@@ -1034,7 +1037,7 @@ namespace EPAX {
   
         cs_aarch64_op* op = getOperand(op_cnt - 1);
         switch (op->type) {
-        case AArch64_OP_IMM:
+        case AARCH64_OP_IMM:
             // need to replace op_str for branches that don't use relative
             // offset
             if (!generatesPCRelativeOffset())
@@ -1113,9 +1116,11 @@ namespace EPAX {
             cs_aarch64_op* operand = (*itr);
             // Registers after memory operands are for memory indexing
             // Ignore them
-            if (operand->type == AArch64_OP_MEM)
+            if (operand->type == AARCH64_OP_MEM)
                 return false;
-            if (operand->type == AArch64_OP_REG)
+            if (operand->type == AARCH64_OP_REG)
+                return true;
+            if (operand->type == AARCH64_OP_PRED)
                 return true;
         }
         return false;
@@ -1132,7 +1137,7 @@ namespace EPAX {
         for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
           itr++) {
             cs_aarch64_op* operand = (*itr);
-            if (operand->type == AArch64_OP_IMM)
+            if (operand->type == AARCH64_OP_IMM)
                 return true;
         }
         return false;
@@ -1149,8 +1154,7 @@ namespace EPAX {
         for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
           itr++) {
             cs_aarch64_op* operand = (*itr);
-            if (operand->type == AArch64_OP_REG &&
-              V8_REG_IN_RANGE_P(operand->reg))
+            if (operand->type == AARCH64_OP_PRED)
                 return true;
         }
         return false;
@@ -1182,7 +1186,7 @@ namespace EPAX {
         for (auto itr = operandsToCheck.begin(); itr != operandsToCheck.end();
           itr++) {
             cs_aarch64_op* operand = (*itr);
-            if (operand->type == AArch64_OP_REG &&
+            if (operand->type == AARCH64_OP_REG &&
               V8_REG_IN_RANGE_Z(operand->reg))
                 return true;
         }
@@ -1207,8 +1211,7 @@ namespace EPAX {
         // If there was a returned operand, verify that it is predicate like
         if (operandsToCheck.size() == 1) {
             cs_aarch64_op* operand = operandsToCheck[0];
-            if (operand->type == AArch64_OP_REG &&
-              V8_REG_IN_RANGE_P(operand->reg))
+            if (operand->type == AARCH64_OP_PRED)
                 return getEPAXRegister(operand->reg);
         }
 
@@ -1228,12 +1231,13 @@ namespace EPAX {
                 int64_t newImm = 0;
                 int64_t pageStart = 0;
                 switch(op->type) {
-                    case AArch64_OP_REG:
+                    case AARCH64_OP_PRED:
+                    case AARCH64_OP_REG:
                         stream << cs_reg_name(csHandle, op->reg);
                         break;
                     // For some insn (e.g. tbz) there are multiple imms
                     // I think we only care about the last
-                    case AArch64_OP_IMM:
+                    case AARCH64_OP_IMM:
                         if (opIdx < (getOperandCount() - 1)) {
                             newImm = (op->imm);
                         } else if (isOffsetFromPage()) {
@@ -1293,7 +1297,8 @@ namespace EPAX {
         // is the appropriate size.
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_aarch64_op* operand = (*itr); 
-            if (operand->type == AArch64_OP_REG) {
+            if (operand->type == AARCH64_OP_REG ||
+              operand->type ==AARCH64_OP_PRED) {
                 uint32_t newLength = getLengthOfRegister(operand);
                 return newLength;
             }
@@ -1427,11 +1432,13 @@ namespace EPAX {
 
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_aarch64_op* operand = (*itr);
-            if (operand->type == AArch64_OP_REG && (V8_REG_IN_RANGE_Z(
-              operand->reg) || V8_REG_IN_RANGE_P(operand->reg))) {
+            if ((operand->type == AARCH64_OP_REG ||
+              operand->type == AARCH64_OP_PRED) &&
+              (V8_REG_IN_RANGE_Z(operand->reg) ||
+              V8_REG_IN_RANGE_P(operand->reg))) {
                 int32_t newSize = 0;
                 // Decode the VAS
-                if (operand->vas != AArch64Layout_Invalid)
+                if (operand->vas != AARCH64LAYOUT_INVALID)
                     newSize = decodeVASSize(operand);
                 // If the VAS is invalid, see if there is other information to
                 // help determine operand size (STATIC-TODO: Is this the right
@@ -1482,7 +1489,7 @@ namespace EPAX {
         for (auto itr = operands.begin(); itr != operands.end(); itr++) {
             cs_aarch64_op* operand = (*itr);
             // If this is a Z or V register
-            if (operand->type == AArch64_OP_REG && (V8_REG_IN_RANGE_Z(
+            if (operand->type == AARCH64_OP_REG && (V8_REG_IN_RANGE_Z(
               operand->reg) || isVRegister(operand))) {
                 foundVectorRegister = true;
                 if (!isIndexedRegister(operand))
@@ -1503,9 +1510,9 @@ namespace EPAX {
     // Check if the memory operand for the current instruction does an extension
     bool CapstoneInstructionV8::doesMemOperandExtend() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert (memOp.type == AArch64_OP_MEM, "Trying to see if an operand "
-          "extends that is not of type AArch64_OP_MEM");
-        if (memOp.ext != AArch64_EXT_INVALID) {
+        EPAXAssert (memOp.type == AARCH64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type AARCH64_OP_MEM");
+        if (memOp.ext != AARCH64_EXT_INVALID) {
             return true;
         } else {
             return false;
@@ -1515,7 +1522,7 @@ namespace EPAX {
     // Note: this covers all types of shifts, not just the more common LSL
     bool CapstoneInstructionV8::doesMemOperandShift() {
         cs_aarch64_op memOp = getMemoryOperand();
-        if (memOp.shift.type == AArch64_SFT_INVALID) {
+        if (memOp.shift.type == AARCH64_SFT_INVALID) {
             return false;
         } else {
             return true;
@@ -1534,19 +1541,19 @@ namespace EPAX {
         // Two new op types in Capstone. It doesn't seem like they get used,
         // but going to put a couple assertions to make sure we update
         // addressing modes if they appear
-        EPAXAssert(memOp.type != AArch64_OP_MEM_REG, "Found an instruction "
+        EPAXAssert(memOp.type != AARCH64_OP_MEM_REG, "Found an instruction "
           "that is of type OP_MEM_REG. What does this mean?");
-        EPAXAssert(memOp.type != AArch64_OP_MEM_IMM, "Found an instruction "
+        EPAXAssert(memOp.type != AARCH64_OP_MEM_IMM, "Found an instruction "
           "that is of type OP_MEM_REG. What does this mean?");
         
         // first case is very straight forward, if the type is immediate than
         // we are loading an immediate
-        if (memOp.type == AArch64_OP_IMM) {
+        if (memOp.type == AARCH64_OP_IMM) {
             return EPAXAddressingMode_Imm;
         }
         // If it is not an immediate the type must be then a memory operand
-        EPAXAssert(memOp.type == AArch64_OP_MEM, "Attempting to get addressing "
-          "Mode from an operand that is not of type AArch64_OP_MEM");
+        EPAXAssert(memOp.type == AARCH64_OP_MEM, "Attempting to get addressing "
+          "Mode from an operand that is not of type AARCH64_OP_MEM");
         // All memory operands have a base register and we can narrow it down
         // a little bit from here
         EPAXRegister baseReg = getEPAXRegister(memOp.mem.base);
@@ -1558,7 +1565,7 @@ namespace EPAX {
             EPAXAssert(IS_X_OR_SP_REG(baseReg), "Found a non-sve operation, "
               "but the base register is not an X or SP reg");
             // No index register means just base
-            if (memOp.mem.index == AArch64_REG_INVALID)
+            if (memOp.mem.index == AARCH64_REG_INVALID)
                 return EPAXAddressingMode_Base;
             // Otherwise, it must be base + index
             return EPAXAddressingMode_Base_Plus_Index;
@@ -1575,7 +1582,7 @@ namespace EPAX {
           "not vector + imm, but the base register is not an X or SP reg");
 
         // If there is no index, then it must be Scalar + immediate
-        if (memOp.mem.index == AArch64_REG_INVALID)
+        if (memOp.mem.index == AARCH64_REG_INVALID)
             return EPAXAddressingMode_SVE_Scalar_Plus_Imm;
 
         // If the index is a Z register, it must be scalar + vector
@@ -1595,8 +1602,8 @@ namespace EPAX {
     // instruction -- This MUST be an instruction with a base register.
     EPAXRegister CapstoneInstructionV8::getMemBaseRegister() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert(memOp.type == AArch64_OP_MEM, "Attempting to get base "
-          "register from operand that is not of type AArch64_OP_MEM");
+        EPAXAssert(memOp.type == AARCH64_OP_MEM, "Attempting to get base "
+          "register from operand that is not of type AARCH64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.base);
         // The base should be an X register, SP, or a Z register
         // TODO: For SVE scatter/gather vector + immediate instructions, we
@@ -1610,8 +1617,8 @@ namespace EPAX {
     // get the index register from the memory operand of an instruction
     EPAXRegister CapstoneInstructionV8::getMemIndexRegister() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert (memOp.type == AArch64_OP_MEM, "Attempting to get index "
-          "from an operand that is not of type AArch64_OP_MEM");
+        EPAXAssert (memOp.type == AARCH64_OP_MEM, "Attempting to get index "
+          "from an operand that is not of type AARCH64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.index);
         EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
           "and grabbing index register\n");
@@ -1621,10 +1628,10 @@ namespace EPAX {
     // Returns the displacement, which can be 0
     int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert(memOp.type == AArch64_OP_MEM, "getMemOperandDisplacement "
+        EPAXAssert(memOp.type == AARCH64_OP_MEM, "getMemOperandDisplacement "
           "should only be used on memory operands. Perhaps you want "
           "getMemOperandImmediate?");
-        if (memOp.type == AArch64_OP_MEM) {
+        if (memOp.type == AARCH64_OP_MEM) {
             return memOp.mem.disp;
         } else {
             return 0;
@@ -1640,39 +1647,39 @@ namespace EPAX {
     // extensions don't really do anything
     std::string CapstoneInstructionV8::getMemOperandExtendString() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert (memOp.type == AArch64_OP_MEM, "Trying to see if an operand "
-          "extends that is not of type AArch64_OP_MEM");
+        EPAXAssert (memOp.type == AARCH64_OP_MEM, "Trying to see if an operand "
+          "extends that is not of type AARCH64_OP_MEM");
         switch (memOp.ext) {
             // unsigned extend 8 bits to 64 bits
-            case AArch64_EXT_UXTB:
+            case AARCH64_EXT_UXTB:
                 return "uxtb";
                 break;
             // unsigned extend 16 bits to 64 bits
-            case AArch64_EXT_UXTH:
+            case AARCH64_EXT_UXTH:
                 return "uxth";
                 break;
             // unsigned extend 32 bits to 64 bits
-            case AArch64_EXT_UXTW:
+            case AARCH64_EXT_UXTW:
                 return "uxtw";
                 break;
             // unsigned extend 64 bits to 64 bits, doesn't do anything 
-            case AArch64_EXT_UXTX:
+            case AARCH64_EXT_UXTX:
                 return "uxtx";
                 break;
             // signed extend 8 bits to 64 bits
-            case AArch64_EXT_SXTB:
+            case AARCH64_EXT_SXTB:
                 return "sxtb";
                 break;
             // signed extend 16 bits to 64 bits
-            case AArch64_EXT_SXTH:
+            case AARCH64_EXT_SXTH:
                 return "sxth";
                 break;
             // signed extend 32 bits to 64 bits
-            case AArch64_EXT_SXTW:
+            case AARCH64_EXT_SXTW:
                 return "sxtw";
                 break;
             // signed extend 64 bits to 64 bits, doesn't do anything
-            case AArch64_EXT_SXTX:
+            case AARCH64_EXT_SXTX:
                 return "sxtx";
                 break;
             default:
@@ -1687,10 +1694,10 @@ namespace EPAX {
     // getMemOperandDisplacment
     int64_t CapstoneInstructionV8::getMemOperandImmediate() {
         cs_aarch64_op memOp = getMemoryOperand();
-        EPAXAssert(memOp.type == AArch64_OP_IMM, "getMemOperandImmediate "
+        EPAXAssert(memOp.type == AARCH64_OP_IMM, "getMemOperandImmediate "
           "should only be used on immediate operands. Perhaps you want "
           "getMemOperandDisplacement?");
-        if (memOp.type == AArch64_OP_IMM) {
+        if (memOp.type == AARCH64_OP_IMM) {
             return memOp.imm;
         } else {
             return 0;
@@ -1700,7 +1707,7 @@ namespace EPAX {
     // return 0 if no shift amount
     uint64_t CapstoneInstructionV8::getMemOperandShiftAmnt() {
         cs_aarch64_op memOp = getMemoryOperand();
-        if (memOp.shift.type == AArch64_SFT_INVALID) {
+        if (memOp.shift.type == AARCH64_SFT_INVALID) {
             return 0;
         }
         // value is of type unsigned int
@@ -1709,33 +1716,33 @@ namespace EPAX {
 
     bool CapstoneInstructionV8::hasMemBaseRegister() {
         cs_aarch64_op memOp = getMemoryOperand();
-        if (memOp.type != AArch64_OP_MEM) {
+        if (memOp.type != AARCH64_OP_MEM) {
             return false;
         }
-        return memOp.mem.base != AArch64_REG_INVALID;
+        return memOp.mem.base != AARCH64_REG_INVALID;
     }
 
     bool CapstoneInstructionV8::hasMemImmediate() {
         cs_aarch64_op memOp = getMemoryOperand();
-        return memOp.type == AArch64_OP_IMM;
+        return memOp.type == AARCH64_OP_IMM;
     }
 
     bool CapstoneInstructionV8::hasMemIndexRegister() {
         cs_aarch64_op memOp = getMemoryOperand();
-        if (memOp.type != AArch64_OP_MEM) {
+        if (memOp.type != AARCH64_OP_MEM) {
             return false;
         }
-        return memOp.mem.index != AArch64_REG_INVALID;
+        return memOp.mem.index != AARCH64_REG_INVALID;
     }
 
     // true means signed false means unsigned
     // default to false if unextended
     bool CapstoneInstructionV8::isMemOperandSignedExtend() {
         cs_aarch64_op memOp = getMemoryOperand();
-        if (memOp.type != AArch64_OP_MEM) {
+        if (memOp.type != AARCH64_OP_MEM) {
             return false;
         }
-        if (memOp.ext >= AArch64_EXT_SXTB) {
+        if (memOp.ext >= AARCH64_EXT_SXTB) {
             return true;
         }
         // invalid should default to false in this code path
