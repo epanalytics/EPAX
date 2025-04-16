@@ -5,7 +5,7 @@
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
-	branch = feature/newStaticReport_csv
+	branch = feature/newStaticReport
 [submodule "external/keystone"]
 	path = external/keystone
 	url = git@bitbucket.org:epanalyticsrepos/keystone.git
