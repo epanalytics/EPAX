@@ -1612,7 +1612,7 @@ namespace EPAX {
 
     void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
-      uint64_t vectorLength, uint64_t dynamicKey) {
+      uint64_t numNonMemops, uint64_t vectorLength, uint64_t dynamicKey) {
         EPAXVerifyType(INSN, insn);
         EPAXVerifyType(VAR, threadDataVar);
         FillBufferEntrySnippet fillSnippet = FillBufferEntrySnippet(
@@ -1621,7 +1621,25 @@ namespace EPAX {
         fillSnippet.setIsLoad((uint8_t)isLoad);
         fillSnippet.setImageID(imageID);
         fillSnippet.setMemseq(memseq);
+        fillSnippet.setRegularInsns(numNonMemops);
         fillSnippet.setVectorLength(vectorLength);
+        insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
+    }
+
+    void INSN_instrumentWithFillInsnCountBufferEntry(INSN insn, VAR
+      threadDataVar, int64_t memopIndex, uint64_t imageID, uint64_t memseq,
+      uint64_t numNonMemops, uint64_t dynamicKey) {
+        EPAXVerifyType(INSN, insn);
+        EPAXVerifyType(VAR, threadDataVar);
+        FillBufferEntrySnippet fillSnippet = FillBufferEntrySnippet(
+          threadDataVar, memopIndex);
+        fillSnippet.setPrefetch(0);    // Does not handle SWPrefetch atm
+        fillSnippet.setIsLoad((uint8_t)false);
+        fillSnippet.setImageID(imageID);
+        fillSnippet.setMemseq(memseq);
+        fillSnippet.setRegularInsns(numNonMemops);
+        fillSnippet.setVectorLength(0);
+        fillSnippet.setInsnCount();
         insn->instrumentWithSnippet(&fillSnippet, true, dynamicKey);
     }
 

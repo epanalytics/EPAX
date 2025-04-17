@@ -524,6 +524,8 @@ namespace EPAX {
             value = (rawbyte_t*)malloc(getVariableSize() * sizeof(rawbyte_t));
             memset(value, 0, getVariableSize() * sizeof(rawbyte_t));
         }
+        if (offset + valueSize > getVariableSize())
+            fprintf(stderr, "ACC: Bad variable %s. Given size %d, but trying to initialize offset %d with value size %d\n", getName().c_str(), getVariableSize(), offset, valueSize);
         EPAXAssert(offset + valueSize <= getVariableSize(),
           "Initializing variable that is not big enough");
         memcpy(value + offset, &newValue, valueSize);

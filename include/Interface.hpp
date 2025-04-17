@@ -1978,13 +1978,17 @@ namespace EPAX {
      * @param isLoad  whether instrumenting a load or store
      * @param imageID an epa-inst-libs image ID (see the repo for more info)
      * @param memseq  a unique ID for this memory operation (within the app)
+     * @param numNonMemops  # non-memory ops before this memop
      * @param vectorLength  the SVE vector register length (only used by
      *     SVE memory operations)
      * @param dynamicKey the key to give the instrumentation
      */
     extern void INSN_instrumentWithFillBufferEntry(INSN insn, VAR threadDataVar,
       int64_t memopIndex, bool isLoad, uint64_t imageID, uint64_t memseq,
-      uint64_t vectorLength, uint64_t dynamicKey);
+      uint64_t numNonMemops, uint64_t vectorLength, uint64_t dynamicKey);
+    extern void INSN_instrumentWithFillInsnCountBufferEntry(INSN insn, VAR
+      threadDataVar, int64_t memopIndex, uint64_t imageID, uint64_t memseq,
+      uint64_t numNonMemops, uint64_t dynamicKey);
 
     /**
      * Set the Var to be passed as the Nth (arg) parameter in preperation for
