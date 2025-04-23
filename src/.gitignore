@@ -11,9 +11,6 @@ InstructionTable.hpp
 InstructionTable.cpp
 classification.stamp
 
-# Ignore .o files
+# Ignore .o and .so files
 *.o
-
-# Ignore generated epax and .so files
-epax
 *.so

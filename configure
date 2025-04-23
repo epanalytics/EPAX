@@ -5152,7 +5152,7 @@ _ACEOF
   esac
 
 
-ac_config_files="$ac_config_files Makefile src/Makefile examples/Makefile env/bashrc env/cshrc src/EPAXDefs.hpp"
+ac_config_files="$ac_config_files Makefile src/Makefile tools/Makefile examples/Makefile env/bashrc env/cshrc src/EPAXDefs.hpp"
 
 cat >confcache <<\_ACEOF
 # This file is a shell script that caches the results of configure
@@ -5846,6 +5846,7 @@ do
     "src/Config.h") CONFIG_HEADERS="$CONFIG_HEADERS src/Config.h" ;;
     "Makefile") CONFIG_FILES="$CONFIG_FILES Makefile" ;;
     "src/Makefile") CONFIG_FILES="$CONFIG_FILES src/Makefile" ;;
+    "tools/Makefile") CONFIG_FILES="$CONFIG_FILES tools/Makefile" ;;
     "examples/Makefile") CONFIG_FILES="$CONFIG_FILES examples/Makefile" ;;
     "env/bashrc") CONFIG_FILES="$CONFIG_FILES env/bashrc" ;;
     "env/cshrc") CONFIG_FILES="$CONFIG_FILES env/cshrc" ;;

@@ -271,6 +271,7 @@ AC_TYPE_UINT64_T
 
 AC_CONFIG_FILES([Makefile
                  src/Makefile
+                 tools/Makefile
                  examples/Makefile
                  env/bashrc
                  env/cshrc
