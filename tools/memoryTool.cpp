@@ -515,18 +515,6 @@ AddressStreamTool::AddressStreamTool()
 AddressStreamTool::~AddressStreamTool() {
 }
 
-//void AddressStreamTool::linkAppropriateLibrary() {
-//    // AddressStream always uses the standard library
-//    EPAX::BIN_linkLibrary(epaxBinary, "libaddressstream.so");
-//}
-
-//void AddressStreamTool::collectBlocksToInstrument(std::set<std::string>&
-//  includedFunctions) {
-//    // Use the base class implementation - only instrument blocks with memory
-//    // operations
-//    MemoryTool::collectBlocksToInstrument(includedFunctions);
-//}
-
 void AddressStreamTool::instrumentMemoryOperations() {
     // Use the base class implementation - no instruction counting
     MemoryTool::instrumentMemoryOperations();
@@ -553,14 +541,6 @@ void ArielTool::linkRuntimeLibrary() {
     else
         EPAX::BIN_linkLibrary(epaxBinary, "libaddressstream.so");
 }
-
-//void ArielTool::collectBlocksToInstrument(std::set<std::string>&
-//  includedFunctions) {
-//    // The base class implementation already handles instrumentNonMemopBlocks
-//    // flag
-//    MemoryTool::collectBlocksToInstrument(includedFunctions);
-//}
-
 
 // TODO -- This can probably refactored too
 void ArielTool::instrumentMemoryOperations() {

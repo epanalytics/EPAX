@@ -92,8 +92,6 @@ public:
  */
 class AddressStreamTool : public MemoryTool {
 protected:
-//    void linkAppropriateLibrary() override;
-//    void collectBlocksToInstrument(std::set<std::string>& includedFunctions, EPAX::FUNC finiFunc) override;
     void instrumentMemoryOperations() override;
 
 public:
@@ -107,7 +105,6 @@ public:
 class ArielTool : public MemoryTool {
 protected:
     void linkRuntimeLibrary() override;
-//    void collectBlocksToInstrument(std::set<std::string>& includedFunctions, EPAX::FUNC finiFunc) override;
     void instrumentMemoryOperations() override;
 
 public:
