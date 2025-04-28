@@ -508,7 +508,3 @@ void EpaxTool::wrapMPIInit() {
         }
     } // For each function
 }
-
-void AddressStreamTool::modifyCommandLineDefaults() {
-    argumentStatus["svelen"] = EpaxToolArgumentStatus_required;
-}

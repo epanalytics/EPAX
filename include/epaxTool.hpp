@@ -115,12 +115,4 @@ class EpaxTool {
     void wrapMPIInit();
 };
 
-// An EpaxTool that collects the address stream -- needs sve length
-class AddressStreamTool : public EpaxTool {
-  public:
-    AddressStreamTool(std::string tool, std::string ext) : EpaxTool(tool, ext){}
-    virtual ~AddressStreamTool() {}
-    void modifyCommandLineDefaults();
-};
-
 #endif // __EPAX_Epax_Tool_hpp__

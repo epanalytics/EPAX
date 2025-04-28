@@ -42,8 +42,8 @@ $(LIBTGT): epaxTool.o
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BINDIR)/%: %Tool.o $(LIBTGT)
-	$(CXX) $(CXXFLAGS) $< -o $@ $(LDALL) $(LDTOOLS)
+$(BINDIR)/%: %Tool.o memoryTool.o $(LIBTGT)
+	$(CXX) $(CXXFLAGS) $< memoryTool.o -o $@ $(LDALL) $(LDTOOLS)
 
 ## Building other tools
 
