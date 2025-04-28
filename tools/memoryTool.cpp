@@ -91,7 +91,6 @@ void MemoryTool::collectBlocksToInstrument(std::set<std::string>&
             continue;
         for (EPAX::BBL bbl = EPAX::FUNC_firstBbl(f); bbl != NULL;
           bbl = EPAX::FUNC_nextBbl(f, bbl)) {  
-            //blocksToInstrument.push_back(bbl);
 
             // The first memop is treated specially so keep track of it
             bool isFirstMemop = true;
@@ -140,7 +139,7 @@ void MemoryTool::collectBlocksToInstrument(std::set<std::string>&
                 blocksToInstrument.push_back(bbl);
                 firstMemops.push_back(EPAX::BBL_firstInsn(bbl));
                 numMemopsPerBlock.push_back(0);
-                //hasPredicatedMemopVector.push_back(false);
+                hasPredicatedMemopVector.push_back(false);
             }
         } // for block in function
     } // for function in included functions
