@@ -153,6 +153,13 @@ if test "x$pebil_libs_ok" != "xno"; then
     EPA_INST_LIBS_INCLUDE="-DHAVE_EPA_INST_LIBS -I\${INST_LIBS_ROOT}"
 fi
 
+# Set where to place bins and libs produced by epa-inst-libs
+INST_LIBS_LIBDIR="\$(EPAX_ROOT)/lib"
+INST_LIBS_BINDIR="\$(EPAX_ROOT)/bin"
+
+# Set that our instrumentation tool is EPAX
+INST_TOOL_FLAGS="-DEPAX_INST_TOOL"
+
 EPAX_TOOLS_INCLUDE=""
 if test "x$epax_tools" != "xno"; then
     if test "x$epax_tools" == "xdefault"; then
@@ -254,6 +261,9 @@ export ASM_SOURCE
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE
+export INST_LIBS_BINDIR
+export INST_LIBS_LIBDIR
+export INST_TOOL_FLAGS
 export SLIM_STATS
 
 # Checks for typedefs, structures, and compiler characteristics.
