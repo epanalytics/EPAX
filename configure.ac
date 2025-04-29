@@ -137,7 +137,7 @@ AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
 
 if test "x$epax_tools" == "xdefault"; then
     AC_MSG_CHECKING([for epax-tools submodule])
-    if test -f "external/epax-tools/src/vecMeterToo.cpp"; then
+    if test -f "external/epax-tools/src/vecMeterTool.cpp"; then
         AC_MSG_RESULT([found])
     else
         AC_MSG_RESULT([not found])

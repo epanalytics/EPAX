@@ -4669,7 +4669,7 @@ fi
 if test "x$epax_tools" == "xdefault"; then
     { $as_echo "$as_me:${as_lineno-$LINENO}: checking for epax-tools submodule" >&5
 $as_echo_n "checking for epax-tools submodule... " >&6; }
-    if test -f "external/epax-tools/src/vecMeterToo.cpp"; then
+    if test -f "external/epax-tools/src/vecMeterTool.cpp"; then
         { $as_echo "$as_me:${as_lineno-$LINENO}: result: found" >&5
 $as_echo "found" >&6; }
     else
