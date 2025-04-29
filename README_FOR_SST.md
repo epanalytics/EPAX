@@ -34,7 +34,7 @@ Direct any questions or comments to allysonc@epanalytics.com
   ```
 
   Note: `external/epax-tools`, `external/epax-unittests`, and
-        `external/epa-pebil-tools`  are private submodule. github users will
+        `external/epa-pebil-tools` are private submodules. github users will
         not be able to access these submodules, and will encounter errors if 
         initializing submodules without specifying a submodule above. These
         submodules are not necessary to use EPAX. 
@@ -83,10 +83,10 @@ Bring EPAX into your environment and build:
   ```
 
 Verify that the following tools/libraries built:
-  1. /path/to/PEBIL/bin/ariel
-  2. /path/to/PEBIL/lib/libepax.so
-  3. /path/to/PEBIL/lib/libepaxtool.so
-  4. /path/to/PEBIL/lib/libaddressstream.so  # TODO
+  1. /path/to/EPAX/bin/ariel
+  2. /path/to/EPAX/lib/libepax.so
+  3. /path/to/EPAX/lib/libepaxtool.so
+  4. /path/to/EPAX/lib/libaddressstream.so
 
 ## Using EPAX for SST
 
@@ -121,6 +121,9 @@ Explanation:
                               during instrumentattion (see below)
     --incl <InclFuncList>   A file listing specific functions to include
                               during instrumentattion (see below)
+
+#### Getting the SVE vector length
+
 
 ### Setting up your SST script
 

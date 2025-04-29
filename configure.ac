@@ -135,6 +135,17 @@ AC_SUBST(BUILD_KEYSTONE)
 AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
   [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
 
+if test "x$epax_tools" == "xdefault"; then
+    AC_MSG_CHECKING([for epax-tools submodule])
+    if test -f "external/epax-tools/src/vecMeterToo.cpp"; then
+        AC_MSG_RESULT([found])
+    else
+        AC_MSG_RESULT([not found])
+        epax_tools="no"
+        AC_MSG_NOTICE([Could not find the epax-tools submodule. Continuing without it])
+    fi
+fi
+
 # If user has epax_tools, we will check if they have disabled pebil repos.
 # Epax-tools will be in charge of configuring, building, etc, but it will 
 # be helpful for the environment if epax knows about it

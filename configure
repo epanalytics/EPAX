@@ -4666,6 +4666,21 @@ else
 fi
 
 
+if test "x$epax_tools" == "xdefault"; then
+    { $as_echo "$as_me:${as_lineno-$LINENO}: checking for epax-tools submodule" >&5
+$as_echo_n "checking for epax-tools submodule... " >&6; }
+    if test -f "external/epax-tools/src/vecMeterToo.cpp"; then
+        { $as_echo "$as_me:${as_lineno-$LINENO}: result: found" >&5
+$as_echo "found" >&6; }
+    else
+        { $as_echo "$as_me:${as_lineno-$LINENO}: result: not found" >&5
+$as_echo "not found" >&6; }
+        epax_tools="no"
+        { $as_echo "$as_me:${as_lineno-$LINENO}: Could not find the epax-tools submodule. Continuing without it" >&5
+$as_echo "$as_me: Could not find the epax-tools submodule. Continuing without it" >&6;}
+    fi
+fi
+
 # If user has epax_tools, we will check if they have disabled pebil repos.
 # Epax-tools will be in charge of configuring, building, etc, but it will
 # be helpful for the environment if epax knows about it
