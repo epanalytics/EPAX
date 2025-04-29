@@ -115,7 +115,9 @@ This will produce an instrumented binary called `<YourApplication>.arielinst`.
 Explanation:
 
     --app <YourApp>         The binary to instrument for simulation
-    --svelen                The length of the SVE registers (e.g., 512)
+    --svelen                The length of the SVE registers in bits (e.g., 512)
+                              Use 0 to have EPAX determine the length
+                              (see below)
     --threaded              Required for OpenMP applications
     --excl <ExclFuncList>   A file listing specific functions to exclude
                               during instrumentattion (see below)
@@ -124,6 +126,30 @@ Explanation:
 
 #### Getting the SVE vector length
 
+EPAX needs to know the SVE length to know how to read predicate values. This 
+value is required at instrumentation-time because the system that is used 
+for instrumentation might not be the same system that is used for running 
+(the runtime system might have a different SVE length that the instrumentation
+system).
+
+If the system settings are the same (or you are instrumenting on the same 
+system that you are running on), then use `--svelen 0` to have EPAX figure 
+out the SVE length.
+
+If the system settings are not the same, run the following code on the runtime
+system to get the SVE length in bits. Note: you will need to compile the code 
+with `-march=arm8.8-a` or similar to get the correct value:
+
+```
+#include <stdio.h>
+#include <arm_sve.h>
+
+int main() {
+    unsigned int vl = svcntb();
+    printf("SVE vector length in bits: %u\n", vl * 8);
+    return 0;
+}
+```
 
 ### Setting up your SST script
 

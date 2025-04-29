@@ -6,6 +6,7 @@
 #include <boost/program_options.hpp>
 namespace boostOptions = boost::program_options;
 
+#include <arm_sve.h>  // For getting svelen -- can disable
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -92,7 +93,8 @@ void EpaxTool::parseArguments(int argc, char** argv) {
         "space-separated list of libraries to link to instrumented binary")
       ("threaded", "the application is threaded")
       ("svelen", boostOptions::value(&sveLength),
-        "an int value of the z register length in bits")
+        "an int value of the z register length in bits (0 to have EPAX "
+        "determine)")
     ;
 
     // Allow the app to be placed on the command line without --app
@@ -155,10 +157,24 @@ void EpaxTool::parseArguments(int argc, char** argv) {
         std::string valueStr = varMap["svelen"].as<std::string>();
         try {
             int value = std::stoi(valueStr);
-            if (value < 128 || value > 2048 || (value%128 != 0)) {
+            if ((value < 128 && value != 0) || value > 2048 ||
+                (value % 128 != 0)) {
                 printError("Vector length must be a positive value between "
-                  "128 and 2048 and be divisible by 128");
+                  "128 and 2048 and be divisible by 128; Otherwise 0 to have "
+                  "EPAX figure it out");
                   exit(1);
+            }
+            if (value == 0) {
+                unsigned int newValue = svcntb();  // VL in bytes
+                value = newValue * 8;   // convert to bits
+                if (value < 128 || value > 2048 || value % 128 != 0) {
+                    printError("EPAX could not determine svelen. Please set "
+                      "it.");
+                    exit(1);
+                }
+                std::stringstream infoStr;
+                infoStr << "Setting svelen to " << std::dec << value << ".";
+                printInfo(infoStr.str()); 
             }
             setSveLength(value);
         } catch (const std::exception& ex) {
