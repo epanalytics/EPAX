@@ -26,7 +26,12 @@
 #include "BaseClass.hpp"
 #include "Binary.hpp"
 #include "Instruction.hpp"
+#include "InstructionTable.hpp"
+#include "InstrumentationCommand.hpp"
 #include "Link.hpp"
+#include "Section.hpp"
+#include "Symbol.hpp"
+#include "Function.hpp"
 
 #include <keystone/keystone.h>
 
@@ -49,6 +54,12 @@ namespace EPAX {
         "AL",
         "INVALID"
     };
+
+    /**********************************************************************
+     *
+     * InstructionBase
+     *
+     *********************************************************************/
 
     // Create an instruction from a rawbyte_t array
     InstructionBase::InstructionBase(const uint64_t a, const rawbyte_t* r)
@@ -93,6 +104,40 @@ namespace EPAX {
     InstructionBase::~InstructionBase() {
         if (IS_VALID_PTR(linkTo))
             delete linkTo;
+    }
+
+    uint32_t InstructionBase::getBytes(std::vector<uint8_t>& bytes) {
+        for (uint32_t i = 0; i < getMemorySize(); i++) {
+            bytes.push_back(instructionBytes[i]);
+        }
+        return bytes.size();
+    }
+
+    void InstructionBase::replaceBytes(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        InstructionBase::replaceInstruction(buf, 4);
+    }
+
+    void InstructionBase::replaceInstruction(std::vector<uint8_t>& bytes) {
+        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
+          "that is not made up of 4 bytes.");
+        rawbyte_t buf[4];
+        for (uint32_t idx = 0; idx < 4; idx++)
+            buf[idx] = bytes[idx];
+
+        replaceInstruction(buf, 4);
+    }
+
+    void InstructionBase::replaceInstruction(rawbyte_t* insnBuf, const uint32_t
+      size) {
+        EPAXAssert(size == 4, "Basic instructions should only be made up of "
+          "4 bytes.");
+        memcpy(instructionBytes, insnBuf, size);
     }
 
     // this function checks that b.<cond> is one of the appropriate 16 cond
@@ -502,11 +547,6 @@ namespace EPAX {
             return bytes.size();
         } else if (isADRPInstruction(insnString)) {
             uint64_t targetAddr = parseTargetAddress(insnString);
-            if (targetAddr == 0)
-            {
-                std::cout << "targetAddr is 0 for insnString " << std::endl;
-                return 0;
-            }
             uint32_t encodedInsn = getADRPBytes(startAddr, targetAddr,
               insnString);
 
@@ -564,126 +604,312 @@ namespace EPAX {
         return bytes.size();
     }
 
-    uint32_t InstructionBase::getBytes(std::vector<uint8_t>& bytes) {
-        for (uint32_t i = 0; i < getNumBytes(); i++) {
-            bytes.push_back(instructionBytes[i]);
+    /**********************************************************************
+     *
+     * DetailedInstruction
+     *
+     *********************************************************************/
+
+    // Analyze either the result (destination) or input (source) of this
+    // instruction and set the given shape
+    void DetailedInstruction::analyzeDataShape(DataShape& shape, bool
+      useResult) {
+        // Double-check that we have set the classification!
+        EPAXAssert(IS_VALID_PTR(classification), "Classification not set yet.");
+
+        // Clear the shape
+        shape.elementSize = -1;
+        shape.numElements = EPAXNumElements_INVALID;
+        shape.isVector = false;
+
+        // Are we analyzing result (dest) or input (source)
+        EPAXOperands operandType = EPAXOperands_SourceNoPredicate;
+        EPAXNumElements activeNumElements =
+          classification->activeStartingNumElements;
+        if (useResult) {
+            operandType = EPAXOperands_DestinationNoPredicate;
+            activeNumElements = classification->activeEndingNumElements;
         }
-        return bytes.size();
+
+        // Check for presence of vector registers
+        bool hasARegister = doCheckForAnyRegister(operandType);
+        bool hasVRegister = hasARegister && doCheckForVRegister(operandType);
+        bool hasZRegister = hasARegister && doCheckForZRegister(operandType);
+        // To check for predicate registers, just check for the predicate
+        // type. If this is not a conversion, use the result type. If it is
+        // a conversion, use useResult to determine which type to check
+        bool hasPredicateRegister = hasARegister && isResultPredicate();
+        if (classification->isConversion && hasARegister)
+            hasPredicateRegister = ((useResult && isResultPredicate()) ||
+              (!useResult && isInputPredicate()));
+
+        // If it is a vector, get the element size
+        if (hasVRegister) {
+            shape.elementSize = getSIMDElementSizeInBits(operandType);
+            shape.isVector = true;
+        } else if (hasZRegister) {
+            if (hasFixedElementSize())
+                shape.elementSize = getFixedElementSize();
+            else
+                shape.elementSize = getSVEElementSizeInBits(operandType);
+            shape.isVector = true;
+        } else if (hasPredicateRegister) {
+            shape.elementSize = 1;
+            shape.isVector = true;
+        // If not a vector but still a register, get register length
+        } else if (hasARegister) {
+            shape.elementSize = getRegisterLengthInBits(operandType);
+        // If just an immediate, call the size 64 bits
+        } else
+            shape.elementSize = 64;
+
+        EPAXAssert(shape.elementSize != -1, "Something went wrong "
+          "calculating element size");
+
+        // If vector operands are indexed, then this isn't actually a vector
+        bool operandsAreIndexed = false;
+        if ((hasVRegister || hasZRegister) && registersAreIndexed(operandType))
+            shape.isVector = false;
+
+        // If the number of elements is scalable, use the given EPAXNumElements
+        // in classification, or use the element size to create the enum
+        if (hasZRegister) {
+            if ((activeNumElements != EPAXNumElements_INVALID)
+              && (activeNumElements != EPAXNumElements_BY_BIGGEST)
+              && (activeNumElements != EPAXNumElements_BY_HALF))
+                shape.numElements = activeNumElements;
+            else
+                shape.numElements = getEPAXNumElements(shape.elementSize, true);
+        } else if (hasPredicateRegister) {
+            if ((activeNumElements != EPAXNumElements_INVALID)
+              && (activeNumElements != EPAXNumElements_BY_BIGGEST)
+              && (activeNumElements != EPAXNumElements_BY_HALF))
+                shape.numElements = activeNumElements;
+            else
+                shape.numElements = getEPAXNumElements(getSVEElementSizeInBits(
+                  operandType), true);
+        } else if (shape.isVector) {
+            EPAXAssert(hasVRegister, "Only SIMD registers should "
+              "statically have multiple elements");
+            shape.numElements = getNumberOfSIMDElements(operandType);
+        // If this is not a vector then there is only one element
+        } else
+            shape.numElements = EPAXNumElements_1;
+
+        // If it should be half, then subtract 1 from the numElements. This should
+        // bring it to the EPAXNumElements enum valued at half the original
+        if (activeNumElements == EPAXNumElements_BY_HALF)
+            shape.numElements = (EPAXNumElements)((int)(shape.numElements) - 1);
+
+        // If there is only one element, this is not a vector
+        if (shape.numElements == EPAXNumElements_1)
+            shape.isVector = false;
+
+        EPAXAssert(shape.numElements != EPAXNumElements_INVALID,
+          "Something went wrong calculating num elements");
     }
 
-    void InstructionBase::replaceBytes(std::vector<uint8_t>& bytes) {
-        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
-          "that is not made up of 4 bytes.");
-        rawbyte_t buf[4];
-        for (uint32_t idx = 0; idx < 4; idx++)
-            buf[idx] = bytes[idx];
+    // Set hasPredication:
+    // Is this instruction predicated? i.e., is there a predicate register
+    // that predicates (or masks) the execution of this instruction?
+    bool DetailedInstruction::getHasPredication() {
+        // If we have already done this check, return the result
+        if (checkedForPredication)
+            return hasPredication;
 
-        InstructionBase::replaceInstruction(buf, 4);
+        // Otherwise, set the bool and return it
+        switch (classification->canBePredicated) {
+        case EPAX_PredicatedInstruction_never:
+            hasPredication = false;
+            break;
+        case EPAX_PredicatedInstruction_maybe:
+            hasPredication = doCheckForPredicateRegister(
+              EPAXOperands_Predicate);
+            break;
+        case EPAX_PredicatedInstruction_always:
+            hasPredication = true;
+            break;
+        default:
+            ShouldNotArrive;
+        }
+        checkedForPredication = true;
+        return hasPredication;
     }
 
-    void InstructionBase::replaceInstruction(std::vector<uint8_t>& bytes) {
-        EPAXAssert(bytes.size() == 4, "Attempting to replace an instruction "
-          "that is not made up of 4 bytes.");
-        rawbyte_t buf[4];
-        for (uint32_t idx = 0; idx < 4; idx++)
-            buf[idx] = bytes[idx];
+    // Set the datatype
+    // Analyze the instruction and fill out the datatype information
+    // Heuristic:
+    //   1. If both dest and src can be analyzed, we will analyze them
+    //      separately. If this is not an insn that can convert, then the
+    //      analyses must match. If it can convert, then they can be different.
+    //   2. If the destination/src can be analyzed, but not the other, then
+    //      we will analyze the one we can, and set them both to that. This only
+    //      works if this insn does not convert. If it does convert, we may
+    //      be missing information
+    //   3. If neither can be analyzed, we may be missing information
+    void DetailedInstruction::setDatatype() {
+        EPAXAssert(!datatypeSet, "Why is setDatatype getting called again?");
 
-        replaceInstruction(buf, 4);
-    }
+        // Set the bool that says we have set the datatype!
+        datatypeSet = true;
 
-    void InstructionBase::replaceInstruction(rawbyte_t* insnBuf, const uint32_t
-      size) {
-        EPAXAssert(size == 4, "Basic instructions should only be made up of "
-          "4 bytes.");
-        memcpy(instructionBytes, insnBuf, size);
-    }
+        // First, check to see which if either the input (src) or the result
+        // (dst) have registers we can analyze
+        bool canAnalyzeResult =
+          doCheckForAnyRegister(EPAXOperands_DestinationNoPredicate) ||
+          doCheckForImmediate(EPAXOperands_DestinationNoPredicate);
+        bool inputIsRegister = doCheckForAnyRegister(
+          EPAXOperands_SourceNoPredicate);
+        bool canAnalyzeInput = inputIsRegister ||
+          doCheckForImmediate(EPAXOperands_SourceNoPredicate);
 
-    uint64_t InstructionBase::getNumBytes() {
-        return getMemorySize();
+        // Check some things
+        // Stores will result in memory operands. They should not be
+        // analyzable? Some load/store combos have analyzable results
+        EPAXAssert(!(isStore() && canAnalyzeResult && !isLoad()),
+          "Found a store with analyzable result. Is this really right?");
+        // Neither can be analyzed? What do we do?
+        if (!canAnalyzeResult && !canAnalyzeInput) {
+            if (isNop())
+                return;
+        }
+
+        // HACK: The unpredicated movprfx instruction is an exception to SVE
+        // instruction formats in that it doesn't have a VAS. Rather than
+        // try to find a workaround in the classification table for this one
+        // version of one instruction, we are just going to hardcode that it
+        // has the shape Dx64 (not right but not really wrong either).
+        if (isUnpredicatedMovprfx()) {
+            DataShape hackShape{64, EPAXNumElements_VL_BY_64, true};
+            inputDataShape = hackShape;
+            resultDataShape = hackShape;
+            return;
+        }
+
+        if (isReturn()) {
+            DataShape hackShape{64, EPAXNumElements_1, false};
+            inputDataShape = hackShape;
+            resultDataShape = hackShape;
+            return;
+        }
+
+        EPAXAssert(canAnalyzeResult || canAnalyzeInput, "Found an instruction @ "
+          << HEX(getMemoryAddress()) << " where nothing is analyzable. Need more information.");
+
+        // We'll set the values here and make checks before setting the class
+        // members
+        DataShape tempInput{-1, EPAXNumElements_INVALID, false};
+        DataShape tempResult{-1, EPAXNumElements_INVALID, false};
+
+        // Get the datatype from the result (destination)
+        if (canAnalyzeResult)
+            analyzeDataShape(tempResult, true);
+
+        // Get the datatype from the input (source)
+        if (canAnalyzeInput)
+            analyzeDataShape(tempInput, false);
+
+        // If the analysis of the input came from an immediate, then
+        // update the size of the immediate to match the size of the result
+        // or the memory element size if there is one
+        if (!inputIsRegister && canAnalyzeResult) {
+            tempInput.elementSize = (isLoad() && hasMemoryElementSize()) ?
+              getMemoryElementSize() : tempResult.elementSize;
+        }
+
+        // If could analyze both, let's check to see if they were the same
+        if (canAnalyzeInput && canAnalyzeResult) {
+            // Differing element sizes is okay in certain situations
+            // (e.g. mov v3.b[0], w4 -- w4 is a 32-bit register but the data
+            // acted upon is only 8 bits)
+            if ((tempInput.elementSize != tempResult.elementSize) &&
+              !classification->isConversion)
+                EPAXWarn("Found a non-conversion instruction with different "
+                  << "element sizes in input and result");
+            // If only input is an immediate, it does not need to convert
+            // Differing # elements is okay in certain situations (e.g., tbl)
+            if ((tempInput.numElements != tempResult.numElements) &&
+              !classification->isConversion && inputIsRegister)
+                EPAXWarn("Found a non-conversion instruction with different # "
+                  << "elements in input and result");
+            if (tempInput.isVector != tempResult.isVector)
+                // If only input is an immediate, it does not need to convert
+                EPAXAssert(classification->isConversion || !inputIsRegister,
+                  "Found a non-conversion instruction "
+                  "with different vector analysis in input and result");
+        // If could only analyze result, set the datatypes to be the same
+        // Also check that the datatype matches the memory element size?
+        } else if (canAnalyzeResult) {
+            tempInput = tempResult;
+            // If this was a load that has a set number of elements but only
+            // the result was analyzable, then the active number of elements
+            // would not have been set during analyzeDataShape. Set it here.
+            if (isLoad() && classification->activeStartingNumElements <
+              EPAXNumElements_BY_BIGGEST) {
+                tempInput.numElements =
+                  classification->activeStartingNumElements;
+                // If there is only one element, make sure this isn't a vector
+                if (tempInput.numElements == EPAXNumElements_1)
+                    tempInput.isVector = false;
+             }
+            // For converting loads that have a memory element size set, then
+            // set the input element size to that
+            if (isLoad() && classification->isConversion &&
+              hasMemoryElementSize())
+                tempInput.elementSize = getMemoryElementSize();
+        // If the input is analyzable but the result isn't, then this is either
+        // a store or an uncommon instruction type (e.g., msr)
+        } else if (canAnalyzeInput) {
+            tempResult = tempInput;
+            // If this was a store that has a set number of elements but only
+            // the input was analyzable, then the active number of elements
+            // would not have been set during analyzeDataShape. Set it here.
+            if (isStore() && classification->activeEndingNumElements <
+              EPAXNumElements_BY_BIGGEST) {
+                tempResult.numElements =
+                  classification->activeEndingNumElements;
+                // If there is only one element, make sure this isn't a vector
+                if (tempResult.numElements == EPAXNumElements_1)
+                    tempResult.isVector = false;
+             }
+            // For converting stores that have a memory element size set, then
+            // set the result element size to that
+            if (isStore() && classification->isConversion &&
+              hasMemoryElementSize())
+                tempResult.elementSize = getMemoryElementSize();
+        }
+
+        // If numElements is dependent on the input/result
+        if (canAnalyzeInput && canAnalyzeResult) {
+            // If need to pick the number of elements based on element size
+            if ((classification->activeStartingNumElements ==
+              EPAXNumElements_BY_BIGGEST) || (EPAXNumElements_BY_BIGGEST ==
+              classification->activeEndingNumElements)) {
+                tempInput.numElements = (tempInput.elementSize >=
+                  tempResult.elementSize) ? tempInput.numElements :
+                  tempResult.numElements;
+                tempResult.numElements = tempInput.numElements;
+            }
+        }
+
+        // Okay! Set the datatypes!
+        inputDataShape = tempInput;
+        resultDataShape = tempResult;
     }
 
     DetailedInstruction::DetailedInstruction(const uint64_t a, const rawbyte_t*
       r, Function* func)
          : InstructionBase(a, r),
+           classification(INVALID_PTR),
            basicblock(INVALID_PTR),
            function(func),
-           useDefRegsSet(false)
+           useDefRegsSet(false),
+           datatypeSet(false),
+           inputDataShape({-1, EPAXNumElements_INVALID, false}),
+           resultDataShape({-1, EPAXNumElements_INVALID, false}),
+           checkedForPredication(false),
+           hasPredication(false)
     {}
-
-    uint64_t DetailedInstruction::fallthroughTarget() {
-        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
-          "fallthrough");
-        return getMemoryAddress() + getMemorySize();
-    }
-
-    const char* const DetailedInstruction::getConditionName() {
-        return PredConditionNames[getCondition()];
-    }
-
-    uint32_t DetailedInstruction::getControlTargets(std::vector<uint64_t>&
-      tgts) {
-        if (hasFallthrough()) {
-            tgts.push_back(fallthroughTarget());
-        }
-        if (isBranch()) {
-            tgts.push_back(getBranchTarget());
-        }
-        if (!isReturn()) {
-            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
-              "control targets");
-        }
-        return tgts.size();
-    }
-
-    bool DetailedInstruction::hasFallthrough() {
-        if (isReturn()) {
-            return false;
-        }
-        if (!isBranch()) {
-            return true;
-        }
-        if (isConditionalBranch()) {
-            return true;
-        }
-        // Function calls are special cases. For the purposes of a control
-        // flow graph, a function call would produce a basic block between
-        // this insn and the fallthrough insn. On the other hand, CFGs are
-        // by function anyway, so maybe we don't care so much for CFGs.
-        // For the purposes of instrumentation, we need to know that the 
-        // fallthrough insn is the next one to be executed TODO
-        if (isCall()) {
-            return true;
-        }
-
-        return false;
-    }
-
-    bool DetailedInstruction::isCall(){
-        return isFunctionCall();
-    }
-    
-    bool DetailedInstruction::isOffsetFromPage() { 
-        return isADRPInsn();
-    }
-
-    bool DetailedInstruction::isALUOp(){
-        return (isAddSubOp() || isComparisonOp() || isDivideOp() || isLogicOp()
-          || isMinMaxOp() || isMultiplyOp() || isOtherALUOp() || 
-          isPermutationOp() || isReductionOp() || isSqrtOp()); 
-    }
-
-    bool DetailedInstruction::isBranch(){
-        return (isConditionalBranch() || isUnconditionalBranch()); 
-    }
-
-    bool DetailedInstruction::isHelperOp(){
-        return (isAddrGenHelperOp() || isBitLogicHelperOp() ||
-          isConversionHelperOp() || isMoveHelperOp() || isOtherHelperOp()); 
-    }
-
-    bool DetailedInstruction::isMemop(){
-        return (isLoad() || isStore() || isPrefetch());
-    }
 
     void DetailedInstruction::cleanLiveness() {
         useDefRegsSet = false;
@@ -691,16 +917,16 @@ namespace EPAX {
         defdRegs.clear();
     }
 
-    void DetailedInstruction::getDefinedRegs(std::set<EPAXRegister>& regs) {
-        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
-          "instruction was created");
-        regs.insert(defdRegs.begin(), defdRegs.end());
-    }
-
-    void DetailedInstruction::getUsedRegs(std::set<EPAXRegister>& regs) {
-        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
-          "instruction was created");
-        regs.insert(usedRegs.begin(), usedRegs.end());
+    // Copy over dead registers from a set of dead registers
+    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs,
+      bool in) {
+        std::set<EPAXRegister>* toFill;
+        if (in) {
+            toFill = &deadInRegs;
+        } else {
+            toFill = &deadOutRegs;
+        }
+        toFill->insert(deadRegs.begin(), deadRegs.end());
     }
 
     std::string DetailedInstruction::getDeadGPR(bool in) {
@@ -747,17 +973,19 @@ namespace EPAX {
         regs.insert(deadRegs.begin(), deadRegs.end());
     }
 
-    void DetailedInstruction::copyDeadRegs(std::set<EPAXRegister>& deadRegs,
-      bool in) {
-        std::set<EPAXRegister>* toFill;
-        if (in) {
-            toFill = &deadInRegs;
-        } else {
-            toFill = &deadOutRegs;
-        }
-        toFill->insert(deadRegs.begin(), deadRegs.end());
+    void DetailedInstruction::getDefinedRegs(std::set<EPAXRegister>& regs) {
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
+        regs.insert(defdRegs.begin(), defdRegs.end());
     }
 
+    void DetailedInstruction::getUsedRegs(std::set<EPAXRegister>& regs) {
+        EPAXAssert(useDefRegsSet, "setUseDefRegs should have been called when "
+          "instruction was created");
+        regs.insert(usedRegs.begin(), usedRegs.end());
+    }
+
+    // Set dead registers based on live ones
     void DetailedInstruction::setDeadRegs(std::set<EPAXRegister>& liveRegs,
       bool in) {
         std::set<EPAXRegister>* deadRegs;
@@ -780,6 +1008,434 @@ namespace EPAX {
         }
     }
 
+    uint64_t DetailedInstruction::fallthroughTarget() {
+        EPAXAssert(hasFallthrough(), "Cannot call this on an instruction w/o "
+          "fallthrough");
+        return getMemoryAddress() + getMemorySize();
+    }
+
+    const char* const DetailedInstruction::getConditionName() {
+        return PredConditionNames[getCondition()];
+    }
+
+    uint32_t DetailedInstruction::getControlTargets(std::vector<uint64_t>&
+      tgts) {
+        if (hasFallthrough()) {
+            tgts.push_back(fallthroughTarget());
+        }
+        if (isBranch()) {
+            tgts.push_back(getBranchTarget());
+        }
+        if (!isReturn()) {
+            EPAXAssert(tgts.size() > 0, "This instruction appears to have no "
+              "control targets");
+        }
+        return tgts.size();
+    }
+
+    bool DetailedInstruction::hasFallthrough() {
+        // Returns don't fall through
+        if (isReturn())
+            return false;
+
+        // Unconditional jumps don't fall through
+        if (isUnconditionalJump())
+            return false;
+
+        // Everything else has a fall through:
+        //   - non-branches fallthrough (by definition)
+        //   - conditional jumps may fall through, so they have a fallthrough
+        //   - function calls are special cases. Currently we use this
+        //     routine for instrumentation purposes, where we need to know
+        //     which instruction will be the next one executed. In this
+        //     case, function calls will have a fallthrough
+        return true;
+    }
+
+    Link* DetailedInstruction::generateLinkTo() {
+        EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
+          "instruction");
+        if (isBranch()) {
+            uint64_t addr = getBranchTarget();
+            if (addr != 0) {
+                linkTo = new BranchLink(0);
+                linkTo->setParent(getMemoryAddress(), this);
+                linkTo->setLinkAddress(addr);
+            }
+        }
+        return linkTo;
+    }
+
+    // See Use Of The PC in ARM reference manual
+    // The only instructions that can read the PC are those that generate
+    // PC relative address:
+    //   * ADR and ADRP
+    //   * The Load register (literal) instruction class
+    //   * Direct branches that use an immediate offset
+    //   * The unconditional branch with link instructions, BL and BLR,
+    //     that use the PC to create the return link address
+    // NOTE: SVE version of ADR does not generate PC relative address
+    // TODO: This function works as is for now, but it may not be complete
+    bool DetailedInstruction::generatesPCRelativeOffset() {
+        switch (classification->mnemonic) {
+          case EPAXInstruction_adr:
+              // SVE version does not generate PC relative offset
+              return (!isResultNumberOfElementsScalable());
+              break;
+          case EPAXInstruction_adrp:
+          case EPAXInstruction_b_cond:
+          case EPAXInstruction_cbnz:
+          case EPAXInstruction_cbz:
+          case EPAXInstruction_tbnz:
+          case EPAXInstruction_tbz:
+            return true;
+            break;
+        }
+        return false;
+    }
+
+    // STATIC-TODO: Delete this
+    bool DetailedInstruction::isValid() {
+        return (classification->mnemonic != EPAXInstruction_INVALID);
+    }
+
+    bool DetailedInstruction::isALUOp() {
+        return classification->isALU;
+    }
+
+    bool DetailedInstruction::isBitALUOp() {
+        return classification->isOnlyBitwise;
+    }
+
+    // Any branch (jump, call, return)
+    bool DetailedInstruction::isBranch() {
+        return (isConditionalJump() || isUnconditionalBranch()); 
+    }
+
+    bool DetailedInstruction::isCall(){
+        return classification->isCall;
+    }
+
+    bool DetailedInstruction::isConditionalJump() {
+        return classification->isConditionalJump;
+    }
+
+    bool DetailedInstruction::isConditionalStore() {
+        // For now, there are not enough conditional stores to
+        // warrant adding them to the classification table. Just
+        // check the mnemonic here:
+        switch (classification->mnemonic) {
+          case EPAXInstruction_cas:
+          case EPAXInstruction_casa:
+          case EPAXInstruction_casal:
+          case EPAXInstruction_casl:
+          case EPAXInstruction_casb:
+          case EPAXInstruction_casab:
+          case EPAXInstruction_casalb:
+          case EPAXInstruction_caslb:
+          case EPAXInstruction_cash:
+          case EPAXInstruction_casah:
+          case EPAXInstruction_casalh:
+          case EPAXInstruction_caslh:
+          case EPAXInstruction_casp:
+          case EPAXInstruction_caspa:
+          case EPAXInstruction_caspal:
+          case EPAXInstruction_caspl:
+            return true;
+            break;
+        }
+        return false;
+    }
+
+    // Only jumps (no calls or returns)
+    bool DetailedInstruction::isJump() {
+        return (isConditionalJump() || isUnconditionalJump()); 
+    }
+
+    bool DetailedInstruction::isLoad() {
+        return classification->isLoad;
+    }
+
+    // STATIC-TODO: Update this function
+    bool DetailedInstruction::isMemop(){
+        return (isLoad() || isStore());
+    }
+
+    bool DetailedInstruction::isReturn(){
+        return classification->isReturn;
+    }
+
+    bool DetailedInstruction::isStore() {
+        return classification->isStore;
+    }
+
+    bool DetailedInstruction::isSynchronization() {
+        return classification->isSynchronization;
+    }
+
+    bool DetailedInstruction::isUnconditionalBranch() {
+        return (classification->isUnconditionalJump || classification->isCall
+          || classification->isReturn);
+    }
+
+    bool DetailedInstruction::isUnconditionalJump() {
+        return classification->isUnconditionalJump;
+    }
+
+    bool DetailedInstruction::isADRP() {
+        return (classification->mnemonic == EPAXInstruction_adrp);
+    }
+
+    bool DetailedInstruction::isNop() {
+        return (classification->isNop);
+    }
+
+    // Immediate is an offset from the beginning of the page
+    bool DetailedInstruction::isOffsetFromPage() {
+        return isADRP();
+    }
+
+    bool DetailedInstruction::isPredicated() {
+        return getHasPredication();
+    }
+
+    bool DetailedInstruction::isSpecial() {
+        return classification->isSpecial;
+    }
+
+    bool DetailedInstruction::isUnpredicatedMovprfx() {
+        return ((classification->mnemonic == EPAXInstruction_movprfx) &&
+          !isPredicated());
+    }
+
+    // Workaround for insns that are not in the assembler yet
+    bool DetailedInstruction::isAssemblable() {
+        // STATIC-TODO: Used to return false for SVE instructions
+        // STATIC-TODO: Add these to classification table
+        //if (classification->mnemonic == EPAXInstruction_ldaddal ||
+        //  classification->mnemonic == EPAXInstruction_casal)
+        //    return false;
+        return true;
+    }
+
+
+    // Check if this instruction can be relocated
+    bool DetailedInstruction::isRelocatable() {
+        // adr/l instructions cannot be relocated that load an immediate
+        // 0x425ec0: ...
+        // .
+        // .
+        // .
+        // 0x425ec4: put data ref in register x2 (via adr)
+        // 0x425ec8: load value from [x2 + index] (index unknown)
+        // 0x425ecc: x0 <-- 0x425ed8
+        // 0x425ed0: x2 <-- x0 + x2  (0x425ec0)
+        // 0x425ed4: br x2
+        // 0x425ed8: nop
+        // ...
+        // return false if ADR/L instruction that has an immediate
+        return (classification->mnemonic == EPAXInstruction_adr &&
+          hasImmediate()) ? false : true;
+    }
+
+    bool DetailedInstruction::isConversion() {
+        // If cannot convert, return false
+        if (!classification->isConversion)
+            return false;
+        // If can convert, check if input is different from result
+        if (classification->startingType != classification->endingType)
+            return true;
+        if (isInputVector() != isResultVector())
+            return true;
+        if (getInputElementSize() != getResultElementSize())
+            return true;
+        if (getInputNumberOfElements() != getResultNumberOfElements())
+            return true;
+
+        // If still here, then it must not convert
+        return false;
+    }
+
+    bool DetailedInstruction::isInputFP() {
+        EPAXAssert(isConversion(), "isInputFP can only be used on conversion "
+          "instructions");
+        return (classification->startingType == EPAXDataType_fp);
+    }
+
+    bool DetailedInstruction::isInputInt() {
+        EPAXAssert(isConversion(), "isInputInt can only be used on conversion "
+          "instructions");
+        return (classification->startingType == EPAXDataType_int);
+    }
+
+    bool DetailedInstruction::isInputPolynomial() {
+        EPAXAssert(isConversion(), "isInputPolynomial can only be used on "
+          "conversion instructions");
+        return (classification->startingType == EPAXDataType_polynomial);
+    }
+
+    bool DetailedInstruction::isInputPredicate() {
+        return (classification->startingType == EPAXDataType_predicate);
+    }
+
+    bool DetailedInstruction::isInputVector() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return inputDataShape.isVector;
+    }
+
+    bool DetailedInstruction::isResultFP() {
+        return (classification->endingType == EPAXDataType_fp);
+    }
+
+    bool DetailedInstruction::isResultInt() {
+        return (classification->endingType == EPAXDataType_int);
+    }
+
+    bool DetailedInstruction::isResultPolynomial() {
+        return (classification->endingType == EPAXDataType_polynomial);
+    }
+
+    bool DetailedInstruction::isResultPredicate() {
+        return (classification->endingType == EPAXDataType_predicate);
+    }
+
+    bool DetailedInstruction::isResultVector() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return resultDataShape.isVector;
+    }
+
+    // Get esize -- size of the element being loaded/stored (in the register)
+    int64_t DetailedInstruction::getFixedElementSize() {
+        EPAXAssert(hasFixedElementSize(), "Fixed element size was not set by "
+          "classification.");
+        return classification->fixedElementSize;
+    }
+
+    // Get the size of the elements in the source operands
+    int64_t DetailedInstruction::getInputElementSize() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return inputDataShape.elementSize;
+    }
+
+    // Get the size of the elements in the destination operands
+    int64_t DetailedInstruction::getResultElementSize() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return resultDataShape.elementSize;
+    }
+
+    // Get msize -- size of the element being loaded/stored (in memory)
+    int64_t DetailedInstruction::getMemoryElementSize() {
+        EPAXAssert(hasMemoryElementSize(), "Memory element size was not set by "
+          "classification.");
+        return classification->memoryElementSize;
+    }
+
+    bool DetailedInstruction::hasFixedElementSize() {
+        return (classification->fixedElementSize > 0);
+    }
+
+    bool DetailedInstruction::hasMemoryElementSize() {
+        return (classification->memoryElementSize > 0);
+    }
+
+    // Convert an int into the EPAXNumElements enum
+    EPAXNumElements DetailedInstruction::getEPAXNumElements(int64_t
+      numElements, bool isSVE) {
+        if (isSVE) {
+            switch (numElements) {
+              case 1:   // 1 is for predicates
+              case 8:
+                return EPAXNumElements_VL_BY_8;
+              case 16:
+                return EPAXNumElements_VL_BY_16;
+              case 32:
+                return EPAXNumElements_VL_BY_32;
+              case 64:
+                return EPAXNumElements_VL_BY_64;
+              case 128:
+                return EPAXNumElements_VL_BY_128;
+              default:
+                ShouldNotArrive;
+            }
+
+        }
+        switch (numElements) {
+          case 1:
+            return EPAXNumElements_1;
+          case 2:
+            return EPAXNumElements_2;
+          case 4:
+            return EPAXNumElements_4;
+          case 8:
+            return EPAXNumElements_8;
+          case 16:
+            return EPAXNumElements_16;
+          case 32:
+            return EPAXNumElements_32;
+          case 64:
+            return EPAXNumElements_64;
+          default:
+            ShouldNotArrive;
+        }
+        return EPAXNumElements_INVALID;
+    }
+
+    uint32_t DetailedInstruction::getNumberOfOperandsLoadedTo() {
+        // If no operands, then 0
+        if (classification->numOperandsLoadedTo <= 0)
+            return 0;
+        return classification->numOperandsLoadedTo;
+    }
+
+    uint32_t DetailedInstruction::getNumberOfOperandsStoredFrom() {
+        // If no operands, then 0
+        if (classification->numOperandsStoredFrom <= 0)
+            return 0;
+        return classification->numOperandsStoredFrom;
+    }
+
+    EPAXNumElements DetailedInstruction::getInputNumberOfElements() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return inputDataShape.numElements;
+    }
+
+    EPAXNumElements DetailedInstruction::getResultNumberOfElements() {
+        if (!datatypeSet)
+            setDatatype();
+
+        return resultDataShape.numElements;
+    }
+
+    // Does the number of elements in the source scale depending on system?
+    bool DetailedInstruction::isInputNumberOfElementsScalable() {
+        // if source is Z or P register
+        if (isInputPredicate())
+            return true;
+        if (getInputNumberOfElements() < EPAXNumElements_1)
+            return true;
+        return false;
+    }
+
+    // Does the number of elements in the destination scale depending on system?
+    bool DetailedInstruction::isResultNumberOfElementsScalable() {
+        // if destination is Z or P register
+        if (isResultPredicate())
+            return true;
+        if (getResultNumberOfElements() < EPAXNumElements_1)
+            return true;
+        return false;
+    }
+
     bool DetailedInstruction::isMemOperandScalarImm() {
         return (getAddressingMode() == EPAXAddressingMode_Imm);
     }
@@ -798,19 +1454,46 @@ namespace EPAX {
         return (getAddressingMode() == EPAXAddressingMode_SVE_Vector_Plus_Imm);
     }
 
-    Link* DetailedInstruction::generateLinkTo() {
-        EPAXAssert(!(IS_VALID_PTR(linkTo)), "Already generated a link for this "
-          "instruction");
-        if (isBranch()) {
-            uint64_t addr = getBranchTarget();
-            if (addr != 0) {
-                linkTo = new BranchLink(0);
-                linkTo->setParent(getMemoryAddress(), this);
-                linkTo->setLinkAddress(addr);
-            }
-        }
-        return linkTo;
+    // Does this memory instruction load/store a scalable number of elements?
+    // i.e., does this load to/store from a Z register?
+    bool DetailedInstruction::isScalableMemop() {
+        EPAXAssert(isMemop(), "This function should only be called on memops");
+        EPAXAssert(!(isLoad() && isStore()), "This algorithm does not "
+          "handle memops that are both loads and stores");
+
+        // If this is a load, check if the instruction ends with scalable
+        // elements
+        if (isLoad())
+            return isResultNumberOfElementsScalable();
+
+        // If this is a store, check if the instruction begins with scalable
+        // elements
+        if (isStore())
+            return isInputNumberOfElementsScalable();
+
+        ShouldNotArrive;
+        return false;
     }
+
+    void DetailedInstruction::instrumentWithSnippet(InstrumentationSnippet*
+      snippet, bool makeDynamic, uint64_t dynamicKey) {
+        //sanity check?
+        InstrumentationPoint* instPt = getFunction()->getBinary()->
+          instrumentInstruction(this, InsnPosition_after, makeDynamic,
+          dynamicKey);
+        if (!IS_VALID_PTR(instPt)) {
+            EPAXOut("Didn't find inst point for " << getMemoryAddress()
+              << ". Returning.");
+            return;
+        }
+        snippet->insertInstructions(instPt);
+    }
+
+    /**********************************************************************
+     *
+     * InstrumentationInstruction
+     *
+     *********************************************************************/
 
     // Create Instrumentation Instruction from raw bytes
     InstrumentationInstruction::InstrumentationInstruction(const uint64_t a,
@@ -869,12 +1552,8 @@ namespace EPAX {
             uint64_t tempAddr = insn->getMemoryAddress();
             // Maybe check for relative loads and stores too?
             // if we need to generate PCRelativeOffset, copying the raw bytes
-            // wont work, generatesPCRelativeOffsetEscape is a work around of a
-            // non sve instruction that generates PCRO while the SVE instruction
-            // does not, so if this particular instruction comes up we can short
-            // cut this check
-            if (insn->generatesPCRelativeOffset() 
-              && !insn->generatesPCRelativeOffsetEscape()) {
+            // wont work
+            if (insn->generatesPCRelativeOffset()) {
                 EPAXWarn("insn->addr: " << HEX(tempAddr))
                 EPAXWarn("Have an SVE instruction that needs to be "
                   << "recreated with an offset from the PC, Keystone can't "

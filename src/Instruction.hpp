@@ -29,6 +29,7 @@
 #include <queue>
 
 typedef struct cs_insn epax_cs_insn;
+typedef struct InstructionClassification_s InstructionClassification;
 
 namespace EPAX {
 
@@ -57,6 +58,16 @@ namespace EPAX {
       EPAXAddressingMode_SVE_Vector_Plus_Imm,
       EPAXAddressingMode_INVALID
     } EPAXAddressingMode;
+
+    typedef enum EPAXOperands_e : int {
+      EPAXOperands_Source = 0,    // Source operands
+      EPAXOperands_SourceNoPredicate, // Ignore the predication operand
+      EPAXOperands_Destination,   // Destination operands
+      EPAXOperands_DestinationNoPredicate,   // Ignore Predication operand
+      EPAXOperands_Predicate,     // Just the predicate operand
+      EPAXOperands_All,           // All operands
+      EPAXOperands_INVALID
+    } EPAXOperands;
 
     typedef enum PredCondition_e : int {
         PredCondition_EQ = 0,
@@ -91,7 +102,6 @@ namespace EPAX {
         DisasmMode_INVLD = -1,
     } DisasmMode;
 
-
     // Basic Instruction
     // Has a location, the bytes required to emit it, and any links (to/from)
     // The links are not required. This should be used for instructions added 
@@ -125,36 +135,45 @@ namespace EPAX {
         InstructionBase(const uint64_t a, std::vector<uint8_t>& insnBytes);
         virtual ~InstructionBase();
 
-        // NOTE: Unconditional jumps need to be an offset, not an address in 
-        //       the instruction string
-        static uint32_t assembleFromString(std::vector<uint8_t>& bytes,
-          std::string insnString, uint64_t startAddr);
-
+        // Getters and Setters for Class Members
+        // -- instructionBytes
         virtual uint32_t getBytes(std::vector<uint8_t>& bytes);
-        // Returns # of bytes
-        virtual uint64_t getNumBytes();
-
         void replaceBytes(std::vector<uint8_t>& bytes);
         void replaceInstruction(std::vector<uint8_t>& bytes);
         virtual void replaceInstruction(rawbyte_t* insnBuf, const uint32_t
           size);
-
-        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
-
-        // Links
+        // -- Links
         virtual Link* getLinkTo() { return linkTo; }
         virtual void resetLinkTo() { linkTo = INVALID_PTR; }
         virtual void setLinkTo(Link* l) { linkTo = l; }
 
-        virtual bool isDetailed() { return false; }
+
+        // Common Functions
+        //
+        // NOTE: Unconditional jumps need to be an offset, not an address in
+        //       the instruction string
+        static uint32_t assembleFromString(std::vector<uint8_t>& bytes,
+          std::string insnString, uint64_t startAddr);
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
+        virtual bool isDetailed() { return false; }
 
+        // The rest of these functions must be overwritten by a class that
+        // extends this one
+        //
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
+        // -- For pointers to a detailed instruction
         virtual DetailedInstruction* getDetailedInstruction()
           { ShouldNotArrive; }
         virtual uint64_t getBranchTarget() { ShouldNotArrive; }
         virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
     };
+
+    typedef struct DataShape_s {
+        int64_t elementSize;
+        EPAXNumElements numElements;
+        bool isVector;
+    } DataShape;
 
     // Detailed Instruction
     // For instructions where the user needs to know any sort of information
@@ -162,43 +181,134 @@ namespace EPAX {
     // instructions that will eventually be relocated
     class DetailedInstruction : public InstructionBase {
     protected:
+        InstructionClassification* classification;
         BasicBlock* basicblock;
         Function* function;
+
 
         bool useDefRegsSet;
         std::set<EPAXRegister> defdRegs;
         std::set<EPAXRegister> usedRegs;
         std::set<EPAXRegister> deadInRegs;
         std::set<EPAXRegister> deadOutRegs;
+
+        // Datatype information
+        bool datatypeSet;         // Has this insn been analyzed yet
+        DataShape inputDataShape;
+        DataShape resultDataShape;
+
+        // Check for predication of an insn
+        bool checkedForPredication;               // set hasPredication
+        bool hasPredication;
+
+        // Datatype and predication functions
+        void analyzeDataShape(DataShape& shape, bool useResult);
+        bool getHasPredication();
+        void setDatatype();
     public:
         DetailedInstruction(const uint64_t a, const rawbyte_t* r, Function*
           func);
         virtual ~DetailedInstruction() {}
 
-        virtual bool isDetailed() { return true; }
-
         // Getters and Setters for Class Members
+        InstructionClassification* getClassification()
+          { return classification; }
         BasicBlock* getBasicBlock() { return basicblock; }
         Function* getFunction() { return function; }
         void setBasicBlock(BasicBlock* bb) { basicblock = bb; }
         void setFunction(Function* f) { function = f; }
-        virtual DetailedInstruction* getDetailedInstruction() { return this; }
 
         // Common Functions
         //
+        // Liveness/Dead reg functionality
+        virtual void cleanLiveness();
+        virtual void copyDeadRegs(std::set<EPAXRegister>& deadRegs, bool in);
+        // Get dead GPR for insn (for in, in = true, for out, in = false)
+        virtual std::string getDeadGPR(bool in);
+        virtual void getDeadGPRs(std::set<EPAXRegister>& regs, bool in);
+        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
+          uint32_t numRegs);
+        virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
+        virtual void getUsedRegs(std::set<EPAXRegister>& regs);
+        virtual void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in);
+
         // Control-Related
         virtual uint64_t fallthroughTarget();
         virtual const char* const getConditionName();
         virtual uint32_t getControlTargets(std::vector<uint64_t>& tgts);
         virtual bool hasFallthrough();
-        virtual bool isOffsetFromPage();
+
+        // Links
+        virtual Link* generateLinkTo();
 
         // Instruction Classification
+        // -- Instruction Categories
+        virtual bool generatesPCRelativeOffset();
+        virtual bool isValid(); // STATIC-TODO delete this
         virtual bool isALUOp();
-        virtual bool isBranch();
+        virtual bool isBitALUOp();
+        virtual bool isBranch();  // Jumps + calls
         virtual bool isCall();
-        virtual bool isHelperOp();
+        virtual bool isConditionalJump();
+        virtual bool isConditionalStore();
+        virtual bool isJump();
+        virtual bool isLoad();    // Unconditional load
         virtual bool isMemop();
+        virtual bool isReturn();
+        virtual bool isStore();  // Unconditional store
+        virtual bool isSynchronization();    // Is a synchronization insn
+        virtual bool isUnconditionalBranch();
+        virtual bool isUnconditionalJump();
+
+        virtual bool isADRP();
+        virtual bool isNop();
+        virtual bool isOffsetFromPage();
+        virtual bool isPredicated();
+        virtual bool isSpecial();
+        virtual bool isUnpredicatedMovprfx();
+
+        // Workaround for insns that are not in the assembler yet
+        virtual bool isAssemblable();
+        virtual bool isRelocatable();
+
+        // -- Data type
+        virtual bool isConversion();
+        virtual bool isInputFP();
+        virtual bool isInputInt();
+        virtual bool isInputPolynomial();
+        virtual bool isInputPredicate();
+        virtual bool isInputVector();
+        virtual bool isResultFP();
+        virtual bool isResultInt();
+        virtual bool isResultPolynomial();
+        virtual bool isResultPredicate();
+        virtual bool isResultVector();
+
+        // -- Data size
+        virtual int64_t getFixedElementSize(); // For memory operations only
+        virtual int64_t getInputElementSize();
+        virtual int64_t getResultElementSize();
+        virtual int64_t getMemoryElementSize(); // For memory operations only
+        virtual bool hasFixedElementSize();
+        virtual bool hasMemoryElementSize();
+
+        // -- Number of Elements in the source/destination register
+        //    (not total elements operated on in a particular instruction)
+        virtual EPAXNumElements getEPAXNumElements(int64_t numElements, bool
+          isSVE);
+        virtual uint32_t getNumberOfOperandsLoadedTo();
+        virtual uint32_t getNumberOfOperandsStoredFrom();
+        virtual EPAXNumElements getInputNumberOfElements();
+        virtual EPAXNumElements getResultNumberOfElements();
+        virtual bool isInputNumberOfElementsScalable();
+        virtual bool isResultNumberOfElementsScalable();
+ 
+        // -- Addressing Modes
+        virtual bool isMemOperandScalarImm();
+        virtual bool isMemOperandScalarScalar();
+        virtual bool isMemOperandScalarVector();
+        virtual bool isMemOperandVectorImm();
+        virtual bool isScalableMemop(); // ld/st to Z reg
 
         // The rest of these functions must be overwritten by a class that
         // extends this one. That class will disassemble the instruction,
@@ -210,134 +320,79 @@ namespace EPAX {
           size, std::vector<DetailedInstruction*>& insns, fastmap<uint64_t,
           uint32_t>::map& insn_map, DisasmMode mode, Function* func,
           bool isARMv8);
-        static void freedisasm(std::vector<void*>* handlers);
 
-        uint8_t getWriteSize() { ShouldNotArrive; }
-        virtual void cleanLiveness();
-        virtual void setUseDefRegs(csh csHandle, epax_cs_insn* info)
-          { ShouldNotArrive; }
-        virtual void getDefinedRegs(std::set<EPAXRegister>& regs);
-        virtual void getUsedRegs(std::set<EPAXRegister>& regs);
-        // Get dead GPR for insn (for in, in = true, for out, in = false)
-        virtual std::string getDeadGPR(bool in);
-        virtual void getDeadGPRs(std::set<EPAXRegister>& regs, bool in);
-        virtual void getDeadGPRs(std::queue<EPAXRegister>& regs, bool in,
-          uint32_t numRegs);
-        virtual void copyDeadRegs(std::set<EPAXRegister>& deadRegs, bool in);
-        virtual void setDeadRegs(std::set<EPAXRegister>& liveRegs, bool in);
-        
-        virtual bool isMemOperandScalarImm();
-        virtual bool isMemOperandScalarScalar();
-        virtual bool isMemOperandScalarVector();
-        virtual bool isMemOperandVectorImm();
-
-        // Links
-        virtual Link* generateLinkTo();
-
-        // Instrumentation functions
+        // Instrumentation Functions
         virtual DetailedInstruction* createInstrumentedInstruction(Function* 
           newFunction) { ShouldNotArrive; }
 
-        // Control-related
+        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
+          bool makeDynamic = false, uint64_t dynamicKey = 0);
+
+        virtual void wedge(int64_t wedgeSize) { ShouldNotArrive; }
+
+        // Instruction Details
+        virtual bool doCheckForAnyRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual bool doCheckForImmediate(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual bool doCheckForPredicateRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual bool doCheckForVRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual bool doCheckForZRegister(EPAXOperands operandType)
+          { ShouldNotArrive; }
         virtual PredCondition getCondition() { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffset() { ShouldNotArrive; }
-        virtual bool generatesPCRelativeOffsetEscape() { ShouldNotArrive; }
-        virtual uint64_t getBranchTarget() { ShouldNotArrive; }
-        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
-        virtual bool touchesPC() { ShouldNotArrive; }
-
-        // Instruction Classification
-        virtual bool isAlias() { ShouldNotArrive; }
-
-        // ALU bools
-        virtual bool isFpOp() { ShouldNotArrive; }
-        virtual bool isPolyOp() { ShouldNotArrive; }
-        virtual bool isAddSubOp() { ShouldNotArrive; }
-        virtual bool isComparisonOp() { ShouldNotArrive; }
-        virtual bool isDivideOp() { ShouldNotArrive; }
-        virtual bool isLogicOp() { ShouldNotArrive; }
-        virtual bool isMinMaxOp() { ShouldNotArrive; }
-        virtual bool isMultiplyOp() { ShouldNotArrive; }
-        virtual bool isOtherALUOp() { ShouldNotArrive; }
-        virtual bool isPermutationOp() { ShouldNotArrive; }
-        virtual bool isReductionOp() { ShouldNotArrive; }
-        virtual bool isSqrtOp() { ShouldNotArrive; }
-
-        // Branch bools
-        virtual bool isConditionalBranch() { ShouldNotArrive; }
-        virtual bool isFunctionCall() { ShouldNotArrive; }
-        virtual bool isReturn() { ShouldNotArrive; }
-        virtual bool isUnconditionalBranch() { ShouldNotArrive; }
-
-        // Helper bools
-        virtual bool isAddrGenHelperOp() { ShouldNotArrive; }
-        virtual bool isBitLogicHelperOp() { ShouldNotArrive; };
-        virtual bool isConversionHelperOp() { ShouldNotArrive; };
-        virtual bool isMoveHelperOp() { ShouldNotArrive; }
-        virtual bool isOtherHelperOp() { ShouldNotArrive; }
-
-        // Memop bools
-        virtual bool isAtomicMemop() { ShouldNotArrive; }
-        virtual bool isHintingMemop() { ShouldNotArrive; }
-        virtual bool isLoad() { ShouldNotArrive; }
-        virtual bool isStore() { ShouldNotArrive; }
-        virtual bool isPrefetch() { ShouldNotArrive; }
-        virtual bool isSingleMemop() { ShouldNotArrive; }
-        virtual bool isPairMemop() { ShouldNotArrive; }
-        virtual bool isMultipleMemop() { ShouldNotArrive; }
-
-        virtual bool isPredicated() { ShouldNotArrive; }
-        virtual uint16_t getControlPredicate() { ShouldNotArrive; }
-
-        virtual bool hasMemBaseRegister() { ShouldNotArrive; }
-        virtual bool hasMemIndexRegister() { ShouldNotArrive; }
-        virtual bool hasMemImmediate() { ShouldNotArrive; }
-        virtual EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
-        virtual int64_t getMemOperandDisplacement() { ShouldNotArrive; }
-        virtual int64_t getMemOperandImmediate() { ShouldNotArrive; }
-        virtual EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
-        virtual bool doesMemOperandExtend() { ShouldNotArrive; }
-        virtual std::string getMemOperandExtendString() { ShouldNotArrive; }
-        virtual bool isMemOperandSignedExtend() { ShouldNotArrive; }
-        virtual bool doesMemOperandShift() { ShouldNotArrive; }
-        virtual uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
-        virtual uint64_t getElementSize() { ShouldNotArrive; }
-        virtual uint64_t getMemoryElementSize() { ShouldNotArrive; }
-
-        virtual bool isNop() { ShouldNotArrive; }
-
-        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
-        virtual uint32_t getDestinationRegisterSizeInBits() { ShouldNotArrive; }
-        virtual uint32_t getDestinationDatatypeSizeInBits() { ShouldNotArrive; }
-        virtual uint32_t getSourceRegisterSizeInBits() { ShouldNotArrive; }
-        virtual uint32_t getSourceDatatypeSizeInBits() { ShouldNotArrive; }
-        virtual uint32_t getSourceNumberOfElements() { ShouldNotArrive; }
+        virtual uint32_t getGroupNames(std::vector<std::string>& cls)
+          { ShouldNotArrive; }
+        virtual int32_t getImmediate() { ShouldNotArrive; }
         virtual EPAXRegister getPredicateRegister() { ShouldNotArrive; }
-
-        virtual int32_t getADRPImmediate() { ShouldNotArrive; }
-        virtual void setADRPImmediate(int64_t imm) { ShouldNotArrive; }
+        virtual bool hasImmediate() { ShouldNotArrive; }
 
         // More specific insns
-        virtual bool isADRPInsn() { ShouldNotArrive; }
-        virtual bool isSveOp() { ShouldNotArrive; }
-
-        // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() { ShouldNotArrive; }
-
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
         // The passed address is the one you want to offset from
         virtual std::string stringForAssembly(uint64_t addr) { ShouldNotArrive;}
         virtual std::string stringRep() { ShouldNotArrive; }
-        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
 
-        virtual uint32_t getGroupNames(std::vector<std::string>& cls)
+        // Operand Details
+        virtual EPAXNumElements getNumberOfSIMDElements(EPAXOperands
+          operandType) { ShouldNotArrive; }
+        virtual int32_t getRegisterLengthInBits(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual int32_t getSIMDElementSizeInBits(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        virtual int32_t getSVEElementSizeInBits(EPAXOperands operandType)
+          { ShouldNotArrive; }
+        // V or Z register is indexed (and not a vector)
+        virtual bool registersAreIndexed(EPAXOperands operandType)
           { ShouldNotArrive; }
 
-        virtual void instrumentWithSnippet(InstrumentationSnippet* snippet,
-          bool makeDynamic = false, uint64_t dynamicKey = 0);
-        virtual bool isRelocatable() { ShouldNotArrive; };
+        // Memory Instruction Details
+        virtual bool doesMemOperandExtend() { ShouldNotArrive; }
+        virtual bool doesMemOperandShift() { ShouldNotArrive; }
+        virtual EPAXAddressingMode getAddressingMode() { ShouldNotArrive; }
+        virtual EPAXRegister getMemBaseRegister() { ShouldNotArrive; }
+        virtual EPAXRegister getMemIndexRegister() { ShouldNotArrive; }
+        virtual int64_t getMemOperandDisplacement() { ShouldNotArrive; }
+        virtual std::string getMemOperandExtendString() { ShouldNotArrive; }
+        virtual int64_t getMemOperandImmediate() { ShouldNotArrive; }
+        virtual uint64_t getMemOperandShiftAmnt() { ShouldNotArrive; }
+        virtual bool hasMemBaseRegister() { ShouldNotArrive; }
+        virtual bool hasMemImmediate() { ShouldNotArrive; }
+        virtual bool hasMemIndexRegister() { ShouldNotArrive; }
+        virtual bool isMemOperandSignedExtend() { ShouldNotArrive; }
+
+
+        // InstructionBase functionality
+        //
+        virtual bool isDetailed() { return true; }
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
+        // -- For pointers to a detailed instruction
+        virtual DetailedInstruction* getDetailedInstruction() { return this; }
+        virtual uint64_t getBranchTarget() { ShouldNotArrive; }
+        virtual void setBranchTarget(uint64_t t) { ShouldNotArrive; }
     }; // class DetailedInstruction
 
     // Instrumentation Instructions are those that are added by 
@@ -356,9 +411,15 @@ namespace EPAX {
         InstrumentationInstruction(const uint64_t a, std::vector<uint8_t>&
           insnBytes, InstrumentationPoint* instPt);
         virtual ~InstrumentationInstruction() {};
-        virtual InstrumentationPoint* getInstrumentationPoint() {
-          return instrumentationPoint; }
+
+        // Getters and Setters for Class Members
+        // -- note: getInstrumentationPoint is a part of InstructionBase
+        bool isRelocatedInstruction() { return IS_VALID_PTR(
+          relocatedInstruction); }
+        void setRelocatedInstruction(DetailedInstruction* r) {
+          relocatedInstruction = r; }
         
+        // static contruction functions
         static InstrumentationInstruction* createInstrumentationInstruction(
           std::string insnString, uint64_t insnAddr, InstrumentationPoint*
           instPt);
@@ -366,15 +427,17 @@ namespace EPAX {
           DetailedInstruction* insn, uint64_t insnAddr, InstrumentationPoint*
           instPt);
 
-        virtual bool isDetailed() { return isRelocatedInstruction(); }
-        bool isRelocatedInstruction() { return IS_VALID_PTR(
-          relocatedInstruction); }
-        void setRelocatedInstruction(DetailedInstruction* r) {
-          relocatedInstruction = r; }
 
+        // InstructionBase functionality
+        //
+        virtual InstrumentationPoint* getInstrumentationPoint() {
+          return instrumentationPoint; }
+        virtual bool isDetailed() { return isRelocatedInstruction(); }
+        virtual void print(std::ostream& stream = std::cout) { ShouldNotArrive;}
+        // -- For pointers to a detailed instruction
+        virtual DetailedInstruction* getDetailedInstruction();
         virtual uint64_t getBranchTarget() { return relocatedInstruction->
           getBranchTarget(); }
-        virtual DetailedInstruction* getDetailedInstruction();
         virtual void setBranchTarget(uint64_t t) { relocatedInstruction->
           setBranchTarget(t); }
     }; // class InstrumentationInstruction

@@ -124,6 +124,10 @@ static int _arrayBacktraceIterator;
 #define EPAXDie(__msg__) EPAXAssert(false, __msg__)
 #define ShouldNotArrive EPAXDie("This function is not yet implemented")
 
+#ifndef EPAX_VERSION
+#define EPAX_VERSION "Version Not Found"
+#endif
+
 typedef enum {
     EPAXExportClass_undefined = 0,
     EPAXExportClass_BBL,
@@ -170,6 +174,30 @@ typedef enum InsnPosition_e : short {
     InsnPosition_INVLD, // Invalid position
     InsnPosition_total    // # possible positions
 } InsnPosition; // Where to position instrumented insn
+
+// Notes on ordering:
+// * In Instruction.cpp, we use < that BY_BIGGEST to imply a number of elements that
+//   does not need to be "calculated" after the fact
+// * In Instruction.cpp, we calculate BY HALF by subtracting 1 from the enum. This
+//   should work as long as the elements are listed in increasing order
+typedef enum EPAXNumElements_e : int {  // VL = SVE Vector Length
+    EPAXNumElements_VL_BY_128 = 0, // numElements = VL/128
+    EPAXNumElements_VL_BY_64,      // numElements = VL/64
+    EPAXNumElements_VL_BY_32,      // numElements = VL/32
+    EPAXNumElements_VL_BY_16,      // numElements = VL/16
+    EPAXNumElements_VL_BY_8,       // numElements = VL/8
+    EPAXNumElements_1,             // numElements = 1
+    EPAXNumElements_2,             // numElements = 2
+    EPAXNumElements_4,             // numElements = 4
+    EPAXNumElements_8,             // numElements = 8
+    EPAXNumElements_16,            // numElements = 16
+    EPAXNumElements_32,            // numElements = 32
+    EPAXNumElements_64,            // numElements = 64
+    EPAXNumElements_BY_BIGGEST,    // numElements = Length/Biggest element size
+    EPAXNumElements_BY_HALF,       // numElements = VAS/s (so for .d, it would be S)
+    EPAXNumElements_INVALID,       // Invalid numElements
+    EPAXNumElements_total
+} EPAXNumElements; // Number of elements
 
 typedef enum {
     EPAXRegister_x0 = 0,
@@ -235,7 +263,8 @@ typedef enum {
     EPAXRegister_w28,
     EPAXRegister_w29,
     EPAXRegister_w30,  // 62
-    EPAXRegister_p0,   // 63
+    EPAXRegister_wsp,  // 63
+    EPAXRegister_p0,   // 64
     EPAXRegister_p1,
     EPAXRegister_p2,
     EPAXRegister_p3,
@@ -250,8 +279,8 @@ typedef enum {
     EPAXRegister_p12,
     EPAXRegister_p13,
     EPAXRegister_p14,
-    EPAXRegister_p15,   // 78
-    EPAXRegister_z0,    // 79
+    EPAXRegister_p15,   // 79
+    EPAXRegister_z0,    // 80
     EPAXRegister_z1,
     EPAXRegister_z2,
     EPAXRegister_z3,
@@ -282,8 +311,8 @@ typedef enum {
     EPAXRegister_z28,
     EPAXRegister_z29,
     EPAXRegister_z30,
-    EPAXRegister_z31,       // 110
-    EPAXRegister_INVALID,   // 111
+    EPAXRegister_z31,       // 111
+    EPAXRegister_INVALID,   // 112
     EPAXRegister_total
 } EPAXRegister;
 
@@ -307,7 +336,9 @@ typedef enum {
 #define GET_Z_REG_NUM(__reg) (__reg - EPAXRegister_z0)
 
 namespace EPAX {
+    extern const char* EPAXNumElementsString[EPAXNumElements_total];
     extern const char* EPAXRegisterString[EPAXRegister_total];
+    char* EPAXGetGitVersion();
 };
 
 #endif // __EPAX_EPAXCommonInternal_hpp__

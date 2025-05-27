@@ -111,19 +111,19 @@ namespace EPAX {
          */
         void createInstrumentedBinary(std::string fname);
 
-        /*
-         * Sets the SVE Register length for BaseBinary
-         *
-         * @param the length to use for the SVE Register
-         */
-        void setSVERegisterLength(int sveLength);
+        ///*
+        // * Sets the SVE Register length for BaseBinary
+        // *
+        // * @param the length to use for the SVE Register
+        // */
+        //void setSVERegisterLength(int sveLength);
 
-        /*
-         * Gets the SVE Register length from BaseBinary
-         *
-         * @return the sve register length in bits
-         */
-        uint32_t getSVELength();
+        ///*
+        // * Gets the SVE Register length from BaseBinary
+        // *
+        // * @return the sve register length in bits
+        // */
+        //uint32_t getSVELength();
 
         /** 
          * Sets wether or not a valid SVE Register was passed via environment
@@ -209,8 +209,6 @@ namespace EPAX {
         bool isSharedObject();
         bool sanityCheck();
 
-        void printStaticFile(std::string& fname);
-        void printStaticFile(const char* fname);
         void printFunctions(std::ostream& stream);
         void printSections(std::ostream& stream);
         void printBinaryToFile();

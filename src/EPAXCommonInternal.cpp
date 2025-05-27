@@ -26,6 +26,24 @@
 
 namespace EPAX {
 
+    const char* EPAXNumElementsString[EPAXNumElements_total] {
+        "Q",
+        "D",
+        "S",
+        "H",
+        "B",
+        "1",
+        "2",
+        "4",
+        "8",
+        "16",
+        "32",
+        "64",
+        "BY_BIGGEST",
+        "BY_HALF",
+        "INVALID"
+    };
+
     const char* EPAXRegisterString[EPAXRegister_total] {
         "x0",
         "x1",
@@ -140,5 +158,9 @@ namespace EPAX {
         "z31",
         "INVALID"
     };
+
+    char* EPAXGetGitVersion() {
+        return EPAX_VERSION;
+    }
 
 }; // namespace EPAX

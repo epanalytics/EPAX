@@ -379,7 +379,7 @@ namespace EPAX {
             int64_t maxBranch = 0;
             uint64_t target = toCheck->getBranchTarget();
             int64_t diff = 0;
-            if (toCheck->isConditionalBranch())
+            if (toCheck->isConditionalJump())
                 maxBranch = maxJumpConditional;
             else 
                 maxBranch = maxJumpUnConditional;

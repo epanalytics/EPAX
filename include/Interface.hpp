@@ -59,6 +59,13 @@ namespace EPAX {
     typedef InstrumentationVariable*  VAR;
 
     /**
+     * Returns a string that represents the EPAX version
+     * 
+     * @return version of EPAX as a string
+     */
+    extern std::string EPAX_getVersion();
+
+    /**
      * Creates a BIN object
      * 
      * @param fileName The name of a binary file. Allowed formats are: ELF,
@@ -92,20 +99,6 @@ namespace EPAX {
 	   */
     extern uint64_t BIN_getImageID(BIN bin);
 
-	  /**
-	   * Returns the length of the SVE Register
-	   *
-	   * @param the bin that we are retrieving the sve length for
-	   * @return the sve length that was set or the default of 512
-	   */
-    extern uint32_t BIN_getSVELength(BIN bin);
-
-    /** 
-     * Sets wether or not a valid SVE Register was passed via environment
-     * variable
-     */
-    extern void BIN_setSveLength(BIN bin, int sveLength);
-    
     /**
      * Declares a global string variable to be used in instrumentation,
      * but does not add null terminating character at the end of the string
@@ -311,16 +304,6 @@ namespace EPAX {
     extern uint32_t BIN_fileSize(BIN bin);
 
     /**
-     * Print a static file containing detailed information about the structures
-     * found in a BIN
-     *
-     * @param bin a BIN
-     * @param fname the name of the output file to catch static analysis
-     * @return none
-     */
-    extern void BIN_printStaticFile(BIN bin, std::string fname);
-
-    /**
      * Find the function at a given virtual address
      *
      * @param bin a BIN
@@ -454,6 +437,15 @@ namespace EPAX {
      * @return the virtual address of func
      */
     extern uint64_t FUNC_addr(FUNC func);
+
+    /**
+     * Return whether a function contains a given address
+     *
+     * @param func a FUNC object
+     * @param addr a virtual address
+     * @return true iff the virtual address is in func
+     */
+    extern bool FUNC_hasAddr(FUNC func, uint64_t addr);
 
     /**
      * Get the hash (unique ID) of a FUNC
@@ -1472,7 +1464,18 @@ namespace EPAX {
      * @param (out) the BBLs that are control flow targets for bbl
      * @return the number of BBLs that are control targets for bbl
      */
-    extern uint32_t BBL_targets(BBL bbl, std::vector<BBL>& bblList);
+    extern uint32_t BBL_internalTargets(BBL bbl, std::vector<BBL>& bblList);
+
+    /**
+     * Returns whether the given block has a target that leaves the
+     * given block's function. If yes, set the target function
+     *
+     * @param bbl a BBL object
+     * @param bin a BIN to search for a target function
+     * @param (out) the FUNC that the given BBL targets
+     * @return true iff bbl has a target that leaves its function
+     */
+    extern bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target);
 
     /**
      * Tells whether control can fall through the end of a BBL
@@ -1523,6 +1526,9 @@ namespace EPAX {
      * @return the number of control source blocks for bbl
      */
     extern uint32_t BBL_sources(BBL bbl, std::vector<BBL>& bblList);
+
+    // STATIC-TODO DELETE THIS
+    extern bool INSN_isValid(INSN insn);
 
     /**
      * A debug function that puts the through the assembler and then back
@@ -1598,33 +1604,6 @@ namespace EPAX {
      */
     extern uint64_t INSN_callTarget(INSN insn);
 
-    /**
-     * Is an INSN an alias for another mnemonic
-     *
-     * @param insn an INSN object
-     * @return true iff insn is an alias for another instruction
-     */
-    extern bool INSN_isAlias(INSN insn);
-
-    /**
-     * Is an INSN predicated (or masked)
-     *
-     * @param insn an INSN object
-     * @return true iff insn is predicated
-     */
-    extern bool INSN_isPredicated(INSN insn);
-
-    /**
-     * Grab the controlling predicate register number
-     * only call on instructions that would return true if INSN_isPredicated was
-     * called on it
-     *
-     * @param insn a preidcated INSN to grab the controlling predicate register
-     * from
-     * @return the controlling predicate register number
-     */
-    extern uint16_t INSN_getControlPredicate(INSN insn);
-
     /** 
      * Store the predicate bytes into the thread specific location passing along
      * the predSeq number
@@ -1639,126 +1618,178 @@ namespace EPAX {
     extern void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, 
       int predIDInBin);
 
-    /**** ALU OPS ****/
+    /**
+     * Grab the controlling predicate register number
+     * only call on instructions that would return true if INSN_isPredicated was
+     * called on it
+     *
+     * @param insn a preidcated INSN to grab the controlling predicate register
+     * from
+     * @return the controlling predicate register number
+     */
+    extern uint16_t INSN_getPredicateRegisterNumber(INSN insn);
+
+    /**** Data Type ****/
 
     /**
-     * Is an INSN an SVE op
+     * Does the instruction change data type
+     *
+     * @param insn an INSN object
+     * @return true iff insn is a conversion insn
+     */
+    extern bool INSN_isConversion(INSN insn);
+
+    /**
+     * Does instruction begin as floating point
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as floating point
+     */
+    extern bool INSN_isInputFP(INSN insn);
+
+    /**
+     * Does instruction begin as integer
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as integer
+     */
+    extern bool INSN_isInputInt(INSN insn);
+
+    /**
+     * Does instruction begin as predicate
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as predicate
+     */
+    extern bool INSN_isInputPredicate(INSN insn);
+
+    /**
+     * Does instruction begins as vector
+     *
+     * @param insn an converting INSN object
+     * @return true iff insn begins as vector
+     */
+    extern bool INSN_isInputVector(INSN insn);
+
+    /**
+     * Is an INSN predicated (or masked)
+     *
+     * @param insn an INSN object
+     * @return true iff insn is predicated
+     */
+    extern bool INSN_isPredicated(INSN insn);
+
+    /**
+     * Does instruction operate on floating point
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on fp (or ends as fp if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultFP(INSN insn);
+
+    /**
+     * Does instruction operate on integer
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on ints (or ends as int if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultInt(INSN insn);
+
+    /**
+     * Does instruction operate on a predicate register
+     *
+     * @param insn an INSN object
+     * @return true iff insn operates on predicates (or ends as predicate if
+     *   there is a conversion)
+     */
+    extern bool INSN_isResultPredicate(INSN insn);
+
+    /**
+     * Is an INSN is a vector instruction
+     *
+     * @param insn an INSN object
+     * @return true iff insn uses vector registers (or ends with vector
+     *   if conversion)
+     */
+    extern bool INSN_isResultVector(INSN insn);
+
+    /**** Data Size ****/
+    /**
+     * Size of element in bits before a conversion (-1 for error)
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the source datatype
+     */
+    extern int32_t INSN_getInputElementSize(INSN insn);
+
+    /**
+     * Size of element in bits (-1 for error)
+     *
+     * @param insn an INSN object
+     * @return the number of bits in the destination datatype
+     */
+    extern int32_t INSN_getResultElementSize(INSN insn);
+
+
+    /**** Number of Elements ****/
+
+    /**
+     * Number of Elements operated on before a conversion
+     * This is a string, since the number of elements may be based
+     * on the SVE vector length:
+     * B = VL/8, H = VL/16, W = VL/32, D = VL/64, Q = VL/128
+     *
+     * @param insn an INSN object
+     * @return the number of elements operated on by soure regs
+     */
+    extern std::string INSN_getInputNumberOfElements(INSN insn);
+
+    /**
+     * Is an INSN an SVE operation (before conversion)
      *
      * @param insn an INSN object
      * @return true if insn is an sve op
      */
-    extern bool INSN_isSveOp(INSN insn);
+    extern bool INSN_isInputNumberOfElementsScalable(INSN insn);
 
     /**
-     * Is an INSN an arithmetic op
+     * Number of Elements operated on
+     * This is a string, since the number of elements may be based
+     * on the SVE vector length:
+     * B = VL/8, H = VL/16, W = VL/32, D = VL/64, Q = VL/128
+     *
+     * @param insn an INSN object
+     * @return the number of elements operated on by dest regs
+     */
+    extern std::string INSN_getResultNumberOfElements(INSN insn);
+
+    /**
+     * Is an INSN an SVE operation
+     *
+     * @param insn an INSN object
+     * @return true if insn is an sve op
+     */
+    extern bool INSN_isResultNumberOfElementsScalable(INSN insn);
+
+    /**** ALU OPS ****/
+
+    /**
+     * Is an INSN an arithmetic operation
      *
      * @param insn an INSN object
      * @return true iff insn is a arithmetic op of any kind
      */
-    extern bool INSN_isALUOp(INSN insn);
+    extern bool INSN_isALU(INSN insn);
 
     /**
-     * Is an INSN a floating-point op
-     * @param insn an INSN object
-     * @return true iff either source or destination operands is fp data
-     */
-    extern bool INSN_isFpOp(INSN insn);
-
-    /**
-     * Is an INSN an integer op
-     * @param insn an INSN object
-     * @return true iff source or destination operands are neither
-     *   fp nor polynomial
-     */
-    extern bool INSN_isIntOp(INSN insn);
-
-    /**
-     * Is an INSN a polynomial op
-     * @param insn an INSN object
-     * @return true iff either source or destination operands is poly data
-     */
-    extern bool INSN_isPolyOp(INSN insn);
-
-    /**
-     * Is an INSN an add or sub op
+     * Is an INSN a bitwise operation
      *
      * @param insn an INSN object
-     * @return true iff insn is an add or sub op
+     * @return true iff insn is a arithmetic op that only does bitwise ops
      */
-    extern bool INSN_isAddSubOp(INSN insn);
-
-    /**
-     * Is an INSN a comparison op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a comparison op
-     */
-    extern bool INSN_isComparisonOp(INSN insn);
-
-    /**
-     * Is an INSN a division op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a division op
-     */
-    extern bool INSN_isDivideOp(INSN insn);
-
-    /**
-     * Is an INSN a logic op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a logib op
-     */
-    extern bool INSN_isLogicOp(INSN insn);
-
-    /**
-     * Is an INSN a min/max op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a min/max op
-     */
-    extern bool INSN_isMinMaxOp(INSN insn);
-
-    /**
-     * Is an INSN a multiplication
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a multiplication op
-     */
-    extern bool INSN_isMultiplyOp(INSN insn);
-
-    /**
-     * Is an INSN an ALU op that doesn't fit into the other categories
-     *
-     * @param insn an INSN object
-     * @return true iff insn is an ALU op that doesn't fit into the other 
-     *  categories
-     */
-    extern bool INSN_isOtherALUOp(INSN insn);
-
-    /**
-     * Is an INSN a permutation op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a permutation op
-     */
-    extern bool INSN_isPermutationOp(INSN insn);
-
-    /**
-     * Is an INSN a reduction op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a reduction op
-     */
-    extern bool INSN_isReductionOp(INSN insn);
-
-    /**
-     * Is an INSN a square root op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a square root op
-     */
-    extern bool INSN_isSqrtOp(INSN insn);
+    extern bool INSN_isBitALU(INSN insn);
 
     /**** BRANCH OPS ****/
 
@@ -1782,7 +1813,7 @@ namespace EPAX {
      * Is an INSN an unconditional branch
      *
      * @param insn an INSN object
-     * @return true iff insn is an unconditional branch instruction of any kind
+     * @return true iff insn is an unconditional branch instruction of any kind (includes calls/returns)
      */
     extern bool INSN_isUnconditionalBranch(INSN insn);
 
@@ -1802,80 +1833,19 @@ namespace EPAX {
      */
     extern bool INSN_isReturn(INSN insn);
 
-    /**** HELPER OPS ****/
-
-    /**
-     * Is an INSN a helper op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a helper instruction of any kind. These are
-     * filler insns that don't branch, touch memory, or do arithmetic
-     */
-    extern bool INSN_isHelperOp(INSN insn);
-
-    /**
-     * Is an INSN a address generation op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is one that generates an address
-     */
-    extern bool INSN_isAddrGenHelperOp(INSN insn);
-
-    /**
-     * Is an INSN a bit logic op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is one that does logic on the bits (like a shift)
-     */
-    extern bool INSN_isBitLogicHelperOp(INSN insn);
-
-    /**
-     * Is an INSN a data conversion op
-     *
-     * @param insn an INSN object
-     * @return true iff insn converts the data (e.g. from fp to int)
-     */
-    extern bool INSN_isConversionHelperOp(INSN insn);
-
-    /**
-     * Is an INSN a helper move op
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a reg-reg move (or reg-imm move)
-     */
-    extern bool INSN_isMoveHelperOp(INSN insn);
-
-    /**
-     * Is an INSN a helper op that doesn't fit in the other categories
-     *
-     * @param insn an INSN object
-     * @return true iff insn is a helper insn that doesn't fit in the other 
-     *   categories
-     */
-    extern bool INSN_isOtherHelperOp(INSN insn);
-
-    /**** MEMOPS ****/
-
-    /**
-     * Is an INSN an atomic memop
-     * @param insn an INSN object
-     * @return true iff the insn does memory operation atomically
-     */
-    extern bool INSN_isAtomicMemop(INSN insn);
-
-    /**
-     * Is an INSN a hinting memop
-     * @param insn an INSN object
-     * @return true iff the insn hints to hardware
-     */
-    extern bool INSN_isHintingMemop(INSN insn);
-
     /**
      * Is an INSN a mem op
      * @param insn an INSN object
      * @return true iff the insn touches memory
      */
     extern bool INSN_isMemop(INSN insn);
+
+    /**
+     * Is an INSN a conditional store op
+     * @param insn an INSN object
+     * @return true iff the insn conditionally writes memory
+     */
+    extern bool INSN_isConditionalStore(INSN insn);
 
     /**
      * Is an INSN a load op
@@ -1885,40 +1855,52 @@ namespace EPAX {
     extern bool INSN_isLoad(INSN insn);
 
     /**
-     * Is an INSN a store op
+     * Is an INSN a nop instruction
+     *
      * @param insn an INSN object
-     * @return true iff the insn writes memory
+     * @return true iff the insn is "nop"
+     */
+    extern bool INSN_isNop(INSN insn);
+
+    /**
+     * Is an INSN an unconditional store op
+     * @param insn an INSN object
+     * @return true iff the insn always writes memory
      */
     extern bool INSN_isStore(INSN insn);
 
     /**
-     * Is an INSN a prefetch op
+     * Is an INSN a special instruction (i.e. one that has little documentation
+     * and may require more research/benchmarking before we can classify it)
+     *
      * @param insn an INSN object
-     * @return true iff the insn prefetches memory
+     * @return true iff the insn is "special"
      */
-    extern bool INSN_isPrefetch(INSN insn);
+    extern bool INSN_isSpecial(INSN insn);
 
     /**
-     * Is an INSN a single memop
+     * Is an INSN a synchronziation instruction
+     *
      * @param insn an INSN object
-     * @return true iff the insn does one memory operation
+     * @return true iff the insn synchronizes
      */
-    extern bool INSN_isSingleMemop(INSN insn);
+    extern bool INSN_isSynchronization(INSN insn);
 
     /**
-     * Is an INSN a pair of memops
+     * Get the number of load operands
+     *
      * @param insn an INSN object
-     * @return true iff the insn does two memory operation
+     * @return the number of load operands
      */
-    extern bool INSN_isPairMemop(INSN insn);
+    extern uint32_t INSN_numLoadOperands(INSN insn);
 
     /**
-     * Is an INSN multiple memops
+     * Get the number of store operands
+     *
      * @param insn an INSN object
-     * @return true iff the insn can do more than two memory operations (but
-     *  it may not do more than one!)
+     * @return the number of store operands
      */
-    extern bool INSN_isMultipleMemop(INSN insn);
+    extern uint32_t INSN_numStoreOperands(INSN insn);
 
     /**
      * Get the size in of an INSN in bytes
@@ -1945,46 +1927,6 @@ namespace EPAX {
     extern bool INSN_fallsThrough(INSN insn);
 
     /**
-     * Size of a destination register in bits
-     *
-     * @param insn an INSN object
-     * @return the number of bits in a destination register
-     */
-    extern uint32_t INSN_destinationRegisterSizeInBits(INSN insn);
-
-    /**
-     * Size of a destination data type in bits
-     *
-     * @param insn an INSN object
-     * @return the number of bits in the destination data type
-     */
-    extern uint32_t INSN_destinationDatatypeSizeInBits(INSN insn);
-
-    /**
-     * Size of a source register in bits
-     *
-     * @param insn an INSN object
-     * @return the number of bits in a source register
-     */
-    extern uint32_t INSN_sourceRegisterSizeInBits(INSN insn);
-
-    /**
-     * Size of source datatype in bits
-     *
-     * @param insn an INSN object
-     * @return the number of bits in a source operand
-     */
-    extern uint32_t INSN_sourceDatatypeSizeInBits(INSN insn);
-
-	/**
-	 * Number of elements in source registers
-	 *
-	 * @param insn an INSN object
-	 * @return the number of elements found in the source operand
-	 */
-    extern uint32_t INSN_sourceNumberOfElements(INSN insn);
-
-    /**
      * Names of the groups this instruction belongs to
      *
      * @param insn an INSN object
@@ -2000,14 +1942,6 @@ namespace EPAX {
      * @return the number of groups
      */
     extern uint32_t INSN_groupCount(INSN insn);
-
-    /**
-     * The number of bytes that are accessed from this insn
-     *
-     * @param insn an INSN object, this should only be called on memops
-     * @return the number of bytes accessed by this insn
-     */
-    extern uint32_t INSN_getWriteSize(INSN insn);
 
     /**
      * Instrument an instruction with assembly to check if an epa-inst-libs
@@ -2207,19 +2141,6 @@ namespace EPAX {
     extern void VAR_initializeWithInt(VAR var, int64_t initValue, int64_t
       intSize = 0);
     
-    /*
-    // TODO: documentation/implementation needed starting here
-
-    typedef void InstructionMode;
-    extern InstructionMode INSN_mode(INSN insn); // regular, thumb, jazelle, etc
-    typedef void InstructionType;
-    extern InstructionType INSN_type(INSN insn); // data processing, ld/st, etc
-
-    extern bool INSN_readsMem(INSN insn);
-    extern bool INSN_writesMem(INSN insn);
-    extern std::string INSN_mnemonic(INSN insn);
-    */
-
 } // namespace EPAX
 
 #endif // __EPAX_Interface_hpp__

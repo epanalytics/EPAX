@@ -709,7 +709,6 @@ ac_subst_files=''
 ac_user_opts='
 enable_option_checking
 with_lineinfo
-with_darm
 with_capstone
 with_keystone
 with_epax_tools
@@ -1358,7 +1357,6 @@ Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
   --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
 allow build without line information
-  --with-darm=<path>      path to darm header
   --with-capstone=<path>  path to capstone installation
   --with-keystone=<path>  path to keystone installation
   --with-epax-tools=<path>
@@ -4164,7 +4162,19 @@ DISASM_SOURCE=""
 CAPSTONE_HOME=""
 BUILD_CAPSTONE=""
 
-# If user wants to use darm disassembler
+# If user wants to set their own capstone
+
+# Check whether --with-capstone was given.
+if test "${with_capstone+set}" = set; then :
+  withval=$with_capstone; capstone=$withval
+fi
+
+
+# Check for disassembler. If none set, use default capstone
+if test "$capstone" == ""; then
+    capstone="$(pwd)/external/capstone"
+fi
+
 ac_ext=cpp
 ac_cpp='$CXXCPP $CPPFLAGS'
 ac_compile='$CXX -c $CXXFLAGS $CPPFLAGS conftest.$ac_ext >&5'
@@ -4558,53 +4568,18 @@ fi
 done
 
 
-
-# Check whether --with-darm was given.
-if test "${with_darm+set}" = set; then :
-  withval=$with_darm; darm=$withval as_ac_Header=`$as_echo "ac_cv_header_$darm/darm.h" | $as_tr_sh`
-ac_fn_cxx_check_header_mongrel "$LINENO" "$darm/darm.h" "$as_ac_Header" "$ac_includes_default"
-if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
-  DISASM_INCLUDE=-I$darm
-  DISASM_LIBDIR=$darm DISASM_LINK="-L$DISASM_LIBDIR -ldarm"
-  DISASM_SOURCE=DARM
-else
-  as_fn_error $? "$darm/darm.h not found" "$LINENO" 5
-fi
-
-
-fi
-
-
-# If user wants to set their own capstone
-
-# Check whether --with-capstone was given.
-if test "${with_capstone+set}" = set; then :
-  withval=$with_capstone; capstone=$withval
-fi
-
-
-# Check for disassembler. If none set, use default capstone
-if test "$darm" != ""; then
-    if test "$capstone" != ""; then
-        as_fn_error $? "cannot use both --with-darm and --with-capstone" "$LINENO" 5
-    fi
-else
-    if test "$capstone" == ""; then
-        capstone="$(pwd)/external/capstone"
-    fi
-
-    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/capstone.h" | $as_tr_sh`
+as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/capstone.h" | $as_tr_sh`
 ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/capstone.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
   DISASM_INCLUDE=-I$capstone/include/capstone DISASM_LIBDIR=$capstone
-      DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE
-      CAPSTONE_HOME=$capstone BUILD_CAPSTONE=yes
+  DISASM_LINK="-L$capstone -lcapstone" DISASM_SOURCE=CAPSTONE
+  CAPSTONE_HOME=$capstone BUILD_CAPSTONE=yes
 else
   as_fn_error $? "$capstone/include/capstone/capstone.h not found" "$LINENO" 5
 fi
 
 
-    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/arm.h" | $as_tr_sh`
+as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/arm.h" | $as_tr_sh`
 ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/arm.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
 
@@ -4613,16 +4588,15 @@ else
 fi
 
 
-    as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/arm64.h" | $as_tr_sh`
-ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/arm64.h" "$as_ac_Header" "$ac_includes_default"
+as_ac_Header=`$as_echo "ac_cv_header_$capstone/include/capstone/aarch64.h" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$capstone/include/capstone/aarch64.h" "$as_ac_Header" "$ac_includes_default"
 if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
 
 else
-  as_fn_error $? "$capstone/include/capstone/arm64.h not found" "$LINENO" 5
+  as_fn_error $? "$capstone/include/capstone/aarch64.h not found" "$LINENO" 5
 fi
 
 
-fi
 
 
 

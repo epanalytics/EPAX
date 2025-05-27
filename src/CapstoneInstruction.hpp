@@ -29,33 +29,23 @@
 #ifdef HAVE_CAPSTONE
 
 typedef struct cs_insn epax_cs_insn;
+enum EPAXInstruction_e : int;
+typedef EPAXInstruction_e EPAXInstruction;
+enum EPAXOperands_e : int;
+typedef EPAXOperands_e EPAXOperands;
 
 namespace EPAX {
 
     class DetailedInstruction;
 
-    typedef struct diet_cs_arm {
-        bool usermode;
-        int vector_size;
-        arm_vectordata_type vector_data;
-        arm_cpsmode_type cps_mode;
-        arm_cpsflag_type cps_flag;
-        arm_cc cc;
+    typedef struct diet_cs_aarch64 {
+        AArch64CC_CondCode cc;
         bool update_flags;
-        bool writeback;
-        arm_mem_barrier mem_barrier;
+        bool post_index;
+        bool is_doing_sme;
         uint8_t op_count;
-        cs_arm_op* operands;
-    } diet_cs_arm;
-
-    typedef struct diet_cs_arm64 {
-        arm64_cc cc;
-        bool update_flags;
-        bool writeback;
-        arm64_insn_group group;
-        uint8_t op_count;
-        cs_arm64_op* operands;
-    } diet_cs_arm64;
+        cs_aarch64_op* operands;
+    } diet_cs_aarch64;
 
     typedef struct diet_cs_detail {
         uint16_t* regs_read;
@@ -66,18 +56,20 @@ namespace EPAX {
         uint8_t groups_count;
 
         union {
-            diet_cs_arm64 arm64;
-            diet_cs_arm arm;
+            diet_cs_aarch64 aarch64;
         };
     } diet_cs_detail;
 
     typedef struct diet_cs_insn {
         unsigned int id;
+        uint64_t alias_id;
         uint64_t address;
         uint16_t size;
         uint8_t bytes[24];
         char mnemonic[CS_MNEMONIC_SIZE];
         char op_str[160];
+        bool is_alias;
+        bool usesAliasDetails;
         diet_cs_detail* detail;
     } diet_cs_insn;
 
@@ -86,7 +78,7 @@ namespace EPAX {
         diet_cs_insn* info;
         size_t handle;
 
-        cs_arm64_op* getOperand(uint32_t num);
+        cs_aarch64_op* getOperand(uint32_t num);
 
     public:
         CapstoneInstruction(epax_cs_insn* insn, const uint64_t a, 
@@ -94,273 +86,142 @@ namespace EPAX {
         CapstoneInstruction(const uint64_t a, const rawbyte_t* r, 
           Function* func, size_t h);
         virtual ~CapstoneInstruction();
+
+        /* Capstone Object Functionality */
+
+        // Functionality for cs_insn
+        diet_cs_insn* createInfo(epax_cs_insn* insn);
         void deleteInfo();
         diet_cs_insn* getInfo() { return info; }
         void invalidateInfo() { info = INVALID_PTR; }
 
-        diet_cs_insn* createInfo(epax_cs_insn* insn);
-        void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
-        virtual bool isArmV8() = 0;
-
-        virtual PredCondition getCondition() = 0;
-
-        virtual uint32_t getOpCount() = 0;
-        virtual void printOperandTypes() = 0;
+        // cs_insn getters
         uint32_t getId();
-        virtual uint8_t getWriteSize() = 0;
 
-        // control-related
-        virtual bool generatesPCRelativeOffset() = 0;
-        virtual bool generatesPCRelativeOffsetEscape() = 0;
-        virtual bool touchesPC() = 0;
-        virtual bool isReturn() = 0;
-        virtual uint64_t getBranchTarget() = 0;
-        virtual void setBranchTarget(uint64_t t) = 0;
+        /* Need to be implemented by Capstone Arch Type (e.g. v8) */
 
-        // ***Instruction Operations
-        virtual bool isAlias() = 0;
+        virtual EPAXInstruction getEPAXInstruction() = 0;
+        virtual uint32_t getOperandCount() = 0;
+        virtual bool isArmV8() = 0;
+        virtual void printOperandTypes() = 0;
 
-        //    ALU bools
-        virtual bool isFpOp() = 0;
-        virtual bool isPolyOp() = 0;
-        virtual bool isAddSubOp() = 0;
-        virtual bool isComparisonOp() = 0;
-        virtual bool isDivideOp() = 0;
-        virtual bool isLogicOp() = 0;
-        virtual bool isMinMaxOp() = 0;
-        virtual bool isMultiplyOp() = 0;
-        virtual bool isOtherALUOp() = 0;
-        virtual bool isPermutationOp() = 0;
-        virtual bool isReductionOp() = 0;
-        virtual bool isSqrtOp() = 0;
+        /* InstructionBase Implementations */
 
-        //    Branch bools
-        virtual bool isConditionalBranch() = 0;
-        virtual bool isUnconditionalBranch() = 0;
-        virtual bool isFunctionCall() = 0;
+        void replaceInstruction(rawbyte_t* insnBuf, const uint32_t size);
 
-        //   Helper bools
-        virtual bool isAddrGenHelperOp() = 0;
-        virtual bool isBitLogicHelperOp() = 0;
-        virtual bool isConversionHelperOp() = 0;
-        virtual bool isMoveHelperOp() = 0;
-        virtual bool isOtherHelperOp() = 0;
-
-        //   Memop bools
-        virtual bool isAtomicMemop() = 0;
-        virtual bool isHintingMemop() = 0;
-        virtual bool isLoad() = 0;
-        virtual bool isStore() = 0;
-        virtual bool isPrefetch() = 0;
-        virtual bool isSingleMemop() = 0;
-        virtual bool isPairMemop() = 0;
-        virtual bool isMultipleMemop() = 0;
-
-        virtual bool isPredicated() = 0;
-        virtual uint16_t getControlPredicate() = 0;
-
-        virtual bool hasMemBaseRegister() = 0;
-        virtual bool hasMemIndexRegister() = 0;
-        virtual bool hasMemImmediate() = 0;
-        virtual EPAXRegister getMemBaseRegister() = 0;
-        virtual int64_t getMemOperandDisplacement() = 0;
-        virtual int64_t getMemOperandImmediate() = 0;
-        virtual EPAXRegister getMemIndexRegister() = 0;
-        virtual bool doesMemOperandExtend() = 0;
-        virtual uint64_t getElementSize() = 0;
-        virtual uint64_t getMemoryElementSize() = 0;
-        virtual EPAXRegister getPredicateRegister() = 0;
-
-        virtual bool isNop() = 0;
-
-        virtual EPAXAddressingMode getAddressingMode() = 0;
-        virtual uint32_t getDestinationRegisterSizeInBits() = 0;
-        virtual uint32_t getDestinationDatatypeSizeInBits() = 0;
-        virtual uint32_t getSourceRegisterSizeInBits() = 0;
-        virtual uint32_t getSourceDatatypeSizeInBits() = 0;
-        virtual uint32_t getSourceNumberOfElements() = 0;
-
-        // More specific insns
-        virtual bool isADRPInsn() = 0;
-        virtual bool isSVELoopInsn() = 0;
-        virtual bool isSveOp() = 0;
-
-        // Workaround for insns that are not in the assembler yet
-        virtual bool isAssemblable() = 0;
-
-        // Assembly may require an offset instead of an address
-        // Use stringRep for a disassembled string, and use
-        // stringForAssembly to generate assembly
-        // The passed address is the one you want to offset from
-        virtual std::string stringForAssembly(uint64_t addr) = 0;
-        std::string stringRep();
-        virtual void print(std::ostream& stream = std::cout) = 0;
+        /* DetailedInstruction Implementations */
 
         uint32_t getGroupNames(std::vector<std::string>& cls);
+        std::string stringRep();
 
     }; // class CapstoneInstruction
 
     class CapstoneInstructionV8 : public CapstoneInstruction {
     protected:
-        cs_arm64_op getMemoryOperand();
+        bool operandIndicesSet;
+        std::vector<int> dstOperandIndices;
+        std::vector<int> srcOperandIndices;
+        cs_aarch64_op getMemoryOperand();
 
     public:
         CapstoneInstructionV8(epax_cs_insn* insn, const uint64_t a, 
           const rawbyte_t* r, Function* func, size_t h);
         CapstoneInstructionV8(const uint64_t a, const rawbyte_t* r, 
           Function* func, size_t h);
-        virtual ~CapstoneInstructionV8();
+        virtual ~CapstoneInstructionV8() {};
 
-        bool isArmV8() { return true; };
-        DetailedInstruction* createInstrumentedInstruction(
-          Function* newFunction);
-
-        PredCondition getCondition();
-
-        uint32_t getOpCount();
-        void printOperandTypes();
-        // TODO should this get moved to Instruction?
-        uint8_t getWriteSize();
-
-        EPAXRegister getEPAXRegister(arm64_reg csRegister);
+        /* CapstoneInstructionV8 Functionality */
+        PredCondition CapstoneToPredCondition(AArch64CC_CondCode ec);
+        int32_t decodeVASNumber(cs_aarch64_op* op);
+        int32_t decodeVASSize(cs_aarch64_op* op);
+        EPAXRegister getEPAXRegister(aarch64_reg csRegister);
+        uint32_t getLengthOfRegister(cs_aarch64_op* op);
+        void getDestinationOperandIndices(std::vector<int>& destIndices);
+        int32_t getImmediate();
+        void getSourceOperandIndices(std::vector<int>& srcIndices);
+        void getOperands(EPAXOperands operandType, std::vector<cs_aarch64_op*>&
+          operands);
+        bool hasImmediate();
+        bool isFirstOperandFPRegister();
+        bool isFirstOperandIntRegister();
+        bool isFirstOperandPredicateRegister();
+        bool isFirstOperandVRegister();
+        bool isFirstOperandZRegister();
+        bool isFourthOperandVRegister();
+        bool isFPRegister(cs_aarch64_op* operand);
+        bool isIndexedRegister(cs_aarch64_op* op);
+        bool isIntRegister(cs_aarch64_op* operand);
+        bool isSecondOperandFPRegister();
+        bool isSecondOperandIntRegister();
+        bool isSecondOperandVRegister();
+        bool isThirdOperandVRegister();
+        bool isUndefined();
+        bool isVRegister(cs_aarch64_op* operand);
+        void replaceImmediateInOpStr(cs_aarch64_op* opToReplace, uint64_t
+          replacement);
+        void setImmediate(int32_t imm);
+        void setOperandIndices();
         // setUseDefRegs is very heavily dependant on capstone, however it only
-        // needs to be called once and then the rest of the dead reg stuff is 
+        // needs to be called once and then the rest of the dead reg stuff is
         // good to go.
         void setUseDefRegs(csh csHandle, epax_cs_insn* info);
 
-        bool generatesPCRelativeOffset();
-        bool generatesPCRelativeOffsetEscape();
-        bool touchesPC();
-        bool isReturn();
+        /* CapstoneInstruction Implementations */
+
+        EPAXInstruction getEPAXInstruction();
+        uint32_t getOperandCount();
+        bool isArmV8() { return true; };
+        void printOperandTypes();
+
+        /* InstructionBase Implementations */
+
+        void print(std::ostream& stream = std::cout);
         uint64_t getBranchTarget();
         virtual void setBranchTarget(uint64_t t);
 
-        // ***Instruction Operations
-        bool isAlias();
-
-        //    ALU bools
-        bool isFpOp();
-        bool isPolyOp();
-        bool isAddSubOp();
-        bool isComparisonOp();
-        bool isDivideOp();
-        bool isLogicOp();
-        bool isMinMaxOp();
-        bool isMultiplyOp();
-        bool isOtherALUOp();
-        bool isPermutationOp();
-        bool isReductionOp();
-        bool isSqrtOp();
-
-        //    Branch bools
-        bool isConditionalBranch();
-        bool isUnconditionalBranch();   
-        bool isFunctionCall();
-
-        //   Helper bools
-        bool isAddrGenHelperOp();
-        bool isBitLogicHelperOp();
-        bool isConversionHelperOp();
-        bool isMoveHelperOp();
-        bool isOtherHelperOp();
-
-        //   Memop bools
-        bool isAtomicMemop();
-        bool isHintingMemop();
-        bool isLoad();
-        bool isStore();
-        bool isPrefetch();
-        bool isSingleMemop();
-        bool isPairMemop();
-        bool isMultipleMemop();
-
-        bool isPredicated();
-        uint16_t getControlPredicate();
-
-        bool hasMemBaseRegister();
-        bool hasMemIndexRegister();
-        bool hasMemImmediate();
-        EPAXRegister getMemBaseRegister();
-        int64_t getMemOperandDisplacement();
-        int64_t getMemOperandImmediate();
-        EPAXRegister getMemIndexRegister();
-        bool doesMemOperandExtend();
-        std::string getMemOperandExtendString();
-        bool isMemOperandSignedExtend();
-        bool doesMemOperandShift();
-        uint64_t getMemOperandShiftAmnt();
-        uint64_t getElementSize();
-        uint64_t getMemoryElementSize();
-
-        EPAXRegister getPredicateRegister();
-
-        bool isNop();
-
-        EPAXAddressingMode getAddressingMode();
-        uint32_t getDestinationRegisterSizeInBits();
-        uint32_t getDestinationDatatypeSizeInBits();
-        uint32_t getSourceRegisterSizeInBits();
-        uint32_t getSourceDatatypeSizeInBits();
-        uint32_t getSourceNumberOfElements();
-
-        int32_t getADRPImmediate();
-        void setADRPImmediate(int64_t imm);
-
-        // More specific insns
-        bool isADRPInsn();
-        bool isSVELoopInsn();
-        bool isSveOp();
-
-        // Workaround for insns that are not in the assembler yet
-        bool isAssemblable();
-
-        // Classification helper functions
-        bool isFPTypeHelper();
-        bool isPolyTypeHelper();
-
-        bool isConditionalBranchHelper();
-        bool isUnconditionalBranchHelper();
-        bool isFunctionCallHelper();
-
-        bool isLoadHelper();
-        bool isStoreHelper();
-        bool isPrefetchHelper();
-        bool isSingleMemopHelper();
-        bool isPairMemopHelper();
-        bool isMultipleMemopHelper();
-        bool isHintMemopHelper();
-        bool isAtomicMemopHelper();
-
-        bool isAddSubHelper();
-        bool isMultiplyHelper();
-        bool isDivideHelper();
-        bool isCompareHelper();
-        bool isLogicHelper();
-        bool isMinMaxHelper();
-        bool isSqrtHelper();
-        bool isPermuteHelper();
-        bool isReductionHelper();
-        bool isOtherALUOpHelper();
+        /* DetailedInstruction Implementations */
         
-        bool isMoveHelperOpHelper();
-        bool isBitLogicHelperOpHelper();
-        bool isConversionHelperOpHelper();
-        bool isAddrGenHelperOpHelper();
-        bool isOtherHelperOpHelper();
+        // Instrumentation Functions
+        DetailedInstruction* createInstrumentedInstruction(
+          Function* newFunction);
+        void wedge(int64_t wedgeSize);
 
-        bool isAliasHelper();
-
-        bool hasImmediate();
-        void replaceImmediateInOpStr(cs_arm64_op* opToReplace, uint64_t 
-          replacement);
-
+        // Instruction Details
+        bool doCheckForAnyRegister(EPAXOperands operandType);
+        bool doCheckForImmediate(EPAXOperands operandType);
+        bool doCheckForPredicateRegister(EPAXOperands operandType);
+        bool doCheckForVRegister(EPAXOperands operandType);
+        bool doCheckForZRegister(EPAXOperands operandType);
+        PredCondition getCondition();
+        EPAXRegister getPredicateRegister();
         // Assembly may require an offset instead of an address
         // Use stringRep for a disassembled string, and use
         // stringForAssembly to generate assembly
         // The passed address is the one you want to offset from
         std::string stringForAssembly(uint64_t addr);
-        void print(std::ostream& stream = std::cout);
-        virtual bool isRelocatable();
+
+        // Operand Details
+        EPAXNumElements getNumberOfSIMDElements(EPAXOperands operandType);
+        int32_t getRegisterLengthInBits(EPAXOperands operandType);
+        int32_t getSIMDElementSizeInBits(EPAXOperands operandType);
+        int32_t getSVEElementSizeInBits(EPAXOperands operandType);
+        // V or Z register is indexed (and not a vector)
+        bool registersAreIndexed(EPAXOperands operandType);
+
+        // Memory Instruction Details
+        bool doesMemOperandExtend();
+        bool doesMemOperandShift();
+        EPAXAddressingMode getAddressingMode();
+        EPAXRegister getMemBaseRegister();
+        EPAXRegister getMemIndexRegister();
+        int64_t getMemOperandDisplacement();
+        std::string getMemOperandExtendString();
+        int64_t getMemOperandImmediate();
+        uint64_t getMemOperandShiftAmnt();
+        bool hasMemBaseRegister();
+        bool hasMemImmediate();
+        bool hasMemIndexRegister();
+        bool isMemOperandSignedExtend();
 
     }; // class CapstoneInstructionV8
 

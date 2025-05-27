@@ -71,33 +71,16 @@ namespace EPAX {
         binary->setOutputFile(fname);
     }
 
-    void Binary::setSVERegisterLength(int sveLength){
-        binary->setSVELength(sveLength);
-    }
+    //void Binary::setSVERegisterLength(int sveLength){
+    //    binary->setSVELength(sveLength);
+    //}
 
-    uint32_t Binary::getSVELength(){
-        return binary->getSVELength();
-    }
-
-    // a nonDefault value of true means we are using a custom value passed by
-    // an environment variable that is valid
-    void Binary::setUsesSVELen(bool nonDefault) {
-        binary->setUsesSVELen(nonDefault);
-    }
-
-    bool Binary::hasSetSVELen() {
-        return binary->hasSetSVELen();
-    }
+    //uint32_t Binary::getSVELength(){
+    //    return binary->getSVELength();
+    //}
 
     uint64_t Binary::getUniqueID() {
         return binary->getUniqueID();
-    }
-
-    void Binary::printStaticFile(std::string& fname){
-        printStaticFile(fname.c_str());
-    }
-
-    void Binary::printStaticFile(const char* fname){
     }
 
     void Binary::printFunctions(std::ostream& stream){

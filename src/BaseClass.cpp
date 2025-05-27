@@ -137,8 +137,7 @@ namespace EPAX {
 #endif
           foundfunctions(false), functions(INVALID_PTR),
           foundsymbols(false), reltabs(INVALID_PTR), 
-          symtabs(INVALID_PTR), strtabs(INVALID_PTR),
-          sveRegLength(512), sveLenSet(false)
+          symtabs(INVALID_PTR), strtabs(INVALID_PTR)
     {
         inputfile = new InputFile(getName());
     }
@@ -191,7 +190,7 @@ namespace EPAX {
     void BaseBinary::openCapstoneHandle() {
         EPAXAssert(this->is64Bit(), "Have not implemented Capstone for 32-bit");
         cs_mode csmode = CS_MODE_ARM;
-        cs_arch csarch = CS_ARCH_ARM64;
+        cs_arch csarch = CS_ARCH_AARCH64;
         if (cs_open(csarch, csmode, &capstoneHandle) != CS_ERR_OK) {
             EPAXDie("Cannot open capstone handle");
         }
@@ -204,24 +203,6 @@ namespace EPAX {
         }
     }
 #endif
-
-    void BaseBinary::setSVELength(int sveLength){
-        sveRegLength = sveLength;
-    }
-
-    // a nonDefault value of true means we are using a custom value passed by
-    // an environment variable that is valid
-    void BaseBinary::setUsesSVELen(bool nonDefault) {
-        sveLenSet = nonDefault;
-    }
-
-    uint32_t BaseBinary::getSVELength(){
-        return (uint32_t)sveRegLength;
-    }
-
-    bool BaseBinary::hasSetSVELen() {
-        return sveLenSet;
-    }
 
     const char* BaseBinary::getFormatName(BinaryFormat f){
         EPAXAssert(f >= BinaryFormat_undefined && f < BinaryFormat_total, 

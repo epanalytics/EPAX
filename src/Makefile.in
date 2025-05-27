@@ -3,10 +3,15 @@ LIBDIR       = ../lib
 INCDIR       = ../include
 FMTDIR       = ../formats
 
+# Create GIT version name
+GIT_BRANCH := $(shell git symbolic-ref HEAD)
+GIT_HASH := $(shell git rev-parse HEAD)
+EPAX_VERSION := "\"$(GIT_BRANCH) $(GIT_HASH)\""
+
 # compile settings
 CXX          = @CXX@
 INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ @EPA_INST_LIBS_INCLUDE@ @EPAX_TOOLS_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DEPAX_INST_TOOL -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
-CXXFLAGS     = @CXXFLAGS@ @SLIM_STATS@ $(INCLUDE) -fopenmp
+CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) -DEPAX_VERSION=$(EPAX_VERSION) -fopenmp
 LDFLAGS      = @LDFLAGS@ -Wl,-Bstatic @DISASM_LINK@ -Wl,-Bdynamic @ASM_LINK@ -fopenmp
 PYC					 = @PYTHON_FULL_PATH@
 
@@ -22,11 +27,11 @@ BINTGT       = epax
 LIBTGT       = lib$(BINTGT).so
 LDLOCAL      = -L. -l$(BINTGT)
 
-FILS         = BaseClass BasicBlock Binary CapstoneClassification ControlFlow EPAXCommonInternal InstrumentationPoint InstrumentationCommand Instruction DarmInstruction CapstoneInstruction InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
+FILS         = BaseClass BasicBlock Binary CapstoneClassification ControlFlow EPAXCommonInternal InstrumentationPoint InstrumentationCommand Instruction CapstoneInstruction InstructionTable InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
 SRCS         = $(foreach var,$(FILS),$(var).cpp)
 OBJS         = $(foreach var,$(FILS),$(var).o)
 
-CLASSIFIER   = $(FMTDIR)/ARMv8_Instruction_Classification.csv
+CLASSIFIER   = $(FMTDIR)/InstructionDictionary/BaseInstructions.json
 
 .PHONY: all lib bin local-install clean depend interface
 
@@ -35,12 +40,20 @@ all: lib bin local-install
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
-CapstoneClassification.o: CapstoneClassification.cpp
+CapstoneClassification.o: CapstoneClassification.cpp InstructionTable.hpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
-classification: CapstoneClassication.cpp
-CapstoneClassification.cpp: $(CLASSIFIER) c_classification.py
-	$(PYC) ./c_classification.py $< $@
+# List the generated files here. If they do not exist yet, then run the script
+# to generate them. We will use the "stamp" file to prevent parallel make from
+# running the script multiple times. Make it secondary so that Make does not
+# remove the stamp with intermediate files
+GENERATED_FILES = CapstoneClassification.cpp InstructionTable.hpp InstructionTable.hpp
+$(GENERATED_FILES): classification
+classification: classification.stamp
+.SECONDARY: classification.stamp
+classification.stamp: $(CLASSIFIER) genInstructionTable.py
+	$(PYC) ./genInstructionTable.py $<
+	touch $@
 
 Instruction.o: Instruction.cpp EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
@@ -52,7 +65,7 @@ lib: $(LIBTGT)
 
 bin: $(BINTGT)
 
-$(BINTGT): $(BINTGT).o $(LIBTGT) $(OBJS)
+$(BINTGT): $(BINTGT).o $(LIBTGT)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
 
 $(LIBTGT): interface $(OBJS)
@@ -62,7 +75,7 @@ local-install: $(BINTGT) $(LIBTGT)
 	$(CP) $(LIBTGT) $(LIBDIR)
 	$(CP) $(BINTGT) $(BINDIR)
 
-depend: interface classification
+depend: interface
 	g++ -E -MM $(INCLUDE) $(SRCS) CapstoneClassification.cpp > .EPAX_DEPENDS
 
 interface: $(INCDIR)/Interface.h
@@ -70,6 +83,6 @@ $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
 	$(PYC) ./c_interface.py $@pp $@
 
 clean:
-	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h CapstoneClassification.cpp
+	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h $(GENERATED_FILES) classification.stamp
 
 -include .EPAX_DEPENDS

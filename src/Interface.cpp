@@ -53,6 +53,10 @@ extern "C" {
 
 namespace EPAX {
 
+    std::string EPAX_getVersion() {
+        return std::string(EPAXGetGitVersion());
+    }
+
     BIN BIN_create(std::string fileName){
         return new Binary(fileName, BinaryFormat_undefined);
     }
@@ -75,18 +79,6 @@ namespace EPAX {
     uint64_t BIN_getImageID(BIN bin) {
         EPAXVerifyType(BIN, bin);
         return bin->getUniqueID();
-    }
-
-    uint32_t BIN_getSVELength(BIN bin){
-        EPAXVerifyType(BIN, bin);
-        return bin->getSVELength();
-    }
-
-    void BIN_setSveLength(BIN bin, int sveLength) {
-        EPAXVerifyType(BIN, bin);
-        bin->setSVERegisterLength(sveLength);
-        // says we are using a non default value
-        bin->setUsesSVELen(true);
     }
 
     VAR BIN_declareAbsoluteStringVariable(BIN bin, std::string varName, 
@@ -247,227 +239,6 @@ namespace EPAX {
         return bin->getFileSize();
     }
 
-    void BIN_printStaticFile(BIN bin, std::string fname){
-        EPAXVerifyType(BIN, bin);
-
-        EPAXOut("Printing static file to " << fname);
-
-        std::filebuf fb;
-        fb.open(fname.c_str(), std::ios::out);
-
-        std::ostream staticfile(&fb);
-
-        staticfile << "# appname        = " << BIN_getName(bin) << ENDL;
-        staticfile << "# appsize        = " << BIN_fileSize(bin) << ENDL;
-
-        uint32_t bbcount = 0, insncount = 0;
-        for (FUNC f = BIN_firstFunc(bin); IS_VALID_PTR(f); f = BIN_nextFunc(bin, f)){
-            bbcount += FUNC_countBbl(f);
-            insncount += FUNC_countInsn(f);
-        }
-
-        // TODO: several fields to be filled in here
-        staticfile << "# blocks         = " << DEC(bbcount) << ENDL;
-        //staticfile << "# memops         = " << DEC(memcount) << ENDL;
-        //staticfile << "# memopbyte      = " << DEC(membyte) << ENDL;
-        staticfile << "# fpops          = " << "???" << ENDL;
-        staticfile << "# insns          = " << DEC(insncount) << ENDL;
-        //staticfile << "# sha1sum        = " << sha1str << ENDL;
-        staticfile << "# <sequence> <vaddr> <funcname> <funcid> <bbid> <line> ";
-        staticfile << "# bbHash" << ENDL;
-        staticfile << "# +str <mnemonic> [<and> <ops>]" << ENDL;
-        staticfile << "# +isa <groups> <bytes>" << ENDL;
-        staticfile << "# +prd <pred_condition>" << ENDL;
-        staticfile << "# +flw <list> <of> <known> <control> <targets>" << ENDL;
-        staticfile << "# +lpi <loopcnt> <loopid> <ldepth> <loop_head_addr> "
-          << "<loop_tail_addr>" << ENDL;
-        staticfile << "# +lpc <parent_loop_head> <parent_loop_tail>" << ENDL;
-        staticfile << "# +cnt <branch_op> <fp_op> <load_op> <store_op>" << ENDL;
-        staticfile << "# +srg <elements>x<bits>:<fp>:<int>:<mem>" << ENDL;
-        staticfile << "# +sve <elements>x<bits>:<fp>:<int>:<mem>" << ENDL;
-        //staticfile << "# +mem <total_mem_op> <total_mem_bytes> <bytes/op>" 
-        //  << ENDL;
-        //staticfile << "# +dud <dudist1>:<duint1>:<dufp1> 
-        //  <dudist2>:<ducnt2>:<dufp2>..." << ENDL;
-        //staticfile << "# +dxi <count_def_use_cross> <count_call>" << ENDL;
-
-        // TODO: block-specific flags (e.g, reachability)
-        // staticfile << "# +blk " << ENDL; 
-        staticfile << "# +ipa <call_target_addr> <call_target_name>" 
-          << ENDL << ENDL;
-
-        uint32_t insnid = 0;
-        uint32_t bblid = 0;
-        uint32_t funcid = 0;
-        uint32_t loopid = 0;
-
-        for (FUNC func = BIN_firstFunc(bin); IS_VALID_PTR(func); 
-          func = BIN_nextFunc(bin, func)){
-
-            if (!FUNC_countBbl(func)){
-                continue;
-            }
-            CFG cfg = FUNC_cfg(func);
-
-            for (BBL bbl = FUNC_firstBbl(func); IS_VALID_PTR(bbl); 
-              bbl = FUNC_nextBbl(func, bbl)){
-                if (!BBL_countInsn(bbl)){
-                    continue;
-                }
-                for (INSN insn = BBL_firstInsn(bbl); IS_VALID_PTR(insn); 
-                  insn = BBL_nextInsn(bbl, insn)){
-                    staticfile << DEC(insnid)
-                       << TAB << HEX(INSN_addr(insn))
-                       << TAB << FUNC_name(func)
-                       << TAB << DEC(funcid)
-                       << TAB << DEC(bblid)
-                       << TAB << BIN_debugFileName(bin, INSN_addr(insn)) 
-                       << ":" << BIN_debugLineNumber(bin, INSN_addr(insn))
-                       << TAB << "#"
-                       << TAB << HEX(BBL_hash(bbl))
-                       << ENDL;
-
-
-                    staticfile << TAB << "+str"
-                               << TAB << INSN_string(insn)
-                               << ENDL;
-
-                    std::vector<std::string> groups;
-                    INSN_groupNames(insn, groups);
-                    staticfile << TAB << "+isa";
-                    if (groups.size() == 0){
-                        staticfile << TAB << NAME_UNKNOWN;
-                    } else {
-                        staticfile << TAB;
-                        for (uint32_t i = 0; i < groups.size(); i++){
-                            if (i > 0){
-                                staticfile << ",";
-                            }
-                            staticfile << groups[i];
-                        }
-                    }
-                    staticfile << TAB << INSN_size(insn)
-                               << ENDL;
-
-                    std::string condname = INSN_condName(insn);
-                    if (condname.compare("INVALID") != 0){
-                        staticfile << TAB << "+prd"
-                                   << TAB << condname
-                                   << ENDL;
-                    }
-
-                    std::vector<uint64_t> tlist;
-                    INSN_targets(insn, tlist);
-                    if (tlist.size() > 0){
-                        staticfile << TAB << "+flw";
-                        for (std::vector<uint64_t>::const_iterator it = tlist.begin(); 
-                          it != tlist.end(); it++){
-
-                            uint64_t addr = *it;
-                            if (INVALID_ADDRESS == addr) continue;
-                            staticfile << TAB << HEX(*it);
-                        }
-                        staticfile << ENDL;
-                    }
-
-                    CFG cfg = FUNC_cfg(func);
-                    LOOP loop = CFG_findLoop(cfg, INSN_addr(insn));
-                    if (loop){
-                        staticfile << TAB << "+lpi"
-                            << TAB << DEC(CFG_countLoop(cfg))
-                            << TAB << DEC(LOOP_index(loop))
-                            << TAB << DEC(LOOP_depth(loop))
-                            << TAB << HEX(INSN_addr(BBL_head(LOOP_head(loop))))
-                            << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(loop))))
-                            << ENDL;
-
-                        LOOP parent = LOOP_parent(loop);
-                        if (parent){
-                            staticfile << TAB << "+lpc"
-                              << TAB << HEX(INSN_addr(BBL_head(LOOP_head(parent))))
-                              << TAB << HEX(INSN_addr(BBL_tail(LOOP_tail(parent))))
-                              << ENDL;
-                        }
-                    }
-
-                    staticfile << TAB << "+cnt"
-                      << TAB << DEC(INSN_isBranch(insn))
-                      << TAB << DEC(INSN_isFpOp(insn))
-                      << TAB << DEC(INSN_isLoad(insn))
-                      << TAB << DEC(INSN_isStore(insn))
-                      << ENDL;
-
-                    bool hasSVE = bin->hasSetSVELen();
-                    uint32_t bitsInReg = INSN_sourceRegisterSizeInBits(insn);
-                    uint32_t bitsInElem = INSN_sourceDatatypeSizeInBits(insn);
-                    uint32_t isMemOp = INSN_isMemop(insn) ? 1 : 0;
-                    uint32_t isLoadOp = INSN_isLoad(insn) ? 1 : 0;
-                    uint32_t isStoreOp = INSN_isStore(insn) ? 1 : 0;
-
-                    if(bitsInReg != 0 && bitsInElem != 0 && !INSN_isSveOp(insn)) {
-                        staticfile << TAB << "+srg";
-                        uint32_t isFp = INSN_isFpOp(insn);
-                        uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
-                        uint32_t elemInReg = bitsInReg / bitsInElem;
-                        staticfile << TAB << elemInReg << "x" << bitsInElem 
-                          << ":" << isFp << ":" << isInt << ":" << isLoadOp << ":" << isStoreOp;
-                        staticfile << ENDL;
-                    }
-
-                    //+sve
-                    // TODO for another time
-                    // make sure this is only printing when we want it to
-                    uint32_t sveLength = BIN_getSVELength(bin);
-                    uint32_t numOfElems = INSN_sourceNumberOfElements(insn);
-
-                    if (bitsInReg != 0 && bitsInElem != 0 && numOfElems != 0
-                      && INSN_isSveOp(insn) 
-                      && (INSN_isPredicated(insn) || INSN_isALUOp(insn))) {
-
-                        staticfile << TAB << "+sve";
-                        // FIXME why is belowing returning int ??
-                        uint32_t isFp = INSN_isFpOp(insn);
-                        // isIntOp relies on isFP and others and isn't complete
-                        // in itself.
-                        uint32_t isInt = INSN_isIntOp(insn) && INSN_isALUOp(insn);
-                        uint32_t elemsToPut = hasSVE ? numOfElems : 0;
-                        staticfile << TAB; 
-                        if (elemsToPut != 0 && !INSN_isPredicated(insn)) {
-                            staticfile << elemsToPut;
-                        } else {
-                            staticfile << "???";
-                        }
-                        staticfile << "x" << bitsInElem;
-                        staticfile << ":" << isFp << ":" << isInt << ":" 
-                          << isLoadOp << ":" << isStoreOp;
-                        //TODO add is load and is store
-                        staticfile << ENDL;
-                    }
-
-                    uint64_t tgt = INSN_callTarget(insn);
-                    if (tgt){
-                        FUNC ftgt = BIN_findFuncAt(bin, tgt);
-                        staticfile << TAB << "+ipa"
-                          << TAB << HEX(tgt) << TAB 
-                          << (IS_VALID_PTR(ftgt)? FUNC_name(ftgt):NAME_UNKNOWN)
-                          << ENDL;
-                    }
-                    insnid++;
-                }
-                bblid++;
-            }
-            funcid++;
-        }
-
-        staticfile.flush();
-        fb.close();
-
-        return;
-
-        // TODO: move the meat of this function down into the Binary class?
-        bin->printStaticFile(fname);
-    }
-
     FUNC BIN_findFuncAt(BIN bin, uint64_t addr){
         EPAXVerifyType(BIN, bin);
         return bin->findFunctionAt(addr);
@@ -594,6 +365,11 @@ namespace EPAX {
     uint64_t FUNC_addr(FUNC func){
         EPAXVerifyType(FUNC, func);
         return func->getMemoryAddress();
+    }
+
+    bool FUNC_hasAddr(FUNC func, uint64_t addr){
+        EPAXVerifyType(FUNC, func);
+        return func->inRange(addr);
     }
 
     uint64_t FUNC_hash(FUNC func){
@@ -1438,13 +1214,39 @@ namespace EPAX {
         return bbl->countPredicatedInsns();
     }
 
-    uint32_t BBL_targets(BBL bbl, std::vector<EPAX::BBL>& bblList){
+    // Note: these are *internal* targets
+    uint32_t BBL_internalTargets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
         uint32_t c = bbl->countTargets();
         for (uint32_t i = 0; i < c; i++){
             bblList.push_back(bbl->getTarget(i));
         }
         return c;
+    }
+
+    bool BBL_externalTarget(BBL bbl, BIN bin, FUNC& target) {
+        EPAXVerifyType(BBL, bbl);
+        EPAXVerifyType(BIN, bin);
+        FUNC thisFunction = BBL_func(bbl);
+        // The last instruction instruction in the block will have the target
+        INSN lastInsn = BBL_tail(bbl);
+        std::vector<uint64_t> allTargets;
+        (void) INSN_targets(lastInsn, allTargets);
+        for (auto titr = allTargets.begin(); titr != allTargets.end(); titr++){
+            // Check if the target is in range of this block's function
+            if (!FUNC_hasAddr(thisFunction, *titr)) {
+                FUNC targetFunction = BIN_findFuncAt(bin, *titr);
+                // If not in range, then check to see if we can find the
+                // target function and return
+                if (IS_VALID_PTR(targetFunction)) {
+                    target = targetFunction;
+                    return true;
+                }
+            }
+        }
+        // If none of the targets left the function, then return false
+        target = nullptr;
+        return false;
     }
 
     bool BBL_hasFallthroughTarget(BBL bbl){
@@ -1459,7 +1261,7 @@ namespace EPAX {
             return INVALID_PTR;
         uint64_t fallthroughTargetAddr = tailInsn->fallthroughTarget();
         std::vector<BBL> bblsTargets;
-        if (BBL_targets(bbl, bblsTargets) <= 0)
+        if (BBL_internalTargets(bbl, bblsTargets) <= 0)
             return INVALID_PTR;
         for (auto itr = bblsTargets.begin(); itr != bblsTargets.end(); itr++) {
             BBL targetBBL = (*itr);
@@ -1494,30 +1296,12 @@ namespace EPAX {
         }
         return c;
     }
-/*
-    void INSN_assembleDisassemble(INSN insn) {
+    // STATIC-TODO DELETE THIS
+    bool INSN_isValid(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        std::string disassembly = INSN_string(insn);
-        uint64_t insnAddr = INSN_addr(insn);
-        std::vector<uint8_t> insnBytes;
-        if (insn->isConditionalBranch() ||
-            insn->generatesPCRelativeOffset()) {
-            insn->getBytes(insnBytes); 
-        } else {
-            Instruction::assembleFromString(insnBytes, disassembly, insnAddr);
-        }
-        rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
-        uint32_t byteNum = 0;
-        for (std::vector<uint8_t>::const_iterator it = insnBytes.begin(); 
-          it != insnBytes.end(); it++) {
-            uint8_t byte = (uint8_t)(*it);
-            buf[byteNum] = byte;
-            byteNum++;
-        }
-        insn->replaceInstruction(buf, insnBytes.size());
-        delete buf;
+        return insn->isValid();
     }
-*/
+
     void INSN_assembleDisassemble(INSN insn) {
         EPAXVerifyType(INSN, insn);
         std::string disassembly = INSN_string(insn);
@@ -1525,8 +1309,6 @@ namespace EPAX {
         std::vector<uint8_t> insnBytes;
         if (insn->generatesPCRelativeOffset()) {
             disassembly = insn->stringForAssembly(insnAddr);
-            //EPAXOut << "ALLYSONC (" << HEX(insnAddr) << "): "
-            //  << disassembly << ENDL;
         }
         InstructionBase::assembleFromString(insnBytes, disassembly, insnAddr);
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
@@ -1604,20 +1386,6 @@ namespace EPAX {
         return 0;
     }
 
-    bool INSN_isAlias(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isAlias();
-    }
-
-    bool INSN_isPredicated(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->isPredicated();
-    }
-
-    uint16_t INSN_getControlPredicate(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getControlPredicate();
-    }
 
 #ifdef HAVE_EPAX_TOOLS
     void INSN_getPredicateBytes(INSN insn, VAR threadDataVar, int predIDInBit) {
@@ -1631,111 +1399,105 @@ namespace EPAX {
     }
 #endif
 
-    // ALU ops
-    bool INSN_isSveOp(INSN insn){
+    uint16_t INSN_getPredicateRegisterNumber(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isSveOp();
+        return GET_P_REG_NUM(insn->getPredicateRegister());
     }
 
-    bool INSN_isALUOp(INSN insn){
+    bool INSN_isConversion(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isConversion();
+    }
+
+    bool INSN_isInputFP(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputFP();
+    }
+
+    bool INSN_isInputInt(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputInt();
+    }
+
+    bool INSN_isInputPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputPredicate();
+    }
+
+    bool INSN_isInputVector(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputVector();
+    }
+
+    bool INSN_isPredicated(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isPredicated();
+    }
+
+    bool INSN_isResultFP(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultFP();
+    }
+
+    bool INSN_isResultInt(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultInt();
+    }
+
+    bool INSN_isResultPredicate(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultPredicate();
+    }
+
+    bool INSN_isResultVector(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultVector();
+    }
+
+    // Data Size
+    int32_t INSN_getInputElementSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getInputElementSize();
+    }
+
+    int32_t INSN_getResultElementSize(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->getResultElementSize();
+    }
+
+    // Number of Elements
+    std::string INSN_getInputNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return std::string(EPAXNumElementsString[
+          insn->getInputNumberOfElements()]);
+    }
+
+    bool INSN_isInputNumberOfElementsScalable(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isInputNumberOfElementsScalable();
+    }
+
+    std::string INSN_getResultNumberOfElements(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return std::string(EPAXNumElementsString[
+          insn->getResultNumberOfElements()]);
+    }
+
+    bool INSN_isResultNumberOfElementsScalable(INSN insn) {
+        EPAXVerifyType(INSN, insn);
+        return insn->isResultNumberOfElementsScalable();
+    }
+
+
+    // ALU ops
+    bool INSN_isALU(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isALUOp();
     }
 
-    bool INSN_isFpOp(INSN insn){
+    bool INSN_isBitALU(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isFpOp();
-    }
-
-    bool INSN_isIntOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return !(INSN_isFpOp(insn) || INSN_isPolyOp(insn));
-    }
-
-    bool INSN_isPolyOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPolyOp();
-    }
-
-    bool INSN_isAddSubOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isAddSubOp();
-    }
-
-    bool INSN_isComparisonOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isComparisonOp();
-    }
-
-    bool INSN_isDivideOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isDivideOp();
-    }
-
-    bool INSN_isLogicOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isLogicOp();
-    }
-
-    bool INSN_isMinMaxOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMinMaxOp();
-    }
-
-    bool INSN_isMultiplyOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMultiplyOp();
-    }
-
-    bool INSN_isOtherALUOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isOtherALUOp();
-    }
-
-    bool INSN_isPermutationOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isPermutationOp();
-    }
-
-    bool INSN_isReductionOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isReductionOp();
-    }
-
-    bool INSN_isSqrtOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isSqrtOp();
-    }
-
-    // Helper
-    bool INSN_isHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isHelperOp();
-    }
-
-    bool INSN_isAddrGenHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isAddrGenHelperOp();
-    }
-
-    bool INSN_isBitLogicHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isBitLogicHelperOp();
-    }
-
-    bool INSN_isConversionHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isConversionHelperOp();
-    }
-
-    bool INSN_isMoveHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMoveHelperOp();
-    }
-
-    bool INSN_isOtherHelperOp(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isOtherHelperOp();
+        return insn->isBitALUOp();
     }
 
     // Branches
@@ -1746,7 +1508,7 @@ namespace EPAX {
 
     bool INSN_isConditionalBranch(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isConditionalBranch();
+        return insn->isConditionalJump();
     }
 
     bool INSN_isUnconditionalBranch(INSN insn){
@@ -1756,7 +1518,7 @@ namespace EPAX {
 
     bool INSN_isFunctionCall(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isFunctionCall();
+        return insn->isCall();
     }
 
     bool INSN_isReturn(INSN insn) {
@@ -1764,21 +1526,14 @@ namespace EPAX {
         return insn->isReturn();
     }
 
-    
-    // Memops
-    bool INSN_isAtomicMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isReturn();
-    }
-
-    bool INSN_isHintingMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isHintingMemop();
-    }
-
     bool INSN_isMemop(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isMemop();
+    }
+
+    bool INSN_isConditionalStore(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isConditionalStore();
     }
 
     bool INSN_isLoad(INSN insn){
@@ -1786,29 +1541,34 @@ namespace EPAX {
         return insn->isLoad();
     }
 
+    bool INSN_isNop(INSN insn){
+        EPAXVerifyType(INSN, insn);
+        return insn->isNop();
+    }
+
     bool INSN_isStore(INSN insn){
         EPAXVerifyType(INSN, insn);
         return insn->isStore();
     }
 
-    bool INSN_isPrefetch(INSN insn){
+    bool INSN_isSpecial(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isPrefetch();
+        return insn->isSpecial();
     }
 
-    bool INSN_isSingleMemop(INSN insn){
+    bool INSN_isSynchronization(INSN insn){
         EPAXVerifyType(INSN, insn);
-        return insn->isSingleMemop();
+        return insn->isSynchronization();
     }
 
-    bool INSN_isPairMemop(INSN insn){
+    uint32_t INSN_numLoadOperands(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isPairMemop();
+        return insn->getNumberOfOperandsLoadedTo();
     }
 
-    bool INSN_isMultipleMemop(INSN insn){
+    uint32_t INSN_numStoreOperands(INSN insn) {
         EPAXVerifyType(INSN, insn);
-        return insn->isMultipleMemop();
+        return insn->getNumberOfOperandsStoredFrom();
     }
 
     uint32_t INSN_size(INSN insn){
@@ -1826,31 +1586,6 @@ namespace EPAX {
         return insn->hasFallthrough();
     }
 
-    uint32_t INSN_destinationRegisterSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getDestinationRegisterSizeInBits();
-    }
-
-    uint32_t INSN_destinationDatatypeSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getDestinationDatatypeSizeInBits();
-    }
-
-    uint32_t INSN_sourceRegisterSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceRegisterSizeInBits();
-    }
-
-    uint32_t INSN_sourceDatatypeSizeInBits(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceDatatypeSizeInBits();
-    }
-
-    uint32_t INSN_sourceNumberOfElements(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        return insn->getSourceNumberOfElements();
-    }
-
     uint32_t INSN_groupNames(INSN insn, std::vector<std::string>& groups){
         EPAXVerifyType(INSN, insn);
         return insn->getGroupNames(groups);
@@ -1860,13 +1595,6 @@ namespace EPAX {
         EPAXVerifyType(INSN, insn);
         std::vector<std::string> groups;
         uint32_t count = INSN_groupNames(insn, groups);
-        return count;
-    }
-
-    uint32_t INSN_getWriteSize(INSN insn) {
-        EPAXVerifyType(INSN, insn);
-        // TODO verify insn is a memop?
-        uint32_t count = (uint32_t) insn->getWriteSize();
         return count;
     }
 
@@ -2012,10 +1740,6 @@ extern "C" {
         return (EPAX_bin)EPAX::BIN_create(s);
     }
 
-    uint32_t EPAX_bin_getSVELength(EPAX_bin bin){
-        return EPAX::BIN_getSVELength((EPAX::BIN)bin);
-    }
-
     const char* EPAX_bin_getName(EPAX_bin bin){
         std::string s(EPAX::BIN_getName((EPAX::BIN)bin));
         return s.c_str();
@@ -2047,11 +1771,6 @@ extern "C" {
 
     uint32_t EPAX_bin_fileSize(EPAX_bin bin){
         return EPAX::BIN_fileSize((EPAX::BIN)bin);
-    }
-
-    void EPAX_bin_printStaticFile(EPAX_bin bin, const char* fname){
-        std::string s(fname);
-        EPAX::BIN_printStaticFile((EPAX::BIN)bin, s);
     }
 
     EPAX_func EPAX_bin_fundFunc(EPAX_bin bin, uint64_t addr){
@@ -2326,7 +2045,7 @@ extern "C" {
         EPAXAssert(IS_VALID_PTR(bblList), "NULL pointer cannot be passed for "
           "output parameter");
         std::vector<EPAX::BBL> bv;
-        uint32_t res = EPAX::BBL_targets((EPAX::BBL)bbl, bv);
+        uint32_t res = EPAX::BBL_internalTargets((EPAX::BBL)bbl, bv);
 
         uint32_t cur = 0;
         for (std::vector<EPAX::BBL>::const_iterator it = bv.begin(); it != bv.end(); it++, cur++){
@@ -2419,10 +2138,6 @@ extern "C" {
         return (uint32_t)EPAX::INSN_isBranch((EPAX::INSN)insn);
     }
 
-    uint32_t EPAX_insn_isFpop(EPAX_insn insn){
-        return (uint32_t)EPAX::INSN_isFpOp((EPAX::INSN)insn);
-    }
-
     uint32_t EPAX_insn_isMemop(EPAX_insn insn){
         return (uint32_t)EPAX::INSN_isMemop((EPAX::INSN)insn);
     }
@@ -2446,18 +2161,6 @@ extern "C" {
 
     uint32_t EPAX_insn_fallsThrough(EPAX_insn insn){
         return (uint32_t)EPAX::INSN_fallsThrough((EPAX::INSN)insn);
-    }
-
-    uint32_t EPAX_insn_sourceRegisterSizeInBits(EPAX_insn insn){
-        return EPAX::INSN_sourceRegisterSizeInBits((EPAX::INSN)insn);
-    }
-
-    uint32_t EPAX_insn_sourceDatatypeSizeInBits(EPAX_insn insn){
-        return EPAX::INSN_sourceDatatypeSizeInBits((EPAX::INSN)insn);
-    }
-
-    uint32_t EPAX_insn_sourceNumberOfElements(EPAX_insn insn) {
-        return EPAX::INSN_sourceNumberOfElements((EPAX::INSN)insn);
     }
 
     uint32_t EPAX_insn_groupNames(EPAX_insn insn, char** groups){

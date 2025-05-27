@@ -7,6 +7,9 @@ EPAXDefs.hpp
 
 # And files created by make
 CapstoneClassification.cpp
+InstructionTable.hpp
+InstructionTable.cpp
+classification.stamp
 
 # Ignore .o files
 *.o

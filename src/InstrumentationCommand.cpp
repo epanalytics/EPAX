@@ -69,7 +69,7 @@ namespace EPAX {
         InstrumentationInstruction* insn = createInstrumentationInstruction(
           insnString, startAddr, instPoint);
         instPoint->addInstrumentationInsn(insn);
-        return (startAddr + insn->getNumBytes());
+        return (startAddr + insn->getMemorySize());
     }
 
     InstrumentationInstruction* InstrumentationCommand::
@@ -1425,10 +1425,10 @@ lowMemAddr  NZCV    sp
          * restore that pred back into itself
          * store predicate at R2
          */
-        uint16_t predRegNum = insn->getControlPredicate();
-        EPAXRegister eReg = EPAX_P_REG(predRegNum);
+        EPAXRegister predReg = insn->getPredicateRegister();
+        uint16_t predRegNum = GET_P_REG_NUM(predReg);
         pt->addRestorePredicateFromStackCommand(predRegNum, EPAXRegister_x3);
-        pt->addStorePredicateRegAtRegCommand(eReg, EPAXRegister_x2);
+        pt->addStorePredicateRegAtRegCommand(predReg, EPAXRegister_x2);
     }
 #endif
 
@@ -1645,7 +1645,7 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         DetailedInstruction* memInsn = pt->getInstrumentedInsn();
-        if (!(memInsn->isSveOp()))
+        if (!(memInsn->isScalableMemop()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
         // 5. Set isSWPrefetch
@@ -2111,14 +2111,8 @@ lowMemAddr  NZCV    sp
         EPAXAssert(memInsn->hasMemBaseRegister(), "Contiguous SVE addressing "
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
-        // TODO: getElementSize will not return the right size for ldr or str
-        // (should be 8 but will instead return the vectorLength). 
-        // We suspect that future changes to static analysis can alleviate this,
-        // so we will wait for those rather than try to fix it now
-        // TODO -- should return imm, not imm * mbytes
-        //int64_t offset = memInsn->getMemOperandDisplacement();
-        // TODO I'm assuming that these should be in bits
-        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t elementSize = (memInsn->isLoad() ?
+          memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
@@ -2230,7 +2224,8 @@ lowMemAddr  NZCV    sp
           "modes should have a base register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister ZRegToPass = EPAXRegister_INVALID;
-        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t elementSize = (memInsn->isLoad() ?
+          memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
 
@@ -2475,8 +2470,8 @@ lowMemAddr  NZCV    sp
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         // Returns imm, not imm * mbytes
         uint64_t offset = memInsn->getMemOperandDisplacement();
-        // TODO I'm assuming that these should be in bits
-        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t elementSize = (memInsn->isLoad() ?
+          memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
         uint64_t numElements = vectorLength / elementSize;
         uint64_t mBytes = memSize / 8;
@@ -2536,7 +2531,8 @@ lowMemAddr  NZCV    sp
           "modes should have an index register.");
         EPAXRegister baseReg = memInsn->getMemBaseRegister();
         EPAXRegister indexReg = memInsn->getMemIndexRegister();
-        uint64_t elementSize = memInsn->getElementSize();
+        uint64_t elementSize = (memInsn->isLoad() ?
+          memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
 
         uint64_t numElements = vectorLength / elementSize;
