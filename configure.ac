@@ -132,6 +132,31 @@ AC_SUBST(ASM_SOURCE)
 AC_SUBST(KEYSTONE_BUILD)
 AC_SUBST(BUILD_KEYSTONE)
 
+# Boost is required for the epaxtool library
+AC_ARG_WITH(boost, [AS_HELP_STRING([--with-boost=<path>],
+  [path to boost installation])], [boost=$withval],)
+
+# If boost not set, then check for it in default places
+if test "$boost" == ""; then
+    AC_CHECK_HEADER([boost/program_options.hpp],
+      [BOOST_INCLUDE=" " BOOST_LINK=" -l boost_program_options "],
+      [AC_MSG_ERROR(boost/program_options.hpp not found)])
+else
+    # If boost is set, then temporarily update flags to do check
+    BOOST_INCLUDE=" -I$boost/include "
+    BOOST_LINK=" -L$boost/lib -l boost_program_options "
+
+    SAVED_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="$CPPFLAGS $BOOST_INCLUDE"
+    AC_CHECK_HEADER([$boost/include/boost/program_options.hpp], [],
+      [AC_MSG_ERROR($boost/include/boost/program_options.hpp not found)])
+    # Restore flags
+    CPPFLAGS="$SAVED_CPPFLAGS"
+fi
+
+AC_SUBST(BOOST_INCLUDE)
+AC_SUBST(BOOST_LINK)
+
 AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
   [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
 
@@ -269,6 +294,8 @@ AC_WARN([asm/ptrace.h lacks struct user_pt_regs. we are assuming you are not on 
 export ASM_INCLUDE
 export ASM_LINK
 export ASM_SOURCE
+export BOOST_INCLUDE
+export BOOST_LINK
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE

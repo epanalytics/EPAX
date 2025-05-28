@@ -4,7 +4,7 @@ INCDIR       = ../include
 
 # compile settings
 CXX          = @CXX@
-INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ @EPA_INST_LIBS_INCLUDE@ @EPAX_TOOLS_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DEPAX_INST_TOOL -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
+INCLUDE      = @DISASM_INCLUDE@ @ASM_INCLUDE@ @BOOST_INCLUDE@ @EPA_INST_LIBS_INCLUDE@ @EPAX_TOOLS_INCLUDE@ -I. -I$(INCDIR) -I$(FMTDIR) @DEFS@ -DEPAX_INST_TOOL -DHAVE_@DISASM_SOURCE@ -DHAVE_@ASM_SOURCE@
 CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) -DEPAX_VERSION=$(EPAX_VERSION) -fopenmp
 
 ## TODO: detect these with autoconf
@@ -16,8 +16,9 @@ RM           = rm -rf
 CP           = cp
 
 LIBTGT   		 = $(LIBDIR)/libepaxtool.so
-LDALL      	 = -L$(LIBDIR) -lepax
-LDTOOLS      = -L$(LIBDIR) -lepaxtool -l boost_program_options
+LDALL      	 = -L$(LIBDIR) -lepax -fopenmp
+LDBOOST			 = @BOOST_LINK@
+LDTOOLS      = -L$(LIBDIR) -lepaxtool $(LDBOOST)
 
 FILS         = addressStream ariel
 TOOLBINS     = $(foreach var,$(FILS),$(BINDIR)/$(var))
@@ -36,7 +37,7 @@ epaxTool.o: epaxTool.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -march=native -c -o $@ $<
 
 $(LIBTGT): epaxTool.o
-	$(CXX) -o $@ epaxTool.o $(SHARED) $(LDFLAGS) -l boost_program_options
+	$(CXX) -o $@ epaxTool.o $(SHARED) $(LDFLAGS) $(LDBOOST)
 
 ## Building tools based on epaxtool
 

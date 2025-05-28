@@ -26,11 +26,11 @@ Direct any questions or comments to allysonc@epanalytics.com
 3. Initialize the following submodules like so:
 
   ```
-      $ git submodule init external/capstone
-      $ git submodule init external/keystone
-      $ git submodule init external/pyelftools
-      $ git submodule init external/epa-inst-libs
-      $ git submodule update
+      git submodule init external/capstone
+      git submodule init external/keystone
+      git submodule init external/pyelftools
+      git submodule init external/epa-inst-libs
+      git submodule update
   ```
 
   Note: `external/epax-tools`, `external/epax-unittests`, and
@@ -55,6 +55,8 @@ Here are configure options to consider:
       tools. Must also use `--with-sst-elements`.
   * `--with-sst-elements=/path/to/sst-elements` : To build SST-related
       instrumentation. Must also use `--with-sst-core`.
+  * `--with-boost=/path/to/boost` : To use a custom boost installation (see
+      below)
   * `--disable-mpi` : To build and instrument applications without MPI (not
                       recommended)
 
@@ -71,6 +73,20 @@ configure script is not picking up the compilers, set them with:
   * `MPICXX=<MPI C++ compiler>` : Specify the MPI wrapper for the C++ compiler
   * `MPIFC=<MPI Fortran compiler>` : Specify the MPI wrapper for the fortran
       compiler
+
+#### Custom Boost Installation
+
+The EPAX Ariel tool uses boost's `program_options` for parsing. To use it:
+
+```
+      wget https://archives.boost.io/release/1.88.0/source/boost_1_88_0.tar.gz
+      tar -zxvf boost_1_88_0.tar.gz 
+      cd boost_1_88_0/
+      ./bootstrap.sh --with-libraries=program_options --prefix=$HOME/boost_install
+      ./b2 install
+      ...
+      cd /path/to/epax; ./configure --with-boost=$HOME/boost_install
+```
 
 ### Make
 

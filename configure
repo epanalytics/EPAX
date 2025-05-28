@@ -634,6 +634,8 @@ EPAX_TOOLS_INCLUDE
 EPAX_TOOLS_HOME
 BUILD_EPAX_TOOLS
 subdirs
+BOOST_LINK
+BOOST_INCLUDE
 BUILD_KEYSTONE
 KEYSTONE_BUILD
 ASM_SOURCE
@@ -686,6 +688,7 @@ infodir
 docdir
 oldincludedir
 includedir
+runstatedir
 localstatedir
 sharedstatedir
 sysconfdir
@@ -711,6 +714,7 @@ enable_option_checking
 with_lineinfo
 with_capstone
 with_keystone
+with_boost
 with_epax_tools
 enable_pebil_libs
 enable_sve_insns
@@ -771,6 +775,7 @@ datadir='${datarootdir}'
 sysconfdir='${prefix}/etc'
 sharedstatedir='${prefix}/com'
 localstatedir='${prefix}/var'
+runstatedir='${localstatedir}/run'
 includedir='${prefix}/include'
 oldincludedir='/usr/include'
 docdir='${datarootdir}/doc/${PACKAGE_TARNAME}'
@@ -1023,6 +1028,15 @@ do
   | -silent | --silent | --silen | --sile | --sil)
     silent=yes ;;
 
+  -runstatedir | --runstatedir | --runstatedi | --runstated \
+  | --runstate | --runstat | --runsta | --runst | --runs \
+  | --run | --ru | --r)
+    ac_prev=runstatedir ;;
+  -runstatedir=* | --runstatedir=* | --runstatedi=* | --runstated=* \
+  | --runstate=* | --runstat=* | --runsta=* | --runst=* | --runs=* \
+  | --run=* | --ru=* | --r=*)
+    runstatedir=$ac_optarg ;;
+
   -sbindir | --sbindir | --sbindi | --sbind | --sbin | --sbi | --sb)
     ac_prev=sbindir ;;
   -sbindir=* | --sbindir=* | --sbindi=* | --sbind=* | --sbin=* \
@@ -1160,7 +1174,7 @@ fi
 for ac_var in	exec_prefix prefix bindir sbindir libexecdir datarootdir \
 		datadir sysconfdir sharedstatedir localstatedir includedir \
 		oldincludedir docdir infodir htmldir dvidir pdfdir psdir \
-		libdir localedir mandir
+		libdir localedir mandir runstatedir
 do
   eval ac_val=\$$ac_var
   # Remove trailing slashes.
@@ -1313,6 +1327,7 @@ Fine tuning of the installation directories:
   --sysconfdir=DIR        read-only single-machine data [PREFIX/etc]
   --sharedstatedir=DIR    modifiable architecture-independent data [PREFIX/com]
   --localstatedir=DIR     modifiable single-machine data [PREFIX/var]
+  --runstatedir=DIR       modifiable per-process data [LOCALSTATEDIR/run]
   --libdir=DIR            object code libraries [EPREFIX/lib]
   --includedir=DIR        C header files [PREFIX/include]
   --oldincludedir=DIR     C header files for non-gcc [/usr/include]
@@ -1359,6 +1374,7 @@ Optional Packages:
 allow build without line information
   --with-capstone=<path>  path to capstone installation
   --with-keystone=<path>  path to keystone installation
+  --with-boost=<path>     path to boost installation
   --with-epax-tools=<path>
                           specify path to epax tools
 
@@ -4657,6 +4673,47 @@ fi
 
 
 
+# Boost is required for the epaxtool library
+
+# Check whether --with-boost was given.
+if test "${with_boost+set}" = set; then :
+  withval=$with_boost; boost=$withval
+fi
+
+
+# If boost not set, then check for it in default places
+if test "$boost" == ""; then
+    ac_fn_cxx_check_header_mongrel "$LINENO" "boost/program_options.hpp" "ac_cv_header_boost_program_options_hpp" "$ac_includes_default"
+if test "x$ac_cv_header_boost_program_options_hpp" = xyes; then :
+  BOOST_INCLUDE=" " BOOST_LINK=" -l boost_program_options "
+else
+  as_fn_error $? "boost/program_options.hpp not found" "$LINENO" 5
+fi
+
+
+else
+    # If boost is set, then temporarily update flags to do check
+    BOOST_INCLUDE=" -I$boost/include "
+    BOOST_LINK=" -L$boost/lib -l boost_program_options "
+
+    SAVED_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="$CPPFLAGS $BOOST_INCLUDE"
+    as_ac_Header=`$as_echo "ac_cv_header_$boost/include/boost/program_options.hpp" | $as_tr_sh`
+ac_fn_cxx_check_header_mongrel "$LINENO" "$boost/include/boost/program_options.hpp" "$as_ac_Header" "$ac_includes_default"
+if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
+
+else
+  as_fn_error $? "$boost/include/boost/program_options.hpp not found" "$LINENO" 5
+fi
+
+
+    # Restore flags
+    CPPFLAGS="$SAVED_CPPFLAGS"
+fi
+
+
+
+
 
 # Check whether --with-epax_tools was given.
 if test "${with_epax_tools+set}" = set; then :
@@ -4923,6 +4980,8 @@ fi
 export ASM_INCLUDE
 export ASM_LINK
 export ASM_SOURCE
+export BOOST_INCLUDE
+export BOOST_LINK
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE
