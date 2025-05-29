@@ -677,6 +677,11 @@ namespace EPAX {
         return false;
     }
 
+    // Return if this insn uses post-index addressing
+    bool CapstoneInstructionV8::isPostIndexed() {
+        return info->detail->aarch64.post_index;
+    }
+
     // Return if this insn has a floating point register in the 2nd operand
     // Mostly to be used for determining classification
     bool CapstoneInstructionV8::isSecondOperandFPRegister() {
@@ -1627,6 +1632,20 @@ namespace EPAX {
 
     // Returns the displacement, which can be 0
     int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
+        // Capstone now includes the post-index immediate as the dispacement
+        // in the memory operand. This function is currently only used for two
+        // reasons:
+        //    ElfBinary -- detecting the immediate in a regularly indexed ldr
+        //                 insn in the PLT section
+        //    Address Stream Instrumentation
+        //              -- calculating the address that is accessed be a
+        //                 memory operation
+        // In the first case, post-indexing is not relevant. In the second,
+        // we don't want to include the post-index displacement since that
+        // will get added AFTER the memory access. Thus, if this is a post-
+        // indexed instruction, then return 0
+        if (isPostIndexed())
+            return 0;
         cs_aarch64_op memOp = getMemoryOperand();
         EPAXAssert(memOp.type == AARCH64_OP_MEM, "getMemOperandDisplacement "
           "should only be used on memory operands. Perhaps you want "
