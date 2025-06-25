@@ -1990,22 +1990,21 @@ lowMemAddr  NZCV    sp
         // If we do an extension (can do extension and a shift)
         if (memInsn->doesMemOperandExtend()) {
             doMove = false;
-            // NOTE: According to the ARM documentation, sxtw exists but not
-            // uxtw or sxtx. However, Keystone recognizes uxtw so we can use
-            // that string. It doesn't recognize sxtx, so if that string is
-            // returned, we will have to modify the code below to accommodate
-            // it. The assertion below should tell us if we encounter this
-            // problem
             std::string extString = memInsn->getMemOperandExtendString();
-            EPAXAssert(!extString.compare("sxtw") || !extString.compare("uxtw"),
-              "Memory Instruction @ "<< std::hex << memInsn->getMemoryAddress()
-              << " does an extension that we currently don't handle\n");
-            command.str("");
-            command << extString << " " << reg1Str << ", " <<
-              EPAXRegisterString[indexReg];
-            pt->addSimpleCommand(command.str());
-            // Reset indexReg to R1 in case this does a shift
-            indexReg = reg1;
+            if (!extString.compare("sxtw") || !extString.compare("uxtw")) {
+                command.str("");
+                command << extString << " " << reg1Str << ", " <<
+                  EPAXRegisterString[indexReg];
+                pt->addSimpleCommand(command.str());
+                // Reset indexReg to R1 in case this does a shift
+                indexReg = reg1;
+            } else if (!extString.compare("sxtx")) {
+                ; // Extend 64-bit to 64-bit -- i.e a nop. Do nothing
+            } else {
+                EPAXAssert(false, "Memory Instruction @ "<< std::hex
+                  << memInsn->getMemoryAddress()
+                  << " does an extension that we currently don't handle\n");
+            }
         }
 
         // If we do a shift
