@@ -1649,15 +1649,23 @@ lowMemAddr  NZCV    sp
         // First figure out what kind of entry this going to be MEM_ENTRY or
         // something else
         bool multOps = false;
-        if (isLoad)
+        bool multElements = false;
+        if (isLoad) {
             multOps = (memInsn->getNumberOfOperandsLoadedTo() > 1);
-        else
+            multElements = (memInsn->getInputNumberOfElements() >
+              EPAXNumElements_1);
+        } else {
             multOps = (memInsn->getNumberOfOperandsStoredFrom() > 1);
+            multElements = (memInsn->getResultNumberOfElements() >
+              EPAXNumElements_1);
+        }
 
         bool useMemEntry = true;
-        // SVE ops and using multiple ops (e.g. ldp) can't use MEM_ENTRY
+        // SVE ops, vector ops and those that use multiple ops (e.g. ldp)
+        // can't use MEM_ENTRY
         if (memInsn->isScalableMemop()) useMemEntry = false;
         if (multOps) useMemEntry = false;
+        if (multElements) useMemEntry = false;
         if (isInsnCount)
             setBufferEntryValue(pt, INSN_COUNT, offsetof(BufferEntry, type),
               sizeof(EntryType));
@@ -2132,9 +2140,46 @@ lowMemAddr  NZCV    sp
         uint64_t elementSize = (memInsn->isLoad() ?
           memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = elementSize;
-        uint64_t numElements = memInsn->isLoad() ?
-          memInsn->getNumberOfOperandsLoadedTo() :
-          memInsn->getNumberOfOperandsStoredFrom();
+        uint64_t numOperands = 0;
+        EPAXNumElements elementsEnum = EPAXNumElements_INVALID;
+        if (isLoad) {
+            numOperands = memInsn->getNumberOfOperandsLoadedTo();
+            elementsEnum = memInsn->getInputNumberOfElements();
+        } else {
+            numOperands = memInsn->getNumberOfOperandsStoredFrom();
+            elementsEnum = memInsn->getResultNumberOfElements();
+        }
+        EPAXAssert(numOperands > 0, "Found an irregular number of operands");
+        EPAXAssert(elementsEnum >= EPAXNumElements_1 && elementsEnum <=
+          EPAXNumElements_64, "Found an irregular number of elements");
+        uint64_t numElements = 0;
+        switch(elementsEnum) {
+          case EPAXNumElements_1:
+            numElements = 1;
+            break;
+          case EPAXNumElements_2:
+            numElements = 2;
+            break;
+          case EPAXNumElements_4:
+            numElements = 4;
+            break;
+          case EPAXNumElements_8:
+            numElements = 8;
+            break;
+          case EPAXNumElements_16:
+            numElements = 16;
+            break;
+          case EPAXNumElements_32:
+            numElements = 32;
+            break;
+          case EPAXNumElements_64:
+            numElements = 64;
+            break;
+          default:
+            EPAXAssert(false, "Something went wrong with the number of "
+              "elements");
+        }
+        numElements = numElements * numOperands;
 
         // Fill the entry type with EPAX_VECTOR_ENTRY
         setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
