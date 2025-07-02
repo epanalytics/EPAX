@@ -6759,6 +6759,20 @@
             "resulttype": "predicate"
         }
     },
+    "UADDLV": {
+        "mnemonic": "UADDLV",
+        "isnop": false,
+        "datatype": {
+            "canconvert": true,
+            "inputtype": "int",
+            "resulttype": "int"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": false
+        },
+        "isspecial": false
+    },
     "UADDV": {
         "mnemonic": "UADDV",
         "isnop": false,
