@@ -400,6 +400,10 @@ namespace EPAX {
             return EPAX_Z_REG(csRegister - AARCH64_REG_Z0);
         if (csRegister == AARCH64_REG_WSP)
             return EPAXRegister_wsp;
+        if (csRegister == AARCH64_REG_XZR)
+            return EPAXRegister_xzr;
+        if (csRegister == AARCH64_REG_WZR)
+            return EPAXRegister_wzr;
         return EPAXRegister_INVALID;
     }
 
@@ -1625,6 +1629,8 @@ namespace EPAX {
         EPAXAssert (memOp.type == AARCH64_OP_MEM, "Attempting to get index "
           "from an operand that is not of type AARCH64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.index);
+        if (convert == EPAXRegister_INVALID)
+            fprintf(stderr, "ACC: Problem insn at %#lx\n", getMemoryAddress());
         EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
           "and grabbing index register\n");
         return convert;

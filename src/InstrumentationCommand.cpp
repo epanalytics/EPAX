@@ -224,7 +224,7 @@ namespace EPAX {
         } else if (immediate < 0 && subImmediate <= 0xffff) {
             stream.str("");
             stream << "movz " << EPAXRegisterString[tempReg] << ", #"
-              << HEX(immediate);
+              << HEX(subImmediate);
             startAddr = submitInstructionFromString(stream.str(), startAddr);
             stream.str("");
             stream << "sub " << EPAXRegisterString[destinationReg] << ", "
@@ -539,8 +539,10 @@ namespace EPAX {
         EPAXAssert((offset % 8) == 0, "adding to SP here must have an offset "
           "evenly divisible by 8.");
         std::stringstream addStrStr;
-        addStrStr << "add " << destRegStr << ", SP, #" 
-          << offset;
+        addStrStr << "movz " << destRegStr << ", #" << HEX(offset);
+        startAddr = submitInstructionFromString(addStrStr.str(), startAddr);
+        addStrStr.str("");
+        addStrStr << "add " << destRegStr << ", sp, " << destRegStr;
         return submitInstructionFromString(addStrStr.str(), startAddr);
     }
 
@@ -585,7 +587,7 @@ lowMemAddr  NZCV    sp
         }
         if (origRegEnum >= EPAXRegister_x0 && origRegEnum >= EPAXRegister_x29) {
             // very similar to q0-q3, a little more tricky with the pairs
-            uint64_t scaledDown = origRegEnum;
+            uint64_t scaledDown = GET_X_REG_NUM(origRegEnum);
             // luckily with the way they are stacked this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -613,12 +615,15 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z5      sp+16+(256*2)
-            z4      sp+16+(256*3)
-            z3      sp+16+(256*4)
-            z2      sp+16+(256*5)
-            z1      sp+16+(256*6)
-            z0      sp+16+(256*7)
+            z8      sp+16+(256*2)
+            z7      sp+16+(256*3)
+            z6      sp+16+(256*4)
+            z5      sp+16+(256*5)
+            z4      sp+16+(256*6)
+            z3      sp+16+(256*7)
+            z2      sp+16+(256*8)
+            z1      sp+16+(256*9)
+            z0      sp+16+(256*10)
             x30     sp+16+(256*8)
             x28,x29 sp+16+(256*8)+(16*1) (<< is x28) (<<x29 is +8)
             x26,x27 sp+16+(256*8)+(16*2)
@@ -644,15 +649,22 @@ lowMemAddr  NZCV    sp
             p1      sp+16+(256*8)+(16*16)+(32*6)
             p0      sp+16+(256*8)+(16*16)+(32*7)
             sp      sp+16+(256*8)+(16*16)+(32*8)+128
-         */ 
-            
+         */
+
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+
+        // To restore an X register, need to go at least past the flags
+        // and the Z registers
+        uint64_t offset = spaceForFlags + (numZsSaved * spacePerZ);
+        
         if (origRegEnum == EPAXRegister_x30) {
-            // load from sp+16+(256*8)
-            return loadSPFromOffsetInto(startAddr, (256*8)+16);
+            // x30 is the first one
+            return loadSPFromOffsetInto(startAddr, offset);
         }
         if (origRegEnum >= EPAXRegister_x0 && origRegEnum <= EPAXRegister_x29) {
             // more of the same with more stuff
-            uint64_t scaledDown = origRegEnum;
+            uint64_t scaledDown = GET_X_REG_NUM(origRegEnum);
             // luckily with the way they are stack this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -662,7 +674,7 @@ lowMemAddr  NZCV    sp
             multiple = multiple + 1;
             uint64_t prelimOffset = 16 * multiple;
             // odd numbers are 8 higher, additional additionalCharges may apply
-            uint64_t additionalCharges = 16+(256*8);
+            uint64_t additionalCharges = offset;
             if ((scaledDown % 2) == 1) {
                 additionalCharges = additionalCharges + 8;
             }
@@ -676,8 +688,13 @@ lowMemAddr  NZCV    sp
 
         if (origRegEnum == EPAXRegister_sp) {
             // load from sp+16+(256*8)+(16*16)+(32*8)+128
+            // Pairs of Xs, + single X (x30) = 15 + 1 = 16
+            uint64_t numXsSaved = 16; uint64_t spacePerX = 16;
+            uint64_t numPsSaved = 8;  uint64_t spacePerP = 32;
+            offset += (numXsSaved * spacePerX);
+            offset += (numPsSaved * spacePerP);
             // we don't load from sp, we just add to it
-            return movSPPlusOffsetInto(startAddr, 16+(256*8)+(16*16)+(32*8)+128);
+            return movSPPlusOffsetInto(startAddr, offset + 128);
         }
 #endif
         // if we got here we encountered an unsupported register
@@ -706,41 +723,34 @@ lowMemAddr  NZCV    sp
       startAddr) {
         uint64_t offset = 0;
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
-        switch(predRegNum) {
-        case 0:
-            offset = 16+(256*8)+(16*16)+(32*7);
-            break;
-        case 1:
-            offset = 16+(256*8)+(16*16)+(32*6);
-            break;
-        case 2:
-            offset = 16+(256*8)+(16*16)+(32*5);
-            break;
-        case 3:
-            offset = 16+(256*8)+(16*16)+(32*4);
-            break;
-        case 4:
-            offset = 16+(256*8)+(16*16)+(32*3);
-            break;
-        case 5:
-            offset = 16+(256*8)+(16*16)+(32*2);
-            break;
-        case 6:
-            offset = 16+(256*8)+(16*16)+(32*1);
-            break;
-        case 7:
-            offset = 16+(256*8)+(16*16);
-            break;
-        // TODO add error handling
-        default:
-            break;
-        }
+
+        // See RestoreFromStackCommand for calculating the offset but it looks
+        // like:
+        //    flags
+        //    Z regs
+        //    X regs
+        //    P regs
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+        // Pairs of Xs, + single X (x30) = 15 + 1 = 16
+        uint64_t numXsSaved = 16; uint64_t spacePerX = 16;
+        uint64_t numPsSaved = 8;  uint64_t spacePerP = 32;
+        EPAXAssert(predRegNum >= 0 && predRegNum < numPsSaved,
+          "Found an unsaved predicate register. Can't restore it.");
+
+        offset = spaceForFlags + (numZsSaved * spacePerZ);
+        offset += (numXsSaved * spacePerX);
+        offset += ((numPsSaved - 1 - predRegNum) * spacePerP);
 
         // tempReg = stack address that holds the value of the predicate
         // register
         std::stringstream addOp;
-        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
-          std::dec << offset;
+        addOp << "movz " << EPAXRegisterString[tempReg] << ", #"
+           << HEX(offset);
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
+        addOp.str("");
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, " <<
+          EPAXRegisterString[tempReg];
         startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr pN, [tempReg]
@@ -782,8 +792,12 @@ lowMemAddr  NZCV    sp
 
         // tempReg = stack address that holds the value of the Z register
         std::stringstream addOp;
-        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
-          std::dec << offset;
+        addOp << "movz " << EPAXRegisterString[tempReg] << ", #"
+           << HEX(offset);
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
+        addOp.str("");
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, " <<
+          EPAXRegisterString[tempReg];
         startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr zN, [tempReg]
@@ -808,38 +822,22 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z5      sp+16+(256*2)
-            z4      sp+16+(256*3)
-            z3      sp+16+(256*4)
-            z2      sp+16+(256*5)
-            z1      sp+16+(256*6)
-            z0      sp+16+(256*7)*/
-        if (zRegNum == 10) {
-            // load from sp+16
-            return loadSPFromOffsetIntoZReg(startAddr, 16);
-        }
-        if (zRegNum == 9) {
-            // load from sp+16+(256*1)
-            return loadSPFromOffsetIntoZReg(startAddr, 16+256);
-        }
-        if (zRegNum >= 0 && zRegNum <= 5) {
-            // z5 is sp+16+(256*2);
-            // z0 is sp+16+(256*7)
-            // since we are going in decreasing order, the multiple should go 
-            // down as zRegNum goes up, limits are 0 to 5
-            uint64_t multiple = 5 - zRegNum;
-            // z5 >> 5-5=0;0+2=2; :) z0 >> 5-0=5;5+2=7; :)
-            multiple = multiple + 2;
-            uint64_t prelimOffset = 256*multiple;
-            uint64_t additionalCharges = 16;
-            uint64_t finalOffset = prelimOffset + additionalCharges;
-            // load from sp+finalOffset
-            return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
-        }
-        // Did not save this register. Warn? and return
-        EPAXWarn("Found a z reg we need that we haven't saved: " << 
-          std::dec << zRegNum);
-        return startAddr;
+            z8      sp+16+(256*2)
+            z7      sp+16+(256*3)
+            z6      sp+16+(256*4)
+            z5      sp+16+(256*5)
+            z4      sp+16+(256*6)
+            z3      sp+16+(256*7)
+            z2      sp+16+(256*8)
+            z1      sp+16+(256*9)
+            z0      sp+16+(256*10)*/
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+        uint64_t offset = spaceForFlags;
+        EPAXAssert (zRegNum < numZsSaved && zRegNum >= 0, "Trying to restore "
+          "a z register that we haven't saved.");
+        offset += (spacePerZ * (numZsSaved - 1 - zRegNum));
+        return loadSPFromOffsetIntoZReg(startAddr, offset);
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
