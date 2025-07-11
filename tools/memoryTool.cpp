@@ -117,10 +117,10 @@ void MemoryTool::collectBlocksToInstrument(std::set<std::string>&
                     uint64_t addr = EPAX::INSN_addr(insn);
                     // Increment the total number of mem ids for this block
                     memidsInBlock++;
-                    // If there is a load AND a store, then increase again
-                    if (EPAX::INSN_isLoad(insn) && (EPAX::INSN_isStore(insn) ||
-                        EPAX::INSN_isConditionalStore(insn)))
-                        memidsInBlock++;
+                    //// If there is a load AND a store, then increase again
+                    //if (EPAX::INSN_isLoad(insn) && (EPAX::INSN_isStore(insn) ||
+                    //    EPAX::INSN_isConditionalStore(insn)))
+                    //    memidsInBlock++;
 
                     // Check if this mem insn uses a predicate register
                     if (EPAX::INSN_isPredicated(insn))
@@ -412,7 +412,7 @@ void MemoryTool::instrumentMemoryOperations() {
                 memopIDInBin++;
             } // if load
             
-            if (EPAX::INSN_isStore(insn)) {
+            if (EPAX::INSN_isStore(insn) && !EPAX::INSN_isLoad(insn)) {
 
 #ifndef SLIMSTATS
                 bool isFP = EPAX::INSN_isResultFP(insn);
@@ -595,7 +595,7 @@ void ArielTool::instrumentMemoryOperations() {
                 numNonMemops = 0;
             } // if load
             
-            if (EPAX::INSN_isStore(insn)) {
+            if (EPAX::INSN_isStore(insn) && !EPAX::INSN_isLoad(insn)) {
                 bool isFP = EPAX::INSN_isResultFP(insn);
                 int32_t sizeInBits = EPAX::INSN_getResultElementSize(insn);
                 bool isDP = (sizeInBits > 32);

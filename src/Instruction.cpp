@@ -1452,8 +1452,8 @@ namespace EPAX {
     // Does this memory instruction load/store a scalable number of elements?
     // i.e., does this load to/store from a Z register?
     bool DetailedInstruction::isScalableMemop() {
-        EPAXAssert(!(isLoad() && isStore()), "This algorithm does not "
-          "handle memops that are both loads and stores");
+        //EPAXAssert(!(isLoad() && isStore()), "This algorithm does not "
+        //  "handle memops that are both loads and stores");
 
         // If this is a load, check if the instruction ends with scalable
         // elements
