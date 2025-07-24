@@ -7,7 +7,7 @@ CXX          = @CXX@
 INCLUDE      = -I. -I$(INCDIR)
 CXXFLAGS     = @CXXFLAGS@ $(INCLUDE) @CXX11_DEFS@
 LDFLAGS      = @LDFLAGS@
-EPAX_LINK    = -L$(LIBDIR) -lepax
+EPAX_LINK    = -L$(LIBDIR) -lepax -fopenmp
 
 ## TODO: detect these with autoconf
 RM           = rm -rf

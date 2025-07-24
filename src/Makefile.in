@@ -1,4 +1,3 @@
-BINDIR       = ../bin
 LIBDIR       = ../lib
 INCDIR       = ../include
 FMTDIR       = ../formats
@@ -23,9 +22,8 @@ AR           = ar cruv
 RM           = rm -rf
 CP           = cp
 
-BINTGT       = epax
-LIBTGT       = lib$(BINTGT).so
-LDLOCAL      = -L. -l$(BINTGT)
+LIBTGT       = libepax.so
+LDLOCAL      = -L. -lepax
 
 FILS         = BaseClass BasicBlock Binary CapstoneClassification ControlFlow EPAXCommonInternal InstrumentationPoint InstrumentationCommand Instruction CapstoneInstruction InstructionTable InputFile OutputFile ElfBinary Function Interface MachOBinary LineInformation Link Loop Section Symbol
 SRCS         = $(foreach var,$(FILS),$(var).cpp)
@@ -33,9 +31,9 @@ OBJS         = $(foreach var,$(FILS),$(var).o)
 
 CLASSIFIER   = $(FMTDIR)/InstructionDictionary/BaseInstructions.json
 
-.PHONY: all lib bin local-install clean depend interface
+.PHONY: all lib clean depend interface
 
-all: lib bin local-install
+all: lib
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
@@ -62,18 +60,10 @@ InstrumentationCommand.o: InstrumentationCommand.cpp EPAXCommonInternal.o
 	$(CXX) $(CXXFLAGS) $(PICFLAGS) -c -o $@ $<
 
 lib: $(LIBTGT)
-
-bin: $(BINTGT)
-
-$(BINTGT): $(BINTGT).o $(LIBTGT)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $(LDLOCAL) $(INCLOCAL)
+	$(CP) $(LIBTGT) $(LIBDIR)
 
 $(LIBTGT): interface $(OBJS)
 	$(CXX) -o $@ $(OBJS) $(SHARED) $(LDFLAGS)
-
-local-install: $(BINTGT) $(LIBTGT)
-	$(CP) $(LIBTGT) $(LIBDIR)
-	$(CP) $(BINTGT) $(BINDIR)
 
 depend: interface
 	g++ -E -MM $(INCLUDE) $(SRCS) CapstoneClassification.cpp > .EPAX_DEPENDS
@@ -83,6 +73,6 @@ $(INCDIR)/Interface.h: $(INCDIR)/Interface.hpp c_interface.py
 	$(PYC) ./c_interface.py $@pp $@
 
 clean:
-	$(RM) *.o $(LIBTGT) $(BINTGT) $(INCDIR)/Interface.h $(GENERATED_FILES) classification.stamp
+	$(RM) *.o $(LIBTGT) $(INCDIR)/Interface.h $(GENERATED_FILES) classification.stamp
 
 -include .EPAX_DEPENDS

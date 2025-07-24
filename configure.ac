@@ -132,8 +132,44 @@ AC_SUBST(ASM_SOURCE)
 AC_SUBST(KEYSTONE_BUILD)
 AC_SUBST(BUILD_KEYSTONE)
 
+# Boost is required for the epaxtool library
+AC_ARG_WITH(boost, [AS_HELP_STRING([--with-boost=<path>],
+  [path to boost installation])], [boost=$withval],)
+
+# If boost not set, then check for it in default places
+if test "$boost" == ""; then
+    AC_CHECK_HEADER([boost/program_options.hpp],
+      [BOOST_INCLUDE=" " BOOST_LINK=" -l boost_program_options "],
+      [AC_MSG_ERROR(boost/program_options.hpp not found)])
+else
+    # If boost is set, then temporarily update flags to do check
+    BOOST_INCLUDE=" -I$boost/include "
+    BOOST_LINK=" -L$boost/lib -l boost_program_options "
+
+    SAVED_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="$CPPFLAGS $BOOST_INCLUDE"
+    AC_CHECK_HEADER([$boost/include/boost/program_options.hpp], [],
+      [AC_MSG_ERROR($boost/include/boost/program_options.hpp not found)])
+    # Restore flags
+    CPPFLAGS="$SAVED_CPPFLAGS"
+fi
+
+AC_SUBST(BOOST_INCLUDE)
+AC_SUBST(BOOST_LINK)
+
 AC_ARG_WITH(epax_tools, [AS_HELP_STRING([--with-epax-tools=<path>],
   [specify path to epax tools])], [epax_tools=$withval], [epax_tools=default])
+
+if test "x$epax_tools" == "xdefault"; then
+    AC_MSG_CHECKING([for epax-tools submodule])
+    if test -f "external/epax-tools/src/vecMeterTool.cpp"; then
+        AC_MSG_RESULT([found])
+    else
+        AC_MSG_RESULT([not found])
+        epax_tools="no"
+        AC_MSG_NOTICE([Could not find the epax-tools submodule. Continuing without it])
+    fi
+fi
 
 # If user has epax_tools, we will check if they have disabled pebil repos.
 # Epax-tools will be in charge of configuring, building, etc, but it will 
@@ -152,6 +188,13 @@ if test "x$pebil_libs_ok" != "xno"; then
     EPA_INST_LIBS_PATH="$(pwd)/external/epa-inst-libs"
     EPA_INST_LIBS_INCLUDE="-DHAVE_EPA_INST_LIBS -I\${INST_LIBS_ROOT}"
 fi
+
+# Set where to place bins and libs produced by epa-inst-libs
+INST_LIBS_LIBDIR="\$(EPAX_ROOT)/lib"
+INST_LIBS_BINDIR="\$(EPAX_ROOT)/bin"
+
+# Set that our instrumentation tool is EPAX
+INST_TOOL_FLAGS="-DEPAX_INST_TOOL"
 
 EPAX_TOOLS_INCLUDE=""
 if test "x$epax_tools" != "xno"; then
@@ -251,9 +294,14 @@ AC_WARN([asm/ptrace.h lacks struct user_pt_regs. we are assuming you are not on 
 export ASM_INCLUDE
 export ASM_LINK
 export ASM_SOURCE
+export BOOST_INCLUDE
+export BOOST_LINK
 export DISASM_INCLUDE
 export DISASM_LINK
 export DISASM_SOURCE
+export INST_LIBS_BINDIR
+export INST_LIBS_LIBDIR
+export INST_TOOL_FLAGS
 export SLIM_STATS
 
 # Checks for typedefs, structures, and compiler characteristics.
@@ -271,6 +319,7 @@ AC_TYPE_UINT64_T
 
 AC_CONFIG_FILES([Makefile
                  src/Makefile
+                 tools/Makefile
                  examples/Makefile
                  env/bashrc
                  env/cshrc

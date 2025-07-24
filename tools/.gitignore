@@ -1,0 +1,6 @@
+# Ignore .o and .so files
+*.o
+*.so
+
+# Ignore auto-generated Makefile
+Makefile

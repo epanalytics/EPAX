@@ -9,7 +9,7 @@ CAPSTONE_LIB = $(CAPSTONE_HOME)/libcapstone.so.5
 # Keystone vars
 BUILD_KEYSTONE = @BUILD_KEYSTONE@
 KEYSTONE_BUILD = @KEYSTONE_BUILD@
-KEYSTONE_LIB = $(KEYSTONE_BUILD)/lib/libkeystone.so
+KEYSTONE_LIB = $(KEYSTONE_BUILD)/lib/libkeystone.a
 
 # Tools
 BUILD_EPAX_TOOLS = @BUILD_EPAX_TOOLS@
@@ -31,28 +31,23 @@ ifeq ($(BUILD_KEYSTONE),yes)
 		PREREQS += $(KEYSTONE_LIB)
 		VERYCLEANS += clean-keystone
 endif
-TOOLS = 
+TOOLS = tools
 CLEANS = 
 ifeq ($(BUILD_EPAX_TOOLS),yes)
-		TOOLS += tools
-		CLEANS += clean-tools
+		TOOLS += ext-tools
+		CLEANS += clean-ext-tools
 endif
 
-.PHONY: all lib bin clean examples local-install depend interface prereqs veryclean tools
+.PHONY: all lib bin clean examples local-install depend interface prereqs veryclean tools ext-tools
 
-all: lib bin interface examples local-install $(TOOLS)
+all: lib bin interface examples $(TOOLS)
 
 prereqs: $(PREREQS)
 
 lib: prereqs
 	$(MAKE) -C src/ lib
-	cp src/libepax.so lib
 
 bin: lib
-	$(MAKE) -C src/ bin
-
-local-install: bin lib
-	$(MAKE) -C src/ local-install
 
 interface:
 	$(MAKE) -C src/ interface
@@ -78,15 +73,20 @@ $(KEYSTONE_LIB):
 clean-keystone:
 	./scripts/clean-keystone.sh $(KEYSTONE_BUILD)
 
-tools:
+tools: lib
+	$(MAKE) -C tools/
+
+ext-tools: tools
 	$(MAKE) -C $(EPAX_TOOLS_HOME)
 
-clean-tools:
+clean-ext-tools:
 	$(MAKE) -C $(EPAX_TOOLS_HOME) clean
 
 clean: $(CLEANS)
 	$(MAKE) -C src/ clean
+	$(MAKE) -C tools/ clean
 	$(MAKE) -C examples/ clean
-	rm -f lib/libepax.so
+	rm -f lib/lib*.so
+	rm -f bin/*
 
 veryclean: $(VERYCLEANS)

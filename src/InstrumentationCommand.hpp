@@ -472,10 +472,12 @@ namespace EPAX {
         int64_t memopNumberInBlock;   // 0-indexed
 
         // BufferEntry Data
+        bool isInsnCount;
         uint8_t isSWPrefetch;
         uint8_t isLoad;
         uint64_t imageID;
         uint64_t memseq;
+        uint64_t regularInsns; // # non-memory insns b4 the memop
 
         // Instrumentation Data
         bool saveRegs = true;
@@ -497,9 +499,11 @@ namespace EPAX {
 
         // Setters
         void setPrefetch(uint8_t p) { isSWPrefetch = p; }
+        void setInsnCount() { isInsnCount = true; }
         void setIsLoad(uint8_t l) { isLoad = l; }
         void setImageID(uint64_t i) { imageID = i; }
         void setMemseq(uint64_t s) { memseq = s; }
+        void setRegularInsns(uint64_t r) { regularInsns = r; }
         void setVectorLength(uint64_t l) { vectorLength = l; }
 
         virtual void insertInstructions(InstrumentationPoint* pt);

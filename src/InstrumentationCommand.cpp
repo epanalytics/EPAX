@@ -1592,7 +1592,7 @@ lowMemAddr  NZCV    sp
 #ifdef HAVE_EPA_INST_LIBS
     FillBufferEntrySnippet::FillBufferEntrySnippet(InstrumentationVariable*
       threadVar, int64_t memopInBlock) : threadDataVariable(threadVar),
-      memopNumberInBlock(memopInBlock) {
+      memopNumberInBlock(memopInBlock), isInsnCount(false) {
         // TODO hard-code registers and register strings
         reg1 = EPAXRegister_x1;
         reg2 = EPAXRegister_x2;
@@ -1620,7 +1620,8 @@ lowMemAddr  NZCV    sp
          *    6. Set loadstoreflag
          *    7. Set imageid
          *    8. Set memseq
-         *    9. Set address based on memory operand type
+         *    9. Set regularinsn
+         *    10. Set address based on memory operand type
          */
         std::stringstream command;
         // Save registers for use by instrumentation
@@ -1645,7 +1646,10 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         DetailedInstruction* memInsn = pt->getInstrumentedInsn();
-        if (!(memInsn->isScalableMemop()))
+        if (isInsnCount)
+            setBufferEntryValue(pt, INSN_COUNT, offsetof(BufferEntry, type),
+              sizeof(EntryType));
+        else if (!(memInsn->isScalableMemop()))
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
         // 5. Set isSWPrefetch
@@ -1673,9 +1677,16 @@ lowMemAddr  NZCV    sp
         // 8. Set memseq
         setBufferEntryValue(pt, memseq, offsetof(BufferEntry, memseq),
           sizeof(uint64_t));
+
+        // Set regularinsns
+        setBufferEntryValue(pt, regularInsns, offsetof(BufferEntry,
+          regularinsns), sizeof(uint64_t));
 #endif
 
-        // 9. Set address based on addressing mode
+        if (isInsnCount)
+            return;
+
+        // 10. Set address based on addressing mode
         EPAXAddressingMode mode = memInsn->getAddressingMode();
         switch(mode) {
             case EPAXAddressingMode_Imm:
