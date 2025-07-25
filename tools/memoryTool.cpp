@@ -595,7 +595,8 @@ void ArielTool::instrumentMemoryOperations() {
                 numNonMemops = 0;
             } // if load
             
-            if (EPAX::INSN_isStore(insn)) {
+            if (EPAX::INSN_isStore(insn) ||
+              EPAX::INSN_isConditionalStore(insn)) {
                 bool isFP = EPAX::INSN_isResultFP(insn);
                 int32_t sizeInBits = EPAX::INSN_getResultElementSize(insn);
                 bool isDP = (sizeInBits > 32);
@@ -622,7 +623,8 @@ void ArielTool::instrumentMemoryOperations() {
             } // if store
             
             // If not a memop, increase the number of non memops
-            if(!(EPAX::INSN_isStore(insn) || EPAX::INSN_isLoad(insn))) {
+            if(!(EPAX::INSN_isStore(insn) || EPAX::INSN_isLoad(insn) ||
+              EPAX::INSN_isConditionalStore(insn))) {
                 numNonMemops++;
             } // if not a memop
             
