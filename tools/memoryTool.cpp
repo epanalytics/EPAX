@@ -117,10 +117,10 @@ void MemoryTool::collectBlocksToInstrument(std::set<std::string>&
                     uint64_t addr = EPAX::INSN_addr(insn);
                     // Increment the total number of mem ids for this block
                     memidsInBlock++;
-                    //// If there is a load AND a store, then increase again
-                    //if (EPAX::INSN_isLoad(insn) && (EPAX::INSN_isStore(insn) ||
-                    //    EPAX::INSN_isConditionalStore(insn)))
-                    //    memidsInBlock++;
+                    // If there is a load AND a store, then increase again
+                    if (EPAX::INSN_isLoad(insn) && (EPAX::INSN_isStore(insn) ||
+                        EPAX::INSN_isConditionalStore(insn)))
+                        memidsInBlock++;
 
                     // Check if this mem insn uses a predicate register
                     if (EPAX::INSN_isPredicated(insn))
@@ -426,7 +426,8 @@ void MemoryTool::instrumentMemoryOperations() {
                 memopIDInBin++;
             } // if load
             
-            if (EPAX::INSN_isStore(insn) && !EPAX::INSN_isLoad(insn)) {
+            if (EPAX::INSN_isStore(insn) ||
+              EPAX::INSN_isConditionalStore(insn)) {
 
 #ifndef SLIMSTATS
                 bool isFP = EPAX::INSN_isResultFP(insn);
