@@ -350,6 +350,13 @@ void MemoryTool::instrumentFirstInstructions() {
           sizeof(uint64_t) * bbIndex);
 #endif
 
+        // For debugging:
+        //std::stringstream infoStream;
+        //infoStream << "BBID " << std::dec << bbIndex << " has ";
+        //infoStream << numMemidsInBlock << " memops at address ";
+        //infoStream << std::hex << EPAX::BBL_addr(bbl);
+        //printInfo(infoStream.str());
+
         // If we are keeping track of the # of non-memory insns, then we will
         // be adding an extra buffer entry at the end of the block for that
         // count
@@ -403,6 +410,13 @@ void MemoryTool::instrumentMemoryOperations() {
                   sizeof(uint32_t));
 #endif
 
+                // For debugging:
+                //std::stringstream infoStream;
+                //infoStream << "MEMID " << std::dec << memopIDInBin;
+                //infoStream << " is in block " << bbIndex << " at address ";
+                //infoStream << std::hex << EPAX::INSN_addr(insn);
+                //printInfo(infoStream.str());
+
                 uint64_t imageID = EPAX::BIN_getImageID(epaxBinary);
                 uint64_t numNonMemops = 0; // Default implementation doesn't track non-memops
                 EPAX::INSN_instrumentWithFillBufferEntry(insn, threadData,
@@ -430,6 +444,13 @@ void MemoryTool::instrumentMemoryOperations() {
                   sizeInBits/8, sizeof(uint32_t) * memopIDInBin,
                   sizeof(uint32_t));
 #endif
+
+                // For debugging:
+                //std::stringstream infoStream;
+                //infoStream << "MEMID " << std::dec << memopIDInBin;
+                //infoStream << " is in block " << bbIndex << " at address ";
+                //infoStream << std::hex << EPAX::INSN_addr(insn);
+                //printInfo(infoStream.str());
 
                 uint64_t imageID = EPAX::BIN_getImageID(epaxBinary);
                 uint64_t numNonMemops = 0; // Default implementation doesn't track non-memops
