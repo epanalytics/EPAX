@@ -39,6 +39,7 @@ MemoryTool::MemoryTool(std::string tool, std::string ext)
     : EpaxTool(tool, ext),
       instrumentNonMemInsnBlocks(false),
       trackNonMemInsnCount(false),
+      numGroups(0),
       numMemids(0),
       addressData(nullptr),
       buffer(nullptr),
@@ -199,7 +200,7 @@ void MemoryTool::declareInstrumentationVariables(uint64_t numberOfBlocks) {
       sizeof(uint64_t), numberOfBlocks);
     // Per-Group Data
     groupCountArray = EPAX::BIN_declareVariable(epaxBinary,
-      "groupCountArray", sizeof(uint64_t), 1);
+      "groupCountArray", sizeof(uint64_t), numGroups);
 #endif
 }
 
@@ -234,7 +235,7 @@ void MemoryTool::initializeAddressStreamStats(uint64_t numberOfBlocks) {
     EPAX::VAR_initializeAtOffsetWithInt(addressData, numberOfBlocks, offsetof(
       AddressStreamStats, BlockCount), sizeof(uint32_t));
     // TODO
-    EPAX::VAR_initializeAtOffsetWithInt(addressData, 1, offsetof(
+    EPAX::VAR_initializeAtOffsetWithInt(addressData, numGroups, offsetof(
       AddressStreamStats, GroupCount), sizeof(uint32_t));
     EPAX::VAR_initializeAtOffsetWithInt(addressData, numMemids, offsetof(
       AddressStreamStats, MemopCount), sizeof(uint32_t));
@@ -285,6 +286,54 @@ void MemoryTool::initializeAddressStreamStats(uint64_t numberOfBlocks) {
       __buf_oldPosition), sizeof(uint64_t));
     EPAX::VAR_initializeAtOffsetWithInt(buffer, BUFFER_ENTRIES,
       offsetof(BufferEntry, __buf_capacity), sizeof(uint64_t));
+}
+
+// Initialize groups for sampling (groups of blocks that are turned on/off
+// together). All blocks in the same loop will be in the same group.
+void MemoryTool::initializeGroups() {
+
+    // If no blocks, return
+    if (blocksToInstrument.empty())
+        return;
+
+    // Start group IDs at 1 -- since we increase before setting, initialize as 0
+    uint64_t currentGroupId = 0;
+    // Create map of loops to group ID
+    std::map<uint32_t, uint32_t> mapLoopsToGroupId;
+
+    // Go through each block that we will be instrumenting
+    for (std::vector<EPAX::BBL>::iterator bblIt = blocksToInstrument.begin();
+      bblIt != blocksToInstrument.end(); bblIt++) {
+        EPAX::BBL bbl = *bblIt;
+        EPAX::FUNC f = EPAX::BBL_func(bbl);
+        EPAX::LOOP loop = EPAX::CFG_findLoop(EPAX::FUNC_cfg(f),
+          EPAX::BBL_addr(bbl));
+
+        // If the block is in a loop, check if we have already assigned a
+        // group ID to this loop. If yes, use it. If not, give it a group ID
+        // and use that
+        if (loop) {
+            auto mapItr = mapLoopsToGroupId.find(EPAX::LOOP_index(loop));
+            if (mapItr != mapLoopsToGroupId.end()) {
+                groupIDs.push_back(mapItr->second);
+            } else {
+                currentGroupId++;
+                groupIDs.push_back(currentGroupId);
+            }
+        // If the block is not in a loop, give it its own group
+        } else {
+            currentGroupId++;
+            groupIDs.push_back(currentGroupId);
+        } // if loop
+    } // for each block
+
+    numGroups = currentGroupId;
+
+    // Double-check that we have a group id for each block we are instrumenting
+    // If not, something went very wrong
+    assert(groupIDs.size() == blocksToInstrument.size() && "The group ID "
+      "vector is not the same length as the blocks");
+
 }
 
 // Instrument the first insn in the block
@@ -346,7 +395,7 @@ void MemoryTool::instrumentFirstInstructions() {
         EPAX::VAR_initializeAtOffsetWithInt(bbAddressArray, EPAX::BBL_addr(bbl),
           sizeof(uint64_t) * bbIndex);
         // GroupIds -- TODO
-        EPAX::VAR_initializeAtOffsetWithInt(bbGroupArray, 0,
+        EPAX::VAR_initializeAtOffsetWithInt(bbGroupArray, groupIDs[bbIndex],
           sizeof(uint64_t) * bbIndex);
 #endif
 
@@ -473,7 +522,8 @@ void MemoryTool::instrument() {
 
     // Link appropriate library based on configuration
     linkRuntimeLibrary();
-    processFunction = EPAX::BIN_declareLibraryFunction(epaxBinary, "process_buffer");
+    processFunction = EPAX::BIN_declareLibraryFunction(epaxBinary,
+      "process_buffer");
 
     // Get functions to instrument
     std::set<std::string> includedFunctions = getFunctionsToInstrument();
@@ -487,6 +537,7 @@ void MemoryTool::instrument() {
 
     // Collect blocks to instrument
     collectBlocksToInstrument(includedFunctions);
+    initializeGroups();
 
     // Check that we have memops to instrument
     if (numMemids <= 0) {
@@ -518,10 +569,11 @@ void MemoryTool::instrument() {
     // Instrument first instructions in blocks
     instrumentFirstInstructions();
 
-    // Initialize group counter
 #ifndef SLIMSTATS
-    // TODO -- For each group
-    EPAX::VAR_initializeAtOffsetWithInt(groupCountArray, 0, sizeof(uint64_t)*0);
+    // Initialize group counter
+    for (auto groupIndex = 0; groupIndex < numGroups; groupIndex++)
+        EPAX::VAR_initializeAtOffsetWithInt(groupCountArray, 0, sizeof(uint64_t)
+          * groupIndex, sizeof(uint64_t));
 #endif
 
     // Instrument memory operations

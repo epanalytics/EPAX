@@ -25,6 +25,7 @@ protected:
     bool trackNonMemInsnCount;
     
     // Data structures for instrumentation
+    uint32_t numGroups;       // # of groups
     uint32_t numMemids;       // # buffer entries produced by each mem insn
     std::vector<EPAX::BBL> blocksToInstrument;  // All blocks to instrument
                                                 // Ariel: ALL blocks
@@ -37,6 +38,7 @@ protected:
                                                 // Else: first mem insn
     std::vector<bool> isPredicatedMemInsn;      // iff block has a predicated
                                                 // mem insn -- for stats
+    std::vector<uint32_t> groupIDs;             // Group ID for each block
     
     // AddressStreamStats Variables
     EPAX::VAR addressData;                  // AddressStreamStats
@@ -73,6 +75,7 @@ protected:
     
     // Common implementation methods
     void initializeAddressStreamStats(uint64_t numberOfBlocks);
+    void initializeGroups();
     void instrumentFirstInstructions();
     void declareInstrumentationVariables(uint64_t numberOfBlocks);
 
