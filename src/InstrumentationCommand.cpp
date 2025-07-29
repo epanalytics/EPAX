@@ -2297,7 +2297,9 @@ lowMemAddr  NZCV    sp
         uint64_t elementSize = (memInsn->isLoad() ?
           memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
-        uint64_t numElements = vectorLength / elementSize;
+        uint64_t numElements = (memInsn->isLoad() ?
+          memInsn->getResultNumberOfElements(vectorLength) :
+          memInsn->getInputNumberOfElements(vectorLength));
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
           "registers or sp.");
@@ -2410,7 +2412,9 @@ lowMemAddr  NZCV    sp
         uint64_t elementSize = (memInsn->isLoad() ?
           memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
-        uint64_t numElements = vectorLength / elementSize;
+        uint64_t numElements = (memInsn->isLoad() ?
+          memInsn->getResultNumberOfElements(vectorLength) :
+          memInsn->getInputNumberOfElements(vectorLength));
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg) || IS_Z_REG(baseReg), "Base "
           "registers should be an X or Z register or sp.");
@@ -2656,7 +2660,9 @@ lowMemAddr  NZCV    sp
         uint64_t elementSize = (memInsn->isLoad() ?
           memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
-        uint64_t numElements = vectorLength / elementSize;
+        uint64_t numElements = (memInsn->isLoad() ?
+          memInsn->getResultNumberOfElements(vectorLength) :
+          memInsn->getInputNumberOfElements(vectorLength));
         uint64_t mBytes = memSize / 8;
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should be an X "
@@ -2718,7 +2724,9 @@ lowMemAddr  NZCV    sp
           memInsn->getResultElementSize() : memInsn->getInputElementSize());
         uint64_t memSize = memInsn->getMemoryElementSize();
 
-        uint64_t numElements = vectorLength / elementSize;
+        uint64_t numElements = (memInsn->isLoad() ?
+          memInsn->getResultNumberOfElements(vectorLength) :
+          memInsn->getInputNumberOfElements(vectorLength));
         uint64_t mBytes = memSize / 8;
 
         EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should be an X "

@@ -5,7 +5,7 @@
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
-	branch = development
+	branch = bugfix/numElementsFix
 [submodule "external/keystone"]
 	path = external/keystone
 	url = git@github.com:epanalytics/keystone.git
