@@ -299,7 +299,7 @@ void MemoryTool::initializeGroups() {
     // Start group IDs at 1 -- since we increase before setting, initialize as 0
     uint64_t currentGroupId = 0;
     // Create map of loops to group ID
-    std::map<uint32_t, uint32_t> mapLoopsToGroupId;
+    std::map<uint64_t, uint32_t> mapLoopsToGroupId;
 
     // Go through each block that we will be instrumenting
     for (std::vector<EPAX::BBL>::iterator bblIt = blocksToInstrument.begin();
@@ -313,12 +313,14 @@ void MemoryTool::initializeGroups() {
         // group ID to this loop. If yes, use it. If not, give it a group ID
         // and use that
         if (loop) {
-            auto mapItr = mapLoopsToGroupId.find(EPAX::LOOP_index(loop));
+            uint64_t headHash = EPAX::BBL_hash(EPAX::LOOP_head(loop));
+            auto mapItr = mapLoopsToGroupId.find(headHash);
             if (mapItr != mapLoopsToGroupId.end()) {
                 groupIDs.push_back(mapItr->second);
             } else {
                 currentGroupId++;
                 groupIDs.push_back(currentGroupId);
+                mapLoopsToGroupId[headHash] = currentGroupId;
             }
         // If the block is not in a loop, give it its own group
         } else {
@@ -327,7 +329,7 @@ void MemoryTool::initializeGroups() {
         } // if loop
     } // for each block
 
-    numGroups = currentGroupId;
+    numGroups = currentGroupId + 1;
 
     // Double-check that we have a group id for each block we are instrumenting
     // If not, something went very wrong
