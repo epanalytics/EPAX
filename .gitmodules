@@ -5,7 +5,7 @@
 [submodule "external/epax-tools"]
 	path = external/epax-tools
 	url = git@bitbucket.org:epanalyticsrepos/epax-tools.git
-	branch = development
+	branch = release/1.0.0
 [submodule "external/keystone"]
 	path = external/keystone
 	url = git@github.com:epanalytics/keystone.git
@@ -13,15 +13,15 @@
 [submodule "external/epax-unittests"]
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
-	branch = development
+	branch = release/1.0.0
 [submodule "external/epa-inst-libs"]
 	path = external/epa-inst-libs
-	url = git@github.com:epanalytics/epa-inst-libs.git
-	branch = feature/sst
+	url = git@bitbucket.org:epanalyticsrepos/epa-inst-libs.git
+	branch = release/1.0.0
 [submodule "external/epa-pebil-tools"]
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git
-	branch = development
+	branch = release/1.0.0
 [submodule "external/pyelftools"]
 	path = external/pyelftools
 	url = git@github.com:epanalytics/pyelftools.git
