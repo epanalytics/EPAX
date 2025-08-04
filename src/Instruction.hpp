@@ -253,7 +253,7 @@ namespace EPAX {
         virtual bool isConditionalStore();
         virtual bool isJump();
         virtual bool isLoad();    // Unconditional load
-        virtual bool isMemop();
+//        virtual bool isMemop();
         virtual bool isReturn();
         virtual bool isStore();  // Unconditional store
         virtual bool isSynchronization();    // Is a synchronization insn

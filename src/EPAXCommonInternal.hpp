@@ -200,7 +200,8 @@ typedef enum EPAXNumElements_e : int {  // VL = SVE Vector Length
 } EPAXNumElements; // Number of elements
 
 typedef enum {
-    EPAXRegister_x0 = 0,
+    EPAXRegister_xzr = 0,
+    EPAXRegister_x0,
     EPAXRegister_x1,
     EPAXRegister_x2,
     EPAXRegister_x3,
@@ -232,7 +233,8 @@ typedef enum {
     EPAXRegister_x29,
     EPAXRegister_x30,
     EPAXRegister_sp,
-    EPAXRegister_w0,   // 32
+    EPAXRegister_wzr,
+    EPAXRegister_w0,   // 34
     EPAXRegister_w1,
     EPAXRegister_w2,
     EPAXRegister_w3,
@@ -262,9 +264,9 @@ typedef enum {
     EPAXRegister_w27,
     EPAXRegister_w28,
     EPAXRegister_w29,
-    EPAXRegister_w30,  // 62
-    EPAXRegister_wsp,  // 63
-    EPAXRegister_p0,   // 64
+    EPAXRegister_w30,  // 64
+    EPAXRegister_wsp,  // 65
+    EPAXRegister_p0,   // 66
     EPAXRegister_p1,
     EPAXRegister_p2,
     EPAXRegister_p3,
@@ -279,8 +281,8 @@ typedef enum {
     EPAXRegister_p12,
     EPAXRegister_p13,
     EPAXRegister_p14,
-    EPAXRegister_p15,   // 79
-    EPAXRegister_z0,    // 80
+    EPAXRegister_p15,   // 81
+    EPAXRegister_z0,    // 82
     EPAXRegister_z1,
     EPAXRegister_z2,
     EPAXRegister_z3,
@@ -311,8 +313,8 @@ typedef enum {
     EPAXRegister_z28,
     EPAXRegister_z29,
     EPAXRegister_z30,
-    EPAXRegister_z31,       // 111
-    EPAXRegister_INVALID,   // 112
+    EPAXRegister_z31,       // 113
+    EPAXRegister_INVALID,   // 114
     EPAXRegister_total
 } EPAXRegister;
 
@@ -320,9 +322,9 @@ typedef enum {
 #define W_MAX EPAXRegister_w30
 #define P_MAX EPAXRegister_p15
 #define Z_MAX EPAXRegister_z31
-#define IS_X_REG(__reg) (EPAXRegister_x0 <= __reg && __reg <= X_MAX)
+#define IS_X_REG(__reg) (EPAXRegister_xzr <= __reg && __reg <= X_MAX)
 #define IS_X_OR_SP_REG(__reg) (IS_X_REG(__reg) || __reg == EPAXRegister_sp)
-#define IS_W_REG(__reg) (EPAXRegister_w0 <= __reg && __reg <= W_MAX)
+#define IS_W_REG(__reg) (EPAXRegister_wzr <= __reg && __reg <= W_MAX)
 #define IS_P_REG(__reg) (EPAXRegister_p0 <= __reg && __reg <= P_MAX)
 #define IS_Z_REG(__reg) (EPAXRegister_z0 <= __reg && __reg <= Z_MAX)
 #define IS_VALID_REG(__reg) (__reg != EPAXRegister_INVALID)

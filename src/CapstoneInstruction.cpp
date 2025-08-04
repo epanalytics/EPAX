@@ -400,6 +400,10 @@ namespace EPAX {
             return EPAX_Z_REG(csRegister - AARCH64_REG_Z0);
         if (csRegister == AARCH64_REG_WSP)
             return EPAXRegister_wsp;
+        if (csRegister == AARCH64_REG_XZR)
+            return EPAXRegister_xzr;
+        if (csRegister == AARCH64_REG_WZR)
+            return EPAXRegister_wzr;
         return EPAXRegister_INVALID;
     }
 
@@ -675,6 +679,11 @@ namespace EPAX {
                 break;
         }
         return false;
+    }
+
+    // Return if this insn uses post-index addressing
+    bool CapstoneInstructionV8::isPostIndexed() {
+        return info->detail->aarch64.post_index;
     }
 
     // Return if this insn has a floating point register in the 2nd operand
@@ -1620,6 +1629,8 @@ namespace EPAX {
         EPAXAssert (memOp.type == AARCH64_OP_MEM, "Attempting to get index "
           "from an operand that is not of type AARCH64_OP_MEM");
         EPAXRegister convert = getEPAXRegister(memOp.mem.index);
+        if (convert == EPAXRegister_INVALID)
+            fprintf(stderr, "ACC: Problem insn at %#lx\n", getMemoryAddress());
         EPAXAssert(convert != EPAXRegister_INVALID, "Issue while converting "
           "and grabbing index register\n");
         return convert;
@@ -1627,6 +1638,20 @@ namespace EPAX {
 
     // Returns the displacement, which can be 0
     int64_t CapstoneInstructionV8::getMemOperandDisplacement() {
+        // Capstone now includes the post-index immediate as the dispacement
+        // in the memory operand. This function is currently only used for two
+        // reasons:
+        //    ElfBinary -- detecting the immediate in a regularly indexed ldr
+        //                 insn in the PLT section
+        //    Address Stream Instrumentation
+        //              -- calculating the address that is accessed be a
+        //                 memory operation
+        // In the first case, post-indexing is not relevant. In the second,
+        // we don't want to include the post-index displacement since that
+        // will get added AFTER the memory access. Thus, if this is a post-
+        // indexed instruction, then return 0
+        if (isPostIndexed())
+            return 0;
         cs_aarch64_op memOp = getMemoryOperand();
         EPAXAssert(memOp.type == AARCH64_OP_MEM, "getMemOperandDisplacement "
           "should only be used on memory operands. Perhaps you want "

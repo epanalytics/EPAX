@@ -517,6 +517,7 @@ namespace EPAX {
         void setAddressValueFromImm(InstrumentationPoint* pt);
         void setAddressValueWithIndex(InstrumentationPoint* pt);
         void setAddressValueWithoutIndex(InstrumentationPoint* pt);
+        void setAddressInfoForVectorWithoutIndex(InstrumentationPoint* pt);
         void setAddressInfoForContiguousSVE(InstrumentationPoint* pt);
         void setAddressInfoForIndirectSVE(InstrumentationPoint* pt);
         void setAddressInfoForSVEScalarPlusImm(InstrumentationPoint* pt);

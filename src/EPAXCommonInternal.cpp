@@ -45,6 +45,7 @@ namespace EPAX {
     };
 
     const char* EPAXRegisterString[EPAXRegister_total] {
+        "xzr",
         "x0",
         "x1",
         "x2",
@@ -77,6 +78,7 @@ namespace EPAX {
         "x29",
         "x30",
         "sp",
+        "wzr",
         "w0",
         "w1",
         "w2",

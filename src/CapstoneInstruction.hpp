@@ -151,6 +151,7 @@ namespace EPAX {
         bool isFPRegister(cs_aarch64_op* operand);
         bool isIndexedRegister(cs_aarch64_op* op);
         bool isIntRegister(cs_aarch64_op* operand);
+        bool isPostIndexed();
         bool isSecondOperandFPRegister();
         bool isSecondOperandIntRegister();
         bool isSecondOperandVRegister();

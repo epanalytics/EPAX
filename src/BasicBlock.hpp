@@ -69,7 +69,6 @@ namespace EPAX {
         void addTarget(BasicBlock* bb);
         uint32_t countSources() { return sources.size(); }
         uint32_t countTargets() { return targets.size(); }
-        uint32_t countMemops();
         uint32_t countPredicatedInsns();
         BlockHash* getBlockHash() { return hash; }
         uint64_t getHash(); // hash value
