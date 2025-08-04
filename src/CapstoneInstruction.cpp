@@ -725,6 +725,24 @@ namespace EPAX {
         return isVRegister(op);
     }
 
+    // Return if this insn has a predicate register in the third operand
+    // Mostly to be used for determining classification
+    bool CapstoneInstructionV8::isThirdOperandPredicateRegister() {
+        // If there aren't 3 operands, then nope
+        if (getOperandCount() < 3)
+            return false;
+
+        // The third operand
+        cs_aarch64_op *op = &(info->detail->aarch64.operands[2]);
+
+        // If the third operand is a predicate operand
+        if (op->type == AARCH64_OP_PRED)
+            return true;
+
+        // Else
+        return false;
+    }
+
     // Return if this insn has a V register in the third operand
     // Mostly to be used for determining classification
     bool CapstoneInstructionV8::isThirdOperandVRegister() {

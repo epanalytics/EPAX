@@ -440,7 +440,7 @@ def printCapstoneConversion(outp, fileName, insnDict):
         # ldr.vector is our name for ldr (vector)
         if (mnemonic.upper() == "LDR.VECTOR"):
             continue;
-        # mov.pred is our name for mov (predicates)
+        # mov.pred is our name for mov (predicated predicates)
         if (mnemonic.upper() == "MOV.PRED"):
             continue;
         # not.pred is our name for not (predicates)
@@ -448,6 +448,9 @@ def printCapstoneConversion(outp, fileName, insnDict):
             continue;
         # orn.pred is our name for orn (predicates)
         if (mnemonic.upper() == "ORN.PRED"):
+            continue;
+        # orr.unpred.pred is our name for orr (unpredicated predicates) (mov)
+        if (mnemonic.upper() == "ORR.UNPRED.PRED"):
             continue;
         # orr.pred is our name for orr (predicates)
         if (mnemonic.upper() == "ORR.PRED"):
@@ -744,8 +747,10 @@ def printCapstoneConversion(outp, fileName, insnDict):
         # distinguish versions of orr
         elif (mnemonic.upper() == "ORR"):
             outp.write("        {\n")
-            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("            if(isThirdOperandPredicateRegister())\n")
             outp.write("                return EPAXInstruction_orr_pred;\n")
+            outp.write("            if(isFirstOperandPredicateRegister())\n")
+            outp.write("                return EPAXInstruction_orr_unpred_pred;\n")
             outp.write("            return EPAXInstruction_orr;\n")
             outp.write("        }\n")
         # distinguish versions of rev

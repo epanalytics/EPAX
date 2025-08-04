@@ -13,7 +13,7 @@
 [submodule "external/epax-unittests"]
 	path = external/epax-unittests
 	url = git@bitbucket.org:epanalyticsrepos/epax-unittests.git
-	branch = bugfix/updateAddrStream
+	branch = hotfix/addORRUnpred
 [submodule "external/epa-inst-libs"]
 	path = external/epa-inst-libs
 	url = git@github.com:epanalytics/epa-inst-libs.git
