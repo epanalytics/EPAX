@@ -5277,7 +5277,7 @@
             "onlybitwise": true
         },
         "predication": {
-            "ispredicated": "maybe",
+            "ispredicated": "always",
             "register": 1
         }
     },
@@ -5534,6 +5534,19 @@
         "predication": {
             "ispredicated": "maybe",
             "register": 1
+        }
+    },
+    "ORR.UNPRED.PRED": {
+        "mnemonic": "ORR.UNPRED.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
         }
     },
     "ORR.PRED": {

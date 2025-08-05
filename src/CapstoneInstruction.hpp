@@ -155,6 +155,7 @@ namespace EPAX {
         bool isSecondOperandFPRegister();
         bool isSecondOperandIntRegister();
         bool isSecondOperandVRegister();
+        bool isThirdOperandPredicateRegister();
         bool isThirdOperandVRegister();
         bool isUndefined();
         bool isVRegister(cs_aarch64_op* operand);
