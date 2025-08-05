@@ -1383,6 +1383,42 @@ namespace EPAX {
         return EPAXNumElements_INVALID;
     }
 
+    // Convert an EPAXNumElements enum into an int
+    // Meant more for use by instrumentation with an assumption of the sve
+    // length
+    uint32_t DetailedInstruction::getEPAXNumElements(EPAXNumElements
+      numElements, uint32_t sveLength) {
+        switch (numElements) {
+          case EPAXNumElements_VL_BY_128:
+            return sveLength/128;
+          case EPAXNumElements_VL_BY_64:
+            return sveLength/64;
+          case EPAXNumElements_VL_BY_32:
+            return sveLength/32;
+          case EPAXNumElements_VL_BY_16:
+            return sveLength/16;
+          case EPAXNumElements_VL_BY_8:
+            return sveLength/8;
+          case EPAXNumElements_1:
+            return 1;
+          case EPAXNumElements_2:
+            return 2;
+          case EPAXNumElements_4:
+            return 4;
+          case EPAXNumElements_8:
+            return 8;
+          case EPAXNumElements_16:
+            return 16;
+          case EPAXNumElements_32:
+            return 32;
+          case EPAXNumElements_64:
+            return 64;
+          default:
+            ShouldNotArrive;
+        }
+        return 0;
+    }
+
     uint32_t DetailedInstruction::getNumberOfOperandsLoadedTo() {
         // If no operands, then 0
         if (classification->numOperandsLoadedTo <= 0)
@@ -1409,6 +1445,14 @@ namespace EPAX {
             setDatatype();
 
         return resultDataShape.numElements;
+    }
+
+    uint32_t DetailedInstruction::getInputNumberOfElements(uint64_t sveLength) {
+        return getEPAXNumElements(getInputNumberOfElements(), sveLength);
+    }
+
+    uint32_t DetailedInstruction::getResultNumberOfElements(uint64_t sveLength){
+        return getEPAXNumElements(getResultNumberOfElements(), sveLength);
     }
 
     // Does the number of elements in the source scale depending on system?

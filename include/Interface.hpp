@@ -1729,6 +1729,16 @@ namespace EPAX {
 
     /**
      * Number of Elements operated on before a conversion
+     * Since the number depends on the sve length, you have to provide it
+     *
+     * @param insn an INSN object
+     * @param svelen the length of the SVE vector in bits
+     * @return the number of elements operated on by soure regs
+     */
+    extern uint32_t INSN_getInputNumberOfElements(INSN insn, uint32_t svelen);
+
+    /**
+     * Number of Elements operated on before a conversion
      * This is a string, since the number of elements may be based
      * on the SVE vector length:
      * B = VL/8, H = VL/16, W = VL/32, D = VL/64, Q = VL/128
@@ -1736,7 +1746,7 @@ namespace EPAX {
      * @param insn an INSN object
      * @return the number of elements operated on by soure regs
      */
-    extern std::string INSN_getInputNumberOfElements(INSN insn);
+    extern std::string INSN_getInputNumberOfElementsAsString(INSN insn);
 
     /**
      * Is an INSN an SVE operation (before conversion)
@@ -1748,6 +1758,16 @@ namespace EPAX {
 
     /**
      * Number of Elements operated on
+     * Since the number depends on the sve length, you have to provide it
+     *
+     * @param insn an INSN object
+     * @param svelen the length of the SVE vector in bits
+     * @return the number of elements operated on by dest regs
+     */
+    extern uint32_t INSN_getResultNumberOfElements(INSN insn, uint32_t svelen);
+
+    /**
+     * Number of Elements operated on
      * This is a string, since the number of elements may be based
      * on the SVE vector length:
      * B = VL/8, H = VL/16, W = VL/32, D = VL/64, Q = VL/128
@@ -1755,7 +1775,7 @@ namespace EPAX {
      * @param insn an INSN object
      * @return the number of elements operated on by dest regs
      */
-    extern std::string INSN_getResultNumberOfElements(INSN insn);
+    extern std::string INSN_getResultNumberOfElementsAsString(INSN insn);
 
     /**
      * Is an INSN an SVE operation
