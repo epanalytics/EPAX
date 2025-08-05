@@ -224,7 +224,7 @@ namespace EPAX {
         } else if (immediate < 0 && subImmediate <= 0xffff) {
             stream.str("");
             stream << "movz " << EPAXRegisterString[tempReg] << ", #"
-              << HEX(immediate);
+              << HEX(subImmediate);
             startAddr = submitInstructionFromString(stream.str(), startAddr);
             stream.str("");
             stream << "sub " << EPAXRegisterString[destinationReg] << ", "
@@ -539,8 +539,10 @@ namespace EPAX {
         EPAXAssert((offset % 8) == 0, "adding to SP here must have an offset "
           "evenly divisible by 8.");
         std::stringstream addStrStr;
-        addStrStr << "add " << destRegStr << ", SP, #" 
-          << offset;
+        addStrStr << "movz " << destRegStr << ", #" << HEX(offset);
+        startAddr = submitInstructionFromString(addStrStr.str(), startAddr);
+        addStrStr.str("");
+        addStrStr << "add " << destRegStr << ", sp, " << destRegStr;
         return submitInstructionFromString(addStrStr.str(), startAddr);
     }
 
@@ -585,7 +587,7 @@ lowMemAddr  NZCV    sp
         }
         if (origRegEnum >= EPAXRegister_x0 && origRegEnum >= EPAXRegister_x29) {
             // very similar to q0-q3, a little more tricky with the pairs
-            uint64_t scaledDown = origRegEnum;
+            uint64_t scaledDown = GET_X_REG_NUM(origRegEnum);
             // luckily with the way they are stacked this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -613,12 +615,15 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z5      sp+16+(256*2)
-            z4      sp+16+(256*3)
-            z3      sp+16+(256*4)
-            z2      sp+16+(256*5)
-            z1      sp+16+(256*6)
-            z0      sp+16+(256*7)
+            z8      sp+16+(256*2)
+            z7      sp+16+(256*3)
+            z6      sp+16+(256*4)
+            z5      sp+16+(256*5)
+            z4      sp+16+(256*6)
+            z3      sp+16+(256*7)
+            z2      sp+16+(256*8)
+            z1      sp+16+(256*9)
+            z0      sp+16+(256*10)
             x30     sp+16+(256*8)
             x28,x29 sp+16+(256*8)+(16*1) (<< is x28) (<<x29 is +8)
             x26,x27 sp+16+(256*8)+(16*2)
@@ -644,15 +649,22 @@ lowMemAddr  NZCV    sp
             p1      sp+16+(256*8)+(16*16)+(32*6)
             p0      sp+16+(256*8)+(16*16)+(32*7)
             sp      sp+16+(256*8)+(16*16)+(32*8)+128
-         */ 
-            
+         */
+
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+
+        // To restore an X register, need to go at least past the flags
+        // and the Z registers
+        uint64_t offset = spaceForFlags + (numZsSaved * spacePerZ);
+        
         if (origRegEnum == EPAXRegister_x30) {
-            // load from sp+16+(256*8)
-            return loadSPFromOffsetInto(startAddr, (256*8)+16);
+            // x30 is the first one
+            return loadSPFromOffsetInto(startAddr, offset);
         }
         if (origRegEnum >= EPAXRegister_x0 && origRegEnum <= EPAXRegister_x29) {
             // more of the same with more stuff
-            uint64_t scaledDown = origRegEnum;
+            uint64_t scaledDown = GET_X_REG_NUM(origRegEnum);
             // luckily with the way they are stack this next part the math
             // is on our side, 15 pairs, 0-14, scaledDown/2 to find what
             // pair we belong too. 28/2 == 14 29/2 == 14; 
@@ -662,7 +674,7 @@ lowMemAddr  NZCV    sp
             multiple = multiple + 1;
             uint64_t prelimOffset = 16 * multiple;
             // odd numbers are 8 higher, additional additionalCharges may apply
-            uint64_t additionalCharges = 16+(256*8);
+            uint64_t additionalCharges = offset;
             if ((scaledDown % 2) == 1) {
                 additionalCharges = additionalCharges + 8;
             }
@@ -676,8 +688,13 @@ lowMemAddr  NZCV    sp
 
         if (origRegEnum == EPAXRegister_sp) {
             // load from sp+16+(256*8)+(16*16)+(32*8)+128
+            // Pairs of Xs, + single X (x30) = 15 + 1 = 16
+            uint64_t numXsSaved = 16; uint64_t spacePerX = 16;
+            uint64_t numPsSaved = 8;  uint64_t spacePerP = 32;
+            offset += (numXsSaved * spacePerX);
+            offset += (numPsSaved * spacePerP);
             // we don't load from sp, we just add to it
-            return movSPPlusOffsetInto(startAddr, 16+(256*8)+(16*16)+(32*8)+128);
+            return movSPPlusOffsetInto(startAddr, offset + 128);
         }
 #endif
         // if we got here we encountered an unsupported register
@@ -706,41 +723,34 @@ lowMemAddr  NZCV    sp
       startAddr) {
         uint64_t offset = 0;
         uint64_t tempRegNum = tempReg - EPAXRegister_x0;
-        switch(predRegNum) {
-        case 0:
-            offset = 16+(256*8)+(16*16)+(32*7);
-            break;
-        case 1:
-            offset = 16+(256*8)+(16*16)+(32*6);
-            break;
-        case 2:
-            offset = 16+(256*8)+(16*16)+(32*5);
-            break;
-        case 3:
-            offset = 16+(256*8)+(16*16)+(32*4);
-            break;
-        case 4:
-            offset = 16+(256*8)+(16*16)+(32*3);
-            break;
-        case 5:
-            offset = 16+(256*8)+(16*16)+(32*2);
-            break;
-        case 6:
-            offset = 16+(256*8)+(16*16)+(32*1);
-            break;
-        case 7:
-            offset = 16+(256*8)+(16*16);
-            break;
-        // TODO add error handling
-        default:
-            break;
-        }
+
+        // See RestoreFromStackCommand for calculating the offset but it looks
+        // like:
+        //    flags
+        //    Z regs
+        //    X regs
+        //    P regs
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+        // Pairs of Xs, + single X (x30) = 15 + 1 = 16
+        uint64_t numXsSaved = 16; uint64_t spacePerX = 16;
+        uint64_t numPsSaved = 8;  uint64_t spacePerP = 32;
+        EPAXAssert(predRegNum >= 0 && predRegNum < numPsSaved,
+          "Found an unsaved predicate register. Can't restore it.");
+
+        offset = spaceForFlags + (numZsSaved * spacePerZ);
+        offset += (numXsSaved * spacePerX);
+        offset += ((numPsSaved - 1 - predRegNum) * spacePerP);
 
         // tempReg = stack address that holds the value of the predicate
         // register
         std::stringstream addOp;
-        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
-          std::dec << offset;
+        addOp << "movz " << EPAXRegisterString[tempReg] << ", #"
+           << HEX(offset);
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
+        addOp.str("");
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, " <<
+          EPAXRegisterString[tempReg];
         startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr pN, [tempReg]
@@ -782,8 +792,12 @@ lowMemAddr  NZCV    sp
 
         // tempReg = stack address that holds the value of the Z register
         std::stringstream addOp;
-        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, #" <<
-          std::dec << offset;
+        addOp << "movz " << EPAXRegisterString[tempReg] << ", #"
+           << HEX(offset);
+        startAddr = submitInstructionFromString(addOp.str(), startAddr);
+        addOp.str("");
+        addOp << "add " << EPAXRegisterString[tempReg] << ", sp, " <<
+          EPAXRegisterString[tempReg];
         startAddr = submitInstructionFromString(addOp.str(), startAddr);
 
         // ldr zN, [tempReg]
@@ -808,38 +822,22 @@ lowMemAddr  NZCV    sp
 lowMemAddr  NZCV    sp
             z10     sp+16
             z9      sp+16+(256*1)
-            z5      sp+16+(256*2)
-            z4      sp+16+(256*3)
-            z3      sp+16+(256*4)
-            z2      sp+16+(256*5)
-            z1      sp+16+(256*6)
-            z0      sp+16+(256*7)*/
-        if (zRegNum == 10) {
-            // load from sp+16
-            return loadSPFromOffsetIntoZReg(startAddr, 16);
-        }
-        if (zRegNum == 9) {
-            // load from sp+16+(256*1)
-            return loadSPFromOffsetIntoZReg(startAddr, 16+256);
-        }
-        if (zRegNum >= 0 && zRegNum <= 5) {
-            // z5 is sp+16+(256*2);
-            // z0 is sp+16+(256*7)
-            // since we are going in decreasing order, the multiple should go 
-            // down as zRegNum goes up, limits are 0 to 5
-            uint64_t multiple = 5 - zRegNum;
-            // z5 >> 5-5=0;0+2=2; :) z0 >> 5-0=5;5+2=7; :)
-            multiple = multiple + 2;
-            uint64_t prelimOffset = 256*multiple;
-            uint64_t additionalCharges = 16;
-            uint64_t finalOffset = prelimOffset + additionalCharges;
-            // load from sp+finalOffset
-            return loadSPFromOffsetIntoZReg(startAddr, finalOffset);
-        }
-        // Did not save this register. Warn? and return
-        EPAXWarn("Found a z reg we need that we haven't saved: " << 
-          std::dec << zRegNum);
-        return startAddr;
+            z8      sp+16+(256*2)
+            z7      sp+16+(256*3)
+            z6      sp+16+(256*4)
+            z5      sp+16+(256*5)
+            z4      sp+16+(256*6)
+            z3      sp+16+(256*7)
+            z2      sp+16+(256*8)
+            z1      sp+16+(256*9)
+            z0      sp+16+(256*10)*/
+        uint64_t spaceForFlags = 16;
+        uint64_t numZsSaved = 32;  uint64_t spacePerZ = 256;
+        uint64_t offset = spaceForFlags;
+        EPAXAssert (zRegNum < numZsSaved && zRegNum >= 0, "Trying to restore "
+          "a z register that we haven't saved.");
+        offset += (spacePerZ * (numZsSaved - 1 - zRegNum));
+        return loadSPFromOffsetIntoZReg(startAddr, offset);
     }
 
     StoreRegAtRegCommand::StoreRegAtRegCommand(InstrumentationPoint* instPoint,
@@ -1646,10 +1644,30 @@ lowMemAddr  NZCV    sp
         // 4. Set entry type -- SVE insns will add this when filling the
         //    SVE entries
         DetailedInstruction* memInsn = pt->getInstrumentedInsn();
+        // First figure out what kind of entry this going to be MEM_ENTRY or
+        // something else
+        bool multOps = false;
+        bool multElements = false;
+        if (isLoad) {
+            multOps = (memInsn->getNumberOfOperandsLoadedTo() > 1);
+            multElements = (memInsn->getInputNumberOfElements() >
+              EPAXNumElements_1);
+        } else {
+            multOps = (memInsn->getNumberOfOperandsStoredFrom() > 1);
+            multElements = (memInsn->getResultNumberOfElements() >
+              EPAXNumElements_1);
+        }
+
+        bool useMemEntry = true;
+        // SVE ops, vector ops and those that use multiple ops (e.g. ldp)
+        // can't use MEM_ENTRY
+        if (memInsn->isScalableMemop()) useMemEntry = false;
+        if (multOps) useMemEntry = false;
+        if (multElements) useMemEntry = false;
         if (isInsnCount)
             setBufferEntryValue(pt, INSN_COUNT, offsetof(BufferEntry, type),
               sizeof(EntryType));
-        else if (!(memInsn->isScalableMemop()))
+        else if (useMemEntry)
             setBufferEntryValue(pt, MEM_ENTRY, offsetof(BufferEntry, type),
               sizeof(EntryType));
         // 5. Set isSWPrefetch
@@ -1697,7 +1715,10 @@ lowMemAddr  NZCV    sp
                 break;
 
             case EPAXAddressingMode_Base:
-                setAddressValueWithoutIndex(pt);
+                if (useMemEntry)
+                    setAddressValueWithoutIndex(pt);
+                else
+                    setAddressInfoForVectorWithoutIndex(pt);
                 break;
 
             case EPAXAddressingMode_Base_Plus_Index:
@@ -1975,22 +1996,21 @@ lowMemAddr  NZCV    sp
         // If we do an extension (can do extension and a shift)
         if (memInsn->doesMemOperandExtend()) {
             doMove = false;
-            // NOTE: According to the ARM documentation, sxtw exists but not
-            // uxtw or sxtx. However, Keystone recognizes uxtw so we can use
-            // that string. It doesn't recognize sxtx, so if that string is
-            // returned, we will have to modify the code below to accommodate
-            // it. The assertion below should tell us if we encounter this
-            // problem
             std::string extString = memInsn->getMemOperandExtendString();
-            EPAXAssert(!extString.compare("sxtw") || !extString.compare("uxtw"),
-              "Memory Instruction @ "<< std::hex << memInsn->getMemoryAddress()
-              << " does an extension that we currently don't handle\n");
-            command.str("");
-            command << extString << " " << reg1Str << ", " <<
-              EPAXRegisterString[indexReg];
-            pt->addSimpleCommand(command.str());
-            // Reset indexReg to R1 in case this does a shift
-            indexReg = reg1;
+            if (!extString.compare("sxtw") || !extString.compare("uxtw")) {
+                command.str("");
+                command << extString << " " << reg1Str << ", " <<
+                  EPAXRegisterString[indexReg];
+                pt->addSimpleCommand(command.str());
+                // Reset indexReg to R1 in case this does a shift
+                indexReg = reg1;
+            } else if (!extString.compare("sxtx")) {
+                ; // Extend 64-bit to 64-bit -- i.e a nop. Do nothing
+            } else {
+                EPAXAssert(false, "Memory Instruction @ "<< std::hex
+                  << memInsn->getMemoryAddress()
+                  << " does an extension that we currently don't handle\n");
+            }
         }
 
         // If we do a shift
@@ -2097,6 +2117,158 @@ lowMemAddr  NZCV    sp
 
         // Store R1 at R3
         pt->addStoreRegAtRegCommand(reg1, reg3);
+    }
+
+    void FillBufferEntrySnippet::setAddressInfoForVectorWithoutIndex(
+      InstrumentationPoint* pt) {
+
+        DetailedInstruction* memInsn = pt->getInstrumentedInsn();
+        // Just double-check that this memory instruction has a base register
+        // but not an index register
+        EPAXAssert(memInsn->hasMemBaseRegister(), "Regular addressing modes "
+          "that have a base register should have a base register.");
+        EPAXAssert(!memInsn->hasMemIndexRegister(), "Regular addressing modes "
+          "that have a base register but no index should not have an index "
+          "register");
+        EPAXRegister baseReg = memInsn->getMemBaseRegister();
+        int64_t immediate = memInsn->getMemOperandDisplacement();
+        EPAXAssert(IS_X_OR_SP_REG(baseReg), "Base registers should always be X "
+          "registers or sp.");
+
+        uint64_t elementSize = (memInsn->isLoad() ?
+          memInsn->getResultElementSize() : memInsn->getInputElementSize());
+        uint64_t memSize = elementSize;
+        uint64_t numOperands = 0;
+        EPAXNumElements elementsEnum = EPAXNumElements_INVALID;
+        if (isLoad) {
+            numOperands = memInsn->getNumberOfOperandsLoadedTo();
+            elementsEnum = memInsn->getInputNumberOfElements();
+        } else {
+            numOperands = memInsn->getNumberOfOperandsStoredFrom();
+            elementsEnum = memInsn->getResultNumberOfElements();
+        }
+        EPAXAssert(numOperands > 0, "Found an irregular number of operands");
+        EPAXAssert(elementsEnum >= EPAXNumElements_1 && elementsEnum <=
+          EPAXNumElements_64, "Found an irregular number of elements");
+        uint64_t numElements = 0;
+        switch(elementsEnum) {
+          case EPAXNumElements_1:
+            numElements = 1;
+            break;
+          case EPAXNumElements_2:
+            numElements = 2;
+            break;
+          case EPAXNumElements_4:
+            numElements = 4;
+            break;
+          case EPAXNumElements_8:
+            numElements = 8;
+            break;
+          case EPAXNumElements_16:
+            numElements = 16;
+            break;
+          case EPAXNumElements_32:
+            numElements = 32;
+            break;
+          case EPAXNumElements_64:
+            numElements = 64;
+            break;
+          default:
+            EPAXAssert(false, "Something went wrong with the number of "
+              "elements");
+        }
+        numElements = numElements * numOperands;
+
+        // Fill the entry type with EPAX_VECTOR_ENTRY
+        setBufferEntryValue(pt, EPAX_VECTOR_ENTRY, offsetof(BufferEntry, type),
+          sizeof(EntryType));
+
+        // R2 is start of BufferEntry
+        // NOTE: R2 should have been set to start of this BufferEntry by
+        //   putStartOfBufferEntryInReg2
+
+        // Is base one of reg1-reg3? If yes, restore from stack and put it
+        // into R1. Then, reset base register to R1 for the rest of the
+        // algorithm
+        if (isScratchReg(baseReg)) {
+            pt->restoreFromStack(reg1, baseReg);
+            baseReg = reg1;
+        }
+
+        // The address we want to write to
+        // BufferEntry.epaxVectorAddress.memaddress is the sum of our base reg
+        // and the immediate
+        // Add our base to immediate and store into R1 (use R3 as temporary reg)
+        pt->addAddRegImmCommand(reg1, baseReg, reg3, immediate);
+
+        // R3 = offsetof(BufferEntry, epaxVectorAddress.memAddress)
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
+          epaxVectorAddress.memAddress));
+
+        // R3 = BufferEntry.epaxVectorAddress.memAddress
+        //    add R3, R3, R2
+        std::stringstream command;
+        command.str("");
+        command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
+        pt->addSimpleCommand(command.str());
+
+        // Store R1 at R3
+        pt->addStoreRegAtRegCommand(reg1, reg3);
+
+
+        // Size of Access (in bits) = memSize * #elems
+        //    R1 <-- sizeOfAccess
+        //    R3 <-- offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
+        //    R3 <-- BufferEntry.epaxVectorAddress.sizeOfAccess (R3 + R2)
+        //    Store R1 at R3
+        uint64_t sizeOfAccess = memSize * numElements;
+        // R1 = sizeOfAccess
+        pt->addMoveValueIntoRegCommand(reg1, sizeOfAccess, sizeof(uint64_t));
+        // R3 = offsetof(BufferEntry, epaxVectorAddress.sizeOfAccess)
+        pt->addMoveValueIntoRegCommand(reg3, offsetof(BufferEntry,
+          epaxVectorAddress.sizeOfAccess));
+        // R3 = BufferEntry.epaxVectorAddress.sizeOfAccess
+        //   add R3, R3, R2
+        command.str("");
+        command << "add " << reg3Str << ", " << reg3Str << ", " << reg2Str;
+        pt->addSimpleCommand(command.str());
+        // Store R1 at R3
+        pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint64_t));
+
+        // numElements
+        //    R3 already at BufferEntry.epaxVectorAddress.sizeOfAccess
+        //    We can save an instruction by adding the difference between the
+        //    offsets of numElements and sizeOfAccess
+        //    R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
+        //    R1 <-- numElements
+        //    Store R1 at R3
+        int64_t diffOffset = offsetof(BufferEntry,
+          epaxVectorAddress.numElements) - offsetof(BufferEntry,
+          epaxVectorAddress.sizeOfAccess);
+        // R3 <-- BufferEntry.epaxVectorAddress.numElements (R3 + diffOffset)
+        pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
+        // R1 <-- numElements
+        pt->addMoveValueIntoRegCommand(reg1, numElements, sizeof(uint16_t));
+        // Store R1 at R3
+        pt->addStoreRegAtRegCommand(reg1, reg3, sizeof(uint16_t));
+       
+        // predicate register 
+        //    R3 already at BufferEntry.epaxVectorAddress.numElements
+        //    We can save an instruction by adding the difference between the
+        //    offsets of predReg and numElements
+        //    R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
+        //    PN <-- fill with true (set PN to whatever)
+        //    Store PN at R3
+        diffOffset = offsetof(BufferEntry, epaxVectorAddress.predReg) -
+          offsetof(BufferEntry, epaxVectorAddress.numElements);
+        // R3 <-- BufferEntry.epaxVectorAddress.predReg (R3 + diffOffset)
+        pt->addAddRegImmCommand(reg3, reg3, reg1, diffOffset);
+        // PN <-- fill with 1s
+        //    ptrue pN.B ALL  (use B to cover all cases)
+        pt->addPtrueCommand(sizeof(uint8_t), GET_P_REG_NUM(sPredReg));
+        // Store PN at R3
+        pt->addStorePredicateRegAtRegCommand(sPredReg, reg3);
+
     }
 
     // Fill buffer entry for contiguous memory accesses, or memory

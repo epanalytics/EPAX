@@ -1204,16 +1204,6 @@ namespace EPAX {
         return bbl->countTargets();
     }
 
-    uint32_t BBL_countMemops(BBL bbl){
-        EPAXVerifyType(BBL, bbl);
-        return bbl->countMemops();
-    }
-
-    uint32_t BBL_countPredicatedInsns(BBL bbl){
-        EPAXVerifyType(BBL, bbl);
-        return bbl->countPredicatedInsns();
-    }
-
     // Note: these are *internal* targets
     uint32_t BBL_internalTargets(BBL bbl, std::vector<EPAX::BBL>& bblList){
         EPAXVerifyType(BBL, bbl);
@@ -1524,11 +1514,6 @@ namespace EPAX {
     bool INSN_isReturn(INSN insn) {
         EPAXVerifyType(INSN, insn);
         return insn->isReturn();
-    }
-
-    bool INSN_isMemop(INSN insn){
-        EPAXVerifyType(INSN, insn);
-        return insn->isMemop();
     }
 
     bool INSN_isConditionalStore(INSN insn){
@@ -2154,10 +2139,6 @@ extern "C" {
 
     uint32_t EPAX_insn_isBranch(EPAX_insn insn){
         return (uint32_t)EPAX::INSN_isBranch((EPAX::INSN)insn);
-    }
-
-    uint32_t EPAX_insn_isMemop(EPAX_insn insn){
-        return (uint32_t)EPAX::INSN_isMemop((EPAX::INSN)insn);
     }
 
     uint32_t EPAX_insn_isLoad(EPAX_insn insn){

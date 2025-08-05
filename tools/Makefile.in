@@ -34,7 +34,7 @@ lib: $(LIBTGT)
 
 epaxTool.o: epaxTool.cpp
 	# -march=native for determining svelen
-	$(CXX) $(CXXFLAGS) $(PICFLAGS) -march=native -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(PICFLAGS) -march=armv8-a+sve -c -o $@ $<
 
 $(LIBTGT): epaxTool.o
 	$(CXX) -o $@ epaxTool.o $(SHARED) $(LDFLAGS) $(LDBOOST)

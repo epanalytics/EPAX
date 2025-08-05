@@ -1443,14 +1443,6 @@ namespace EPAX {
     extern uint32_t BBL_countTargets(BBL bbl);
 
     /**
-     * Gets the number of loads and stores in a BBL.
-     * Note: does not include software prefetches.
-     *
-     * @param bbl the BBL object to count the loads and stores in
-     */
-    extern uint32_t BBL_countMemops(BBL bbl);
-
-    /**
      * Gets the number of predicated instructions in a BBL.
      *
      * @param bbl the BBL object to count the predicated insns in
@@ -1832,13 +1824,6 @@ namespace EPAX {
      * @return true iff insn is a return instruction of any kind
      */
     extern bool INSN_isReturn(INSN insn);
-
-    /**
-     * Is an INSN a mem op
-     * @param insn an INSN object
-     * @return true iff the insn touches memory
-     */
-    extern bool INSN_isMemop(INSN insn);
 
     /**
      * Is an INSN a conditional store op

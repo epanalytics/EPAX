@@ -1156,11 +1156,6 @@ namespace EPAX {
         return classification->isLoad;
     }
 
-    // STATIC-TODO: Update this function
-    bool DetailedInstruction::isMemop(){
-        return (isLoad() || isStore());
-    }
-
     bool DetailedInstruction::isReturn(){
         return classification->isReturn;
     }
@@ -1457,9 +1452,6 @@ namespace EPAX {
     // Does this memory instruction load/store a scalable number of elements?
     // i.e., does this load to/store from a Z register?
     bool DetailedInstruction::isScalableMemop() {
-        EPAXAssert(isMemop(), "This function should only be called on memops");
-        EPAXAssert(!(isLoad() && isStore()), "This algorithm does not "
-          "handle memops that are both loads and stores");
 
         // If this is a load, check if the instruction ends with scalable
         // elements
