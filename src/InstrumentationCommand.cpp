@@ -1770,6 +1770,11 @@ lowMemAddr  NZCV    sp
         if ((reg == reg1) || (reg == reg2) || (reg == reg3))
             return true;
 
+        // If the register is the register that is used to save/restore from
+        // the stack, return true
+        if (reg == EPAXRegister_x16)
+            return true;
+
         // Otherwise, return false
         return false;
     }
