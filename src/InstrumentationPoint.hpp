@@ -27,6 +27,7 @@
 #define __EPAX_InstrumentationPoint_hpp__
 
 #include <queue>
+#include "Instruction.hpp"  // For PredCondition enum
 
 namespace EPAX {
 
