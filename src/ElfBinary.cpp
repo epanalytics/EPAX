@@ -5904,11 +5904,11 @@ namespace EPAX {
             return SYM64_ENTRY->st_value;
         }
 
-        uint32_t ElfSymbol32::getSize(){
+        uint64_t ElfSymbol32::getSize(){
             return SYM32_ENTRY->st_size;
         }
 
-        uint32_t ElfSymbol64::getSize(){
+        uint64_t ElfSymbol64::getSize(){
             return SYM64_ENTRY->st_size;
         }
 
@@ -5968,11 +5968,12 @@ namespace EPAX {
             SYM64_ENTRY->st_shndx = i;
         }
 
-        void ElfSymbol32::setSize(uint32_t s){
-            SYM32_ENTRY->st_size = s;
+        void ElfSymbol32::setSize(uint64_t s){
+            uint32_t castS = (uint32_t)s;
+            SYM32_ENTRY->st_size = castS;
         }
 
-        void ElfSymbol64::setSize(uint32_t s){
+        void ElfSymbol64::setSize(uint64_t s){
             SYM64_ENTRY->st_size = s;
         }
 

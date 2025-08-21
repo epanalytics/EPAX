@@ -18,7 +18,7 @@ class MockElfSymbol : public EPAX::Elf::ElfSymbol {
     MOCK_METHOD(uint64_t, getNameIndex, (), (override));
     MOCK_METHOD(uint64_t, getValue, (), (override));
     MOCK_METHOD(uint32_t, getSection, (), (override));
-    MOCK_METHOD(uint32_t, getSize, (), (override));
+    MOCK_METHOD(uint64_t, getSize, (), (override));
     MOCK_METHOD(uint32_t, getType, (), (override));
     MOCK_METHOD(uint32_t, getBinding, (), (override));
     MOCK_METHOD(uint64_t, getVisibility, (), (override));
@@ -26,7 +26,7 @@ class MockElfSymbol : public EPAX::Elf::ElfSymbol {
     MOCK_METHOD(void, setNameIndex, (uint64_t), (override));
     MOCK_METHOD(void, setValue, (uint64_t), (override));
     MOCK_METHOD(void, setSection, (uint32_t), (override));
-    MOCK_METHOD(void, setSize, (uint32_t), (override));
+    MOCK_METHOD(void, setSize, (uint64_t), (override));
     MOCK_METHOD(void, setType, (uint32_t), (override));
     MOCK_METHOD(void, setBinding, (uint32_t), (override));
     MOCK_METHOD(void, setVisibility, (uint64_t), (override));
