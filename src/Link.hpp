@@ -30,6 +30,8 @@ namespace EPAX {
 
     class BasicBlock;
     class IndexBase;
+    class InstructionBase;
+    class InstrumentationInstruction;
 
     typedef enum {
         LinkType_Branch = 0,
