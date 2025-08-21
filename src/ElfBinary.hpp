@@ -458,7 +458,7 @@ namespace EPAX {
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getValue() = 0;
             virtual uint32_t getSection() = 0; // Section Index
-            virtual uint32_t getSize() = 0;
+            virtual uint64_t getSize() = 0;
             virtual uint32_t getType() = 0;
             virtual uint32_t getBinding() = 0;
             virtual uint64_t getVisibility() = 0;
@@ -474,7 +474,7 @@ namespace EPAX {
             virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;
             virtual void setSection(uint32_t) = 0;
-            virtual void setSize(uint32_t) = 0;
+            virtual void setSize(uint64_t) = 0;
             virtual void setType(uint32_t) = 0;
             virtual void setBinding(uint32_t) = 0;
             virtual void setVisibility(uint64_t) = 0;
@@ -495,7 +495,7 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getValue();
             uint32_t getSection();
-            uint32_t getSize();
+            uint64_t getSize();
             uint32_t getType();
             uint32_t getBinding();
             uint64_t getVisibility();
@@ -503,7 +503,7 @@ namespace EPAX {
             void setNameIndex(uint64_t);
             void setValue(uint64_t);
             void setSection(uint32_t);
-            void setSize(uint32_t);
+            void setSize(uint64_t);
             void setType(uint32_t);
             void setBinding(uint32_t);
             void setVisibility(uint64_t);
@@ -518,7 +518,7 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getValue();
             uint32_t getSection();
-            uint32_t getSize();
+            uint64_t getSize();
             uint32_t getType();
             uint32_t getBinding();
             uint64_t getVisibility();
@@ -526,7 +526,7 @@ namespace EPAX {
             void setNameIndex(uint64_t);
             void setValue(uint64_t);
             void setSection(uint32_t);
-            void setSize(uint32_t);
+            void setSize(uint64_t);
             void setType(uint32_t);
             void setBinding(uint32_t);
             void setVisibility(uint64_t);
