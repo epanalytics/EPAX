@@ -87,6 +87,11 @@ namespace EPAX {
           EPAXExport(EPAXExportClass_INSN),
           linkTo(INVALID_PTR)
     {
+        // ARM64 instructions are always 4 bytes - ensure we don't exceed
+        // instructionBytes array size
+        EPAXAssert(insnBytes.size() <= 4, "Instruction bytes vector cannot "
+          "exceed 4 bytes for ARM64 instructions");
+
         rawbyte_t* buf = new rawbyte_t[insnBytes.size()];
         uint32_t bytesNum = 0;
         for (std::vector<uint8_t>::const_iterator it = insnBytes.begin();
@@ -142,6 +147,8 @@ namespace EPAX {
 
     // this function checks that b.<cond> is one of the appropriate 16 cond
     inline bool checkValidCondition(const std::string& insnString) {
+        if (insnString.length() < 4)
+            return false;
         char cond1 = std::tolower(insnString[2]);
         char cond2 = std::tolower(insnString[3]);
         if (cond1 == 'e' && cond2 == 'q')
@@ -150,7 +157,11 @@ namespace EPAX {
             return true;
         else if (cond1 == 'c' && cond2 == 's')
             return true;
+        else if (cond1 == 'h' && cond2 == 's')  // HS (higher or same) == CS
+            return true;
         else if (cond1 == 'c' && cond2 == 'c')
+            return true;
+        else if (cond1 == 'l' && cond2 == 'o')  // LO (lower) == CC
             return true;
         else if (cond1 == 'm' && cond2 == 'i')
             return true;
@@ -196,7 +207,7 @@ namespace EPAX {
         bool isZ = std::tolower(insnString[2]) == 'z'; 
         bool isN = std::tolower(insnString[2]) == 'n';
         // we want cbz or cbnz
-        if (!isZ || !isN) return false;
+        if (!(isZ || isN)) return false;
 
         char toCheck;
         if (isZ) {
@@ -344,7 +355,7 @@ namespace EPAX {
     inline uint32_t getCondZeroBranchBytes(uint64_t start, uint64_t target, 
       std::string& insnString) {
         // space saving is used hence the >> 2
-        int32_t imm19 = (target) >> 2;
+        int32_t imm19 = target >> 2;
 
         // if imm19 is negative, we need to set the MSB to 1 to indicate so
         if (target >= 0x80000000) {
@@ -433,7 +444,11 @@ namespace EPAX {
             condBytes = 0x1;
         else if (cond1 == 'c' && cond2 == 's')
             condBytes = 0x2;
+        else if (cond1 == 'h' && cond2 == 's')  // HS (higher or same) == CS
+            condBytes = 0x2;
         else if (cond1 == 'c' && cond2 == 'c')
+            condBytes = 0x3;
+        else if (cond1 == 'l' && cond2 == 'o')  // LO (lower) == CC  
             condBytes = 0x3;
         else if (cond1 == 'm' && cond2 == 'i')
             condBytes = 0x4;
@@ -494,14 +509,11 @@ namespace EPAX {
     uint32_t InstructionBase::assembleFromString(std::vector<uint8_t>& bytes, 
       std::string insnString, uint64_t startAddr) {
 
-        // Using keystone
-        ks_engine *ks;
-        ks_err err;
-        size_t count;
-        unsigned char* encoding;
-        size_t size;
-        ks_arch arch = KS_ARCH_ARM64;
-        int mode = KS_MODE_LITTLE_ENDIAN;
+        // Handle empty string gracefully - don't cache or process
+        if (insnString.empty()) {
+            bytes.clear();
+            return 0;
+        }
 
         // Check whether our assembler cache has (validated) assembly for the
         // given string. If it is validated, set the bytes and skip assembly
@@ -518,8 +530,7 @@ namespace EPAX {
             uint64_t targetAddr = parseTargetAddress(insnString);
             if (targetAddr == 0)
             {
-                std::cout << "targetAddr is 0 for insnString " << std::endl;
-                return 0;
+                EPAXAssert(false, "Branch instruction missing target address: '" + insnString + "'");
             }
 
             bool isLink = insnString[1] == 'l';
@@ -563,6 +574,15 @@ namespace EPAX {
 
         // If we did not find a validated assembly, and we are not dealing with
         // b/bl instructions, assemble with Keystone
+
+        // Using keystone
+        ks_engine *ks;
+        ks_err err;
+        size_t count;
+        unsigned char* encoding;
+        size_t size;
+        ks_arch arch = KS_ARCH_ARM64;
+        int mode = KS_MODE_LITTLE_ENDIAN;
         // TODO: Keep a static Keystone Engine?
         err = ks_open(arch, mode, &ks);
         EPAXAssert(err == KS_ERR_OK, "Failed to open Keystone.");

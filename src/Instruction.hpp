@@ -154,6 +154,15 @@ namespace EPAX {
         //       the instruction string
         static uint32_t assembleFromString(std::vector<uint8_t>& bytes,
           std::string insnString, uint64_t startAddr);
+
+        // Clear the static assembler cache - FOR TESTING PURPOSES ONLY
+        // This method should only be used in unit tests to ensure clean state
+        static void clearAssemblerCacheForTesting() { assemblerCache.clear(); }
+
+        // Get a copy of the assembler cache - FOR TESTING PURPOSES ONLY
+        // This method should only be used in unit tests to verify cache behavior
+        static std::map<std::string, AssemblerCacheEntry> getAssemblerCacheForTesting() { return assemblerCache; }
+
         virtual InstrumentationPoint* getInstrumentationPoint() { 
           return INVALID_PTR; }
         virtual bool isDetailed() { return false; }
