@@ -2,7 +2,7 @@
 
 This document contains the basics for running and using the EPAX binary 
 instrumentation package. Direct any questions or comments to 
-allysonc@epanalytics.com.
+info@epanalytics.com.
 
 EPAX is a comprehensive ARM binary instrumentation toolkit for static analysis,
 dynamic instrumentation, and performance profiling with support for AArch64 
