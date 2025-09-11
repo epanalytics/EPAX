@@ -22,6 +22,7 @@ class MockBaseBinary : public EPAX::BaseBinary {
     MOCK_METHOD(bool, is32Bit, (), (override));
     MOCK_METHOD(bool, is64Bit, (), (override));
     MOCK_METHOD(bool, isExecutable, (), (override));
+    MOCK_METHOD(bool, isSharedObject, (), (override));
     MOCK_METHOD(uint64_t, functionEndAddress, (EPAX::Function*,
       EPAX::Function*), (override));
 

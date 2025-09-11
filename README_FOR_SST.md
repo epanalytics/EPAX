@@ -7,7 +7,7 @@ EPAX binary instrumentation package for use with SST's Ariel component.
 EPAX can be used to instrument and run binaries on arm-based systems. For
 x86-based systems, check out EP Analytic's PEBIL toolkit.
 
-Direct any questions or comments to allysonc@epanalytics.com
+Direct any questions or comments to info@epanalytics.com
 
 ## Build
 

@@ -4737,6 +4737,22 @@
             "register": 3
         }
     },
+    "LD4": {
+        "mnemonic": "LD4",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": true,
+            "numloads": 4,
+            "isstore": false,
+            "esize": -1,
+            "msize": -1
+        }
+    },
     "LD4D": {
         "mnemonic": "LD4D",
         "isnop": false,
@@ -5261,7 +5277,7 @@
             "onlybitwise": true
         },
         "predication": {
-            "ispredicated": "maybe",
+            "ispredicated": "always",
             "register": 1
         }
     },
@@ -5518,6 +5534,19 @@
         "predication": {
             "ispredicated": "maybe",
             "register": 1
+        }
+    },
+    "ORR.UNPRED.PRED": {
+        "mnemonic": "ORR.UNPRED.PRED",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "predicate"
+        },
+        "alu": {
+            "isalu": true,
+            "onlybitwise": true
         }
     },
     "ORR.PRED": {
@@ -6340,6 +6369,22 @@
         "isnop": false,
         "isspecial": false
     },
+    "ST3": {
+        "mnemonic": "ST3",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 3,
+            "esize": -1,
+            "msize": -1
+        }
+    },
     "ST3D": {
         "mnemonic": "ST3D",
         "datatype": {
@@ -6381,6 +6426,22 @@
         },
         "isnop": false,
         "isspecial": false
+    },
+    "ST4": {
+        "mnemonic": "ST4",
+        "isnop": false,
+        "isspecial": false,
+        "datatype": {
+            "canconvert": false,
+            "resulttype": "int"
+        },
+        "memory": {
+            "isload": false,
+            "isstore": true,
+            "numstores": 4,
+            "esize": -1,
+            "msize": -1
+        }
     },
     "ST4D": {
         "mnemonic": "ST4D",
