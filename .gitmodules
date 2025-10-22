@@ -16,8 +16,8 @@
 	branch = development
 [submodule "external/epa-inst-libs"]
 	path = external/epa-inst-libs
-	url = git@github.com:epanalytics/epa-inst-libs.git
-	branch = feature/sst
+	url = git@bitbucket.org:epanalyticsrepos/epa-inst-libs.git
+	branch = development
 [submodule "external/epa-pebil-tools"]
 	path = external/epa-pebil-tools
 	url = git@bitbucket.org:epanalyticsrepos/epa-pebil-tools.git

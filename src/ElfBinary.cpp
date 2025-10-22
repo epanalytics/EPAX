@@ -1615,8 +1615,8 @@ namespace EPAX {
               "there are already strings in the instruction vector.");
 
             // Restore the flags
-            insnStrs.push_back("ldr x18, [sp], #16");
-            insnStrs.push_back("msr NZCV, x18");
+            insnStrs.push_back("ldr x16, [sp], #16");
+            insnStrs.push_back("msr NZCV, x16");
 
             // Restore saved vector registers
             // debugging note ldr q10, [sp], #16 loads the value found at sp
@@ -1630,86 +1630,84 @@ namespace EPAX {
             insnStrs.push_back("ldr q1, [sp], #16");
             insnStrs.push_back("ldr q0, [sp], #16");
 #else
-// FIXME
-//            // ldr z31, [sp]
-//            insnStrs.push_back("0xff438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z30, [sp]
-//            insnStrs.push_back("0xfe438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z29, [sp]
-//            insnStrs.push_back("0xfd438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z28, [sp]
-//            insnStrs.push_back("0xfc438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z27, [sp]
-//            insnStrs.push_back("0xfb438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z26, [sp]
-//            insnStrs.push_back("0xfa438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z25, [sp]
-//            insnStrs.push_back("0xf9438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z24, [sp]
-//            insnStrs.push_back("0xf8438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z23, [sp]
-//            insnStrs.push_back("0xf7438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z22, [sp]
-//            insnStrs.push_back("0xf6438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z21, [sp]
-//            insnStrs.push_back("0xf5438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z20, [sp]
-//            insnStrs.push_back("0xf4438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z19, [sp]
-//            insnStrs.push_back("0xf3438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z18, [sp]
-//            insnStrs.push_back("0xf2438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z17, [sp]
-//            insnStrs.push_back("0xf1438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z16, [sp]
-//            insnStrs.push_back("0xf0438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z15, [sp]
-//            insnStrs.push_back("0xef438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z14, [sp]
-//            insnStrs.push_back("0xee438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z13, [sp]
-//            insnStrs.push_back("0xed438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z12, [sp]
-//            insnStrs.push_back("0xec438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z11, [sp]
-//            insnStrs.push_back("0xeb438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z31, [sp]
+            insnStrs.push_back("0xff438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z30, [sp]
+            insnStrs.push_back("0xfe438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z29, [sp]
+            insnStrs.push_back("0xfd438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z28, [sp]
+            insnStrs.push_back("0xfc438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z27, [sp]
+            insnStrs.push_back("0xfb438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z26, [sp]
+            insnStrs.push_back("0xfa438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z25, [sp]
+            insnStrs.push_back("0xf9438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z24, [sp]
+            insnStrs.push_back("0xf8438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z23, [sp]
+            insnStrs.push_back("0xf7438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z22, [sp]
+            insnStrs.push_back("0xf6438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z21, [sp]
+            insnStrs.push_back("0xf5438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z20, [sp]
+            insnStrs.push_back("0xf4438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z19, [sp]
+            insnStrs.push_back("0xf3438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z18, [sp]
+            insnStrs.push_back("0xf2438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z17, [sp]
+            insnStrs.push_back("0xf1438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z16, [sp]
+            insnStrs.push_back("0xf0438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z15, [sp]
+            insnStrs.push_back("0xef438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z14, [sp]
+            insnStrs.push_back("0xee438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z13, [sp]
+            insnStrs.push_back("0xed438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z12, [sp]
+            insnStrs.push_back("0xec438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z11, [sp]
+            insnStrs.push_back("0xeb438085");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z10, [sp]
             insnStrs.push_back("0xea438085");
             insnStrs.push_back("add sp, sp, #0x100");
             // ldr z9, [sp]
             insnStrs.push_back("0xe9438085");
             insnStrs.push_back("add sp, sp, #0x100");
-// FIXME
-//            // ldr z8, [sp]
-//            insnStrs.push_back("0xe8438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z7, [sp]
-//            insnStrs.push_back("0xe7438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
-//            // ldr z6, [sp]
-//            insnStrs.push_back("0xe6438085");
-//            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z8, [sp]
+            insnStrs.push_back("0xe8438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z7, [sp]
+            insnStrs.push_back("0xe7438085");
+            insnStrs.push_back("add sp, sp, #0x100");
+            // ldr z6, [sp]
+            insnStrs.push_back("0xe6438085");
+            insnStrs.push_back("add sp, sp, #0x100");
             // ldr z5, [sp]
             insnStrs.push_back("0xe5438085");
             insnStrs.push_back("add sp, sp, #0x100");
@@ -1876,91 +1874,89 @@ namespace EPAX {
             // str z5, [sp]
             insnStrs.push_back("0xe54380e5");
             insnStrs.push_back("sub sp, sp, #0x100");
-// FIXME
-//            // str z6, [sp]
-//            insnStrs.push_back("0xe64380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z7, [sp]
-//            insnStrs.push_back("0xe74380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z8, [sp]
-//            insnStrs.push_back("0xe84380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z6, [sp]
+            insnStrs.push_back("0xe64380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z7, [sp]
+            insnStrs.push_back("0xe74380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z8, [sp]
+            insnStrs.push_back("0xe84380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
             // str z9, [sp]
             insnStrs.push_back("0xe94380e5");
             insnStrs.push_back("sub sp, sp, #0x100");
             // str z10, [sp]
             insnStrs.push_back("0xea4380e5");
-// FIXME
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z11, [sp]
-//            insnStrs.push_back("0xeb4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z12, [sp]
-//            insnStrs.push_back("0xec4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z13, [sp]
-//            insnStrs.push_back("0xed4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z14, [sp]
-//            insnStrs.push_back("0xee4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z15, [sp]
-//            insnStrs.push_back("0xef4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z16, [sp]
-//            insnStrs.push_back("0xf04380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z17, [sp]
-//            insnStrs.push_back("0xf14380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z18, [sp]
-//            insnStrs.push_back("0xf24380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z19, [sp]
-//            insnStrs.push_back("0xf34380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z20, [sp]
-//            insnStrs.push_back("0xf44380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z21, [sp]
-//            insnStrs.push_back("0xf54380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z22, [sp]
-//            insnStrs.push_back("0xf64380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z23, [sp]
-//            insnStrs.push_back("0xf74380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z24, [sp]
-//            insnStrs.push_back("0xf84380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z25, [sp]
-//            insnStrs.push_back("0xf94380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z26, [sp]
-//            insnStrs.push_back("0xfa4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z27, [sp]
-//            insnStrs.push_back("0xfb4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z28, [sp]
-//            insnStrs.push_back("0xfc4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z29, [sp]
-//            insnStrs.push_back("0xfd4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z30, [sp]
-//            insnStrs.push_back("0xfe4380e5");
-//            insnStrs.push_back("sub sp, sp, #0x100");
-//            // str z31, [sp]
-//            insnStrs.push_back("0xff4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z11, [sp]
+            insnStrs.push_back("0xeb4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z12, [sp]
+            insnStrs.push_back("0xec4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z13, [sp]
+            insnStrs.push_back("0xed4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z14, [sp]
+            insnStrs.push_back("0xee4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z15, [sp]
+            insnStrs.push_back("0xef4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z16, [sp]
+            insnStrs.push_back("0xf04380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z17, [sp]
+            insnStrs.push_back("0xf14380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z18, [sp]
+            insnStrs.push_back("0xf24380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z19, [sp]
+            insnStrs.push_back("0xf34380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z20, [sp]
+            insnStrs.push_back("0xf44380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z21, [sp]
+            insnStrs.push_back("0xf54380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z22, [sp]
+            insnStrs.push_back("0xf64380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z23, [sp]
+            insnStrs.push_back("0xf74380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z24, [sp]
+            insnStrs.push_back("0xf84380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z25, [sp]
+            insnStrs.push_back("0xf94380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z26, [sp]
+            insnStrs.push_back("0xfa4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z27, [sp]
+            insnStrs.push_back("0xfb4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z28, [sp]
+            insnStrs.push_back("0xfc4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z29, [sp]
+            insnStrs.push_back("0xfd4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z30, [sp]
+            insnStrs.push_back("0xfe4380e5");
+            insnStrs.push_back("sub sp, sp, #0x100");
+            // str z31, [sp]
+            insnStrs.push_back("0xff4380e5");
 #endif
 
             // Save NZCV register (negative, zero, carry, overflow)
             // to a register and then push to stack
-            insnStrs.push_back("mrs x18, NZCV");
-            insnStrs.push_back("str x18, [sp, #-16]!");
+            insnStrs.push_back("mrs x16, NZCV");
+            insnStrs.push_back("str x16, [sp, #-16]!");
         }
 
         InstrumentationVariable* InstrumentedElfBinary::getGlobalVariable(
@@ -5908,11 +5904,11 @@ namespace EPAX {
             return SYM64_ENTRY->st_value;
         }
 
-        uint32_t ElfSymbol32::getSize(){
+        uint64_t ElfSymbol32::getSize(){
             return SYM32_ENTRY->st_size;
         }
 
-        uint32_t ElfSymbol64::getSize(){
+        uint64_t ElfSymbol64::getSize(){
             return SYM64_ENTRY->st_size;
         }
 
@@ -5972,11 +5968,12 @@ namespace EPAX {
             SYM64_ENTRY->st_shndx = i;
         }
 
-        void ElfSymbol32::setSize(uint32_t s){
-            SYM32_ENTRY->st_size = s;
+        void ElfSymbol32::setSize(uint64_t s){
+            uint32_t castS = (uint32_t)s;
+            SYM32_ENTRY->st_size = castS;
         }
 
-        void ElfSymbol64::setSize(uint32_t s){
+        void ElfSymbol64::setSize(uint64_t s){
             SYM64_ENTRY->st_size = s;
         }
 

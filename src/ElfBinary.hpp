@@ -28,6 +28,12 @@
 
 namespace EPAX {
 
+    // Forward declarations from EPAX namespace
+    class DynamicInstrumentationData;
+    class InstrumentationFunction;
+    class InstrumentationVariable;
+    class InstrumentationPoint;
+
     namespace Elf {
 
         class ElfDynamicTable;
@@ -452,7 +458,7 @@ namespace EPAX {
             virtual uint64_t getNameIndex() = 0;
             virtual uint64_t getValue() = 0;
             virtual uint32_t getSection() = 0; // Section Index
-            virtual uint32_t getSize() = 0;
+            virtual uint64_t getSize() = 0;
             virtual uint32_t getType() = 0;
             virtual uint32_t getBinding() = 0;
             virtual uint64_t getVisibility() = 0;
@@ -468,7 +474,7 @@ namespace EPAX {
             virtual void setNameIndex(uint64_t) = 0;
             virtual void setValue(uint64_t) = 0;
             virtual void setSection(uint32_t) = 0;
-            virtual void setSize(uint32_t) = 0;
+            virtual void setSize(uint64_t) = 0;
             virtual void setType(uint32_t) = 0;
             virtual void setBinding(uint32_t) = 0;
             virtual void setVisibility(uint64_t) = 0;
@@ -489,7 +495,7 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getValue();
             uint32_t getSection();
-            uint32_t getSize();
+            uint64_t getSize();
             uint32_t getType();
             uint32_t getBinding();
             uint64_t getVisibility();
@@ -497,7 +503,7 @@ namespace EPAX {
             void setNameIndex(uint64_t);
             void setValue(uint64_t);
             void setSection(uint32_t);
-            void setSize(uint32_t);
+            void setSize(uint64_t);
             void setType(uint32_t);
             void setBinding(uint32_t);
             void setVisibility(uint64_t);
@@ -512,7 +518,7 @@ namespace EPAX {
             uint64_t getNameIndex();
             uint64_t getValue();
             uint32_t getSection();
-            uint32_t getSize();
+            uint64_t getSize();
             uint32_t getType();
             uint32_t getBinding();
             uint64_t getVisibility();
@@ -520,7 +526,7 @@ namespace EPAX {
             void setNameIndex(uint64_t);
             void setValue(uint64_t);
             void setSection(uint32_t);
-            void setSize(uint32_t);
+            void setSize(uint64_t);
             void setType(uint32_t);
             void setBinding(uint32_t);
             void setVisibility(uint64_t);
@@ -692,10 +698,10 @@ namespace EPAX {
             SectionHeader(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~SectionHeader();
 
-            void emit();
+            virtual void emit();
             void emitOriginalSection(SectionHeader* origSection);
 
-            void print(std::ostream& stream = std::cout);
+            virtual void print(std::ostream& stream = std::cout);
 
             bool hasValidAlignment();
 
@@ -748,21 +754,21 @@ namespace EPAX {
             SectionHeader32(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~SectionHeader32() {}
 
-            uint64_t getNameIndex();
-            uint64_t getType();
-            uint64_t getVirtAddr();
-            uint64_t getFOffset();
-            uint64_t getSectionLink();
-            uint64_t getAlignment();
-            uint64_t getEntrySize();
-            uint64_t getFlags();
-            uint64_t getSize();
+            uint64_t getNameIndex() override;
+            uint64_t getType() override;
+            uint64_t getVirtAddr() override;
+            uint64_t getFOffset() override;
+            uint64_t getSectionLink() override;
+            uint64_t getAlignment() override;
+            uint64_t getEntrySize() override;
+            uint64_t getFlags() override;
+            uint64_t getSize() override;
 
-            void setType(uint64_t);
-            void setVirtAddr(uint64_t);
-            void setFOffset(uint64_t);
-            void setAlignment(uint64_t);
-            void setSize(uint64_t);
+            void setType(uint64_t) override;
+            void setVirtAddr(uint64_t) override;
+            void setFOffset(uint64_t) override;
+            void setAlignment(uint64_t) override;
+            void setSize(uint64_t) override;
 
         }; // class SectionHeader32
 
@@ -771,21 +777,21 @@ namespace EPAX {
             SectionHeader64(BaseBinary* b, uint64_t o, uint64_t s, uint32_t i);
             virtual ~SectionHeader64() {}
 
-            uint64_t getNameIndex();
-            uint64_t getType();
-            uint64_t getVirtAddr();
-            uint64_t getFOffset();
-            uint64_t getSectionLink();
-            uint64_t getAlignment();
-            uint64_t getEntrySize();
-            uint64_t getFlags();
-            uint64_t getSize();
+            uint64_t getNameIndex() override;
+            uint64_t getType() override;
+            uint64_t getVirtAddr() override;
+            uint64_t getFOffset() override;
+            uint64_t getSectionLink() override;
+            uint64_t getAlignment() override;
+            uint64_t getEntrySize() override;
+            uint64_t getFlags() override;
+            uint64_t getSize() override;
 
-            void setType(uint64_t);
-            void setVirtAddr(uint64_t);
-            void setFOffset(uint64_t);
-            void setAlignment(uint64_t);
-            void setSize(uint64_t);
+            void setType(uint64_t) override;
+            void setVirtAddr(uint64_t) override;
+            void setFOffset(uint64_t) override;
+            void setAlignment(uint64_t) override;
+            void setSize(uint64_t) override;
 
         }; // class SectionHeader64
 

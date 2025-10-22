@@ -1,93 +1,231 @@
- This document contains the basics for running and using the EPAX binary 
+# EPAX - ARM Binary Instrumentation Toolkit
+
+This document contains the basics for running and using the EPAX binary 
 instrumentation package. Direct any questions or comments to 
-allysonc@epanalytics.com.
+info@epanalytics.com.
 
-This is an early release of the EPAX toolkit and the performance
-profiling tools developed on top the EPAX toolkit.
+EPAX is a comprehensive ARM binary instrumentation toolkit for static analysis,
+dynamic instrumentation, and performance profiling with support for AArch64 
+and SVE (Scalable Vector Extension) instructions.
 
-The tool has been tested with GCC11 and Fujitsu 4.7.
 We recommend the use of GCC for tool building purposes.
 
-Needed external open-source tools/packages are available in the
-`external` directory.
+## System Requirements
 
-## Install EPAX ##
+    Operating System          Linux
+    Architecture              aarch64
+    Binary Format             ELF
+    Recommended Compiler      GCC
 
-1. Untar the package and `cd` into the unpacked dir.
-2. Bring GCC 11 to your path.
-3. Configure -- make appropriate changes to the CXX and CC vars:
-`CXX=mpicxx CC=mpicc ./configure`
-4. Source the environment: `source env/bashrc`
-5. Build: `make`
+## Installation
 
-NOTE: parallel make is not fully supported yet.
+**Note:** For SST-specific instructions, please see README_FOR_SST.md.
 
-## Set up the Application ##
+### 1. Clone EPAX
 
-Compile the application to be instrumented. The application must be compiled 
-with -g.
-
-## Instrument the Application ##
-
-The general format for instrumenting an application is:
-
-```
-<ToolName> <YourApplication>
+```bash
+git clone git@github.com:epanalytics/EPAX.git
+cd epax
+git checkout release/1.0.0
 ```
 
-In order to blacklist or whitelist functions during instrumentation, place 
-the file in the same directory as your binary. For a blacklist, create a 
-file called `<YourApplication>.bList.txt`, with the functions you do not want 
-instrumented, one on each line:
+### 2. Initialize Submodules
 
-```
-function1
-function2
-function3
-...
+For users with access to all repositories:
+```bash
+git submodule init
+git submodule update --recursive --remote
 ```
 
-For a whitelist, do the same except name the file `<YourApplication>.wList.txt` 
-and list the functions you want instrumented. You cannot have a whitelist and 
-a blacklist.
-
-Available tools:
-
-* epax: static analyzer
-* functionCounter: finds the functions that are hit during execution
-* functionTimer: finds the times spent in different functions
-* bbCounter: a heavy-weight tool to find the entry counts at basic block level
-
-**STATIC ANALYSIS**
-
-The static analysis provides basic block boundaries and the 
-static instruction mix information. When combined with the
-dynamic visit counts, full instruction mix can be calculated.
-
-```
-epax <BinaryName>
+For GitHub users (public repositories only):
+```bash
+git submodule init external/capstone
+git submodule init external/keystone
+git submodule init external/pyelftools
+git submodule init external/epa-inst-libs
+git submodule update
 ```
 
-After running this command, a file called <BinaryName>.static
-is written out, which consists of the static analysis info.
+**Note:** `external/epax-tools`, `external/epax-unittests`, and
+`external/epa-pebil-tools` are private submodules. GitHub users will not be
+able to access these submodules and will encounter errors if initializing all
+submodules. These submodules provide additional advanced tools but are not
+necessary for basic EPAX functionality.
 
-**FUNCTION COVERAGE**
-We recommend first using the coverage tool to identify all 
-the functions that are hit during execution. This allows
-the creation of a white-list (see above) which can then be used to
-profile just the touched functions for faster 
-turn-around.
+### 3. Install Boost (If Necessary)
 
+EPAX requires Boost's `program_options` library. Most systems come with this. 
+If you are unsure, proceed to step 4 and come back to this if the configure
+can't find the program_options library.
+
+```bash
+wget https://archives.boost.io/release/1.88.0/source/boost_1_88_0.tar.gz
+tar -zxvf boost_1_88_0.tar.gz 
+cd boost_1_88_0/
+./bootstrap.sh --with-libraries=program_options --prefix=$HOME/boost_install
+./b2 install
+cd ../
 ```
-functionCounter <BinaryName>
+
+### 4. Configure
+
+```bash
+./configure
 ```
 
-This command produces a <BinaryName>.fCount binary
-which is instrumented to collect information about 
-function coverage. Output files are named as
-<BinaryName>.<Rank>.fCount.dat, where `Rank` is the MPI
-rank. Each line in the output file provides a seq-num for
-a given function, followed by the name of the function and the
-number of times the function was executed. Note the tool
-does not list the functions that are not touched.
+**Configure Options:**
+- `--with-boost=/path/to/boost` : Use custom boost installation
+- `--with-capstone=/path/to/capstone` : Use custom Capstone installation  
+- `--with-keystone=/path/to/keystone/build` : Use custom Keystone installation
+- `--disable-sve-insns` : Build without SVE instruction support
+- `--disable-mpi` : Build without MPI support (not recommended)
+- `--disable-verbose` : Reduce build output verbosity
 
+**Compiler Selection:**
+If multiple compilers are available, specify them explicitly:
+```bash
+CC=gcc CXX=g++ MPICC=mpicc MPICXX=mpicxx ./configure [options]
+```
+
+### 5. Build
+
+```bash
+source env/bashrc
+make -j8
+```
+
+**Note:** Parallel make has limited support - more than 8 parallel jobs may cause build failures.
+
+## Application Setup
+
+Compile your application with debug symbols:
+```bash
+gcc -g -o myapp myapp.c
+```
+
+## Available Tools
+
+## Environment Setup
+
+Always source the EPAX environment before using tools:
+```bash
+source /path/to/epax/env/bashrc
+```
+
+### Instrumentation
+
+To instrument a binary with EPAX:
+
+  ```
+      <Tool> --app <YourApplication> --svelen <VL> [--threaded]
+           [--excl <ExclFuncList>] [--incl <InclFuncList>]
+  ```
+
+Explanation:
+
+    <Tool>                  An EPAX tool (e.g., epax, bbCounter, functionTimer)
+    --app <YourApp>         The binary to instrument
+    --svelen                The length of the SVE registers in bits (e.g., 512)
+                              Use 0 to have EPAX determine the length
+                              (see below)
+    --threaded              Required for OpenMP applications
+    --excl <ExclFuncList>   A file listing specific functions to exclude
+                              during instrumentattion (see below)
+    --incl <InclFuncList>   A file listing specific functions to include
+                              during instrumentattion (see below)
+
+### Core Analysis Tools
+
+**epax** - Static analyzer
+```bash
+epax <YourApp>
+```
+Produces `<YourApp>.static` with basic block boundaries and static
+instruction mix. Does not produce an instrumented binary.
+
+**ariel** - SST-Ariel Integration
+For SST simulation users, see `README_FOR_SST.md` for detailed instructions.
+
+**addressStream** - Memory address stream collection
+```bash
+addressStream <YourApp>
+```
+Produces instrumented binary, `<YourApp>.arielinst` that collects memory
+access patterns for analysis.
+
+### Other Tools (Requires Private Submodules)
+
+**bbCounter** - Basic block execution counter
+```bash
+bbCounter <YourApp>
+```
+Produces instrumented binary, `<YourApp>.jbbinst`. Heavy-weight tool for
+detailed basic block entry counts.
+
+**functionTimer** - Function timing analysis  
+```bash
+functionTimer <YourApp>
+```
+Produces instrumented binary, `<YourApp>.ftminst`, that measures time spent in
+different functions during execution.
+
+**vecMeter** - SVE Vector Analysis
+```bash
+vecMeter <YourApp>
+```
+Produces instrumented binary, `<YourApp>.vecinst`. Analyzes SVE vector
+operations and provides detailed vector usage metrics.
+
+### Running Instrumented Binary
+
+Run the instrumented as you would the original binary. For example:
+
+```bash
+OMP_NUM_THREADS=2 mpirun -np 48 <YourApp>.jbbinst -i input1 < input2
+```
+
+## Excluding and Including Functions (the --excl and --incl options)
+
+These options are the easiest way to start instrumenting a selection of the 
+application as it does not require any modifications to the source code and 
+thus does not necessitate recompiling.
+
+**Exclude List**:
+If you have a list of functions that you are not interested in (or they are 
+causing an issue with instrumentation), you can add them to an exclude list.
+EPAX will collect data for all functions that are not on this list. Create a
+file with the functions to exclude, one on each line:
+
+             function1
+             function2
+             function3
+             ...
+
+Note that for C++ applications, the function name should be the mangled name.
+
+**Include List**:
+Similar to the exclude list you can specify functions that you *only* want to
+instrument. This can greatly reduce runtime. This can also be helpful to
+reduce the size of the instrumented binary by listing only user defined 
+functions that are utilized for a given input. Create a file with the fuctions
+to include, one on each line:
+
+             function1
+             function2
+             function3
+             ...
+
+Note that for C++ applications, the function name should be the mangled name.
+
+
+**For C++ Applications:** Use mangled function names. Find them with:
+```bash
+nm <binary> | grep <function_name>
+c++filt <mangled_name>  # to verify
+```
+
+## For SST Users
+
+If you're using EPAX with SST's Ariel component, please refer to
+`README_FOR_SST.md` for specialized build instructions and SST-specific
+configuration options.

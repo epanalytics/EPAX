@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 #-------------------------------------------------------------------------------
 # elftools example: dwarf_decode_address.py
@@ -106,7 +106,8 @@ def decode_file_line(outfile):
     return_dict = manager.dict()
 
     # launcing total cpu cores - 2 number of processes
-    numprocesses=multiprocessing.cpu_count()-2
+    procsavail = multiprocessing.cpu_count()
+    numprocesses = (procsavail - 2) if (procsavail > 2) else 1
     with poolcontext(processes=numprocesses) as pool:
       results = pool.map(partial(decode_file_line_helper, return_dict=return_dict), range(0,CUcount))
 
